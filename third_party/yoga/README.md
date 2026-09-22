@@ -1,18 +1,13 @@
-# Yoga
+# Private Yoga dependency
 
-`tools/sync_deps.py` 固定下载并校验 Yoga 3.2.1。同步过程还会生成
-`templatex_yoga_prefix.h`：所有 `YG*` 标识符会增加 `TemplateX` 前缀，
-`facebook::yoga` 中的 `yoga` 命名空间也会改名，并把 Yoga 自身导出属性收为
-hidden。GN 通过 `-include` 将这一个 define 文件注入私有 Yoga 编译单元，原始
-Yoga 源码不做修改，从而避免与宿主已有 Yoga 的静态符号冲突。
+`tools/sync_deps.py` downloads and verifies Yoga 3.2.1. During sync it also generates `templatex_yoga_prefix.h`: every `YG*` identifier receives a `TemplateX` prefix, the `yoga` namespace under `facebook::yoga` is renamed, and Yoga's own export attributes are hidden. GN injects this single define file into private Yoga translation units with `-include`. Upstream Yoga source remains unchanged, avoiding static-symbol collisions with a host's Yoga copy.
 
-TemplateX 对外头文件不得直接暴露 Yoga 类型；只有布局适配器可以包含
-`templatex_yoga.h`。
+TemplateX public headers must not expose Yoga types. Only the layout adapter may include the private Yoga header.
 
-TemplateX 固定使用 Yoga 3.2.1。源码不提交到当前工作区，由以下命令下载并校验 SHA-256：
+TemplateX pins Yoga 3.2.1. Source is not committed to this workspace; download and verify its SHA-256 with:
 
-```bash
+```sh
 python3 tools/sync_deps.py
 ```
 
-`source/` 是生成目录，不应手工修改。升级版本时必须同时更新同步脚本、布局共同用例和四端构建配置。
+`source/` is generated and must not be edited manually. A version upgrade must update the sync script, shared layout cases, and all four platform build configurations together.
