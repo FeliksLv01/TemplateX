@@ -1,0 +1,69 @@
+name: TemplateXDemo
+options:
+  deploymentTarget:
+    iOS: '15.0'
+targets:
+  TemplateXDemo:
+    type: application
+    platform: iOS
+    sources:
+      - path: App.swift
+      - path: ../shared/card.json
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.templatex.demo
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        CLANG_CXX_LANGUAGE_STANDARD: c++20
+        SWIFT_VERSION: '5.9'
+        SWIFT_OBJC_INTEROP_MODE: objcxx
+        SWIFT_INCLUDE_PATHS: '$(SRCROOT)/../../platform/apple'
+        HEADER_SEARCH_PATHS: '$(SRCROOT)/../..'
+        'LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]': '$(SRCROOT)/../../out/ios/obj/platform/common'
+        'LIBRARY_SEARCH_PATHS[sdk=iphoneos*]': '$(SRCROOT)/../../out/ios-device/obj/platform/common'
+        OTHER_LDFLAGS: '-lTemplateX -lc++ -framework UIKit -framework Foundation'
+        TARGETED_DEVICE_FAMILY: '1,2'
+        CODE_SIGNING_ALLOWED: NO
+    dependencies:
+      - target: TemplateXApple
+  TemplateXApple:
+    type: library.static
+    platform: iOS
+    sources:
+      - path: ../../platform/apple/swift
+    settings:
+      base:
+        PRODUCT_NAME: TemplateXApple
+        SWIFT_VERSION: '5.9'
+        SWIFT_OBJC_INTEROP_MODE: objcxx
+        SWIFT_INCLUDE_PATHS: '$(SRCROOT)/../../platform/apple'
+        HEADER_SEARCH_PATHS: '$(SRCROOT)/../..'
+        CLANG_CXX_LANGUAGE_STANDARD: c++20
+        CODE_SIGNING_ALLOWED: NO
+  TemplateXDemoTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests
+    dependencies:
+      - target: TemplateXDemo
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: '5.9'
+        SWIFT_OBJC_INTEROP_MODE: objcxx
+        SWIFT_INCLUDE_PATHS: '$(SRCROOT)/../../platform/apple'
+        HEADER_SEARCH_PATHS: '$(SRCROOT)/../..'
+        CLANG_CXX_LANGUAGE_STANDARD: c++20
+        CODE_SIGNING_ALLOWED: NO
+schemes:
+  TemplateXDemo:
+    build:
+      targets:
+        TemplateXDemo: all
+        TemplateXDemoTests: [test]
+    test:
+      targets:
+        - TemplateXDemoTests

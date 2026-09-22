@@ -1,0 +1,157 @@
+{
+  "template": {
+    "root": {
+      "id": "card",
+      "type": "Column",
+      "style": {
+        "padding": 20,
+        "gap": "${len(data.items) > 2 ? 12 : 8}"
+      },
+      "children": [
+        {
+          "id": "eyebrow",
+          "type": "Text",
+          "props": {
+            "text": "TEMPLATEX  /  DAILY BRIEF"
+          },
+          "style": {
+            "fontSize": 12,
+            "fontWeight": 400
+          }
+        },
+        {
+          "id": "headline",
+          "type": "Text",
+          "props": {
+            "text": "${data.headline ?? '未填写'}"
+          },
+          "style": {
+            "fontSize": 25,
+            "fontWeight": 700
+          }
+        },
+        {
+          "id": "status",
+          "type": "Text",
+          "props": {
+            "text": "${data.status}"
+          },
+          "style": {
+            "fontSize": 12,
+            "fontWeight": 400
+          }
+        },
+        {
+          "id": "tasks",
+          "type": "List",
+          "props": {
+            "items": "${data.items}"
+          },
+          "style": {
+            "gap": 10
+          },
+          "template": {
+            "id": "row",
+            "type": "Column",
+            "style": {
+              "padding": 12,
+              "gap": 2
+            },
+            "children": [
+              {
+                "id": "title",
+                "type": "Text",
+                "props": {
+                  "text": "${item.title}"
+                },
+                "style": {
+                  "fontSize": 15,
+                  "fontWeight": 400
+                }
+              },
+              {
+                "id": "detail",
+                "type": "Text",
+                "props": {
+                  "text": "${item.detail}"
+                },
+                "style": {
+                  "fontSize": 12,
+                  "fontWeight": 400
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "edit",
+          "type": "Button",
+          "props": {
+            "text": "修改标题",
+            "disabled": "${data.locked ?? false}"
+          },
+          "events": {
+            "press": {
+              "action": "set",
+              "params": {
+                "headline": "${data.nextHeadline ?? '文本已更新，四端同一份逻辑'}",
+                "status": "${(data.clicks ?? 0) % 2 == 0 ? '奇数次点击 · 事件读取最新计数' : '偶数次点击 · 事件读取最新计数'}",
+                "clicks": "${(data.clicks ?? 0) + 1}"
+              }
+            }
+          }
+        },
+        {
+          "id": "refresh",
+          "type": "Button",
+          "props": {
+            "text": "刷新列表（本地模拟）",
+            "disabled": "${data.locked ?? false}"
+          },
+          "events": {
+            "press": {
+              "action": "set",
+              "params": {
+                "headline": "刷新完成，开始下一步",
+                "status": "2 项待办 · 列表与高度已更新",
+                "items": [
+                  {
+                    "id": "review",
+                    "title": "01   验收交互结果",
+                    "detail": "保留 key 的条目移动到第一位"
+                  },
+                  {
+                    "id": "ship",
+                    "title": "02   准备业务接入",
+                    "detail": "新增条目 · 旧条目移除 · 高度重新计算"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "data": {
+    "headline": "今天，专注做好三件事",
+    "status": "3 项待办 · 数据已就绪",
+    "items": [
+      {
+        "id": "design",
+        "title": "01   确认卡片设计",
+        "detail": "统一 JSON · 四端原生接入"
+      },
+      {
+        "id": "runtime",
+        "title": "02   打通交互链路",
+        "detail": "点击按钮，更新数据与界面"
+      },
+      {
+        "id": "review",
+        "title": "03   一起验收 Demo",
+        "detail": "同一个 Yoga，四种展示环境"
+      }
+    ]
+  }
+}
