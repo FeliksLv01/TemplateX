@@ -1,0 +1,9 @@
+config("exceptions") {
+  cflags_cc = [ "-fexceptions" ]
+}
+source_set("document") {
+  sources = [ "card.cc" ]
+  public = [ "card.h", "text_measure.h" ]
+  configs += [ ":exceptions" ]
+  deps = [ "//core/public", "//core/expression", "//third_party/rapidjson" ]
+}

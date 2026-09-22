@@ -1,0 +1,10 @@
+group("apple") {
+  public_deps = [ ":runtime_api", "//platform/common:c_api" ]
+}
+
+source_set("runtime_api") {
+  sources = [ "async_runtime.cc" ]
+  public = [ "templatex_swift.h" ]
+  public_deps = [ "//core/document" ]
+  deps = [ "//core/shell" ]
+}

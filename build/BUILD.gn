@@ -1,0 +1,26 @@
+config("compiler_defaults") {
+  include_dirs = [ "//" ]
+  cflags = [
+    "-Wall",
+    "-Wextra",
+    "-Wpedantic",
+    "-fvisibility=hidden",
+  ]
+  cflags_cc = [ "-std=c++20" ]
+  cflags += templatex_target_flags
+  ldflags = templatex_target_flags + templatex_link_flags
+
+  if (!templatex_enable_exceptions) {
+    cflags_cc += [ "-fno-exceptions" ]
+  }
+  if (!templatex_enable_rtti) {
+    cflags_cc += [ "-fno-rtti" ]
+  }
+  if (is_linux || is_android) {
+    cflags += [ "-fPIC" ]
+  }
+}
+
+config("public_symbols") {
+  defines = [ "TEMPLATEX_EXPORT_SYMBOLS=1" ]
+}

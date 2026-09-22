@@ -1,0 +1,96 @@
+import CxxStdlib
+import Foundation
+import TemplateXCore
+
+private final class Callbacks {
+    var onSnapshot: ((CardSnapshot) -> Void)?
+    var onError: ((String) -> Void)?
+    var closed = false
+
+    func commit(_ snapshot: String, error: String) {
+        precondition(Thread.isMainThread)
+        guard !closed else { return }
+        if let data = snapshot.data(using: .utf8),
+           let value = try? JSONDecoder().decode(CardSnapshot.self, from: data) {
+            onSnapshot?(value)
+        } else if let data = snapshot.data(using: .utf8),
+                  let failure = try? JSONSerialization.jsonObject(with: data) as? [String: String] {
+            onError?(failure["error"] ?? "布局失败")
+        } else {
+            onError?("布局结果无法解析")
+        }
+        _ = error
+    }
+
+    func operation(_ error: String) {
+        precondition(Thread.isMainThread)
+        if !closed && !error.isEmpty {
+            if let data = error.data(using: .utf8),
+               let failure = try? JSONSerialization.jsonObject(with: data) as? [String: String] {
+                onError?(failure["error"] ?? error)
+            } else { onError?(error) }
+        }
+    }
+}
+
+@MainActor
+public final class AsyncCardEngine {
+    private let callbacks = Callbacks()
+    private var runtime: UnsafeMutableRawPointer?
+
+    public var onSnapshot: ((CardSnapshot) -> Void)? {
+        get { callbacks.onSnapshot }
+        set { callbacks.onSnapshot = newValue }
+    }
+    public var onError: ((String) -> Void)? {
+        get { callbacks.onError }
+        set { callbacks.onError = newValue }
+    }
+
+    public init() {
+        let retained = Unmanaged.passRetained(callbacks).toOpaque()
+        runtime = TemplateXAppleAsyncCreate(retained, { _, json, width, mode, _, _, outWidth, outHeight in
+            guard let json, let outWidth, let outHeight,
+                  let spec = try? JSONDecoder().decode(TextSpec.self, from: Data(String(cString: json).utf8)) else { return }
+            let layout = NativeTextLayout(spec: spec, width: mode == 0 ? 1_000_000 : CGFloat(width))
+            outWidth.pointee = Float(layout.size.width)
+            outHeight.pointee = Float(layout.size.height)
+        }, { context, snapshot, error in
+            guard let context, let snapshot, let error else { return }
+            Unmanaged<Callbacks>.fromOpaque(context).takeUnretainedValue()
+                .commit(String(cString: snapshot), error: String(cString: error))
+        }, { context, _, error in
+            guard let context, let error else { return }
+            Unmanaged<Callbacks>.fromOpaque(context).takeUnretainedValue().operation(String(cString: error))
+        }, { context in
+            if let context { Unmanaged<Callbacks>.fromOpaque(context).release() }
+        })
+    }
+
+    public func load(_ json: String, width: CGFloat) {
+        guard let runtime else { return }
+        json.withCString { TemplateXAppleAsyncLoad(runtime, $0, Float(width)) }
+    }
+    public func updateData(_ patch: String) {
+        guard let runtime else { return }
+        patch.withCString { TemplateXAppleAsyncUpdate(runtime, $0) }
+    }
+    public func dispatch(_ handle: String, payload: String = "{}") {
+        guard let runtime else { return }
+        handle.withCString { event in payload.withCString { data in
+            TemplateXAppleAsyncDispatch(runtime, event, data)
+        } }
+    }
+    public func resize(_ width: CGFloat) { if let runtime { TemplateXAppleAsyncResize(runtime, Float(width)) } }
+    public func close() {
+        guard runtime != nil else { return }
+        callbacks.closed = true
+        callbacks.onSnapshot = nil
+        callbacks.onError = nil
+        TemplateXAppleAsyncDestroy(runtime)
+        runtime = nil
+    }
+    deinit {
+        MainActor.assumeIsolated { close() }
+    }
+}

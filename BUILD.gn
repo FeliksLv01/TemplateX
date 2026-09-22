@@ -1,0 +1,28 @@
+import("//config.gni")
+
+group("default") {
+  deps = [ ":templatex" ]
+  if (templatex_enable_tests) {
+    deps += [ "//testing:tests" ]
+  }
+  if (templatex_enable_examples) {
+    deps += [ "//examples:layout_smoke" ]
+  }
+}
+
+group("templatex") {
+  deps = [
+    "//core",
+    "//platform/common:c_api",
+    "//platform/common:templatex_shared",
+    "//platform/common:templatex_static",
+  ]
+}
+
+group("platforms") {
+  deps = [
+    "//platform/android",
+    "//platform/apple",
+    "//platform/web",
+  ]
+}

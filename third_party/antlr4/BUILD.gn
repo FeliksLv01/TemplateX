@@ -1,0 +1,39 @@
+import("source/templatex_sources.gni")
+
+config("antlr4_config") {
+  include_dirs = [ "source/runtime/src" ]
+  cflags = [ "-include", rebase_path("templatex_visibility.h", root_build_dir) ]
+  defines = [
+    "ANTLR4CPP_STATIC",
+    "antlr4=templatex_antlr4",
+    "antlrcpp=templatex_antlrcpp",
+  ]
+}
+
+config("antlr4_compiler_defaults") {
+  include_dirs = [ "//" ]
+  cflags = [
+    "-Wall",
+    "-Wextra",
+    "-Wpedantic",
+    "-fvisibility=hidden",
+  ]
+  cflags_cc = [
+    "-std=c++20",
+    "-fexceptions",
+    "-frtti",
+  ]
+  cflags += templatex_target_flags
+  ldflags = templatex_target_flags + templatex_link_flags
+  if (is_linux || is_android) {
+    cflags += [ "-fPIC" ]
+  }
+}
+
+source_set("antlr4_runtime") {
+  sources = antlr4_runtime_sources
+  public = [ "source/runtime/src/antlr4-runtime.h" ]
+  public_configs = [ ":antlr4_config" ]
+  configs -= [ "//build:compiler_defaults" ]
+  configs += [ ":antlr4_compiler_defaults" ]
+}

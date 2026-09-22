@@ -1,0 +1,3 @@
+source_set("component") {
+  sources = [ "component_node.h" ]
+}

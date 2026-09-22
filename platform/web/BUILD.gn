@@ -1,0 +1,22 @@
+source_set("web") {
+  sources = [ "wasm_api.cc" ]
+  deps = [ "//platform/common:c_api", "//core/shell" ]
+}
+
+if (is_wasm) {
+  executable("templatex_wasm") {
+    deps = [ ":web" ]
+    ldflags = [
+      "-fexceptions",
+      "-sSTACK_SIZE=4194304",
+      "--no-entry",
+      "-sMODULARIZE=1",
+      "-sEXPORT_ES6=1",
+      "-sALLOW_MEMORY_GROWTH=1",
+      "-sENVIRONMENT=web,node",
+      "-sEXPORTED_FUNCTIONS=_TemplateXEngineCreate,_TemplateXEngineDestroy,_TemplateXLoad,_TemplateXDispatch,_TemplateXDispatchEvent,_TemplateXUpdateData,_TemplateXRender,_TemplateXRenderWithTextMeasurer,_TemplateXWebCreate,_TemplateXWebLoad,_TemplateXWebUpdate,_TemplateXWebDispatch,_TemplateXWebResize,_TemplateXWebDestroy",
+      "-sEXPORTED_RUNTIME_METHODS=cwrap,addFunction,removeFunction,UTF8ToString,setValue",
+      "-sALLOW_TABLE_GROWTH=1",
+    ]
+  }
+}

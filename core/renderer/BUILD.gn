@@ -1,0 +1,10 @@
+source_set("renderer") {
+  public = [
+    "render_batch.h",
+    "renderer.h",
+  ]
+  public_deps = [
+    "//core/base",
+    "//core/diff",
+  ]
+}

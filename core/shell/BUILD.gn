@@ -1,0 +1,4 @@
+source_set("shell") {
+  sources = [ "shell.h", "shell.cc", "ui_operation_queue.h" ]
+  public_deps = [ "//core/base/threading", "//core/document" ]
+}

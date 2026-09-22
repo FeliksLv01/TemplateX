@@ -1,0 +1,5 @@
+module TemplateXCore {
+  requires cplusplus
+  header "templatex_swift.h"
+  export *
+}

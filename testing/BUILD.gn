@@ -1,0 +1,45 @@
+executable("layout_smoke_test") {
+  sources = [ "layout_smoke_test.cc" ]
+  deps = [ "//core/public" ]
+}
+
+group("tests") {
+  deps = [
+    ":expression_test",
+    ":layout_smoke_test",
+    ":runtime_interop_test",
+  ]
+  if (!is_wasm) {
+    deps += [ ":shell_test" ]
+  }
+}
+
+executable("shell_test") {
+  sources = [ "shell_test.cc" ]
+  deps = [ "//core/shell", "//core/document", "//core/base/threading" ]
+}
+
+executable("runtime_interop_test") {
+  sources = [ "runtime_interop_test.cc" ]
+  deps = [ "//platform/apple:runtime_api", "//core/public" ]
+  if (is_wasm) {
+    ldflags = [ "-fexceptions", "-sENVIRONMENT=node", "-sSTACK_SIZE=4194304" ]
+  }
+}
+
+executable("expression_test") {
+  sources = [ "expression_test.cc" ]
+  deps = [
+    "//core/base",
+    "//core/expression",
+    "//core/value",
+  ]
+  if (is_wasm) {
+    ldflags = [
+      "-fexceptions",
+      "-sENVIRONMENT=node",
+      "-sALLOW_MEMORY_GROWTH=1",
+      "-sSTACK_SIZE=4194304",
+    ]
+  }
+}

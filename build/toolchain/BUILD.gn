@@ -1,0 +1,126 @@
+toolchain("host_clang") {
+  tool("cc") {
+    depfile = "{{output}}.d"
+    command = "$templatex_cc -MMD -MF $depfile {{defines}} {{include_dirs}} {{cflags}} {{cflags_c}} -c {{source}} -o {{output}}"
+    depsformat = "gcc"
+    description = "CC {{output}}"
+    outputs =
+        [ "{{source_out_dir}}/{{target_output_name}}.{{source_name_part}}.o" ]
+  }
+
+  tool("cxx") {
+    depfile = "{{output}}.d"
+    command = "$templatex_cxx -MMD -MF $depfile {{defines}} {{include_dirs}} {{cflags}} {{cflags_cc}} -c {{source}} -o {{output}}"
+    depsformat = "gcc"
+    description = "CXX {{output}}"
+    outputs =
+        [ "{{source_out_dir}}/{{target_output_name}}.{{source_name_part}}.o" ]
+  }
+
+  tool("alink") {
+    command = "rm -f {{output}} && $templatex_ar rcs {{output}} {{inputs}}"
+    description = "AR {{output}}"
+    outputs =
+        [ "{{target_out_dir}}/{{target_output_name}}{{output_extension}}" ]
+    default_output_extension = ".a"
+    output_prefix = "lib"
+  }
+
+  tool("solink") {
+    soname = "{{target_output_name}}{{output_extension}}"
+    sofile = "{{output_dir}}/$soname"
+    rspfile = "$sofile.rsp"
+    rspfile_content = "{{inputs}} {{solibs}} {{libs}}"
+    if (is_mac) {
+      command = "$templatex_cxx -dynamiclib {{ldflags}} -o $sofile @$rspfile"
+      default_output_extension = ".dylib"
+    } else {
+      command = "$templatex_cxx -shared {{ldflags}} -o $sofile @$rspfile"
+      default_output_extension = ".so"
+    }
+    description = "SOLINK $sofile"
+    default_output_dir = "{{root_out_dir}}"
+    outputs = [ sofile ]
+    link_output = sofile
+    depend_output = sofile
+    output_prefix = "lib"
+  }
+
+  tool("link") {
+    outfile = "{{root_out_dir}}/{{target_output_name}}{{output_extension}}"
+    rspfile = "$outfile.rsp"
+    rspfile_content = "{{inputs}}"
+    command = "$templatex_cxx {{ldflags}} -o $outfile @$rspfile {{solibs}} {{libs}}"
+    description = "LINK $outfile"
+    outputs = [ outfile ]
+  }
+
+  tool("stamp") {
+    command = "touch {{output}}"
+    description = "STAMP {{output}}"
+  }
+
+  tool("copy") {
+    command = "cp -af {{source}} {{output}}"
+    description = "COPY {{source}} {{output}}"
+  }
+}
+
+toolchain("wasm") {
+  tool("cc") {
+    depfile = "{{output}}.d"
+    command = "emcc -MMD -MF $depfile {{defines}} {{include_dirs}} {{cflags}} {{cflags_c}} -c {{source}} -o {{output}}"
+    depsformat = "gcc"
+    description = "WASM CC {{output}}"
+    outputs =
+        [ "{{source_out_dir}}/{{target_output_name}}.{{source_name_part}}.o" ]
+  }
+
+  tool("cxx") {
+    depfile = "{{output}}.d"
+    command = "em++ -MMD -MF $depfile {{defines}} {{include_dirs}} {{cflags}} {{cflags_cc}} -c {{source}} -o {{output}}"
+    depsformat = "gcc"
+    description = "WASM CXX {{output}}"
+    outputs =
+        [ "{{source_out_dir}}/{{target_output_name}}.{{source_name_part}}.o" ]
+  }
+
+  tool("alink") {
+    command = "emar rcs {{output}} {{inputs}}"
+    description = "WASM AR {{output}}"
+    outputs =
+        [ "{{target_out_dir}}/{{target_output_name}}{{output_extension}}" ]
+    default_output_extension = ".a"
+    output_prefix = "lib"
+  }
+
+  tool("link") {
+    outfile = "{{root_out_dir}}/{{target_output_name}}.js"
+    rspfile = "$outfile.rsp"
+    rspfile_content = "{{inputs}}"
+    command = "em++ {{ldflags}} -o $outfile @$rspfile {{solibs}} {{libs}}"
+    description = "WASM LINK $outfile"
+    outputs = [ outfile ]
+  }
+
+  tool("solink") {
+    sofile = "{{root_out_dir}}/{{target_output_name}}.wasm"
+    rspfile = "$sofile.rsp"
+    rspfile_content = "{{inputs}} {{solibs}} {{libs}}"
+    command = "em++ -sSIDE_MODULE=1 {{ldflags}} -o $sofile @$rspfile"
+    description = "WASM SOLINK $sofile"
+    outputs = [ sofile ]
+    link_output = sofile
+    depend_output = sofile
+  }
+
+  tool("stamp") {
+    command = "touch {{output}}"
+    description = "STAMP {{output}}"
+  }
+
+  tool("copy") {
+    command = "cp -af {{source}} {{output}}"
+    description = "COPY {{source}} {{output}}"
+  }
+}

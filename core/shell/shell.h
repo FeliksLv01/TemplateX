@@ -1,0 +1,31 @@
+#pragma once
+
+#include <functional>
+#include <memory>
+#include <string>
+#include "core/base/threading/task_runner.h"
+#include "core/document/text_measure.h"
+#include "core/shell/ui_operation_queue.h"
+
+namespace templatex {
+// UI-thread entry point. No JS runner. Host loops must outlive queued teardown.
+// Text measurer/context must remain valid until the layout actor is destroyed;
+// release_measure runs on that actor's runner after its final in-flight task.
+class Shell final {
+ public:
+  Shell(TaskRunners runners, TextMeasureCallback measure, void* context,
+        std::function<void()> release_measure, std::function<void(RenderCommit)> apply,
+        std::function<void(uint64_t, const std::string&)> operation_result = {});
+  ~Shell();
+  Shell(const Shell&) = delete;
+  Shell& operator=(const Shell&) = delete;
+  void Load(std::string json, float width);
+  void UpdateData(std::string patch);
+  void Dispatch(std::string event_handle, std::string payload = "{}");
+  void Resize(float width);
+  void Close();
+ private:
+  struct Impl;
+  std::unique_ptr<Impl> impl_;
+};
+}

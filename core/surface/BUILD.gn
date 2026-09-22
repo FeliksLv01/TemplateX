@@ -1,0 +1,7 @@
+source_set("surface") {
+  public = [ "surface.h" ]
+  public_deps = [
+    "//core/component",
+    "//core/state",
+  ]
+}

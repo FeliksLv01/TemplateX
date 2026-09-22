@@ -1,0 +1,6 @@
+source_set("yoga_layout") {
+  sources = [ "yoga_layout_engine.cc" ]
+  public = [ "yoga_layout_engine.h" ]
+  public_deps = [ "//core/layout" ]
+  deps = [ "//third_party/yoga" ]
+}

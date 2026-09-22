@@ -1,0 +1,33 @@
+config("headers") {
+  include_dirs = [ "source" ]
+}
+
+source_set("yoga") {
+  sources = [
+    "source/yoga/YGConfig.cpp",
+    "source/yoga/YGEnums.cpp",
+    "source/yoga/YGNode.cpp",
+    "source/yoga/YGNodeLayout.cpp",
+    "source/yoga/YGNodeStyle.cpp",
+    "source/yoga/YGPixelGrid.cpp",
+    "source/yoga/YGValue.cpp",
+    "source/yoga/algorithm/AbsoluteLayout.cpp",
+    "source/yoga/algorithm/Baseline.cpp",
+    "source/yoga/algorithm/Cache.cpp",
+    "source/yoga/algorithm/CalculateLayout.cpp",
+    "source/yoga/algorithm/FlexLine.cpp",
+    "source/yoga/algorithm/PixelGrid.cpp",
+    "source/yoga/config/Config.cpp",
+    "source/yoga/debug/AssertFatal.cpp",
+    "source/yoga/debug/Log.cpp",
+    "source/yoga/event/event.cpp",
+    "source/yoga/node/LayoutResults.cpp",
+    "source/yoga/node/Node.cpp",
+  ]
+  public = [ "source/yoga/Yoga.h" ]
+  public_configs = [ ":headers" ]
+  cflags = [
+    "-include",
+    rebase_path("source/templatex_yoga_prefix.h", root_build_dir),
+  ]
+}

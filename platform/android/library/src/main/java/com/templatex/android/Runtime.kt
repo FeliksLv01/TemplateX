@@ -1,0 +1,65 @@
+package com.templatex.android
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import org.json.JSONObject
+
+class Runtime(context: Context) : AutoCloseable {
+    companion object {
+        init { System.loadLibrary("templatex_jni") }
+        @JvmStatic private external fun create(runtime: Runtime): Long
+        @JvmStatic private external fun destroy(handle: Long)
+        @JvmStatic private external fun runTask(task: Long)
+        @JvmStatic private external fun load(handle: Long, json: ByteArray, width: Float)
+        @JvmStatic private external fun dispatch(handle: Long, event: ByteArray, payload: ByteArray)
+        @JvmStatic private external fun update(handle: Long, json: ByteArray)
+        @JvmStatic private external fun resize(handle: Long, width: Float)
+    }
+    private val main = Handler(Looper.getMainLooper())
+    val textMeasurer = NativeTextMeasurer(context)
+    var onSnapshot: ((JSONObject) -> Unit)? = null
+    var onError: ((String) -> Unit)? = null
+    private var handle = 0L
+    private var committed = 0L
+    init { ui(); handle = create(this); check(handle != 0L) }
+    private fun ui() = check(Looper.myLooper() == Looper.getMainLooper()) { "Runtime requires UI thread" }
+    private fun alive() { ui(); check(handle != 0L) { "Runtime is closed" } }
+    // Called by any native runner. Teardown tasks must still run after close.
+    @Suppress("unused")
+    private fun postTask(task: Long): Boolean = main.post { runTask(task) }
+    @Suppress("unused")
+    private fun measure(json: ByteArray, w: Float, wm: Int, h: Float, hm: Int): FloatArray {
+        check(Looper.myLooper() != Looper.getMainLooper()) { "Layout must run on the engine worker" }
+        return textMeasurer.measure(json, w, wm, h, hm)
+    }
+    @Suppress("unused")
+    private fun commit(sequence: Long, snapshot: ByteArray, error: ByteArray) {
+        ui()
+        if (handle == 0L || sequence <= committed) return
+        committed = sequence
+        try {
+            val value = JSONObject(snapshot.toString(Charsets.UTF_8))
+            if (value.has("error")) onError?.invoke(value.getString("error")) else onSnapshot?.invoke(value)
+            // Operation errors arrive independently, even when a visual commit is coalesced.
+        } catch (failure: Exception) { onError?.invoke(failure.toString()) }
+    }
+    @Suppress("unused")
+    private fun operation(sequence: Long, error: ByteArray) {
+        ui()
+        if (handle != 0L && error.isNotEmpty()) {
+            val text = error.toString(Charsets.UTF_8)
+            onError?.invoke(runCatching { JSONObject(text).getString("error") }.getOrDefault(text))
+        }
+    }
+    fun load(json: ByteArray, width: Float) { alive(); load(handle, json, width) }
+    fun dispatch(event: String, payload: String = "{}") { alive(); dispatch(handle, event.toByteArray(), payload.toByteArray()) }
+    fun updateData(json: String) { alive(); update(handle, json.toByteArray()) }
+    fun resize(width: Float) { alive(); resize(handle, width) }
+    override fun close() {
+        ui()
+        val old = handle
+        handle = 0L; onSnapshot = null; onError = null
+        if (old != 0L) destroy(old)
+    }
+}

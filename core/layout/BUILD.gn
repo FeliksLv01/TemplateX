@@ -1,0 +1,10 @@
+source_set("layout") {
+  public = [
+    "layout_engine.h",
+    "layout_types.h",
+  ]
+  public_deps = [
+    "//core/base",
+    "//core/component",
+  ]
+}

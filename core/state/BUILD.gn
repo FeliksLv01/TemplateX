@@ -1,0 +1,10 @@
+source_set("state") {
+  sources = [
+    "state_store.cc",
+    "state_store.h",
+  ]
+  deps = [
+    "//core/base",
+    "//core/value",
+  ]
+}
