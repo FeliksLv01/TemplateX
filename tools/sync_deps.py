@@ -3,6 +3,7 @@
 import hashlib
 import re
 import shutil
+import subprocess
 import tarfile
 import tempfile
 import urllib.request
@@ -15,6 +16,7 @@ YOGA_URL = f"https://github.com/facebook/yoga/archive/refs/tags/v{YOGA_VERSION}.
 YOGA_PATCH_LEVEL = "templatex-symbols-v3"
 YOGA_MARKER = f"{YOGA_VERSION}+{YOGA_PATCH_LEVEL}"
 ANTLR_VERSION = "4.13.2"
+ANTLR_MARKER = f"{ANTLR_VERSION}+templatex-minimal-v1"
 ANTLR_SOURCE_SHA256 = "9f18272a9b32b622835a3365f850dd1063d60f5045fb1e12ce475ae6e18a35bb"
 ANTLR_TOOL_SHA256 = "eae2dfa119a64327444672aff63e9ec35a20180dc5b8090b7a6ab85125df4d76"
 ANTLR_SOURCE_URL = f"https://github.com/antlr/antlr4/archive/refs/tags/{ANTLR_VERSION}.tar.gz"
@@ -111,15 +113,32 @@ def write_antlr_sources(source: Path) -> None:
     (source / "templatex_sources.gni").write_text("\n".join(lines), encoding="utf-8")
 
 
+def apply_antlr_patch(repository_root: Path) -> None:
+    patch_file = repository_root / "third_party" / "antlr4" / "minimal-runtime.patch"
+    command = ["git", "apply", "--unidiff-zero", "--directory=third_party/antlr4/source"]
+    reverse = subprocess.run(command + ["--reverse", "--check", str(patch_file)],
+                             cwd=repository_root, capture_output=True, text=True)
+    if reverse.returncode == 0:
+        return
+    check = subprocess.run(command + ["--check", str(patch_file)],
+                           cwd=repository_root, capture_output=True, text=True)
+    if check.returncode != 0:
+        raise RuntimeError(f"ANTLR minimal-runtime patch does not apply: {check.stderr.strip()}")
+    subprocess.run(command + [str(patch_file)], cwd=repository_root, check=True)
+
+
 def sync_antlr(repository_root: Path) -> None:
     dependency_root = repository_root / "third_party" / "antlr4"
     source_destination = dependency_root / "source"
     tool_destination = dependency_root / "tool" / f"antlr-{ANTLR_VERSION}-complete.jar"
     marker = source_destination / ".templatex-version"
-    source_ready = marker.exists() and marker.read_text(encoding="utf-8").strip() == ANTLR_VERSION
+    source_version = marker.read_text(encoding="utf-8").strip() if marker.exists() else ""
+    source_ready = source_version in (ANTLR_VERSION, ANTLR_MARKER)
     tool_ready = tool_destination.exists() and sha256(tool_destination) == ANTLR_TOOL_SHA256
     if source_ready and tool_ready:
-        print(f"ANTLR {ANTLR_VERSION} already synced")
+        apply_antlr_patch(repository_root)
+        marker.write_text(f"{ANTLR_MARKER}\n", encoding="utf-8")
+        print(f"ANTLR {ANTLR_MARKER} already synced")
         return
     if source_destination.exists() or tool_destination.exists():
         raise RuntimeError(f"refusing to overwrite existing ANTLR dependency: {dependency_root}")
@@ -149,11 +168,12 @@ def sync_antlr(repository_root: Path) -> None:
         source_destination.mkdir(parents=True)
         shutil.move(str(upstream / "runtime" / "Cpp" / "runtime"), str(source_destination / "runtime"))
         shutil.copy2(upstream / "LICENSE.txt", source_destination / "LICENSE.txt")
-        marker.write_text(f"{ANTLR_VERSION}\n", encoding="utf-8")
         write_antlr_sources(source_destination)
+        apply_antlr_patch(repository_root)
+        marker.write_text(f"{ANTLR_MARKER}\n", encoding="utf-8")
         tool_destination.parent.mkdir(parents=True)
         shutil.move(str(tool_path), str(tool_destination))
-        print(f"Synced ANTLR {ANTLR_VERSION} runtime and generator")
+        print(f"Synced ANTLR {ANTLR_MARKER} runtime and generator")
 
 
 if __name__ == "__main__":

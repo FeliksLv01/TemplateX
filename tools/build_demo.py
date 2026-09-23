@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+from sync_deps import apply_antlr_patch
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -18,6 +19,7 @@ def main():
     parser.add_argument("--gn", default=os.environ.get("GN", shutil.which("gn") or "/tmp/templatex-gn"))
     parser.add_argument("--android-abi", choices=["arm64-v8a", "x86_64"], default="arm64-v8a")
     args = parser.parse_args()
+    apply_antlr_patch(ROOT)
     values = {"templatex_enable_tests": False, "templatex_enable_examples": False}
     output = ROOT / "out" / args.platform
     target = "templatex_static"

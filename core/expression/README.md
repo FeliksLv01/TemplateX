@@ -1,6 +1,6 @@
 # Expression engine
 
-This standalone C++ expression library has no dependency on Card, Yoga, renderers, or platform objects. ANTLR4 4.13.2 handles only lexical and syntactic parsing; TemplateX owns the AST, type checking, value semantics, dependency reads, and execution budgets.
+This standalone C++ expression library has no dependency on the document runtime, Yoga, renderers, or platform objects. ANTLR4 4.13.2 handles only lexical and syntactic parsing; TemplateX owns the AST, type checking, value semantics, dependency reads, and execution budgets.
 
 ## Build and use
 
@@ -83,6 +83,9 @@ The expression and ANTLR modules enable exceptions/RTTI locally without changing
 
 ## Not yet implemented
 
-Full schema-driven static type checking, user-defined pure-function registration, cache version keys, static dependency analysis, cycle detection for business-derived values, and structured error objects. Card now uses the expression engine for property bindings and click-time event parameters; this does not make the remaining capabilities complete.
+Full schema-driven static type checking, user-defined pure-function registration, cache version keys, static dependency analysis, cycle detection for business-derived values, and structured error objects. The document runtime uses the expression engine for property bindings and click-time event parameters; this does not make the remaining capabilities complete.
 
 The runtime grammar is `HiExpression.g4` in this directory, initially copied from workspace `docs/contracts/HiExpression.g4`. The GN action writes generated files under `out`; generated parser sources are not committed. Future language changes should update the design appendix and tests rather than maintain two evaluators.
+## Runtime size note
+
+The ANTLR4 runtime is patched during dependency sync and demo packaging to remove the unused parse-tree pattern/XPath API. The grammar-generated lexer/parser and on-device expression compilation remain available on iOS, Android, and WASM. See [the dependency patch](../../third_party/antlr4/README.md).

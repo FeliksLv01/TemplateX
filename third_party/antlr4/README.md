@@ -1,8 +1,7 @@
-# ANTLR4
+# ANTLR4 runtime patch
 
-`tools/sync_deps.py` downloads and pins ANTLR 4.13.2:
+TemplateX pins ANTLR4 4.13.2. `minimal-runtime.patch` removes the upstream `Parser::compileParseTreePattern` methods, which are unused by TemplateX expressions but pull in ANTLR's tree-pattern and XPath implementation. `BUILD.gn` excludes those implementation files for every target, including iOS, Android, and WASM. The generated expression lexer/parser and the runtime APIs it uses remain unchanged.
 
-- `source/`: the C++ runtime linked by TemplateX's generated parser and visitor.
-- `tool/antlr-4.13.2-complete.jar`: generates C++ sources from the grammar at build time only.
+`tools/sync_deps.py` applies the patch after a fresh dependency download and upgrades an existing unpatched 4.13.2 checkout. `tools/build_demo.py` verifies/applies it before GN generation, so demo packaging cannot silently use an untrimmed runtime. Application is idempotent; an unexpected upstream/source state fails instead of guessing. The synced `source/` directory is ignored by Git. Edit the patch and the build exclusion list, not that generated directory, when updating the dependency.
 
-GN maps the runtime's `antlr4` and `antlrcpp` namespaces to `templatex_antlr4` and `templatex_antlrcpp` to avoid symbol collisions with another ANTLR4 C++ runtime in the host. Exceptions and RTTI are enabled within the runtime, but exceptions must not cross TemplateX's public C ABI.
+This is an intentionally limited ANTLR4 runtime, not a drop-in replacement for clients using parse-tree pattern matching or XPath. After changing the patch, run the host expression tests and rebuild/test iOS, Android, and Web/Electron.
