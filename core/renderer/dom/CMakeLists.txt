@@ -1,0 +1,2 @@
+templatex_module(templatex_dom element.cc element_manager.cc)
+target_link_libraries(templatex_dom PRIVATE templatex_base templatex_component templatex_value)

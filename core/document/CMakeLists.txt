@@ -1,5 +1,5 @@
 templatex_module(templatex_document document.cc)
-target_link_libraries(templatex_document PRIVATE templatex_base templatex_state templatex_binding templatex_expression templatex_component templatex_rapidjson)
+target_link_libraries(templatex_document PRIVATE templatex_base templatex_state templatex_binding templatex_dom templatex_expression templatex_component templatex_rapidjson)
 target_compile_options(templatex_document PRIVATE -fexceptions)
 if(TEMPLATEX_ENABLE_YOGA)
   target_link_libraries(templatex_document PRIVATE templatex_public)

@@ -15,6 +15,7 @@
 #include "core/state/state_store.h"
 #include "core/binding/dependency_index.h"
 #include "core/component/property_catalog.h"
+#include "core/renderer/dom/element_manager.h"
 #ifndef TEMPLATEX_NO_YOGA
 #include "core/public/templatex_engine.h"
 #endif
@@ -110,10 +111,6 @@ bool ValidTypeName(const std::string& name) {
          (std::isalpha(static_cast<unsigned char>(name.front())) || name.front() == '_') &&
          std::all_of(name.begin(), name.end(), [](unsigned char c) { return std::isalnum(c) || c == '_'; });
 }
-struct Entry { std::string id; ComponentType type; std::string text, action, url, description, fit = "fill"; bool disabled = false;
-  float font_size = 15; int font_weight = 400; int max_lines = 0; float padding = 0;
-  std::string custom_type; Value::Object custom_props;
-};
 struct CustomDefinition { std::map<std::string, std::string> props; };
 struct EventBinding { const J* params; Value item; size_t index; bool has_item; Value component_props; };
 struct Binding { std::string id; const PropertyDefinition* property; const J* source; Value item; size_t index; bool has_item; };
@@ -127,7 +124,7 @@ std::set<std::string> DataReads(std::set<std::string> reads) {
   return reads;
 }
 struct Snapshot {
-  ComponentNode root; std::vector<Entry> entries; std::map<std::string, EventBinding> events;
+  std::shared_ptr<Element> root; std::map<std::string, EventBinding> events;
   std::map<std::string, EventBinding> event_templates;
   std::map<std::string, std::string> handles; std::set<std::string> ids; std::vector<Binding> bindings;
   bool has_composition = false;
@@ -137,15 +134,11 @@ struct Snapshot {
     bindings.push_back(std::move(binding));
   }
 };
-ComponentNode* FindNode(ComponentNode& node, const std::string& id) {
-  if (node.id == id) return &node;
-  for (auto& child : node.children) if (auto* found = FindNode(child, id)) return found;
-  return nullptr;
-}
 std::atomic<uint64_t> next_instance{0};
 }
 struct TemplateDocument::Impl {
   json::Document definition; StateStore state; Cache cache; Snapshot current;
+  ElementManager elements;
   std::map<std::string, CustomDefinition> custom_components;
   uint64_t layout_revision = 0, instance = ++next_instance, sequence = 0; bool loaded = false;
   Value Context(const Value& state, const Value* item, size_t index, const Value* event = nullptr,
@@ -156,11 +149,11 @@ struct TemplateDocument::Impl {
     if (item) { context.emplace("item", *item); context.emplace("index", Value(static_cast<double>(index))); }
     if (event) context.emplace("event", *event); return Value(std::move(context));
   }
-  ComponentNode Build(const J& def, const J* composites, const Value& state, const Cache& expressions, Snapshot& out,
+  std::shared_ptr<Element> Build(const J& def, const J* composites, const Value& state, const Cache& expressions, Snapshot& out,
                       const std::map<std::string, std::string>& previous, const Value* item = nullptr,
                       size_t index = 0, std::string prefix = {}, size_t depth = 0,
                       const Value* component_props = nullptr, std::vector<std::string> stack = {}) {
-    if (depth > 32 || out.entries.size() >= 1000) Fail("template node budget exceeded");
+    if (depth > 32 || out.ids.size() >= 1000) Fail("template node budget exceeded");
     auto type_name = Text(def, "type");
     if (type_name == "Component") Keys(def, {"id", "type", "component", "props", "style"});
     else Keys(def, {"id", "type", "props", "style", "events", "children", "template"});
@@ -190,10 +183,9 @@ struct TemplateDocument::Impl {
                         item, index, prefix + local + "/", depth + 1, &scope, std::move(stack));
       if (auto style = Field(def, "style")) {
         if (!style->IsObject()) Fail("component style must be object");
-        auto entry = std::find_if(out.entries.begin(), out.entries.end(), [&](const Entry& value) { return value.id == node.id; });
-        if (entry == out.entries.end()) Fail("component root entry missing");
+        auto* entry = node.get();
         for (auto i = style->MemberBegin(); i != style->MemberEnd(); ++i) {
-          auto key = String(i->name); auto property = FindProperty(node.type, PropertyDomain::kStyle, key);
+          auto key = String(i->name); auto property = FindProperty(node->type, PropertyDomain::kStyle, key);
           if (!property) Fail("component root style." + key + " is unsupported");
           auto value = Evaluate(i->value, parent_context, expressions); std::string error;
           if (!ValidateProperty(*property, value, &error)) Fail("component root style." + key + " " + error);
@@ -202,14 +194,15 @@ struct TemplateDocument::Impl {
             case PropertyId::kFontSize: entry->font_size = number; break;
             case PropertyId::kFontWeight: entry->font_weight = static_cast<int>(number); break;
             case PropertyId::kMaxLines: entry->max_lines = static_cast<int>(number); break;
-            default: ApplyLayoutProperty(property->id, number, &node.layout); break;
+            default: ApplyLayoutProperty(property->id, number, &node->layout); break;
           }
-          if (property->id == PropertyId::kPadding) entry->padding = number;
         }
       }
       return node;
     }
-    ComponentNode node; node.id = prefix + local;
+    auto result = std::make_shared<Element>();
+    auto& node = *result;
+    node.id = prefix + local;
     if (!out.ids.insert(node.id).second) Fail("duplicate node id");
     auto component = FindComponent(type_name);
     auto custom = custom_components.find(type_name);
@@ -219,8 +212,9 @@ struct TemplateDocument::Impl {
     bool text = node.type == ComponentType::kText, button = node.type == ComponentType::kButton,
          list = node.type == ComponentType::kList, image = node.type == ComponentType::kImage,
          card = node.type == ComponentType::kCard, is_custom = node.type == ComponentType::kCustom;
-    const Value context = Context(state, item, index, nullptr, component_props); Entry entry;
-    entry.id = node.id; entry.type = node.type; if (is_custom) entry.custom_type = type_name;
+    const Value context = Context(state, item, index, nullptr, component_props);
+    auto& entry = node;
+    if (is_custom) entry.custom_type = type_name;
     auto props = Field(def, "props");
     Value items_value; bool has_items = false;
     if (props) {
@@ -289,8 +283,6 @@ struct TemplateDocument::Impl {
         if (!entry.disabled) out.events.emplace(entry.action, event);
       }
     }
-    entry.padding = node.layout.padding;
-    out.entries.push_back(entry);
     if (list) {
       auto model = Field(def, "template");
       if (!has_items || !model || Field(def, "children")) Fail("List requires props.items and template, no children");
@@ -309,7 +301,8 @@ struct TemplateDocument::Impl {
       }
       if (card && node.children.size() != 1) Fail(node.id + " Card requires exactly one child");
     }
-    return node;
+    for (auto& child : node.children) child->parent = &node;
+    return result;
   }
   Snapshot BuildDocument(const J& def, const Value& state, const Cache& expressions, bool preserve) {
     Keys(def, {"root", "components"}); if (!std::holds_alternative<Value::Object>(state.storage()) || !Field(def, "root")) Fail("template.root and object data required");
@@ -331,6 +324,15 @@ struct TemplateDocument::Impl {
     }
     Snapshot result; const std::map<std::string, std::string> empty;
     result.root = Build(def["root"], composites, state, expressions, result, preserve ? current.handles : empty); return result;
+  }
+  void Publish(Snapshot candidate, bool reuse) {
+    auto status = elements.Apply(candidate.root, reuse);
+    if (!status.ok()) Fail(status.message());
+    // ElementManager is the only owner of the active tree. Snapshot carries
+    // candidate nodes only while validating a structural update.
+    candidate.root.reset();
+    candidate.ids.clear();
+    current = std::move(candidate);
   }
   void Patch(const J& patch) {
     if (!loaded || !patch.IsObject()) Fail("data patch must be object on loaded document");
@@ -359,8 +361,9 @@ struct TemplateDocument::Impl {
     }
     if (structural) {
       auto snapshot = BuildDocument(definition, next, cache, true);
+      Publish(std::move(snapshot), true);
       status = state.Replace(std::move(next)); if (!status.ok()) Fail(status.message());
-      current = std::move(snapshot); ++layout_revision; return;
+      ++layout_revision; return;
     }
     struct Change { size_t index; Value value; std::set<std::string> reads; };
     std::vector<Change> updates;
@@ -378,9 +381,8 @@ struct TemplateDocument::Impl {
     for (auto& update : updates) dependencies.Replace(update.index, DataReads(std::move(update.reads)));
     for (auto& update : updates) {
       auto& binding = current.bindings[update.index];
-      auto entry = std::find_if(current.entries.begin(), current.entries.end(), [&](const Entry& e) { return e.id == binding.id; });
-      if (entry == current.entries.end()) Fail("binding node missing");
-      auto* node = FindNode(current.root, binding.id); if (!node) Fail("binding layout node missing");
+      auto* node = elements.Find(binding.id); if (!node) Fail("binding node missing");
+      auto* entry = node;
       auto property = binding.property->id;
       if (property == PropertyId::kText) { auto value = std::get<std::string>(update.value.storage()); layout_dirty |= entry->text != value; entry->text = std::move(value); }
       else if (property == PropertyId::kUrl) entry->url = std::get<std::string>(update.value.storage());
@@ -411,7 +413,6 @@ struct TemplateDocument::Impl {
           }
         }
         layout_dirty |= changed && AffectsLayout(binding.property->scope);
-        if (property == PropertyId::kPadding) entry->padding = v;
       }
     }
     status = state.Replace(std::move(next)); if (!status.ok()) Fail(status.message());
@@ -421,6 +422,12 @@ struct TemplateDocument::Impl {
 };
 TemplateDocument::TemplateDocument() : impl_(std::make_unique<Impl>()) {}
 TemplateDocument::~TemplateDocument() = default;
+const Element* TemplateDocument::FindElement(std::string_view id) const {
+  return impl_->elements.Find(id);
+}
+ElementManager::Statistics TemplateDocument::NodeStatistics() const {
+  return impl_->elements.statistics();
+}
 std::string TemplateDocument::RegisterComponent(std::string_view input) {
   try {
     if (impl_->loaded) Fail("register components before load");
@@ -447,8 +454,9 @@ std::string TemplateDocument::Load(std::string_view input) {
     json::Document next; next.CopyFrom(*def, next.GetAllocator()); Cache cache; CompileValues(next, cache);
     auto state = Convert(*data);
     auto snapshot = impl_->BuildDocument(next, state, cache, false);
+    impl_->Publish(std::move(snapshot), true);
     auto status = impl_->state.Replace(std::move(state)); if (!status.ok()) Fail(status.message());
-    impl_->definition.Swap(next); impl_->cache = std::move(cache); impl_->current = std::move(snapshot); impl_->loaded = true; ++impl_->layout_revision; return "{}";
+    impl_->definition.Swap(next); impl_->cache = std::move(cache); impl_->loaded = true; ++impl_->layout_revision; return "{}";
   } catch (const Failure& f) { return Error(f.message); } catch (...) { return Error("internal load failure"); }
 }
 std::string TemplateDocument::UpdateData(std::string_view input) {
@@ -471,17 +479,13 @@ std::string TemplateDocument::Dispatch(std::string_view handle, std::string_view
 std::string TemplateDocument::RenderTree() const {
   try {
     if (!impl_->loaded) Fail("no template loaded");
-    const auto& entries = impl_->current.entries;
-    size_t index = 0;
     json::StringBuffer buffer;
     json::Writer<json::StringBuffer> writer(buffer);
     auto optional = [&](const char* name, const std::optional<float>& value) {
       if (value) { writer.Key(name); writer.Double(*value); }
     };
-    std::function<void(const ComponentNode&)> encode = [&](const ComponentNode& node) {
-      if (index >= entries.size()) Fail("component tree and entries differ");
-      const auto& entry = entries[index++];
-      if (entry.id != node.id) Fail("component tree and entries differ");
+    std::function<void(const Element&)> encode = [&](const Element& node) {
+      const auto& entry = node;
       auto type = entry.type == ComponentType::kCustom ? std::string_view(entry.custom_type) : ComponentName(entry.type);
       writer.StartObject();
       writer.Key("id"); writer.String(entry.id.data(), entry.id.size());
@@ -515,13 +519,12 @@ std::string TemplateDocument::RenderTree() const {
       writer.Key("gap"); writer.Double(style.gap);
       writer.EndObject();
       writer.Key("children"); writer.StartArray();
-      for (const auto& child : node.children) encode(child);
+      for (const auto& child : node.children) encode(*child);
       writer.EndArray(); writer.EndObject();
     };
     writer.StartObject(); writer.Key("revision"); writer.Uint64(impl_->state.revision());
-    writer.Key("root"); encode(impl_->current.root);
+    writer.Key("root"); encode(*impl_->elements.root());
     writer.EndObject();
-    if (index != entries.size()) Fail("component tree and entries differ");
     return {buffer.GetString(), buffer.GetSize()};
   } catch (const Failure& failure) { return Error(failure.message); }
   catch (...) { return Error("internal tree render failure"); }
@@ -532,23 +535,27 @@ std::string TemplateDocument::Render(float width, TextMeasureCallback measure, v
 }
 TemplateDocument::RenderTask TemplateDocument::PrepareRender(float width, std::shared_ptr<RenderCache> layout_cache) {
   if (!impl_->loaded) return [](TextMeasureCallback, void*) { return Error("no template loaded"); };
-  auto entries = impl_->current.entries;
-  auto root = impl_->current.root;
+  auto root = impl_->elements.root()->Clone();
   auto revision = impl_->state.revision();
   auto layout_revision = impl_->layout_revision;
-  return [entries = std::move(entries), source = std::move(root), revision, layout_revision, width, layout_cache = std::move(layout_cache)](TextMeasureCallback measure, void* context) -> std::string {
+  return [source = std::move(root), revision, layout_revision, width, layout_cache = std::move(layout_cache)](TextMeasureCallback measure, void* context) -> std::string {
   try {
     if (!std::isfinite(width) || width < 160 || width > 4096) Fail("width must be in [160,4096]");
     LayoutResult layout;
+    // Non-owning traversal index into this task's detached tree, not a second
+    // property store. The persistent Engine tree never crosses runner boundaries.
+    std::vector<const Element*> entries;
+    std::function<void(const Element&)> collect = [&](const Element& node) {
+      entries.push_back(&node);
+      for (const auto& child : node.children) collect(*child);
+    };
+    collect(*source);
     if (layout_cache && layout_cache->layout_revision == layout_revision && layout_cache->width == width && !layout_cache->layout.frames.empty()) {
       layout = layout_cache->layout;
     } else {
-    auto root = source;
-    root.layout.width = width;
-    if (root.layout.aspect_ratio && !root.layout.height) root.layout.height = width / *root.layout.aspect_ratio;
-    size_t entry_index = 0;
-    std::function<void(ComponentNode&)> prepare = [&](ComponentNode& node) {
-      const auto& entry = entries[entry_index++];
+    std::function<ComponentNode(const Element&)> prepare = [&](const Element& entry) {
+      ComponentNode node;
+      node.id = entry.id; node.type = entry.type; node.layout = entry.layout;
       if (entry.type == ComponentType::kText) {
         if (!measure && !node.layout.height) Fail("auto-height Text requires platform text measurer");
         if (measure) {
@@ -564,15 +571,20 @@ TemplateDocument::RenderTask TemplateDocument::PrepareRender(float width, std::s
           };
         }
       }
-      for (auto& child : node.children) prepare(child);
+      for (const auto& child : entry.children) node.children.push_back(prepare(*child));
+      return node;
     };
-    prepare(root);
+    auto root = prepare(*source);
+    root.layout.width = width;
+    if (root.layout.aspect_ratio && !root.layout.height) root.layout.height = width / *root.layout.aspect_ratio;
     auto status = Engine::Create()->Layout(root, {width, std::numeric_limits<float>::quiet_NaN()}, &layout); if (!status.ok()) Fail(status.message());
     if (layout_cache) { layout_cache->width = width; layout_cache->layout_revision = layout_revision; layout_cache->layout = layout; }
     }
     json::StringBuffer b; json::Writer<json::StringBuffer> w(b); w.StartObject(); w.Key("revision"); w.Uint64(revision);
     w.Key("height"); w.Double(layout.frames.front().frame.height); w.Key("nodes"); w.StartArray();
-    for (size_t i = 0; i < layout.frames.size(); ++i) { auto& e = entries[i]; auto& f = layout.frames[i].frame;
+    if (layout.frames.size() != entries.size()) Fail("layout frame count differs from element tree");
+    for (size_t i = 0; i < layout.frames.size(); ++i) { const auto& e = *entries[i]; auto& f = layout.frames[i].frame;
+      if (layout.frames[i].component_id != e.id) Fail("layout frame identity differs from element tree");
       auto type_name = e.type == ComponentType::kCustom ? std::string_view(e.custom_type) : ComponentName(e.type);
       w.StartObject(); w.Key("id"); w.String(e.id.data(), e.id.size()); w.Key("type"); w.String(type_name.data(), type_name.size());
       w.Key("text"); w.String(e.text.data(), e.text.size()); w.Key("action"); w.String(e.action.c_str()); w.Key("disabled"); w.Bool(e.disabled);
@@ -586,7 +598,7 @@ TemplateDocument::RenderTask TemplateDocument::PrepareRender(float width, std::s
         w.Key("props"); props.Accept(w);
       }
       w.Key("fontSize"); w.Double(e.font_size); w.Key("fontWeight"); w.Int(e.font_weight); w.Key("maxLines"); w.Int(e.max_lines);
-      w.Key("padding"); w.Double(e.padding);
+      w.Key("padding"); w.Double(e.layout.padding);
       w.Key("x"); w.Double(f.x); w.Key("y"); w.Double(f.y); w.Key("width"); w.Double(f.width); w.Key("height"); w.Double(f.height); w.EndObject();
     }
     w.EndArray(); w.EndObject(); return {b.GetString(), b.GetSize()};

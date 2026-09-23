@@ -1,0 +1,36 @@
+#pragma once
+
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "core/component/component_node.h"
+#include "core/value/value.h"
+
+namespace templatex {
+
+// Resolved values owned by a node, never pointers into the input JSON.
+struct ElementData {
+  ComponentType type = ComponentType::kView;
+  LayoutStyle layout;
+  std::string text, action, url, description, fit = "fill";
+  bool disabled = false;
+  float font_size = 15;
+  int font_weight = 400;
+  int max_lines = 0;
+  std::string custom_type;
+  Value::Object custom_props;
+  bool operator==(const ElementData&) const = default;
+};
+
+// Engine-thread object. Children retain their nodes; the parent is non-owning.
+// ElementManager coordinates replacement/moves so retained nodes keep identity.
+struct Element final : ElementData {
+  std::string id;
+  Element* parent = nullptr;
+  std::vector<std::shared_ptr<Element>> children;
+
+  std::shared_ptr<Element> Clone() const;
+};
+
+}  // namespace templatex

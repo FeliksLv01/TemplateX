@@ -5,6 +5,7 @@
 #include <string_view>
 #include <functional>
 #include "core/document/text_measure.h"
+#include "core/renderer/dom/element_manager.h"
 #ifndef TEMPLATEX_NO_YOGA
 #include "core/runtime/runtime.h"
 #endif
@@ -26,6 +27,9 @@ class TemplateDocument final {
   std::string Dispatch(std::string_view handle, std::string_view payload = "{}");
   // Resolved, typed component tree for a host layout engine (e.g. browser Flexbox).
   std::string RenderTree() const;
+  // Engine-thread diagnostics only. Pointers expire when the node is removed.
+  const Element* FindElement(std::string_view id) const;
+  ElementManager::Statistics NodeStatistics() const;
 #ifndef TEMPLATEX_NO_YOGA
   std::string Render(float width, TextMeasureCallback measure = nullptr, void* context = nullptr);
   // Copies resolved values on the engine runner; the task owns its snapshot and

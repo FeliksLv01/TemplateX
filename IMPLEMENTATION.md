@@ -38,7 +38,9 @@
    persistent node ownership and structural reconciliation remain pending.
 3. Persistent Element ownership and structural updates, based on Lynx
    `core/renderer/dom/element.{h,cc}` and `element_manager.{h,cc}`.
-   Status: not started.
+   Status: persistent ownership and identity coordination implemented; production
+   Document uses ElementManager. Dirty propagation and painting operations must
+   be wired into the layout/queue phases, not considered complete here.
 4. Persistent Yoga layout, based on Lynx
    `core/renderer/ui_wrapper/layout/layout_context.{h,cc}` and `layout_node.{h,cc}`.
    Status: not started.
@@ -116,3 +118,32 @@ ancestor/descendant dependency tests, not merely replacing type names.
   no claim of persistent Element/Yoga or mutation-based production rendering.
   Next: inspect Element/ElementManager ownership and callers before replacing
   ComponentNode + Entry; retain current behavior tests during that migration.
+
+2026-09-24 persistent Element checkpoint:
+
+- Read Lynx Element child/parent storage, ElementManager creation/attachment and
+  Fiber Element insert/remove implementations and callers before changing Core.
+- Added `core/renderer/dom/element.{h,cc}` and `element_manager.{h,cc}`. Document
+  now has one active node object per ID with owned props/style and parent/children;
+  removed its independent Entry value array. Same ID/type retains the Element
+  across reload, list reorder and reparenting. Different custom type names also
+  replace identity, even though their common enum is kCustom.
+- Candidate evaluation and manager validation/plan construction precede tree
+  publication. Changed relations detach before insertion; unchanged values and
+  child lists stay intact. Document bindings/events are replaced with successful
+  candidates, and deletion followed by recreation cannot reuse an old handle.
+- Added node counts and Engine-thread inspection for tests. Counts measure
+  committed nodes, not temporary candidate/transport allocations. Whole candidate
+  reevaluation for composition/list/custom structure remains.
+- Cross-runner layout tasks retain detached Element copies. ComponentNode is
+  now a layout-call projection, not a second active Document state. Persistent
+  Yoga and removal of JSON snapshot commits remain the next phases.
+- Verification (including property-clear/custom-type cases): host 10/10,
+  ASan/UBSan 9/9 and WASM 3/3 passed. iOS simulator archive, iOS Demo and Android
+  arm64 JNI builds passed. Web build and Web/Electron DSL/A2UI smoke tests passed.
+  C ABI/private-symbol checks and installed external Core/Expression consumers
+  passed. Mobile device interaction was not rerun in this batch.
+- Next: connect property dirty scopes and persistent Yoga ownership, followed by
+  typed painting operations and platform renderers. Production still uses the
+  existing snapshot/diff path; this checkpoint establishes persistent Engine
+  nodes, not the completed incremental rendering pipeline.
