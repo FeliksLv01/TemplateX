@@ -334,7 +334,7 @@ struct TemplateDocument::Impl {
     std::set<std::string> changed;
     for (auto i = patch.MemberBegin(); i != patch.MemberEnd(); ++i) {
       auto old = Field(data, i->name.GetString());
-      if (!old || Encode(*old) != Encode(i->value)) changed.insert("/data/" + Pointer(String(i->name)));
+      if (!old || Convert(*old) != Convert(i->value)) changed.insert("/data/" + Pointer(String(i->name)));
     }
     if (changed.empty()) { data.Swap(next); ++revision; return; }
     bool structural = current.has_composition;
@@ -374,13 +374,23 @@ struct TemplateDocument::Impl {
         }
       } else {
         float v = static_cast<float>(std::get<double>(update.value.storage()));
-        layout_dirty |= AffectsLayout(binding.property->scope);
+        bool changed = false;
         switch (property) {
-          case PropertyId::kFontSize: entry->font_size = v; break;
-          case PropertyId::kFontWeight: entry->font_weight = static_cast<int>(v); break;
-          case PropertyId::kMaxLines: entry->max_lines = static_cast<int>(v); break;
-          default: ApplyLayoutProperty(property, v, &node->layout); break;
+          case PropertyId::kFontSize:
+            changed = entry->font_size != v; entry->font_size = v; break;
+          case PropertyId::kFontWeight:
+            changed = entry->font_weight != static_cast<int>(v); entry->font_weight = static_cast<int>(v); break;
+          case PropertyId::kMaxLines:
+            changed = entry->max_lines != static_cast<int>(v); entry->max_lines = static_cast<int>(v); break;
+          default: {
+            auto next_style = node->layout;
+            ApplyLayoutProperty(property, v, &next_style);
+            changed = next_style != node->layout;
+            node->layout = next_style;
+            break;
+          }
         }
+        layout_dirty |= changed && AffectsLayout(binding.property->scope);
         if (property == PropertyId::kPadding) entry->padding = v;
       }
     }

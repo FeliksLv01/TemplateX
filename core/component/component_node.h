@@ -37,6 +37,7 @@ struct LayoutStyle final {
   float padding = 0.0F;
   float gap = 0.0F;
   std::optional<float> aspect_ratio;
+  bool operator==(const LayoutStyle&) const = default;
 };
 
 struct ComponentNode final {

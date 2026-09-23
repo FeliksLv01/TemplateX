@@ -24,6 +24,7 @@ class Value final {
 
   bool is_null() const { return std::holds_alternative<std::monostate>(storage_); }
   const Storage& storage() const { return storage_; }
+  bool operator==(const Value&) const = default;
 
  private:
   Storage storage_;

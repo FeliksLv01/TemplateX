@@ -8,6 +8,33 @@
 using namespace templatex;
 
 int main() {
+  assert(Value(1.0) != Value(true));
+  assert(Value() != Value(Value::Object{}));
+  assert(Value(Value::Object{{"a", Value(1.0)}, {"b", Value(true)}}) ==
+         Value(Value::Object{{"b", Value(true)}, {"a", Value(1.0)}}));
+  TemplateDocument unchanged;
+  assert(unchanged.Load(R"({"template":{"root":{"id":"text","type":"Text","props":{"text":"same"},"style":{"fontSize":"${data.a ? 16 : data.b}","width":"${data.size.width}"}}},"data":{"a":true,"b":16,"size":{"width":200,"height":20}}})") == "{}");
+  auto layout_cache = std::make_shared<TemplateDocument::RenderCache>();
+  int measurements = 0;
+  auto render = [&] {
+    return unchanged.PrepareRender(390, layout_cache)(
+      [](void* context, const char*, float, int, float, int, float* w, float* h) {
+        ++*static_cast<int*>(context); *w = 50; *h = 20;
+      }, &measurements);
+  };
+  render();
+  const int initial_measurements = measurements;
+  const auto initial_layout = layout_cache->layout_revision;
+  assert(initial_measurements > 0);
+  assert(unchanged.UpdateData(R"({"a":false,"size":{"height":20,"width":200.0}})") == "{}");
+  render();
+  assert(measurements == initial_measurements);
+  assert(layout_cache->layout_revision == initial_layout);
+  // Equal output still updates reads: b is now the active branch.
+  assert(unchanged.UpdateData(R"({"b":18})") == "{}");
+  render();
+  assert(measurements > initial_measurements);
+  assert(layout_cache->layout_revision > initial_layout);
   auto view = FindComponent("View");
   auto label = FindComponent("Text");
   auto list = FindComponent("List");
