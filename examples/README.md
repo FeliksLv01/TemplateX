@@ -1,10 +1,18 @@
-# Four-platform card demo
+# TemplateX integration demos
 
-The same `shared/card.json` flows through C++/RapidJSON, data binding, Yoga, and platform views. Android uses Kotlin, JNI, and native Views; iOS uses Swift and UIKit with direct Swift/C++ interoperability; Web/Electron use WASM, React, Vite, and TypeScript. Card nodes are absolutely positioned using Yoga frames, without a second CSS Flex layout pass.
+## A2UI message demo (Web and Electron)
+
+The page now has an **A2UI demo** switch. It feeds the shared [`a2ui-demo.json`](shared/a2ui-demo.json) sequence into a small C++ v0.9.1 Basic Catalog adapter compiled to WASM. `createSurface` creates one surface, `updateDataModel` supplies its data, and `updateComponents` supplies a flat component graph. The adapter resolves the demonstrated absolute data paths and turns `Column`, `Text`, and `Button` into a TemplateX document; React and browser Flexbox display the resolved tree.
+
+Pressing **Update tasks** resolves the Button event context against the current data and produces a v0.9.1 client action envelope (the browser supplies the ISO timestamp). The page then simulates an Agent response with four `updateDataModel` messages. No server, STREAM transport, or RPC is involved. Repeated clicks show that event parameters are evaluated at click time. The existing DSL sample remains available via the **DSL demo** switch.
+
+This adapter is intentionally a demonstration slice, not complete Basic Catalog conformance. It supports one surface, static and data-generated children, relative item paths, and a limited set of rendered components. Complete A2UI messages enter C++; JSONL/SSE framing remains in the host (`src/a2ui-jsonl.ts`). When the generated template is unchanged, Web/Electron call `updateData` instead of reloading it. Unsupported inputs, functions, themes, multi-surface routing, streaming recovery, host authorization, and service integration remain outside this slice. iOS now has `A2UIDocumentEngine` as a reusable message-to-renderer entry point; the standalone iOS screen has not switched to A2UI.
+
+The same `shared/card.json` flows through C++/RapidJSON and data binding on all platforms. Android uses Kotlin, JNI, native Views, and Yoga; iOS uses Swift, UIKit, direct Swift/C++ interoperability, and Yoga. Web/Electron use WASM for expressions/document semantics and React/DOM/CSS Flexbox for layout, without Yoga or absolute frame positioning.
 
 ## Interactions
 
-Initially the card shows a three-item list, text, and two buttons. “Modify text” updates data and rebinds it. “Refresh list” removes an old item, moves a retained-key item, inserts a new item, and updates the title and content height. “Reset” restores the initial JSON. Refresh is a local `set` action; it does not call a server.
+Initially the card shows a three-item list, text, two buttons, and two instances of the same `InfoPair` composition. `template.components.InfoPair` combines a Row with two Text nodes; the use sites pass separate typed `label` and `value` props from root data. The visible “组合组件 · 点击” value changes after “Modify text,” while “组合组件 · 列表” changes after “Refresh list.” This demonstrates reuse and per-instance binding without a native component factory. “Refresh list” also removes an old item, moves a retained-key item, inserts a new item, and updates the title and content height. “Reset” restores the initial JSON. Refresh is a local `set` action; it does not call a server.
 
 Expressions are in the shared JSON, not hard-coded platform logic: the headline uses `??`, the list reads `data.items`/`item`, and the root gap uses `len(data.items) > 2 ? 12 : 8`. Repeatedly pressing the title-update button increments a counter through `${(data.clicks ?? 0) + 1}`. The status parameter reads the old counter in the same click; a ternary expression produces alternating odd/even messages.
 
@@ -18,11 +26,11 @@ Run the commands below from the TemplateX root unless a `cd` is shown. The curre
 python3 tools/sync_deps.py
 ```
 
-The sync script pins and verifies dependency archive hashes. Mobile core and WASM compile the same C++ sources.
+The sync script pins and verifies dependency archive hashes. Mobile core and WASM share document/expression sources; the default Web target excludes Yoga and mobile Shell dependencies.
 
 ## Web / Electron
 
-Requires Node.js 22.12+, npm, and an activated Emscripten SDK (4.0.15 was verified locally).
+Requires Node.js 22.12+, npm, and an Emscripten SDK (6.0.10 was verified locally).
 
 ```sh
 python3 tools/build_demo.py web
@@ -49,11 +57,11 @@ npm test
 node test.mjs --electron
 ```
 
-Tests cover the initial three items, text editing, refresh to two items, height changes, reset, and width changes. Screenshots are written to `out/evidence`.
+Tests cover the initial three items, both reusable-composition instances and their updates, text editing, refresh to two items, height changes, reset, and width changes. Screenshots are written to `out/evidence`.
 
 ## iOS
 
-Requires Xcode 15+ with Swift/C++ interoperability, XcodeGen, xcbeautify, and a JDK for expression generation. The default build targets an arm64 simulator. `App.swift` implements UIKit; `platform/apple/swift/AsyncCardEngine.swift` commits Shell snapshots on the main thread. The synchronous CardEngine remains for direct Swift/C++ calls and unit tests. Apple's integration uses a Clang module, a small C++ facade, and asynchronous C callbacks—no Objective-C++ screen implementation.
+Requires Xcode 15+ with Swift/C++ interoperability, XcodeGen, xcbeautify, and a JDK for expression generation. The default build targets an arm64 simulator. `App.swift` implements UIKit; `platform/apple/swift/AsyncDocumentEngine.swift` commits Shell updates on display frames. The synchronous DocumentEngine remains for direct Swift/C++ calls and unit tests. Apple's integration uses a Clang module, a small C++ facade, and asynchronous C callbacks—no Objective-C++ screen implementation.
 
 ```sh
 python3 tools/build_demo.py ios
@@ -103,9 +111,9 @@ python3 tools/check_yoga_symbols.py out/ios/obj/platform/common/libTemplateX.a
 
 ## Current boundaries
 
-- Only View, Row, Column, List, Text, Button, and a limited set of numeric styles are supported. CSS strings are not accepted.
+- View, Row, Column, List, Text, Button, Image, Card, and a limited set of numeric styles are supported. Card is a single-child visual container; Image accepts URL, accessibility description, fit, and typed aspect ratio, while the host-provided platform loader fetches the image. Mobile projects aspect ratio into Yoga; Web projects it into CSS. The shared demo template does not yet display Image or Card. CSS strings are not accepted.
 - The source now uses ANTLR expressions: `props`/`style` accept a whole-string `${...}` value, `$${...}` escapes it, and mixed-string interpolation is unsupported. Templates and data are separate. Event params are evaluated on click; renderers retain only a handle. The earlier `bind` and separate `layout` demo format has been replaced; other platform binaries need rebuilding before verification.
-- Clicks currently reevaluate and relayout the entire card; platform views are reused by key. Fine-grained dependency-driven updates are not yet complete.
-- TextKit, StaticLayout, and DOM feed native text measurements back into layout, including auto height. Rich text, baselines, and shared typography caches are not supported. Lists are not virtualized.
-- Platform Runtime and measurers live under `platform`. All four demos use asynchronous Shell commits. iOS retains synchronous CardEngine for direct Swift/C++ calls; Web/Electron WASM tasks still run on the browser main event loop. See the [platform guide](../platform/README.md).
+- Ordinary property bindings are dependency-aware, but a document containing a composition currently re-expands the full node tree after any changed root-data field. Platform commits still diff snapshots and reuse views by stable ID. Component-level dependency indexing remains open.
+- TextKit and StaticLayout feed native text measurements into mobile Yoga, including auto height. Web DOM performs its own text measurement and reflow. Rich text, baselines, and shared typography caches are not supported. Lists are not virtualized.
+- Platform Runtime and measurers live under `platform`. Mobile demos use asynchronous Shell commits; Web/Electron now use a synchronous WASM document API and coalesce React tree commits in a microtask on the browser main event loop. iOS retains synchronous DocumentEngine for direct Swift/C++ calls. See the [platform guide](../platform/README.md).
 - A2UI streaming, the builder, network requests, and business-host integration are out of scope. The demos verify a real four-platform integration loop, not production readiness.
