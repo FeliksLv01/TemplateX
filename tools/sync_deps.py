@@ -115,11 +115,10 @@ def write_antlr_sources(source: Path) -> None:
 
 def apply_antlr_patch(repository_root: Path) -> None:
     patch_file = repository_root / "third_party" / "antlr4" / "minimal-runtime.patch"
-    command = ["git", "apply", "--unidiff-zero", "--directory=third_party/antlr4/source"]
-    reverse = subprocess.run(command + ["--reverse", "--check", str(patch_file)],
-                             cwd=repository_root, capture_output=True, text=True)
-    if reverse.returncode == 0:
+    parser_header = repository_root / "third_party" / "antlr4" / "source" / "runtime" / "src" / "Parser.h"
+    if parser_header.exists() and "compileParseTreePattern" not in parser_header.read_text(encoding="utf-8"):
         return
+    command = ["git", "apply", "--unidiff-zero", "--directory=third_party/antlr4/source"]
     check = subprocess.run(command + ["--check", str(patch_file)],
                            cwd=repository_root, capture_output=True, text=True)
     if check.returncode != 0:

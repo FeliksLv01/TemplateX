@@ -9,6 +9,18 @@ source_set("web") {
 }
 
 if (is_wasm) {
+  source_set("expression_web") {
+    sources = [ "expression_wasm_api.cc" ]
+    configs -= [ "//build:compiler_defaults" ]
+    configs += [ "//third_party/antlr4:antlr4_compiler_defaults" ]
+    deps = [
+      "//core/expression",
+      "//third_party/rapidjson",
+    ]
+  }
+}
+
+if (is_wasm) {
   executable("templatex_wasm") {
     deps = [ ":web" ]
     ldflags = [
@@ -32,5 +44,20 @@ if (is_wasm) {
         "-sEXPORTED_RUNTIME_METHODS=cwrap,UTF8ToString",
       ]
     }
+  }
+
+  executable("templatex_expression_wasm") {
+    deps = [ ":expression_web" ]
+    ldflags = [
+      "-fexceptions",
+      "-sSTACK_SIZE=4194304",
+      "--no-entry",
+      "-sMODULARIZE=1",
+      "-sEXPORT_ES6=1",
+      "-sALLOW_MEMORY_GROWTH=1",
+      "-sENVIRONMENT=web,node",
+      "-sEXPORTED_FUNCTIONS=_TemplateXExpressionEvaluate",
+      "-sEXPORTED_RUNTIME_METHODS=cwrap",
+    ]
   }
 }

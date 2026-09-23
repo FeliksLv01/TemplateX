@@ -81,6 +81,14 @@ node out/expression-wasm/expression_test.js
 
 The expression and ANTLR modules enable exceptions/RTTI locally without changing other core modules' defaults. Final WASM linking requires `-fexceptions`; tests use a 4 MiB stack. Do not treat unmeasured binary size or performance as a production result.
 
+For browser playgrounds, TemplateX owns the JSON bridge and WebAssembly build. Export the self-contained runtime artifacts to a consumer project with:
+
+```sh
+python3 tools/build_expression_wasm.py --output ../TemplateXExpression/public/wasm
+```
+
+Consumer repositories should commit or package the generated JavaScript and WebAssembly artifacts, not copy the C++ bridge or link TemplateX intermediate object files themselves.
+
 ## Not yet implemented
 
 Full schema-driven static type checking, user-defined pure-function registration, cache version keys, static dependency analysis, cycle detection for business-derived values, and structured error objects. The document runtime uses the expression engine for property bindings and click-time event parameters; this does not make the remaining capabilities complete.
