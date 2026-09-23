@@ -1,0 +1,19 @@
+#pragma once
+
+#include <functional>
+#include <string_view>
+
+namespace templatex {
+
+enum class LogLevel { kWarning, kError };
+using LogFunction = std::function<void(LogLevel, std::string_view)>;
+
+// Process-wide host callback, normally installed before creating runtimes.
+// Empty disables logging. Replacement does not wait for in-flight calls; their
+// captured callback stays alive until they finish. Capture owned host resources.
+// Called synchronously on the emitting thread, possibly concurrently. Hosts must
+// return promptly, must not throw, and must copy the message before retaining it.
+void SetLogFunction(LogFunction callback);
+void Log(LogLevel level, std::string_view message);
+
+}  // namespace templatex

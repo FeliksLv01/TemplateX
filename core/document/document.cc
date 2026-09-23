@@ -11,6 +11,7 @@
 #include <rapidjson/stringbuffer.h>
 #include <rapidjson/writer.h>
 #include "core/expression/expression_engine.h"
+#include "core/base/logging.h"
 #include "core/component/property_catalog.h"
 #ifndef TEMPLATEX_NO_YOGA
 #include "core/public/templatex_engine.h"
@@ -37,6 +38,7 @@ const J* Field(const J& v, const char* key) {
 std::string Text(const J& v, const char* key) { auto p = Field(v, key); return p && p->IsString() ? String(*p) : std::string(); }
 std::string Encode(const J& v) { json::StringBuffer b; json::Writer<json::StringBuffer> w(b); v.Accept(w); return {b.GetString(), b.GetSize()}; }
 std::string Error(const std::string& message) {
+  Log(LogLevel::kError, message);
   json::Document d; d.SetObject(); d.AddMember("error", J(message.c_str(), d.GetAllocator()), d.GetAllocator()); return Encode(d);
 }
 void Validate(const J& v, size_t& count, size_t depth = 0) {
