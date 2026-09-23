@@ -44,7 +44,7 @@ final class NativeTextLayout {
 public final class NativeTextView: UIView {
     private var textLayout: NativeTextLayout?
 
-    public func configure(_ node: CardSnapshot.Node) {
+    public func configure(_ node: DocumentSnapshot.Node) {
         isAccessibilityElement = true
         accessibilityLabel = node.text
         backgroundColor = .clear

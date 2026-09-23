@@ -1,17 +1,38 @@
 import CxxStdlib
 import Foundation
 import TemplateXCore
+import UIKit
 
-private final class Callbacks {
-    var onSnapshot: ((CardSnapshot) -> Void)?
+private final class Callbacks: NSObject {
+    var onSnapshot: ((DocumentSnapshot) -> Void)?
     var onError: ((String) -> Void)?
     var closed = false
+    private var frameTasks: [() -> Void] = []
+    private var displayLink: CADisplayLink?
+
+    func scheduleFrame(_ task: @escaping () -> Void) {
+        precondition(Thread.isMainThread)
+        frameTasks.append(task)
+        if displayLink == nil {
+            let link = CADisplayLink(target: self, selector: #selector(frame))
+            link.add(to: .main, forMode: .common)
+            displayLink = link
+        }
+    }
+
+    @objc private func frame() {
+        displayLink?.invalidate()
+        displayLink = nil
+        let tasks = frameTasks
+        frameTasks.removeAll()
+        tasks.forEach { $0() }
+    }
 
     func commit(_ snapshot: String, error: String) {
         precondition(Thread.isMainThread)
         guard !closed else { return }
         if let data = snapshot.data(using: .utf8),
-           let value = try? JSONDecoder().decode(CardSnapshot.self, from: data) {
+           let value = try? JSONDecoder().decode(DocumentSnapshot.self, from: data) {
             onSnapshot?(value)
         } else if let data = snapshot.data(using: .utf8),
                   let failure = try? JSONSerialization.jsonObject(with: data) as? [String: String] {
@@ -34,11 +55,11 @@ private final class Callbacks {
 }
 
 @MainActor
-public final class AsyncCardEngine {
+public final class AsyncDocumentEngine {
     private let callbacks = Callbacks()
     private var runtime: UnsafeMutableRawPointer?
 
-    public var onSnapshot: ((CardSnapshot) -> Void)? {
+    public var onSnapshot: ((DocumentSnapshot) -> Void)? {
         get { callbacks.onSnapshot }
         set { callbacks.onSnapshot = newValue }
     }
@@ -64,12 +85,19 @@ public final class AsyncCardEngine {
             Unmanaged<Callbacks>.fromOpaque(context).takeUnretainedValue().operation(String(cString: error))
         }, { context in
             if let context { Unmanaged<Callbacks>.fromOpaque(context).release() }
+        }, { context, run, task in
+            guard let context, let run, let task else { return }
+            Unmanaged<Callbacks>.fromOpaque(context).takeUnretainedValue().scheduleFrame { run(task) }
         })
     }
 
     public func load(_ json: String, width: CGFloat) {
         guard let runtime else { return }
         json.withCString { TemplateXAppleAsyncLoad(runtime, $0, Float(width)) }
+    }
+    public func registerComponent(_ manifest: String) {
+        guard let runtime else { return }
+        manifest.withCString { TemplateXAppleAsyncRegisterComponent(runtime, $0) }
     }
     public func updateData(_ patch: String) {
         guard let runtime else { return }

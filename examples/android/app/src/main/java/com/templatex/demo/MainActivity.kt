@@ -3,6 +3,8 @@ package com.templatex.demo
 import android.app.Activity
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.BitmapFactory
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
@@ -16,11 +18,40 @@ import org.json.JSONObject
 import kotlin.math.roundToInt
 import com.templatex.android.Runtime
 import com.templatex.android.NativeTextView
+import com.templatex.android.ImageLoader
+import com.templatex.android.ImageLoadTask
+import com.templatex.android.NativeImageView
+import com.templatex.android.NativeCardView
+import android.os.Handler
+import android.os.Looper
+import java.net.URL
+import java.util.concurrent.Executors
+
+private class DemoImageLoader(private val activity: Activity) : ImageLoader {
+    private val worker = Executors.newCachedThreadPool()
+    private val main = Handler(Looper.getMainLooper())
+
+    override fun load(url: String, completion: (android.graphics.drawable.Drawable?) -> Unit): ImageLoadTask? {
+        if (!url.startsWith("https://")) return null
+        val request = worker.submit {
+            val bitmap = runCatching {
+                URL(url).openConnection().apply { connectTimeout = 5000; readTimeout = 5000 }
+                    .getInputStream().use(BitmapFactory::decodeStream)
+            }.getOrNull()
+            main.post { completion(bitmap?.let { BitmapDrawable(activity.resources, it) }) }
+        }
+        return ImageLoadTask { request.cancel(true) }
+    }
+
+    fun close() { worker.shutdownNow() }
+}
 
 class MainActivity : Activity() {
     private var engine: Runtime? = null
     private var template: ByteArray? = null
     private val views = mutableMapOf<String, View>()
+    private val resolvedNodes = mutableMapOf<String, JSONObject>()
+    private val imageLoader by lazy { DemoImageLoader(this) }
     private val card by lazy { FrameLayout(this).apply { background = background(Color.WHITE, 20) } }
     private val status by lazy {
         TextView(this).apply {
@@ -111,15 +142,24 @@ class MainActivity : Activity() {
         val runtime = engine ?: return
         try {
             val nodes = result.getJSONArray("nodes")
+            val delta = result.optBoolean("delta", false)
+            if (!delta) resolvedNodes.clear()
             val present = mutableSetOf<String>()
-            val resolved = mutableMapOf<String, JSONObject>()
+            var missingComponent: String? = null
             for (index in 0 until nodes.length()) {
                 val node = nodes.getJSONObject(index)
                 val id = node.getString("id")
-                resolved[id] = node
+                resolvedNodes[id] = node
                 val button = node.getString("type") == "Button"
                 val text = node.getString("type") == "Text"
-                if (!button && !text && !id.endsWith("/row")) continue
+                val image = node.getString("type") == "Image"
+                val surface = node.getString("type") == "Card"
+                val custom = runtime.components.supports(node.getString("type"))
+                if (!button && !text && !image && !surface && !custom && node.getString("type") !in setOf("View", "Row", "Column", "List")) {
+                    missingComponent = node.getString("type")
+                    continue
+                }
+                if (!button && !text && !image && !surface && !custom && !id.endsWith("/row")) continue
                 present.add(id)
                 val child = views.getOrPut(id) {
                     val view = when {
@@ -132,6 +172,9 @@ class MainActivity : Activity() {
                             }
                         }
                         text -> NativeTextView(this, runtime.textMeasurer)
+                        image -> NativeImageView(this, imageLoader)
+                        surface -> NativeCardView(this)
+                        custom -> runtime.components.create(this, node) ?: View(this)
                         else -> View(this)
                     }
                     card.addView(view)
@@ -143,8 +186,14 @@ class MainActivity : Activity() {
                     leftMargin = dp(node.getDouble("x").toFloat())
                     topMargin = dp(node.getDouble("y").toFloat())
                 }
-                if (child is NativeTextView) {
+                if (custom) {
+                    runtime.components.update(child, node)
+                } else if (child is NativeTextView) {
                     child.configure(node)
+                } else if (child is NativeImageView) {
+                    child.configure(node)
+                } else if (child is NativeCardView) {
+                    // Platform-owned Card appearance is configured by NativeCardView.
                 } else if (child is TextView) {
                     child.text = node.getString("text")
                     child.setPadding(0, 0, 0, 0)
@@ -162,10 +211,20 @@ class MainActivity : Activity() {
                     }
                 } else child.background = background(0xfff2f5f1.toInt(), 12)
             }
-            for (id in views.keys.toList()) if (id !in present) card.removeView(views.remove(id))
+            if (!delta) {
+                for (id in views.keys.toList()) if (id !in present) card.removeView(views.remove(id))
+            } else {
+                val removed = result.optJSONArray("removed")
+                if (removed != null) for (index in 0 until removed.length()) {
+                    val id = removed.getString(index)
+                    resolvedNodes.remove(id)
+                    views.remove(id)?.let(card::removeView)
+                }
+            }
             card.layoutParams = card.layoutParams.apply { height = dp(result.getDouble("height").toFloat()) }
-            status.text = "Engine/Layout 后台队列 → UI · 数据版本 ${result.getLong("revision")}\n刷新使用本地模拟数据"
-            showExpressions(resolved)
+            status.text = missingComponent?.let { "Missing native component: $it" }
+                ?: "Engine/Layout 后台队列 → UI · 数据版本 ${result.getLong("revision")}\n刷新使用本地模拟数据"
+            showExpressions(resolvedNodes)
         } catch (error: Exception) { status.text = error.toString() }
     }
 
@@ -200,6 +259,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         engine?.close()
+        imageLoader.close()
         engine = null
         super.onDestroy()
     }

@@ -6,5 +6,5 @@ source_set("runtime_api") {
   sources = [ "async_runtime.cc" ]
   public = [ "templatex_swift.h" ]
   public_deps = [ "//core/document" ]
-  deps = [ "//core/shell" ]
+  deps = [ "//core/shell", "//core/a2ui" ]
 }

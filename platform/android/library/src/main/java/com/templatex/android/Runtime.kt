@@ -3,6 +3,7 @@ package com.templatex.android
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.view.Choreographer
 import org.json.JSONObject
 
 class Runtime(context: Context) : AutoCloseable {
@@ -12,12 +13,14 @@ class Runtime(context: Context) : AutoCloseable {
         @JvmStatic private external fun destroy(handle: Long)
         @JvmStatic private external fun runTask(task: Long)
         @JvmStatic private external fun load(handle: Long, json: ByteArray, width: Float)
+        @JvmStatic private external fun registerComponent(handle: Long, manifest: ByteArray)
         @JvmStatic private external fun dispatch(handle: Long, event: ByteArray, payload: ByteArray)
         @JvmStatic private external fun update(handle: Long, json: ByteArray)
         @JvmStatic private external fun resize(handle: Long, width: Float)
     }
     private val main = Handler(Looper.getMainLooper())
     val textMeasurer = NativeTextMeasurer(context)
+    val components = NativeComponentRegistry(this)
     var onSnapshot: ((JSONObject) -> Unit)? = null
     var onError: ((String) -> Unit)? = null
     private var handle = 0L
@@ -28,6 +31,12 @@ class Runtime(context: Context) : AutoCloseable {
     // Called by any native runner. Teardown tasks must still run after close.
     @Suppress("unused")
     private fun postTask(task: Long): Boolean = main.post { runTask(task) }
+    @Suppress("unused")
+    private fun postFrameTask(task: Long): Boolean {
+        ui()
+        Choreographer.getInstance().postFrameCallback { runTask(task) }
+        return true
+    }
     @Suppress("unused")
     private fun measure(json: ByteArray, w: Float, wm: Int, h: Float, hm: Int): FloatArray {
         check(Looper.myLooper() != Looper.getMainLooper()) { "Layout must run on the engine worker" }
@@ -53,6 +62,7 @@ class Runtime(context: Context) : AutoCloseable {
         }
     }
     fun load(json: ByteArray, width: Float) { alive(); load(handle, json, width) }
+    fun registerComponent(manifest: String) { alive(); registerComponent(handle, manifest.toByteArray()) }
     fun dispatch(event: String, payload: String = "{}") { alive(); dispatch(handle, event.toByteArray(), payload.toByteArray()) }
     fun updateData(json: String) { alive(); update(handle, json.toByteArray()) }
     fun resize(width: Float) { alive(); resize(handle, width) }

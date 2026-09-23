@@ -2,7 +2,21 @@ import CxxStdlib
 import Foundation
 import TemplateXCore
 
-public struct CardSnapshot: Decodable {
+public enum JSONValue: Decodable {
+    case string(String), number(Double), boolean(Bool), object([String: JSONValue]), array([JSONValue]), null
+
+    public init(from decoder: Decoder) throws {
+        let value = try decoder.singleValueContainer()
+        if value.decodeNil() { self = .null }
+        else if let bool = try? value.decode(Bool.self) { self = .boolean(bool) }
+        else if let number = try? value.decode(Double.self) { self = .number(number) }
+        else if let string = try? value.decode(String.self) { self = .string(string) }
+        else if let object = try? value.decode([String: JSONValue].self) { self = .object(object) }
+        else { self = .array(try value.decode([JSONValue].self)) }
+    }
+}
+
+public struct DocumentSnapshot: Decodable {
     public struct Node: Decodable {
         public let id: String
         public let type: String
@@ -13,6 +27,10 @@ public struct CardSnapshot: Decodable {
         public let fontWeight: Int
         public let maxLines: Int
         public let padding: CGFloat
+        public let url: String?
+        public let description: String?
+        public let fit: String?
+        public let props: [String: JSONValue]?
         public let x: CGFloat
         public let y: CGFloat
         public let width: CGFloat
@@ -21,10 +39,13 @@ public struct CardSnapshot: Decodable {
     public let revision: UInt64
     public let height: CGFloat
     public let nodes: [Node]
+    public let delta: Bool?
+    public let removed: [String]?
+    public let order: [String]?
 }
 
 @MainActor
-public final class CardEngine {
+public final class DocumentEngine {
     public init() {}
     private var runtime = templatex.Runtime()
     private let decoder = JSONDecoder()
@@ -46,6 +67,10 @@ public final class CardEngine {
         _ = try checked(runtime.load(std.string(json)))
     }
 
+    public func registerComponent(_ manifest: String) throws {
+        _ = try checked(runtime.registerComponent(std.string(manifest)))
+    }
+
     public func updateData(_ patch: String) throws {
         _ = try checked(runtime.updateData(std.string(patch)))
     }
@@ -54,8 +79,8 @@ public final class CardEngine {
         _ = try checked(runtime.dispatch(std.string(handle), std.string(payload)))
     }
 
-    public func render(width: CGFloat) throws -> CardSnapshot {
-        try decoder.decode(CardSnapshot.self, from: checked(runtime.renderMeasured(Float(width), { _, json, width, mode, _, _, outWidth, outHeight in
+    public func render(width: CGFloat) throws -> DocumentSnapshot {
+        try decoder.decode(DocumentSnapshot.self, from: checked(runtime.renderMeasured(Float(width), { _, json, width, mode, _, _, outWidth, outHeight in
             guard let json, let outWidth, let outHeight,
                   let spec = try? JSONDecoder().decode(TextSpec.self, from: Data(String(cString: json).utf8)) else { return }
             let layout = NativeTextLayout(spec: spec, width: mode == 0 ? 1_000_000 : CGFloat(width))

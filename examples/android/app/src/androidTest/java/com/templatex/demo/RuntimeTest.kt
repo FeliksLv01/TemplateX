@@ -6,6 +6,12 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Test
 import org.junit.Assert.*
 import com.templatex.android.Runtime
+import com.templatex.android.ImageLoader
+import com.templatex.android.ImageLoadTask
+import com.templatex.android.NativeImageView
+import com.templatex.android.NativeCardView
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -17,6 +23,175 @@ class RuntimeTest {
         {"id":"text","type":"Text","props":{"text":"${'$'}{data.title}"}},
         {"id":"button","type":"Button","props":{"text":"edit"},"events":{"press":{"action":"set","params":{"title":"${'$'}{concat(data.title,event.payload.suffix)}"}}}}
         ]}},"data":{"title":"initial"}}"""
+
+    @Test fun testSharedDemoUsesReusableComposition() {
+        val loaded = CountDownLatch(1)
+        val edited = CountDownLatch(1)
+        val failure = AtomicReference<String>()
+        var action = ""
+        var runtime: Runtime? = null
+        val json = instrumentation.targetContext.assets.open("card.json").use { it.readBytes() }
+        instrumentation.runOnMainSync {
+            runtime = Runtime(instrumentation.targetContext).apply {
+                onError = { failure.set(it); loaded.countDown(); edited.countDown() }
+                onSnapshot = { snapshot ->
+                    val nodes = snapshot.getJSONArray("nodes")
+                    val byId = (0 until nodes.length()).associate {
+                        val node = nodes.getJSONObject(it)
+                        node.getString("id") to node
+                    }
+                    if (snapshot.getLong("revision") == 1L) {
+                        if (nodes.length() != 22 || byId["compositionClicks/value"]?.getString("text") != "未触发" ||
+                            byId["compositionItems/value"]?.getString("text") != "3 项") failure.set("wrong initial composition")
+                        action = byId["edit"]?.getString("action") ?: ""
+                        loaded.countDown()
+                    } else if (snapshot.getLong("revision") == 2L) {
+                        if (byId["compositionClicks/value"]?.getString("text") != "已触发") failure.set("composition did not refresh")
+                        edited.countDown()
+                    }
+                }
+                load(json, 390f)
+            }
+        }
+        try {
+            assertTrue(loaded.await(5, TimeUnit.SECONDS))
+            assertNull(failure.get())
+            assertTrue(action.isNotEmpty())
+            instrumentation.runOnMainSync { runtime!!.dispatch(action) }
+            assertTrue(edited.await(5, TimeUnit.SECONDS))
+            assertNull(failure.get())
+        } finally { instrumentation.runOnMainSync { runtime?.close() } }
+    }
+
+    @Test fun testReusableCompositionInstances() {
+        val committed = CountDownLatch(1)
+        val failure = AtomicReference<String>()
+        var runtime: Runtime? = null
+        instrumentation.runOnMainSync {
+            runtime = Runtime(instrumentation.targetContext).apply {
+                onError = { failure.set(it); committed.countDown() }
+                onSnapshot = { snapshot ->
+                    val nodes = snapshot.getJSONArray("nodes")
+                    val labels = (0 until nodes.length()).associate {
+                        val node = nodes.getJSONObject(it)
+                        node.getString("id") to node.getString("text")
+                    }
+                    if (labels["left/root"] != "One" || labels["right/root"] != "Two") failure.set("wrong composition scope")
+                    committed.countDown()
+                }
+                load("""{"template":{"components":{"Label":{"props":{"value":"string"},"root":{"id":"root","type":"Text","props":{"text":"${'$'}{props.value}"},"style":{"height":20}}}},"root":{"id":"page","type":"Column","children":[{"id":"left","type":"Component","component":"Label","props":{"value":"${'$'}{data.left}"}},{"id":"right","type":"Component","component":"Label","props":{"value":"${'$'}{data.right}"}}]}},"data":{"left":"One","right":"Two"}}""".toByteArray(), 200f)
+            }
+        }
+        try {
+            assertTrue(committed.await(5, TimeUnit.SECONDS))
+            assertNull(failure.get())
+        } finally { instrumentation.runOnMainSync { runtime?.close() } }
+    }
+
+    @Test fun testBusinessComponentRegistry() {
+        val initial = CountDownLatch(1)
+        val updated = CountDownLatch(1)
+        val failure = AtomicReference<String>()
+        var runtime: Runtime? = null
+        instrumentation.runOnMainSync {
+            runtime = Runtime(instrumentation.targetContext).apply {
+                components.register("""{"name":"BusinessBadge","props":{"label":"string"}}""", object : com.templatex.android.NativeComponentRegistry.Factory {
+                    override fun create(context: android.content.Context, node: JSONObject) = android.widget.TextView(context)
+                    override fun update(view: android.view.View, node: JSONObject) {
+                        (view as android.widget.TextView).text = node.getJSONObject("props").getString("label")
+                    }
+                })
+                onError = { failure.set(it); initial.countDown(); updated.countDown() }
+                onSnapshot = { snapshot ->
+                    val node = snapshot.getJSONArray("nodes").getJSONObject(0)
+                    val view = components.create(instrumentation.targetContext, node)!!
+                    components.update(view, node)
+                    if (snapshot.getLong("revision") == 1L) {
+                        if ((view as android.widget.TextView).text != "Draft") failure.set("wrong initial prop")
+                        initial.countDown()
+                    } else {
+                        if ((view as android.widget.TextView).text != "Published") failure.set("wrong updated prop")
+                        updated.countDown()
+                    }
+                }
+                load("""{"template":{"root":{"id":"badge","type":"BusinessBadge","props":{"label":"${'$'}{data.label}"},"style":{"height":24}}},"data":{"label":"Draft"}}""".toByteArray(), 200f)
+            }
+        }
+        try {
+            assertTrue(initial.await(5, TimeUnit.SECONDS))
+            instrumentation.runOnMainSync { runtime!!.updateData("""{"label":"Published"}""") }
+            assertTrue(updated.await(5, TimeUnit.SECONDS))
+            assertNull(failure.get())
+        } finally { instrumentation.runOnMainSync { runtime?.close() } }
+    }
+
+    @Test fun testCardSingleChildLayout() {
+        val committed = CountDownLatch(1)
+        val failure = AtomicReference<String>()
+        var runtime: Runtime? = null
+        instrumentation.runOnMainSync {
+            assertNotNull(NativeCardView(instrumentation.targetContext).background)
+            runtime = Runtime(instrumentation.targetContext).apply {
+                onError = { failure.set(it); committed.countDown() }
+                onSnapshot = { snapshot ->
+                    val nodes = snapshot.getJSONArray("nodes")
+                    if (snapshot.getDouble("height") != 52.0 ||
+                        nodes.getJSONObject(0).getString("type") != "Card" ||
+                        nodes.getJSONObject(1).getDouble("x") != 16.0) failure.set("wrong Card layout")
+                    committed.countDown()
+                }
+                load("""{"template":{"root":{"id":"surface","type":"Card","children":[{"id":"body","type":"View","style":{"height":20}}]}},"data":{}}""".toByteArray(), 200f)
+            }
+        }
+        try {
+            assertTrue(committed.await(5, TimeUnit.SECONDS))
+            assertNull(failure.get())
+        } finally { instrumentation.runOnMainSync { runtime?.close() } }
+    }
+
+    @Test fun testImageRatioAndPlatformLoaderCancellation() {
+        val loaded = CountDownLatch(1)
+        val updated = CountDownLatch(1)
+        val failure = AtomicReference<String>()
+        val completions = mutableListOf<(Drawable?) -> Unit>()
+        var cancelled = false
+        val loader = object : ImageLoader {
+            override fun load(url: String, completion: (Drawable?) -> Unit): ImageLoadTask {
+                completions.add(completion)
+                return ImageLoadTask { if (url.endsWith("old.png")) cancelled = true }
+            }
+        }
+        var runtime: Runtime? = null
+        lateinit var view: NativeImageView
+        instrumentation.runOnMainSync {
+            view = NativeImageView(instrumentation.targetContext, loader)
+            runtime = Runtime(instrumentation.targetContext).apply {
+                onError = { failure.set(it); loaded.countDown(); updated.countDown() }
+                onSnapshot = { snapshot ->
+                    val node = snapshot.getJSONArray("nodes").getJSONObject(0)
+                    if (node.getDouble("height") != 100.0) failure.set("wrong image aspect ratio")
+                    view.configure(node)
+                    if (snapshot.getLong("revision") == 1L) loaded.countDown() else updated.countDown()
+                }
+                load("""{"template":{"root":{"id":"image","type":"Image","props":{"url":"${'$'}{data.url}"},"style":{"aspectRatio":2}}},"data":{"url":"https://example.com/old.png"}}""".toByteArray(), 200f)
+            }
+        }
+        try {
+            assertTrue(loaded.await(5, TimeUnit.SECONDS))
+            assertNull(failure.get())
+            instrumentation.runOnMainSync { runtime!!.updateData("""{"url":"https://example.com/new.png"}""") }
+            assertTrue(updated.await(5, TimeUnit.SECONDS))
+            instrumentation.runOnMainSync {
+                assertTrue(cancelled)
+                completions[0](ColorDrawable(0xff0000ff.toInt()))
+                assertNull(view.drawable)
+                val latest = ColorDrawable(0xff00ff00.toInt())
+                completions[1](latest)
+                assertSame(latest, view.drawable)
+            }
+            assertNull(failure.get())
+        } finally { instrumentation.runOnMainSync { runtime?.close() } }
+    }
 
     @Test fun testAsyncOrderAndCloseFromCallback() {
         val first = CountDownLatch(1)
@@ -42,7 +217,9 @@ class RuntimeTest {
             instrumentation.runOnMainSync {
                 runtime!!.onSnapshot = { snapshot ->
                     if (snapshot.getLong("revision") == 3L) {
-                        if (snapshot.getJSONArray("nodes").getJSONObject(1).getString("text") != "latest!") failure.set("event used stale state")
+                        val nodes = snapshot.getJSONArray("nodes")
+                        val changed = (0 until nodes.length()).map { nodes.getJSONObject(it) }.firstOrNull { it.getString("id") == "text" }
+                        if (changed?.getString("text") != "latest!") failure.set("event used stale state")
                         runtime!!.close() // Reentrant teardown inside the native commit callback.
                         final.countDown()
                     }

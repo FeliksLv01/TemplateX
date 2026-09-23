@@ -30,11 +30,12 @@ std::string Read(JNIEnv* env, jbyteArray bytes) {
 struct Bridge {
   JavaVM* vm;
   jobject runtime;
-  jmethodID post, measure, commit, operation;
+  jmethodID post, frame, measure, commit, operation;
   Bridge(JNIEnv* env, jobject object) {
     env->GetJavaVM(&vm); runtime = env->NewGlobalRef(object);
     auto type = env->GetObjectClass(object);
     post = env->GetMethodID(type, "postTask", "(J)Z");
+    frame = env->GetMethodID(type, "postFrameTask", "(J)Z");
     measure = env->GetMethodID(type, "measure", "([BFIFI)[F");
     commit = env->GetMethodID(type, "commit", "(J[B[B)V");
     operation = env->GetMethodID(type, "operation", "(J[B)V");
@@ -59,11 +60,20 @@ class MainRunner final : public templatex::TaskRunner {
   std::shared_ptr<Bridge> bridge_;
   const std::thread::id owner_ = std::this_thread::get_id();
 };
+bool ScheduleFrame(const std::shared_ptr<Bridge>& bridge, templatex::Task task) {
+  auto pending = std::make_unique<templatex::Task>(std::move(task));
+  Environment scope(bridge->vm); auto env = scope.env;
+  if (!env) return false;
+  auto accepted = env->CallBooleanMethod(bridge->runtime, bridge->frame, reinterpret_cast<jlong>(pending.get()));
+  if (env->ExceptionCheck()) { env->ExceptionClear(); return false; }
+  if (!accepted) return false;
+  pending.release(); return true;
+}
 templatex::Shell* Shell(jlong handle) { return reinterpret_cast<templatex::Shell*>(handle); }
 }
 extern "C" JNIEXPORT jlong JNICALL Java_com_templatex_android_Runtime_create(JNIEnv* env, jclass, jobject runtime) {
     auto bridge = std::make_shared<Bridge>(env, runtime);
-    if (env->ExceptionCheck() || !bridge->runtime || !bridge->post || !bridge->measure || !bridge->commit || !bridge->operation) return 0;
+    if (env->ExceptionCheck() || !bridge->runtime || !bridge->post || !bridge->frame || !bridge->measure || !bridge->commit || !bridge->operation) return 0;
     auto ui = std::make_shared<MainRunner>(bridge);
     auto runners = templatex::TaskRunners::Create(templatex::ThreadStrategy::kMostOnEngine, ui);
     return reinterpret_cast<jlong>(new templatex::Shell(runners,
@@ -95,6 +105,8 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_templatex_android_Runtime_create(JNI
         if (bytes) env->CallVoidMethod(bridge->runtime, bridge->operation, static_cast<jlong>(sequence), bytes);
         if (env->ExceptionCheck()) env->ExceptionClear();
         if (bytes) env->DeleteLocalRef(bytes);
+      }, [bridge](templatex::Task task) {
+        ScheduleFrame(bridge, std::move(task));
       }));
 }
 extern "C" JNIEXPORT void JNICALL Java_com_templatex_android_Runtime_runTask(JNIEnv*, jclass, jlong pointer) {
@@ -104,6 +116,9 @@ extern "C" JNIEXPORT void JNICALL Java_com_templatex_android_Runtime_runTask(JNI
 extern "C" JNIEXPORT void JNICALL Java_com_templatex_android_Runtime_destroy(JNIEnv*, jclass, jlong handle) { delete Shell(handle); }
 extern "C" JNIEXPORT void JNICALL Java_com_templatex_android_Runtime_load(JNIEnv* env, jclass, jlong handle, jbyteArray input, jfloat width) {
   Shell(handle)->Load(Read(env, input), width);
+}
+extern "C" JNIEXPORT void JNICALL Java_com_templatex_android_Runtime_registerComponent(JNIEnv* env, jclass, jlong handle, jbyteArray input) {
+  Shell(handle)->RegisterComponent(Read(env, input));
 }
 extern "C" JNIEXPORT void JNICALL Java_com_templatex_android_Runtime_dispatch(JNIEnv* env, jclass, jlong handle, jbyteArray event, jbyteArray payload) {
   Shell(handle)->Dispatch(Read(env, event), Read(env, payload));

@@ -10,8 +10,9 @@ struct Context {
   TemplateXAppleCommit commit;
   TemplateXAppleOperation operation;
   TemplateXAppleRelease release;
-  Context(void* v, TemplateXAppleCommit c, TemplateXAppleOperation o, TemplateXAppleRelease r)
-      : value(v), commit(c), operation(o), release(r) {}
+  TemplateXAppleScheduleFrame frame;
+  Context(void* v, TemplateXAppleCommit c, TemplateXAppleOperation o, TemplateXAppleRelease r, TemplateXAppleScheduleFrame f)
+      : value(v), commit(c), operation(o), release(r), frame(f) {}
   ~Context() { if (release) release(value); }
 };
 class MainRunner final : public templatex::TaskRunner {
@@ -30,8 +31,8 @@ struct Runtime {
   std::shared_ptr<Context> context;
   std::unique_ptr<templatex::Shell> shell;
   Runtime(void* value, templatex::TextMeasureCallback measure,
-          TemplateXAppleCommit commit, TemplateXAppleOperation operation, TemplateXAppleRelease release)
-      : context(std::make_shared<Context>(value, commit, operation, release)) {
+          TemplateXAppleCommit commit, TemplateXAppleOperation operation, TemplateXAppleRelease release, TemplateXAppleScheduleFrame frame)
+      : context(std::make_shared<Context>(value, commit, operation, release, frame)) {
     auto ui = std::make_shared<MainRunner>();
     auto runners = templatex::TaskRunners::Create(templatex::ThreadStrategy::kMostOnEngine, ui);
     auto retained = context;
@@ -40,6 +41,11 @@ struct Runtime {
         retained->commit(retained->value, result.snapshot.c_str(), result.operation_error.c_str());
       }, [retained](uint64_t sequence, const std::string& error) {
         retained->operation(retained->value, sequence, error.c_str());
+      }, [retained](templatex::Task task) {
+        auto* pending = new templatex::Task(std::move(task));
+        retained->frame(retained->value, [](void* pointer) {
+          std::unique_ptr<templatex::Task> owned(static_cast<templatex::Task*>(pointer)); (*owned)();
+        }, pending);
       });
   }
 };
@@ -48,11 +54,14 @@ Runtime* Instance(void* handle) { return static_cast<Runtime*>(handle); }
 
 extern "C" void* TemplateXAppleAsyncCreate(void* context, templatex::TextMeasureCallback measure,
                                              TemplateXAppleCommit commit, TemplateXAppleOperation operation,
-                                             TemplateXAppleRelease release) {
-  return new Runtime(context, measure, commit, operation, release);
+                                             TemplateXAppleRelease release, TemplateXAppleScheduleFrame frame) {
+  return new Runtime(context, measure, commit, operation, release, frame);
 }
 extern "C" void TemplateXAppleAsyncLoad(void* handle, const char* json, float width) {
   Instance(handle)->shell->Load(json, width);
+}
+extern "C" void TemplateXAppleAsyncRegisterComponent(void* handle, const char* manifest) {
+  Instance(handle)->shell->RegisterComponent(manifest);
 }
 extern "C" void TemplateXAppleAsyncUpdate(void* handle, const char* patch) {
   Instance(handle)->shell->UpdateData(patch);
