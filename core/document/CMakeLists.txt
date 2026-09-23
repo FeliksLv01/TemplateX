@@ -1,0 +1,8 @@
+templatex_module(templatex_document document.cc)
+target_link_libraries(templatex_document PRIVATE templatex_base templatex_expression templatex_component templatex_rapidjson)
+target_compile_options(templatex_document PRIVATE -fexceptions)
+if(TEMPLATEX_ENABLE_YOGA)
+  target_link_libraries(templatex_document PRIVATE templatex_public)
+else()
+  target_compile_definitions(templatex_document PUBLIC TEMPLATEX_NO_YOGA=1)
+endif()

@@ -1,7 +1,0 @@
-source_set("base") {
-  sources = [
-    "revision.h",
-    "status.cc",
-    "status.h",
-  ]
-}

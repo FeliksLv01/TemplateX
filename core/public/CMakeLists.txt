@@ -1,0 +1,2 @@
+templatex_module(templatex_public templatex_engine.cc)
+target_link_libraries(templatex_public PRIVATE templatex_runtime templatex_yoga_layout)

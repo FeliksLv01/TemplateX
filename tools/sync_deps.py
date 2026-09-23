@@ -103,16 +103,6 @@ def sync_yoga(repository_root: Path) -> None:
         print(f"Synced Yoga {YOGA_MARKER} to {destination}")
 
 
-def write_antlr_sources(source: Path) -> None:
-    sources = sorted((source / "runtime" / "src").rglob("*.cpp"))
-    lines = ["antlr4_runtime_sources = ["]
-    for path in sources:
-        relative = path.relative_to(source).as_posix()
-        lines.append(f'  "source/{relative}",')
-    lines.extend(["]", ""])
-    (source / "templatex_sources.gni").write_text("\n".join(lines), encoding="utf-8")
-
-
 def apply_antlr_patch(repository_root: Path) -> None:
     patch_file = repository_root / "third_party" / "antlr4" / "minimal-runtime.patch"
     parser_header = repository_root / "third_party" / "antlr4" / "source" / "runtime" / "src" / "Parser.h"
@@ -167,7 +157,6 @@ def sync_antlr(repository_root: Path) -> None:
         source_destination.mkdir(parents=True)
         shutil.move(str(upstream / "runtime" / "Cpp" / "runtime"), str(source_destination / "runtime"))
         shutil.copy2(upstream / "LICENSE.txt", source_destination / "LICENSE.txt")
-        write_antlr_sources(source_destination)
         apply_antlr_patch(repository_root)
         marker.write_text(f"{ANTLR_MARKER}\n", encoding="utf-8")
         tool_destination.parent.mkdir(parents=True)

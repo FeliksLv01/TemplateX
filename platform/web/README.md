@@ -1,6 +1,6 @@
 # Web integration
 
-The default Web demo builds the C++ document runtime without Yoga (`templatex_enable_yoga=false`). WASM still owns JSON decoding, typed property validation, expression evaluation, data binding, actions, and the resolved component tree. React maps that tree to DOM elements; browser CSS Flexbox owns measurement and layout. Vite handles development and production builds. Mobile targets keep Yoga. The older Yoga-backed `runtime.ts` remains for the optional `templatex_enable_yoga=true` build, but the current demo imports `dom_runtime.ts`.
+The Web demo builds the C++ document runtime without Yoga (`TEMPLATEX_ENABLE_YOGA=OFF`). WASM still owns JSON decoding, typed property validation, expression evaluation, data binding, actions, and the resolved component tree. React maps that tree to DOM elements; browser CSS Flexbox owns measurement and layout. Vite handles development and production builds. Mobile targets keep Yoga. The older Yoga-backed `runtime.ts` is retained as historical source only; CMake and the current demo use `dom_runtime.ts`.
 
 Web and Electron share `examples/web`. The no-Yoga WASM artifact exports only the explicitly allowlisted TemplateX tree and A2UI APIs; it does not link Yoga, Shell, or the generic C ABI. See the [demo guide](../../examples/README.md).
 

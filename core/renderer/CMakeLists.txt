@@ -1,0 +1,2 @@
+add_library(templatex_renderer INTERFACE)
+target_link_libraries(templatex_renderer INTERFACE templatex_base templatex_diff)

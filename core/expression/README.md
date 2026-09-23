@@ -8,12 +8,12 @@ Run from the TemplateX root (Java 17 is required only at build time):
 
 ```sh
 python3 tools/sync_deps.py
-gn gen out/Default
-ninja -C out/Default expression_static expression_test
-out/Default/expression_test
+cmake --preset host
+cmake --build --preset host --target templatex_expression_static expression_test
+ctest --preset host -R '^expression_test$'
 ```
 
-`JAVA_HOME` may select the Java installation. The static library is `out/Default/obj/core/expression/libTemplateXExpression.a`. GN targets can depend directly on `//core/expression`; `expression_static` provides a self-contained archive including the ANTLR runtime.
+`JAVA_HOME` may select the Java installation. The static library is `out/cmake/host/lib/libTemplateXExpression.a`. Installed consumers link `TemplateX::Expression`, a self-contained archive including the private ANTLR runtime.
 
 ```cpp
 std::shared_ptr<const templatex::CompiledExpression> expression;
@@ -74,9 +74,9 @@ Default limits: 8,192 source bytes, 512 tokens including EOF, 512 AST nodes, dep
 With the Emscripten SDK active, run the same C++ tests:
 
 ```sh
-gn gen out/expression-wasm --args='target_os="wasm" target_cpu="wasm32" templatex_enable_examples=false'
-ninja -C out/expression-wasm expression_test
-node out/expression-wasm/expression_test.js
+emcmake cmake -S . -B out/cmake/expression-test-web -G Ninja
+cmake --build out/cmake/expression-test-web --target expression_test
+ctest --test-dir out/cmake/expression-test-web --output-on-failure
 ```
 
 The expression and ANTLR modules enable exceptions/RTTI locally without changing other core modules' defaults. Final WASM linking requires `-fexceptions`; tests use a 4 MiB stack. Do not treat unmeasured binary size or performance as a production result.
@@ -93,7 +93,7 @@ Consumer repositories should commit or package the generated JavaScript and WebA
 
 Full schema-driven static type checking, user-defined pure-function registration, cache version keys, static dependency analysis, cycle detection for business-derived values, and structured error objects. The document runtime uses the expression engine for property bindings and click-time event parameters; this does not make the remaining capabilities complete.
 
-The runtime grammar is `HiExpression.g4` in this directory, initially copied from workspace `docs/contracts/HiExpression.g4`. The GN action writes generated files under `out`; generated parser sources are not committed. Future language changes should update the design appendix and tests rather than maintain two evaluators.
+The runtime grammar is `HiExpression.g4` in this directory, initially copied from workspace `docs/contracts/HiExpression.g4`. CMake writes generated files under its build directory; generated parser sources are not committed. Future language changes should update the design appendix and tests rather than maintain two evaluators.
 ## Runtime size note
 
 The ANTLR4 runtime is patched during dependency sync and demo packaging to remove the unused parse-tree pattern/XPath API. The grammar-generated lexer/parser and on-device expression compilation remain available on iOS, Android, and WASM. See [the dependency patch](../../third_party/antlr4/README.md).

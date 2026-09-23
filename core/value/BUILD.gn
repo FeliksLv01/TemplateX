@@ -1,3 +1,0 @@
-source_set("value") {
-  sources = [ "value.h" ]
-}

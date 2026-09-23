@@ -20,7 +20,7 @@ Android also shows an expression-inspection panel under the card. It displays th
 
 ## Prerequisites
 
-Run the commands below from the TemplateX root unless a `cd` is shown. The current scripts target macOS/Apple Silicon and require Python 3, GN, Ninja, and Clang. Set `GN` to select a GN executable.
+Run the commands below from the TemplateX root unless a `cd` is shown. The scripts require Python 3, CMake 3.24+, Ninja, Clang and Java 17+. See the [build guide](../cmake/README.md) for SDK discovery, sanitizer and editor configuration.
 
 ```sh
 python3 tools/sync_deps.py
@@ -101,12 +101,11 @@ For the asynchronous version, `./gradlew :app:connectedDebugAndroidTest :app:lin
 ## Core and symbol verification
 
 ```sh
-gn gen out/Default
-ninja -C out/Default templatex_shared layout_smoke_test
-out/Default/layout_smoke_test
-python3 testing/card_test.py
-python3 tools/check_exported_symbols.py out/Default/libTemplateX.dylib
-python3 tools/check_yoga_symbols.py out/ios/obj/platform/common/libTemplateX.a
+cmake --preset host
+cmake --build --preset host --parallel
+ctest --preset host
+python3 tools/check_exported_symbols.py out/cmake/host/lib/libTemplateX.dylib
+python3 tools/check_yoga_symbols.py out/cmake/ios/lib/libTemplateX.a
 ```
 
 ## Current boundaries

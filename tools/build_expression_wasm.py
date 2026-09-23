@@ -2,13 +2,11 @@
 """Build and export the browser-facing TemplateX expression WASM module."""
 
 import argparse
-import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
 
-from sync_deps import apply_antlr_patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -38,8 +36,7 @@ def run(args: list[object], env: dict[str, str]) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", required=True, help="Directory that receives the JS and WASM files")
-    parser.add_argument("--gn", default=os.environ.get("GN", shutil.which("gn") or "/tmp/templatex-gn"))
-    parser.add_argument("--out-dir", default="out/expression-web")
+    parser.add_argument("--out-dir", default="out/cmake/expression-web")
     args = parser.parse_args()
 
     env = os.environ.copy()
@@ -48,25 +45,15 @@ def main() -> None:
         raise RuntimeError("Java 17 is required; set JAVA_HOME before building expression WASM")
     env["JAVA_HOME"] = java_home
 
-    apply_antlr_patch(ROOT)
     output = ROOT / args.out_dir
-    options = " ".join(
-        key + "=" + json.dumps(value)
-        for key, value in {
-            "target_os": "wasm",
-            "target_cpu": "wasm32",
-            "templatex_enable_tests": False,
-            "templatex_enable_examples": False,
-            "templatex_enable_yoga": False,
-        }.items()
-    )
-    run([args.gn, "gen", output, "--args=" + options], env)
-    run(["ninja", "-C", output, "templatex_expression_wasm"], env)
+    run(["emcmake", "cmake", "-S", ROOT, "-B", output, "-G", "Ninja",
+         "-DCMAKE_BUILD_TYPE=Release", "-DTEMPLATEX_BUILD_TESTS=OFF"], env)
+    run(["cmake", "--build", output, "--target", "templatex_expression_wasm", "--parallel", "8"], env)
 
     destination = Path(args.output).expanduser().resolve()
     destination.mkdir(parents=True, exist_ok=True)
     for name in ("templatex_expression_wasm.js", "templatex_expression_wasm.wasm"):
-        shutil.copy2(output / name, destination / name)
+        shutil.copy2(output / "bin" / name, destination / name)
     print(f"Exported TemplateX expression WASM to {destination}")
 
 

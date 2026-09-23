@@ -1,0 +1,1 @@
+templatex_module(templatex_binding dependency_index.cc)

@@ -1,6 +1,0 @@
-source_set("catalog") {
-  sources = [
-    "catalog.cc",
-    "catalog.h",
-  ]
-}

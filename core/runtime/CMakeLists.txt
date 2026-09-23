@@ -1,0 +1,2 @@
+templatex_module(templatex_runtime runtime.cc)
+target_link_libraries(templatex_runtime PRIVATE templatex_layout)

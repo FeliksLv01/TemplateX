@@ -1,3 +1,0 @@
-buildconfig = "//build/BUILDCONFIG.gn"
-root = "//:default"
-script_executable = "python3"

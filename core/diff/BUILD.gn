@@ -1,4 +1,0 @@
-source_set("diff") {
-  public = [ "mutation.h" ]
-  public_deps = [ "//core/layout" ]
-}

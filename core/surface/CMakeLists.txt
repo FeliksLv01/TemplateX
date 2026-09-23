@@ -1,0 +1,2 @@
+add_library(templatex_surface INTERFACE)
+target_link_libraries(templatex_surface INTERFACE templatex_component templatex_state)

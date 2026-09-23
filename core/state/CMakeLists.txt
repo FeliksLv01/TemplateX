@@ -1,0 +1,2 @@
+templatex_module(templatex_state state_store.cc)
+target_link_libraries(templatex_state PRIVATE templatex_base templatex_value)

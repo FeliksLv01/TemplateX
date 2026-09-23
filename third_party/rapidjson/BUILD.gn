@@ -1,7 +1,0 @@
-config("headers") {
-  include_dirs = [ "source/include" ]
-  defines = [ "RAPIDJSON_NAMESPACE=templatex_rapidjson" ]
-}
-group("rapidjson") {
-  public_configs = [ ":headers" ]
-}

@@ -1,0 +1,2 @@
+templatex_module(templatex_component property_catalog.cc)
+target_link_libraries(templatex_component PRIVATE templatex_value)

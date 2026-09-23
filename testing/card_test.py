@@ -1,10 +1,11 @@
 import ctypes
 import json
 import math
+import sys
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
-lib = ctypes.CDLL(str(root / "out/Default/libTemplateX.dylib"))
+lib = ctypes.CDLL(sys.argv[1] if len(sys.argv) > 1 else str(root / "out/cmake/host/lib/libTemplateX.dylib"))
 lib.TemplateXEngineCreate.restype = ctypes.c_void_p
 lib.TemplateXEngineDestroy.argtypes = [ctypes.c_void_p]
 for name in ["TemplateXLoad", "TemplateXDispatch", "TemplateXUpdateData"]:

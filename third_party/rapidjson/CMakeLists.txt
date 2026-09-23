@@ -1,0 +1,6 @@
+if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/source/include/rapidjson/document.h")
+  message(FATAL_ERROR "Run python3 tools/sync_deps.py before configuring TemplateX")
+endif()
+add_library(templatex_rapidjson INTERFACE)
+target_include_directories(templatex_rapidjson INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/source/include")
+target_compile_definitions(templatex_rapidjson INTERFACE RAPIDJSON_NAMESPACE=templatex_rapidjson)

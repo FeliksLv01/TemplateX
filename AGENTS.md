@@ -2,7 +2,7 @@
 
 - Write repository documentation in English. Answer the workspace owner in Chinese unless asked otherwise.
 - TemplateX is a general JSON DSL engine. Core and platform APIs use document, template, node, and runtime terminology; card is only the example application.
-- Use GN + Ninja. Keep modules in separate `BUILD.gn` targets and depend only on direct dependencies.
+- Use CMake + Ninja. Keep modules in separate `CMakeLists.txt` targets and depend only on direct dependencies.
 - Use C++20, RAII, explicit ownership, and typed component/property definitions. Do not allow C++ exceptions across C, Swift, JNI, or WASM boundaries.
 - Core code must not own UIKit, Android View, DOM, network credentials, or host business objects.
 - Keep the mobile Yoga version and JSON property mapping consistent. Web/Electron compile without Yoga by default and map the same typed style subset to CSS Flexbox.

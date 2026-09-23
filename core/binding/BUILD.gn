@@ -1,6 +1,0 @@
-source_set("binding") {
-  sources = [
-    "dependency_index.cc",
-    "dependency_index.h",
-  ]
-}

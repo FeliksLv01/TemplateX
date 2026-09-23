@@ -1,6 +1,0 @@
-source_set("public") {
-  sources = [ "templatex_engine.cc" ]
-  public = [ "templatex_engine.h" ]
-  public_deps = [ "//core/runtime" ]
-  deps = [ "//core/layout/yoga:yoga_layout" ]
-}

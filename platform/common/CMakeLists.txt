@@ -1,0 +1,3 @@
+templatex_module(templatex_c_api templatex_c_api.cc)
+target_compile_definitions(templatex_c_api PRIVATE TEMPLATEX_EXPORT_SYMBOLS=1)
+target_link_libraries(templatex_c_api PRIVATE templatex_public templatex_document templatex_a2ui)

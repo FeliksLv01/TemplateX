@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.24)
+project(TemplateXConsumer LANGUAGES CXX)
+find_package(TemplateX CONFIG REQUIRED)
+add_executable(core_consumer main.cc)
+target_link_libraries(core_consumer PRIVATE TemplateX::Core)
+add_executable(expression_consumer main.cc)
+target_compile_definitions(expression_consumer PRIVATE EXPRESSION_ONLY=1)
+target_link_libraries(expression_consumer PRIVATE TemplateX::Expression)

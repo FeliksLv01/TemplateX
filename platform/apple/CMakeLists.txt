@@ -1,0 +1,2 @@
+templatex_module(templatex_apple async_runtime.cc)
+target_link_libraries(templatex_apple PRIVATE templatex_document templatex_shell templatex_a2ui)

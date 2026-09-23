@@ -1,8 +1,0 @@
-executable("layout_smoke") {
-  sources = [ "layout_smoke/main.cc" ]
-  deps = [ "//core/public" ]
-}
-
-group("examples") {
-  deps = [ ":layout_smoke" ]
-}

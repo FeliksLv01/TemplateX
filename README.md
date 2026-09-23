@@ -6,7 +6,7 @@ TemplateX is a cross-platform JSON UI DSL engine. Cards and A2UI surfaces are ap
 
 ```text
 TemplateX/
-├── build/                  GN configuration and host/WASM toolchains
+├── cmake/                  CMake compiler options and package configuration
 ├── core/
 │   ├── base/               Status, revisions, and basic types
 │   ├── value/              JSON value model
@@ -36,11 +36,11 @@ TemplateX/
 
 ```bash
 python3 tools/sync_deps.py
-gn gen out/Default
-ninja -C out/Default layout_smoke_test
-out/Default/layout_smoke_test
-python3 tools/check_exported_symbols.py out/Default/libTemplateX.dylib
-python3 tools/check_yoga_symbols.py out/Default/obj/platform/common/libTemplateX.a
+cmake --preset host
+cmake --build --preset host --parallel
+ctest --preset host
+python3 tools/check_exported_symbols.py out/cmake/host/lib/libTemplateX.dylib
+python3 tools/check_yoga_symbols.py out/cmake/host/lib/libTemplateX.a
 ```
 
 The sync script pins Yoga 3.2.1, RapidJSON commit `24b5e7a8b27f42fa16b96fc70aade9106cf7102f`, and ANTLR4 4.13.2. ANTLR4 installs both the build-time parser generator JAR and the C++ runtime. The packaging flow applies the [minimal runtime patch](third_party/antlr4/README.md) to exclude ANTLR tree-pattern/XPath APIs unused by TemplateX on all targets. Generating the parser requires Java 17; the final TemplateX artifact does not require a Java runtime.
@@ -52,7 +52,7 @@ Component and property definitions are typed in [`core/component/property_catalo
 Build all default targets:
 
 ```bash
-ninja -C out/Default
+cmake --build --preset host --parallel
 ```
 
 For build, launch, and acceptance instructions for the four platform demos, see the [demo guide](examples/README.md). Web/Electron use React, Vite, and TypeScript. To build the actual WASM artifact, activate the Emscripten SDK first:
@@ -64,7 +64,7 @@ python3 tools/build_demo.py web
 ## Established boundaries
 
 - The input model is structured JSON; raw CSS is not accepted.
-- iOS and Android use the pinned Yoga layout engine. The default Web/Electron build sets `templatex_enable_yoga=false`: WASM evaluates the JSON document and emits a resolved tree, while browser CSS Flexbox measures and lays it out.
+- iOS and Android use the pinned Yoga layout engine. The default Web/Electron build sets `TEMPLATEX_ENABLE_YOGA=OFF`: WASM evaluates the JSON document and emits a resolved tree, while browser CSS Flexbox measures and lays it out.
 - Private Yoga `YG*` identifiers and its C++ namespace are prefixed during dependency sync. The dynamic library exports only the `TemplateX*` C ABI, allowing coexistence with a host's Yoga copy.
 - Mobile Yoga and browser Flexbox consume the same resolved, typed style subset, but browser default sizing, text measurement, and pixel output may differ; cross-platform parity needs explicit tests.
 - The demos include RapidJSON decoding, expression-bound properties, click-time event evaluation, list expansion, and dependency-aware updates. Mobile uses platform text measurement and Yoga; Web/Electron use DOM text measurement and CSS Flexbox. Mobile frame commits retain the Shell scheduling path; the current Web DOM adapter coalesces synchronous document mutations into one microtask tree commit. A retained Yoga tree, subtree-level incremental layout, production performance baselines, durable business acknowledgements, and network actions remain open work.

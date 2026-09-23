@@ -1,0 +1,3 @@
+add_library(templatex_layout INTERFACE)
+target_link_libraries(templatex_layout INTERFACE templatex_base templatex_component)
+add_subdirectory(yoga)

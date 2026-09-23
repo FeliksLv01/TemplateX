@@ -1,5 +1,0 @@
-source_set("runtime") {
-  sources = [ "runtime.cc" ]
-  public = [ "runtime.h" ]
-  public_deps = [ "//core/layout" ]
-}

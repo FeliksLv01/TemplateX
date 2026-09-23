@@ -21,8 +21,8 @@ targets:
         SWIFT_OBJC_INTEROP_MODE: objcxx
         SWIFT_INCLUDE_PATHS: '$(SRCROOT)/../../platform/apple'
         HEADER_SEARCH_PATHS: '$(SRCROOT)/../..'
-        'LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]': '$(SRCROOT)/../../out/ios/obj/platform/common'
-        'LIBRARY_SEARCH_PATHS[sdk=iphoneos*]': '$(SRCROOT)/../../out/ios-device/obj/platform/common'
+        'LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]': '$(SRCROOT)/../../out/cmake/ios/lib'
+        'LIBRARY_SEARCH_PATHS[sdk=iphoneos*]': '$(SRCROOT)/../../out/cmake/ios-device/lib'
         OTHER_LDFLAGS: '-lTemplateX -lc++ -framework UIKit -framework Foundation'
         TARGETED_DEVICE_FAMILY: '1,2'
         CODE_SIGNING_ALLOWED: NO

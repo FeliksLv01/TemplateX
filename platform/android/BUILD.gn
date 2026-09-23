@@ -1,9 +1,0 @@
-group("android") {
-  public_deps = [ "//platform/common:c_api" ]
-}
-if (is_android) {
-  shared_library("templatex_jni") {
-    sources = [ "jni.cc" ]
-    deps = [ "//core/shell", "//core/base/threading" ]
-  }
-}
