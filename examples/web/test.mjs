@@ -8,11 +8,16 @@ async function verify(page, platform) {
   page.on('pageerror', e=>errors.push(e.message));
   await page.locator('[data-id="headline"]').waitFor();
   assert.equal(await page.locator('[data-id="headline"]').textContent(),'今天，专注做好三件事');
+  assert.equal(await page.locator('[data-id="compositionClicks/label"]').textContent(),'组合组件 · 点击');
+  assert.equal(await page.locator('[data-id="compositionItems/label"]').textContent(),'组合组件 · 列表');
+  assert.equal(await page.locator('[data-id="compositionClicks/value"]').textContent(),'未触发');
+  assert.equal(await page.locator('[data-id="compositionItems/value"]').textContent(),'3 项');
   assert.equal(await page.locator('#card .row').count(),3);
   const initialHeight = await page.locator('#card').evaluate(e=>e.clientHeight);
   await page.screenshot({path:new URL(platform+'-initial.png',evidence).pathname,fullPage:true});
   await page.locator('[data-id="edit"]').click();
   await page.waitForFunction(()=>document.querySelector('[data-id="headline"]')?.textContent==='文本已更新，四端同一份逻辑');
+  await page.waitForFunction(()=>document.querySelector('[data-id="compositionClicks/value"]')?.textContent==='已触发');
   await page.evaluate(() => {
     const button = document.querySelector('[data-id="edit"]');
     button.click(); button.click();
@@ -21,14 +26,82 @@ async function verify(page, platform) {
   await page.locator('[data-id="refresh"]').click();
   await page.waitForFunction(()=>document.querySelectorAll('#card .row').length===2);
   assert.equal(await page.locator('[data-id="headline"]').textContent(),'刷新完成，开始下一步');
+  assert.equal(await page.locator('[data-id="compositionItems/value"]').textContent(),'2 项');
   assert.ok(await page.locator('#card').evaluate(e=>e.clientHeight)<initialHeight);
   await page.screenshot({path:new URL(platform+'-refreshed.png',evidence).pathname,fullPage:true});
   await page.locator('#reset').click();
   await page.waitForFunction(()=>document.querySelectorAll('#card .row').length===3);
+  await page.waitForFunction(()=>document.querySelector('[data-id="compositionClicks/value"]')?.textContent==='未触发');
   await page.locator('#size').fill('320');
   await page.waitForFunction(()=>document.querySelector('#card')?.clientWidth===320);
   assert.equal(errors.length,0,errors.join('\n'));
   if (platform === 'web') {
+    const composition = await page.evaluate(async () => {
+      const {createEngine} = await import('/src/engine.ts');
+      let resolve, reject;
+      const ready = new Promise((yes,no) => {resolve=yes; reject=no;});
+      const instance = await createEngine(resolve, reject);
+      instance.load({template:{components:{Label:{props:{value:'string'},root:{id:'root',type:'Text',props:{text:'${props.value}'},style:{height:20}}}},root:{id:'page',type:'Column',children:[{id:'left',type:'Component',component:'Label',props:{value:'${data.left}'}},{id:'right',type:'Component',component:'Label',props:{value:'${data.right}'}}]}},data:{left:'One',right:'Two'}},200);
+      const frame = await ready;
+      instance.dispose();
+      return frame.nodes.filter(node => node.type==='Text').map(node => [node.id,node.text]);
+    });
+    assert.deepEqual(composition,[['left/root','One'],['right/root','Two']]);
+    const custom = await page.evaluate(async () => {
+      const {createEngine, ComponentRegistry} = await import('/src/engine.ts');
+      const frames = [];
+      const errors = [];
+      const instance = await createEngine(frame => frames.push(frame), error => errors.push(error));
+      const registry = new ComponentRegistry();
+      registry.register(instance, {name:'BusinessBadge',props:{label:'string'}}, node => node.props.label);
+      instance.load({template:{root:{id:'badge',type:'BusinessBadge',props:{label:'${data.label}'},style:{height:24}}},data:{label:'Draft'}},200);
+      await new Promise((resolve,reject) => {const start=Date.now();const poll=()=>frames.length?resolve():Date.now()-start>3000?reject(new Error('custom load timeout')):setTimeout(poll,10);poll();});
+      instance.updateData({label:'Published'});
+      await new Promise((resolve,reject) => {const start=Date.now();const poll=()=>frames.at(-1)?.nodes[0]?.props?.label==='Published'?resolve():Date.now()-start>3000?reject(new Error('custom update timeout')):setTimeout(poll,10);poll();});
+      const latest = frames.at(-1).nodes[0];
+      const result = {type:latest.type,height:latest.style.height,label:registry.get(latest.type)(latest),errors};
+      instance.dispose(); return result;
+    });
+    assert.deepEqual(custom,{type:'BusinessBadge',height:24,label:'Published',errors:[]});
+    const card = await page.evaluate(async () => {
+      const {createEngine} = await import('/src/engine.ts');
+      let resolveSnapshot;
+      const snapshot = new Promise(resolve => {resolveSnapshot = resolve;});
+      const instance = await createEngine(resolveSnapshot, error => {throw new Error(error);});
+      instance.load({template:{root:{id:'surface',type:'Card',children:[{id:'body',type:'View',style:{height:20}}]}},data:{}},200);
+      const frame = await snapshot;
+      instance.dispose();
+      return {card:frame.root.type,padding:frame.root.style.padding,childHeight:frame.root.children[0].style.height};
+    });
+    assert.deepEqual(card,{card:'Card',padding:16,childHeight:20});
+    const cardPaint = await page.evaluate(() => {
+      const element = document.createElement('div');
+      element.className = 'surface-card';
+      document.body.appendChild(element);
+      const style = getComputedStyle(element);
+      const result = {radius:style.borderRadius,border:style.borderWidth,shadow:style.boxShadow};
+      element.remove();
+      return result;
+    });
+    assert.equal(cardPaint.radius,'12px');
+    assert.equal(cardPaint.border,'1px');
+    assert.notEqual(cardPaint.shadow,'none');
+    const image = await page.evaluate(async () => {
+      const {createEngine, browserImageLoader} = await import('/src/engine.ts');
+      const url = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="2" height="1"/%3E';
+      let resolveSnapshot;
+      const snapshot = new Promise(resolve => {resolveSnapshot = resolve;});
+      const instance = await createEngine(resolveSnapshot, error => {throw new Error(error);});
+      instance.load({template:{root:{id:'image',type:'Image',props:{url,description:'test image',fit:'contain'},style:{aspectRatio:2}}},data:{}},200);
+      const frame = (await snapshot).nodes[0];
+      const element = document.createElement('img');
+      const cleanup = browserImageLoader.load(frame.url, element);
+      await element.decode();
+      const result = {aspectRatio:frame.style.aspectRatio,alt:frame.description,naturalWidth:element.naturalWidth};
+      cleanup(); instance.dispose();
+      return result;
+    });
+    assert.deepEqual(image,{aspectRatio:2,alt:'test image',naturalWidth:2});
     const delivered = await page.evaluate(async () => {
       const {createEngine} = await import('/src/engine.ts');
       let loaded;
@@ -54,8 +127,39 @@ async function verify(page, platform) {
       return commits;
     });
     assert.equal(cancelled,0,'disposed engine must not call removed WASM callbacks');
+    const framing = await page.evaluate(async () => {
+      const {A2UIJsonlFramer} = await import('/src/a2ui-jsonl.ts');
+      const framer = new A2UIJsonlFramer();
+      const messages = [];
+      const text = '{"id":1}\n{"id":2}\n';
+      framer.pushDelta(text.slice(0, 5), value => messages.push(value.id));
+      framer.pushCumulative(text, value => messages.push(value.id));
+      framer.pushCumulative(text, value => messages.push(value.id));
+      framer.finish(value => messages.push(value.id));
+      let rejected = false;
+      try {framer.pushCumulative('changed', value => messages.push(value.id));}
+      catch {rejected = true;}
+      return {messages, rejected};
+    });
+    assert.deepEqual(framing,{messages:[1,2],rejected:true});
   }
-  console.log('PASS '+platform+': initial, click, refresh, list removal/insertion, height, reset, resize');
+  await page.locator('#mode-a2ui').click();
+  await page.waitForFunction(()=>document.querySelector('[data-id="title"]')?.textContent==='今天的待办');
+  assert.equal(await page.locator('[data-id="__a2ui_list_0_item_template"]').textContent(),'阅读 A2UI 消息');
+  assert.equal(await page.locator('[data-id="__a2ui_list_1_item_template"]').textContent(),'确认组件树');
+  await page.locator('[data-id="update_button"]').click();
+  await page.waitForFunction(()=>document.querySelector('[data-id="title"]')?.textContent==='Agent 已更新 1 次');
+  assert.equal(await page.locator('[data-id="__a2ui_list_1_item_template"]').textContent(),'第 1 次点击后的待办');
+  assert.match(await page.locator('#a2ui-event').textContent(),/previousClicks=0/);
+  await page.locator('[data-id="update_button"]').click();
+  await page.waitForFunction(()=>document.querySelector('[data-id="title"]')?.textContent==='Agent 已更新 2 次');
+  assert.match(await page.locator('#a2ui-event').textContent(),/previousClicks=1/);
+  await page.locator('#reset').click();
+  await page.waitForFunction(()=>document.querySelector('[data-id="title"]')?.textContent==='今天的待办');
+  await page.locator('#mode-dsl').click();
+  await page.waitForFunction(()=>document.querySelector('[data-id="headline"]')?.textContent==='今天，专注做好三件事');
+  assert.equal(errors.length,0,errors.join('\n'));
+  console.log('PASS '+platform+': DSL and A2UI create, event, data update, reset, mode switch');
 }
 if(process.argv.includes('--electron')) {
   const app=await electron.launch({args:['electron.cjs'],cwd:new URL('.',import.meta.url).pathname});

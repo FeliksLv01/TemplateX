@@ -1,0 +1,16 @@
+{
+  "surfaceId": "templatex-a2ui-demo",
+  "initial": [
+    {"version":"v0.9.1","createSurface":{"surfaceId":"templatex-a2ui-demo","catalogId":"https://a2ui.org/specification/v0_9_1/catalogs/basic/catalog.json"}},
+    {"version":"v0.9.1","updateDataModel":{"surfaceId":"templatex-a2ui-demo","path":"/","value":{"title":"今天的待办","status":"点击按钮，模拟 Agent 更新数据","items":[{"title":"阅读 A2UI 消息"},{"title":"确认组件树"},{"title":"验证事件回传"}],"clicks":0}}},
+    {"version":"v0.9.1","updateComponents":{"surfaceId":"templatex-a2ui-demo","components":[
+      {"id":"root","component":"Column","children":["title","status","list","update_button"]},
+      {"id":"title","component":"Text","text":{"path":"/title"}},
+      {"id":"status","component":"Text","text":{"path":"/status"}},
+      {"id":"list","component":"List","children":{"path":"/items","componentId":"item_template"}},
+      {"id":"item_template","component":"Text","text":{"path":"title"}},
+      {"id":"update_button","component":"Button","child":"update_label","action":{"event":{"name":"advance","context":{"previousClicks":{"path":"/clicks"}}}}},
+      {"id":"update_label","component":"Text","text":"更新待办"}
+    ]}}
+  ]
+}

@@ -34,7 +34,7 @@ def main():
         output = output / args.android_abi
         target = "templatex_jni"
     elif args.platform == "web":
-        values.update(target_os="wasm", target_cpu="wasm32")
+        values.update(target_os="wasm", target_cpu="wasm32", templatex_enable_yoga=False)
         target = "templatex_wasm"
     options = " ".join(k + "=" + json.dumps(v) for k, v in values.items())
     run([args.gn, "gen", output, "--args=" + options])

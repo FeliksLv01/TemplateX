@@ -5,9 +5,11 @@
 /third_party/antlr4/tool/
 /examples/web/node_modules/
 /examples/web/dist/
+/examples/web/local-model.json
 /examples/web/public/engine/
 /examples/ios/TemplateXDemo.xcodeproj/
 /examples/android/.gradle/
+/examples/android/.kotlin/
 /examples/android/build/
 /examples/android/app/build/
 /examples/android/app/src/main/assets/

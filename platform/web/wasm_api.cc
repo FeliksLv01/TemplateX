@@ -1,9 +1,11 @@
 #include "platform/common/templatex_c_api.h"
 #include "core/shell/shell.h"
+#include "core/a2ui/demo_surface.h"
 #include <memory>
 
 #if defined(__EMSCRIPTEN__)
 #include <emscripten/emscripten.h>
+#include <emscripten/html5.h>
 #define TEMPLATEX_WASM_EXPORT EMSCRIPTEN_KEEPALIVE
 #else
 #define TEMPLATEX_WASM_EXPORT
@@ -40,6 +42,12 @@ struct Runtime {
         commit(commit_context, result.snapshot.c_str(), result.operation_error.c_str());
       }, [operation, commit_context](uint64_t sequence, const std::string& error) {
         operation(commit_context, static_cast<unsigned>(sequence), error.c_str());
+      }, [](templatex::Task task) {
+        auto* pending = new templatex::Task(std::move(task));
+        emscripten_request_animation_frame([](double, void* pointer) -> EM_BOOL {
+          std::unique_ptr<templatex::Task> owned(static_cast<templatex::Task*>(pointer));
+          (*owned)(); return EM_FALSE;
+        }, pending);
       });
   }
 };
@@ -53,6 +61,9 @@ extern "C" TEMPLATEX_WASM_EXPORT void* TemplateXWebCreate(
 extern "C" TEMPLATEX_WASM_EXPORT void TemplateXWebLoad(void* handle, const char* json, float width) {
   Instance(handle)->shell->Load(json, width);
 }
+extern "C" TEMPLATEX_WASM_EXPORT void TemplateXWebRegisterComponent(void* handle, const char* manifest) {
+  Instance(handle)->shell->RegisterComponent(manifest);
+}
 extern "C" TEMPLATEX_WASM_EXPORT void TemplateXWebUpdate(void* handle, const char* json) {
   Instance(handle)->shell->UpdateData(json);
 }
@@ -63,4 +74,22 @@ extern "C" TEMPLATEX_WASM_EXPORT void TemplateXWebResize(void* handle, float wid
   Instance(handle)->shell->Resize(width);
 }
 extern "C" TEMPLATEX_WASM_EXPORT void TemplateXWebDestroy(void* handle) { delete Instance(handle); }
+namespace {
+struct A2UIHandle {
+  templatex::A2UIDemoSurface surface;
+  std::string result;
+};
+}
+extern "C" TEMPLATEX_WASM_EXPORT void* TemplateXWebA2UICreate() { return new A2UIHandle(); }
+extern "C" TEMPLATEX_WASM_EXPORT const char* TemplateXWebA2UIApply(void* handle, const char* message) {
+  auto* instance = static_cast<A2UIHandle*>(handle);
+  instance->result = instance->surface.Apply(message ? message : "");
+  return instance->result.c_str();
+}
+extern "C" TEMPLATEX_WASM_EXPORT const char* TemplateXWebA2UIEvent(void* handle, const char* component_id) {
+  auto* instance = static_cast<A2UIHandle*>(handle);
+  instance->result = instance->surface.Event(component_id ? component_id : "");
+  return instance->result.c_str();
+}
+extern "C" TEMPLATEX_WASM_EXPORT void TemplateXWebA2UIDestroy(void* handle) { delete static_cast<A2UIHandle*>(handle); }
 #endif
