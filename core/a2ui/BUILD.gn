@@ -1,0 +1,6 @@
+source_set("a2ui") {
+  sources = [ "demo_surface.cc" ]
+  public = [ "demo_surface.h" ]
+  configs += [ "//core/document:exceptions" ]
+  deps = [ "//third_party/rapidjson" ]
+}

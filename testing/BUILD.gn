@@ -8,10 +8,22 @@ group("tests") {
     ":expression_test",
     ":layout_smoke_test",
     ":runtime_interop_test",
+    ":property_catalog_test",
+    ":a2ui_demo_test",
   ]
   if (!is_wasm) {
     deps += [ ":shell_test" ]
   }
+}
+
+executable("a2ui_demo_test") {
+  sources = [ "a2ui_demo_test.cc" ]
+  deps = [ "//core/a2ui", "//core/document", "//third_party/rapidjson" ]
+}
+
+executable("property_catalog_test") {
+  sources = [ "property_catalog_test.cc" ]
+  deps = [ "//core/component", "//core/document" ]
 }
 
 executable("shell_test") {

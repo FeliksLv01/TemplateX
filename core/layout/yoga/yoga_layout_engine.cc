@@ -56,6 +56,7 @@ TemplateXYGNodeRef BuildYogaTree(const ComponentNode& component, TemplateXYGConf
   TemplateXYGNodeStyleSetFlexShrink(node, component.layout.flex_shrink);
   TemplateXYGNodeStyleSetPadding(node, TemplateXYGEdgeAll, component.layout.padding);
   TemplateXYGNodeStyleSetGap(node, TemplateXYGGutterAll, component.layout.gap);
+  ApplyOptionalDimension(node, component.layout.aspect_ratio, TemplateXYGNodeStyleSetAspectRatio);
   TemplateXYGNodeStyleSetFlexDirection(node, component.layout.flex_direction == FlexDirection::kRow
                                                  ? TemplateXYGFlexDirectionRow
                                                  : TemplateXYGFlexDirectionColumn);

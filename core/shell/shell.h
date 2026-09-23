@@ -15,11 +15,13 @@ class Shell final {
  public:
   Shell(TaskRunners runners, TextMeasureCallback measure, void* context,
         std::function<void()> release_measure, std::function<void(RenderCommit)> apply,
-        std::function<void(uint64_t, const std::string&)> operation_result = {});
+        std::function<void(uint64_t, const std::string&)> operation_result = {},
+        std::function<void(Task)> schedule_frame = {});
   ~Shell();
   Shell(const Shell&) = delete;
   Shell& operator=(const Shell&) = delete;
   void Load(std::string json, float width);
+  void RegisterComponent(std::string manifest);
   void UpdateData(std::string patch);
   void Dispatch(std::string event_handle, std::string payload = "{}");
   void Resize(float width);

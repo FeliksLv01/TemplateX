@@ -1,5 +1,5 @@
 #include "core/shell/shell.h"
-#include "core/document/card.h"
+#include "core/document/document.h"
 #include <cassert>
 #include <chrono>
 #include <condition_variable>
@@ -38,12 +38,50 @@ void Measure(void* context, const char*, float, int, float, int, float* w, float
   if (context) assert(static_cast<TaskRunner*>(context)->RunsTasksOnCurrentThread());
   *w = 80; *h = 20;
 }
+void CountMeasure(void* context, const char*, float, int, float, int, float* w, float* h) {
+  ++*static_cast<int*>(context); *w = 80; *h = 20;
+}
 int main() {
-  Card card; assert(card.Load(document) == "{}");
-  auto detached = card.PrepareRender(390);
-  assert(card.UpdateData(R"({"title":"changed"})") == "{}");
+  {
+    TemplateDocument incremental;
+    const char* bound = R"({"template":{"root":{"id":"root","type":"Column","children":[{"id":"label","type":"Text","props":{"text":"${data.title}"}},{"id":"button","type":"Button","props":{"text":"go","disabled":"${data.disabled}"},"events":{"press":{"action":"set","params":{"title":"clicked"}}}}]}},"data":{"title":"one","disabled":false,"unused":0}})";
+    assert(incremental.Load(bound) == "{}");
+    auto cache = std::make_shared<TemplateDocument::RenderCache>(); int measures = 0;
+    auto first = incremental.PrepareRender(390, cache)(CountMeasure, &measures);
+    assert(first.find("one") != std::string::npos && measures == 1);
+    assert(incremental.UpdateData(R"({"unused":1})") == "{}");
+    incremental.PrepareRender(390, cache)(CountMeasure, &measures);
+    assert(measures == 1); // Unrelated data never invalidates layout.
+    assert(incremental.UpdateData(R"({"disabled":true})") == "{}");
+    auto disabled = incremental.PrepareRender(390, cache)(CountMeasure, &measures);
+    assert(measures == 1 && disabled.find("\"disabled\":true") != std::string::npos);
+    assert(incremental.UpdateData(R"({"title":"two"})") == "{}");
+    auto changed = incremental.PrepareRender(390, cache)(CountMeasure, &measures);
+    assert(measures == 2 && changed.find("two") != std::string::npos);
+    auto diff = DiffSnapshot(disabled, changed);
+    assert(diff.find("\"delta\":true") != std::string::npos);
+    assert(diff.find("\"id\":\"label\"") != std::string::npos);
+    assert(diff.find("\"id\":\"button\"") == std::string::npos);
+  }
+  TemplateDocument document_instance; assert(document_instance.Load(document) == "{}");
+  auto detached = document_instance.PrepareRender(390);
+  assert(document_instance.UpdateData(R"({"title":"changed"})") == "{}");
   assert(detached(Measure, nullptr).find("initial") != std::string::npos);
   assert(detached(Measure, nullptr) == detached(Measure, nullptr));
+  {
+    auto ui = std::make_shared<ManualRunner>();
+    std::vector<uint64_t> operations; int visuals = 0; std::string snapshot;
+    Shell shell(TaskRunners::Create(ThreadStrategy::kAllOnUI, ui), nullptr, nullptr, [] {},
+                [&](RenderCommit result) { ++visuals; snapshot = result.snapshot; },
+                [&](uint64_t seq, const std::string& error) { assert(error.empty()); operations.push_back(seq); });
+    shell.RegisterComponent(R"({"name":"BusinessBadge","props":{"label":"string"}})");
+    ui->Until([&] { return operations.size() == 1; });
+    assert(visuals == 0); // Registration is not a render transaction.
+    shell.Load(R"({"template":{"root":{"id":"badge","type":"BusinessBadge","props":{"label":"ready"},"style":{"height":24}}},"data":{}})", 200);
+    ui->Until([&] { return visuals == 1; });
+    assert(snapshot.find("\"type\":\"BusinessBadge\"") != std::string::npos);
+    shell.Close();
+  }
   for (auto strategy : {ThreadStrategy::kAllOnUI, ThreadStrategy::kMostOnEngine,
                         ThreadStrategy::kPartOnLayout, ThreadStrategy::kMultiThreads}) {
     auto ui = std::make_shared<ManualRunner>();
@@ -85,5 +123,27 @@ int main() {
   UIOperationQueue queue(ui, [&](RenderCommit c) { applied = c.request_id; });
   queue.Submit({3, "", ""}); queue.Submit({1, "", ""});
   ui->Until([&] { return applied == 3; });
+  {
+    std::deque<Task> frames;
+    std::vector<std::string> delivered;
+    UIOperationQueue vsync(ui, [&](RenderCommit c) { delivered.push_back(c.snapshot); },
+                           [&](Task task) { frames.push_back(std::move(task)); });
+    const std::string one = R"({"revision":1,"height":20,"nodes":[{"id":"a","text":"one"}]})";
+    const std::string intermediate = R"({"revision":2,"height":20,"nodes":[{"id":"a","text":"temporary"},{"id":"b","text":"discarded"}]})";
+    const std::string latest = R"({"revision":3,"height":20,"nodes":[{"id":"a","text":"three"}]})";
+    vsync.Submit({1, one, ""}); assert(delivered.empty() && frames.size() == 1);
+    auto frame = std::move(frames.front()); frames.pop_front(); frame();
+    assert(delivered.size() == 1 && delivered[0] == one);
+    vsync.Submit({2, intermediate, ""}); vsync.Submit({3, latest, ""});
+    assert(frames.size() == 1);
+    frame = std::move(frames.front()); frames.pop_front(); frame();
+    assert(delivered.size() == 2 && delivered[1].find("\"delta\":true") != std::string::npos);
+    assert(delivered[1].find("three") != std::string::npos);
+    assert(delivered[1].find("discarded") == std::string::npos);
+    assert(delivered[1].find("\"removed\":[]") != std::string::npos);
+    vsync.Submit({4, R"({"revision":4,"height":0,"nodes":[]})", ""});
+    frame = std::move(frames.front()); frames.pop_front(); frame();
+    assert(delivered.back().find("\"removed\":[\"a\"]") != std::string::npos);
+  }
   std::cout << "PASS: four strategies, detached snapshots, ordered/coalesced commits, cancellation and owner-thread release\n";
 }

@@ -2,8 +2,13 @@ config("exceptions") {
   cflags_cc = [ "-fexceptions" ]
 }
 source_set("document") {
-  sources = [ "card.cc" ]
-  public = [ "card.h", "text_measure.h" ]
+  sources = [ "document.cc" ]
+  public = [ "document.h", "text_measure.h" ]
   configs += [ ":exceptions" ]
-  deps = [ "//core/public", "//core/expression", "//third_party/rapidjson" ]
+  deps = [ "//core/expression", "//core/component", "//third_party/rapidjson" ]
+  if (is_wasm && !templatex_enable_yoga) {
+    defines = [ "TEMPLATEX_NO_YOGA=1" ]
+  } else {
+    deps += [ "//core/public" ]
+  }
 }

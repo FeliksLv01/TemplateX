@@ -1,0 +1,40 @@
+#pragma once
+
+#include <memory>
+#include <string>
+#include <string_view>
+#include <functional>
+#include "core/document/text_measure.h"
+#ifndef TEMPLATEX_NO_YOGA
+#include "core/runtime/runtime.h"
+#endif
+
+namespace templatex {
+// A versioned DSL document instance with separately owned template and JSON data.
+class TemplateDocument final {
+ public:
+#ifndef TEMPLATEX_NO_YOGA
+  struct RenderCache { float width = 0; uint64_t layout_revision = 0; LayoutResult layout; };
+#endif
+  TemplateDocument();
+  ~TemplateDocument();
+  // Register an instance-local business component before loading a template.
+  // Manifest: {"name":"BusinessBadge","props":{"label":"string"}}.
+  std::string RegisterComponent(std::string_view manifest);
+  std::string Load(std::string_view json);
+  std::string UpdateData(std::string_view patch);
+  std::string Dispatch(std::string_view handle, std::string_view payload = "{}");
+  // Resolved, typed component tree for a host layout engine (e.g. browser Flexbox).
+  std::string RenderTree() const;
+#ifndef TEMPLATEX_NO_YOGA
+  std::string Render(float width, TextMeasureCallback measure = nullptr, void* context = nullptr);
+  // Copies resolved values on the engine runner; the task owns its snapshot and
+  // can run later on a layout runner without accessing the document or expression ASTs.
+  using RenderTask = std::function<std::string(TextMeasureCallback, void*)>;
+  RenderTask PrepareRender(float width, std::shared_ptr<RenderCache> layout_cache = {});
+#endif
+ private:
+  struct Impl;
+  std::unique_ptr<Impl> impl_;
+};
+}

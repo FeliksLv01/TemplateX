@@ -5,18 +5,18 @@
 int main() {
   templatex::ComponentNode root{
       .id = "root",
-      .type = "Column",
+      .type = templatex::ComponentType::kColumn,
       .layout = {.width = 320.0F, .height = 120.0F},
       .children =
           {
               templatex::ComponentNode{
                   .id = "title",
-                  .type = "Text",
+                  .type = templatex::ComponentType::kText,
                   .layout = {.height = 40.0F},
               },
               templatex::ComponentNode{
                   .id = "content",
-                  .type = "View",
+                  .type = templatex::ComponentType::kView,
                   .layout = {.flex_grow = 1.0F},
               },
           },

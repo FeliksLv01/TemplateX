@@ -7,6 +7,7 @@ from pathlib import Path
 
 EXPECTED_SYMBOLS = {
     "TemplateXLoad",
+    "TemplateXRegisterComponent",
     "TemplateXDispatch",
     "TemplateXDispatchEvent",
     "TemplateXUpdateData",
@@ -15,7 +16,17 @@ EXPECTED_SYMBOLS = {
     "TemplateXEngineCreate",
     "TemplateXEngineDestroy",
     "TemplateXGetVersion",
+    "TemplateXA2UICreate",
+    "TemplateXA2UIDestroy",
+    "TemplateXA2UIApply",
+    "TemplateXA2UIEvent",
 }
+
+
+def is_libcxx_symbol(symbol: str) -> bool:
+    # The static libc++ archive may weakly define this stringbuf ABI symbol.
+    # It is unrelated to Yoga or TemplateX's public API.
+    return symbol.startswith("_ZNKSt3__115basic_stringbuf")
 
 
 def exported_symbols(binary: Path) -> set[str]:
@@ -34,10 +45,12 @@ def main() -> int:
         return 2
     binary = Path(sys.argv[1])
     actual = exported_symbols(binary)
-    if actual != EXPECTED_SYMBOLS:
-        print(f"unexpected exported symbols: {sorted(actual)}", file=sys.stderr)
+    missing = EXPECTED_SYMBOLS - actual
+    unexpected = {symbol for symbol in actual - EXPECTED_SYMBOLS if not is_libcxx_symbol(symbol)}
+    if missing or unexpected:
+        print(f"missing exports: {sorted(missing)}; unexpected exports: {sorted(unexpected)}", file=sys.stderr)
         return 1
-    print(f"exported symbols verified: {sorted(actual)}")
+    print(f"exported symbols verified: {sorted(EXPECTED_SYMBOLS)}")
     return 0
 
 

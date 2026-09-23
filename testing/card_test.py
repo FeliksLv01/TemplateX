@@ -46,11 +46,16 @@ def load(doc):
 try:
     assert json.loads(lib.TemplateXLoad(handle, template)) == {}
     initial = render()
-    assert initial["revision"] == 1 and len(initial["nodes"]) == 16
+    assert initial["revision"] == 1 and len(initial["nodes"]) == 22
     assert text(initial, "headline") == "今天，专注做好三件事"
+    assert text(initial, "compositionClicks/label") == "组合组件 · 点击"
+    assert text(initial, "compositionItems/label") == "组合组件 · 列表"
+    assert text(initial, "compositionClicks/value") == "未触发"
+    assert text(initial, "compositionItems/value") == "3 项"
     assert click("edit") == {}
     edited = render()
     assert text(edited, "headline") == "文本已更新，四端同一份逻辑"
+    assert text(edited, "compositionClicks/value") == "已触发"
     assert edited["revision"] == 2
     assert text(edited, "status") == "奇数次点击 · 事件读取最新计数"
     assert click("edit") == {}
@@ -59,7 +64,8 @@ try:
     assert text(render(), "status") == "奇数次点击 · 事件读取最新计数"
     assert click("refresh") == {}
     refreshed = render()
-    assert len(refreshed["nodes"]) == 13
+    assert len(refreshed["nodes"]) == 19
+    assert text(refreshed, "compositionItems/value") == "2 项"
     assert refreshed["height"] < initial["height"]
     assert text(refreshed, "tasks/review/title") == "01   验收交互结果"
     assert text(refreshed, "tasks/ship/title") == "02   准备业务接入"
@@ -78,7 +84,7 @@ try:
     for _ in range(30):
         assert json.loads(lib.TemplateXLoad(handle, template)) == {}
         assert click("refresh") == {}
-        assert len(render(320)["nodes"]) == 13
+        assert len(render(320)["nodes"]) == 19
     # Latest state, event payload, one pre-action snapshot and non-executing render.
     demo = json.loads(template)
     nodes = demo["template"]["root"]["children"]

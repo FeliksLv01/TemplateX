@@ -13,7 +13,7 @@ bool NearlyEqual(float left, float right) { return std::fabs(left - right) < 0.0
 int main() {
   templatex::ComponentNode root{
       .id = "root",
-      .type = "Row",
+      .type = templatex::ComponentType::kRow,
       .layout =
           {
               .width = 300.0F,
@@ -24,12 +24,12 @@ int main() {
           {
               templatex::ComponentNode{
                   .id = "fixed",
-                  .type = "View",
+                  .type = templatex::ComponentType::kView,
                   .layout = {.width = 100.0F},
               },
               templatex::ComponentNode{
                   .id = "flex",
-                  .type = "View",
+                  .type = templatex::ComponentType::kView,
                   .layout = {.flex_grow = 1.0F},
               },
           },

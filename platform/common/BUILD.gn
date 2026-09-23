@@ -6,7 +6,7 @@ source_set("c_api") {
   ]
   configs += [ "//build:public_symbols" ]
   public_deps = [ "//core/public" ]
-  deps = [ "//core/document" ]
+  deps = [ "//core/document", "//core/a2ui" ]
 }
 
 static_library("templatex_static") {

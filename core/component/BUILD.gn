@@ -1,3 +1,4 @@
 source_set("component") {
-  sources = [ "component_node.h" ]
+  sources = [ "component_node.h", "property_catalog.h", "property_catalog.cc" ]
+  deps = [ "//core/value" ]
 }

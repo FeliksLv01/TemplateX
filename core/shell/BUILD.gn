@@ -1,4 +1,5 @@
 source_set("shell") {
-  sources = [ "shell.h", "shell.cc", "ui_operation_queue.h" ]
+  sources = [ "shell.h", "shell.cc", "ui_operation_queue.h", "ui_operation_queue.cc" ]
   public_deps = [ "//core/base/threading", "//core/document" ]
+  deps = [ "//third_party/rapidjson" ]
 }

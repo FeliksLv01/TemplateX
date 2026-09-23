@@ -1,5 +1,32 @@
 {
   "template": {
+    "components": {
+      "InfoPair": {
+        "props": {
+          "label": "string",
+          "value": "string"
+        },
+        "root": {
+          "id": "root",
+          "type": "Row",
+          "style": { "gap": 8 },
+          "children": [
+            {
+              "id": "label",
+              "type": "Text",
+              "props": { "text": "${props.label}" },
+              "style": { "fontSize": 11 }
+            },
+            {
+              "id": "value",
+              "type": "Text",
+              "props": { "text": "${props.value}" },
+              "style": { "fontSize": 11, "fontWeight": 700 }
+            }
+          ]
+        }
+      }
+    },
     "root": {
       "id": "card",
       "type": "Column",
@@ -39,6 +66,24 @@
           "style": {
             "fontSize": 12,
             "fontWeight": 400
+          }
+        },
+        {
+          "id": "compositionClicks",
+          "type": "Component",
+          "component": "InfoPair",
+          "props": {
+            "label": "组合组件 · 点击",
+            "value": "${(data.clicks ?? 0) > 0 ? '已触发' : '未触发'}"
+          }
+        },
+        {
+          "id": "compositionItems",
+          "type": "Component",
+          "component": "InfoPair",
+          "props": {
+            "label": "组合组件 · 列表",
+            "value": "${len(data.items) > 2 ? '3 项' : '2 项'}"
           }
         },
         {
