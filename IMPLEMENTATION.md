@@ -34,7 +34,8 @@
    Status: in progress. Core logging callback and Document error emission are
    implemented; platform registration and Yoga forwarding remain pending.
    Value/LayoutStyle comparison and equal-result layout suppression are wired
-   into Document. StateStore/DependencyIndex integration remains pending.
+   into Document. StateStore/DependencyIndex now have production Document callers;
+   persistent node ownership and structural reconciliation remain pending.
 3. Persistent Element ownership and structural updates, based on Lynx
    `core/renderer/dom/element.{h,cc}` and `element_manager.{h,cc}`.
    Status: not started.
@@ -87,3 +88,31 @@ arm64 JNI rebuilt successfully. The C ABI dynamic export allowlist is unchanged.
 StateStore still has no production Document caller; DependencyIndex currently
 matches exact paths only. Their integration needs candidate-state validation and
 ancestor/descendant dependency tests, not merely replacing type names.
+
+2026-09-24 state/binding checkpoint (supersedes the preceding pending status):
+
+- Document's active data now lives solely in StateStore as typed Value. Removed
+  the retained RapidJSON data copy and duplicate data revision counter; the
+  existing externally visible data revision comes from StateStore, not a new
+  rendering protocol. Parsing/template source ownership remains unchanged.
+- StateStore prepares a candidate without publishing; checks object type,
+  depth/node budget and numeric validity; Replace returns Status. Property
+  evaluation and validation precede publication. Events read the same active
+  StateStore snapshot. JSON input validation is still performed at the boundary.
+- DependencyIndex owns binding subscriptions and a reverse path lookup. Replace
+  removes stale reads; queries match exact, ancestor and descendant JSON Pointer
+  paths at segment boundaries. Document no longer scans every binding's reads.
+  Root context reads retain the existing concrete-read shadowing semantics.
+- Added state_binding_test for preparation vs publication, invalid state and
+  combined-state budget rejection, escaped/prefix paths, subscription removal,
+  dynamic branches, multi-property rollback and recovery. Host 9/9,
+  ASan/UBSan 8/8 and WASM 2/2 passed, including the final Status-handling cleanup.
+  iOS simulator archive and Android arm64 JNI cross-builds passed before that
+  cleanup; mobile runtime interaction was not rerun in this batch.
+- Lynx reference read: TemplateAssembler::UpdateDataByPreParsedData and its
+  UpdateTemplate call path. TemplateX reuses its own existing typed state/index
+  modules; it does not import Lynx's JS/data-processor or pipeline identifiers.
+- Composition/list/custom structural updates still rebuild candidate snapshots;
+  no claim of persistent Element/Yoga or mutation-based production rendering.
+  Next: inspect Element/ElementManager ownership and callers before replacing
+  ComponentNode + Entry; retain current behavior tests during that migration.

@@ -5,16 +5,20 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <cstddef>
 
 namespace templatex {
 
 class DependencyIndex final {
  public:
-  void Replace(std::string consumer, std::set<std::string, std::less<>> paths);
-  std::set<std::string, std::less<>> ConsumersFor(std::string_view path) const;
+  // Consumer is the binding's index within its owning node-tree binding table.
+  void Replace(size_t consumer, std::set<std::string> paths);
+  void Remove(size_t consumer);
+  std::set<size_t> ConsumersFor(std::string_view path) const;
 
  private:
-  std::map<std::string, std::set<std::string, std::less<>>, std::less<>> paths_by_consumer_;
+  std::map<size_t, std::set<std::string>> paths_by_consumer_;
+  std::map<std::string, std::set<size_t>, std::less<>> consumers_by_path_;
 };
 
 }  // namespace templatex

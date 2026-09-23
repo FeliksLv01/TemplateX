@@ -4,6 +4,7 @@
 #include <string_view>
 
 #include "core/base/revision.h"
+#include "core/base/status.h"
 #include "core/value/value.h"
 
 namespace templatex {
@@ -13,7 +14,10 @@ class StateStore final {
   Revision revision() const { return revision_; }
   const Value& root() const { return root_; }
 
-  void Replace(Value root);
+  // Prepare never publishes. The caller evaluates/validates bindings before
+  // replacing the active state. Both operations preserve state on invalid input.
+  [[nodiscard]] Status PreparePatch(const Value& patch, Value* candidate) const;
+  [[nodiscard]] Status Replace(Value root);
   const Value* ReadTopLevel(std::string_view key) const;
 
  private:
