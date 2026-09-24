@@ -10,7 +10,7 @@ namespace templatex {
 class LayoutEngine {
  public:
   virtual ~LayoutEngine() = default;
-  virtual Status Layout(const ComponentNode& root, Size constraint, LayoutResult* result) const = 0;
+  virtual Status Layout(const ComponentNode& root, Size constraint, LayoutResult* result) = 0;
 };
 
 }  // namespace templatex

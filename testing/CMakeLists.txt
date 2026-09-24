@@ -20,6 +20,7 @@ if(TARGET templatex_shared AND NOT CMAKE_CROSSCOMPILING AND NOT TEMPLATEX_SANITI
 endif()
 if(TEMPLATEX_ENABLE_YOGA)
   templatex_test(layout_smoke_test)
+  templatex_test(persistent_layout_test)
   templatex_test(property_catalog_test)
   templatex_test(a2ui_demo_test)
   target_link_libraries(a2ui_demo_test PRIVATE templatex_rapidjson)

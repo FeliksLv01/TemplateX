@@ -11,7 +11,7 @@ class Engine final {
  public:
   static std::unique_ptr<Engine> Create();
 
-  Status Layout(const ComponentNode& root, Size constraint, LayoutResult* result) const;
+  Status Layout(const ComponentNode& root, Size constraint, LayoutResult* result);
 
  private:
   explicit Engine(std::unique_ptr<LayoutRuntime> runtime);

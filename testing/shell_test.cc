@@ -46,17 +46,17 @@ int main() {
     TemplateDocument incremental;
     const char* bound = R"({"template":{"root":{"id":"root","type":"Column","children":[{"id":"label","type":"Text","props":{"text":"${data.title}"}},{"id":"button","type":"Button","props":{"text":"go","disabled":"${data.disabled}"},"events":{"press":{"action":"set","params":{"title":"clicked"}}}}]}},"data":{"title":"one","disabled":false,"unused":0}})";
     assert(incremental.Load(bound) == "{}");
-    auto cache = std::make_shared<TemplateDocument::RenderCache>(); int measures = 0;
-    auto first = incremental.PrepareRender(390, cache)(CountMeasure, &measures);
+    TemplateDocument::RenderCache cache; int measures = 0;
+    auto first = incremental.PrepareRender(390)(CountMeasure, &measures, cache);
     assert(first.find("one") != std::string::npos && measures == 1);
     assert(incremental.UpdateData(R"({"unused":1})") == "{}");
-    incremental.PrepareRender(390, cache)(CountMeasure, &measures);
+    incremental.PrepareRender(390)(CountMeasure, &measures, cache);
     assert(measures == 1); // Unrelated data never invalidates layout.
     assert(incremental.UpdateData(R"({"disabled":true})") == "{}");
-    auto disabled = incremental.PrepareRender(390, cache)(CountMeasure, &measures);
+    auto disabled = incremental.PrepareRender(390)(CountMeasure, &measures, cache);
     assert(measures == 1 && disabled.find("\"disabled\":true") != std::string::npos);
     assert(incremental.UpdateData(R"({"title":"two"})") == "{}");
-    auto changed = incremental.PrepareRender(390, cache)(CountMeasure, &measures);
+    auto changed = incremental.PrepareRender(390)(CountMeasure, &measures, cache);
     assert(measures == 2 && changed.find("two") != std::string::npos);
     auto diff = DiffSnapshot(disabled, changed);
     assert(diff.find("\"delta\":true") != std::string::npos);
@@ -66,8 +66,9 @@ int main() {
   TemplateDocument document_instance; assert(document_instance.Load(document) == "{}");
   auto detached = document_instance.PrepareRender(390);
   assert(document_instance.UpdateData(R"({"title":"changed"})") == "{}");
-  assert(detached(Measure, nullptr).find("initial") != std::string::npos);
-  assert(detached(Measure, nullptr) == detached(Measure, nullptr));
+  TemplateDocument::RenderCache detached_cache;
+  assert(detached(Measure, nullptr, detached_cache).find("initial") != std::string::npos);
+  assert(detached(Measure, nullptr, detached_cache) == detached(Measure, nullptr, detached_cache));
   {
     auto ui = std::make_shared<ManualRunner>();
     std::vector<uint64_t> operations; int visuals = 0; std::string snapshot;

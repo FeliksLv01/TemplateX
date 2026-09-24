@@ -13,7 +13,7 @@ std::unique_ptr<Engine> Engine::Create() {
   return std::unique_ptr<Engine>(new Engine(std::make_unique<LayoutRuntime>(std::move(layout_engine))));
 }
 
-Status Engine::Layout(const ComponentNode& root, Size constraint, LayoutResult* result) const {
+Status Engine::Layout(const ComponentNode& root, Size constraint, LayoutResult* result) {
   return runtime_->ComputeLayout(root, constraint, result);
 }
 

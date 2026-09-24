@@ -140,7 +140,10 @@ struct TemplateDocument::Impl {
   json::Document definition; StateStore state; Cache cache; Snapshot current;
   ElementManager elements;
   std::map<std::string, CustomDefinition> custom_components;
-  uint64_t layout_revision = 0, instance = ++next_instance, sequence = 0; bool loaded = false;
+#ifndef TEMPLATEX_NO_YOGA
+  std::unique_ptr<RenderCache> synchronous_layout;
+#endif
+  uint64_t instance = ++next_instance, sequence = 0; bool loaded = false;
   Value Context(const Value& state, const Value* item, size_t index, const Value* event = nullptr,
                 const Value* component_props = nullptr) {
     Value::Object context;
@@ -363,7 +366,7 @@ struct TemplateDocument::Impl {
       auto snapshot = BuildDocument(definition, next, cache, true);
       Publish(std::move(snapshot), true);
       status = state.Replace(std::move(next)); if (!status.ok()) Fail(status.message());
-      ++layout_revision; return;
+      return;
     }
     struct Change { size_t index; Value value; std::set<std::string> reads; };
     std::vector<Change> updates;
@@ -376,7 +379,6 @@ struct TemplateDocument::Impl {
         Fail(binding.id + "." + (binding.property->domain == PropertyDomain::kProps ? "props." : "style.") + std::string(binding.property->name) + " " + error);
       updates.push_back({i, std::move(value), std::move(reads)});
     }
-    bool layout_dirty = false;
     auto dependencies = current.dependencies;
     for (auto& update : updates) dependencies.Replace(update.index, DataReads(std::move(update.reads)));
     for (auto& update : updates) {
@@ -384,7 +386,7 @@ struct TemplateDocument::Impl {
       auto* node = elements.Find(binding.id); if (!node) Fail("binding node missing");
       auto* entry = node;
       auto property = binding.property->id;
-      if (property == PropertyId::kText) { auto value = std::get<std::string>(update.value.storage()); layout_dirty |= entry->text != value; entry->text = std::move(value); }
+      if (property == PropertyId::kText) entry->text = std::get<std::string>(update.value.storage());
       else if (property == PropertyId::kUrl) entry->url = std::get<std::string>(update.value.storage());
       else if (property == PropertyId::kDescription) entry->description = std::get<std::string>(update.value.storage());
       else if (property == PropertyId::kFit) entry->fit = std::get<std::string>(update.value.storage());
@@ -396,28 +398,19 @@ struct TemplateDocument::Impl {
         }
       } else {
         float v = static_cast<float>(std::get<double>(update.value.storage()));
-        bool changed = false;
         switch (property) {
           case PropertyId::kFontSize:
-            changed = entry->font_size != v; entry->font_size = v; break;
+            entry->font_size = v; break;
           case PropertyId::kFontWeight:
-            changed = entry->font_weight != static_cast<int>(v); entry->font_weight = static_cast<int>(v); break;
+            entry->font_weight = static_cast<int>(v); break;
           case PropertyId::kMaxLines:
-            changed = entry->max_lines != static_cast<int>(v); entry->max_lines = static_cast<int>(v); break;
-          default: {
-            auto next_style = node->layout;
-            ApplyLayoutProperty(property, v, &next_style);
-            changed = next_style != node->layout;
-            node->layout = next_style;
-            break;
-          }
+            entry->max_lines = static_cast<int>(v); break;
+          default: ApplyLayoutProperty(property, v, &node->layout); break;
         }
-        layout_dirty |= changed && AffectsLayout(binding.property->scope);
       }
     }
     status = state.Replace(std::move(next)); if (!status.ok()) Fail(status.message());
     current.dependencies = std::move(dependencies);
-    if (layout_dirty) ++layout_revision;
   }
 };
 TemplateDocument::TemplateDocument() : impl_(std::make_unique<Impl>()) {}
@@ -456,7 +449,7 @@ std::string TemplateDocument::Load(std::string_view input) {
     auto snapshot = impl_->BuildDocument(next, state, cache, false);
     impl_->Publish(std::move(snapshot), true);
     auto status = impl_->state.Replace(std::move(state)); if (!status.ok()) Fail(status.message());
-    impl_->definition.Swap(next); impl_->cache = std::move(cache); impl_->loaded = true; ++impl_->layout_revision; return "{}";
+    impl_->definition.Swap(next); impl_->cache = std::move(cache); impl_->loaded = true; return "{}";
   } catch (const Failure& f) { return Error(f.message); } catch (...) { return Error("internal load failure"); }
 }
 std::string TemplateDocument::UpdateData(std::string_view input) {
@@ -531,14 +524,16 @@ std::string TemplateDocument::RenderTree() const {
 }
 #ifndef TEMPLATEX_NO_YOGA
 std::string TemplateDocument::Render(float width, TextMeasureCallback measure, void* context) {
-  return PrepareRender(width)(measure, context);
+  if (!impl_->synchronous_layout) impl_->synchronous_layout = std::make_unique<RenderCache>();
+  return PrepareRender(width)(measure, context, *impl_->synchronous_layout);
 }
-TemplateDocument::RenderTask TemplateDocument::PrepareRender(float width, std::shared_ptr<RenderCache> layout_cache) {
-  if (!impl_->loaded) return [](TextMeasureCallback, void*) { return Error("no template loaded"); };
+TemplateDocument::RenderCache::RenderCache() : engine(Engine::Create()) {}
+TemplateDocument::RenderCache::~RenderCache() = default;
+TemplateDocument::RenderTask TemplateDocument::PrepareRender(float width) {
+  if (!impl_->loaded) return [](TextMeasureCallback, void*, RenderCache&) { return Error("no template loaded"); };
   auto root = impl_->elements.root()->Clone();
   auto revision = impl_->state.revision();
-  auto layout_revision = impl_->layout_revision;
-  return [source = std::move(root), revision, layout_revision, width, layout_cache = std::move(layout_cache)](TextMeasureCallback measure, void* context) -> std::string {
+  return [source = std::move(root), revision, width](TextMeasureCallback measure, void* context, RenderCache& layout_cache) -> std::string {
   try {
     if (!std::isfinite(width) || width < 160 || width > 4096) Fail("width must be in [160,4096]");
     LayoutResult layout;
@@ -550,12 +545,10 @@ TemplateDocument::RenderTask TemplateDocument::PrepareRender(float width, std::s
       for (const auto& child : node.children) collect(*child);
     };
     collect(*source);
-    if (layout_cache && layout_cache->layout_revision == layout_revision && layout_cache->width == width && !layout_cache->layout.frames.empty()) {
-      layout = layout_cache->layout;
-    } else {
     std::function<ComponentNode(const Element&)> prepare = [&](const Element& entry) {
       ComponentNode node;
       node.id = entry.id; node.type = entry.type; node.layout = entry.layout;
+      node.custom_type = entry.custom_type;
       if (entry.type == ComponentType::kText) {
         if (!measure && !node.layout.height) Fail("auto-height Text requires platform text measurer");
         if (measure) {
@@ -564,6 +557,7 @@ TemplateDocument::RenderTask TemplateDocument::PrepareRender(float width, std::s
           writer.Key("fontSize"); writer.Double(entry.font_size); writer.Key("fontWeight"); writer.Int(entry.font_weight);
           writer.Key("maxLines"); writer.Int(entry.max_lines); writer.EndObject();
           std::string request(buffer.GetString(), buffer.GetSize());
+          node.measure_input = request;
           node.measure = [measure, context, request](float w, MeasureMode wm, float h, MeasureMode hm) {
             MeasuredSize size{NAN, NAN};
             measure(context, request.c_str(), w, static_cast<int>(wm), h, static_cast<int>(hm), &size.width, &size.height);
@@ -577,9 +571,12 @@ TemplateDocument::RenderTask TemplateDocument::PrepareRender(float width, std::s
     auto root = prepare(*source);
     root.layout.width = width;
     if (root.layout.aspect_ratio && !root.layout.height) root.layout.height = width / *root.layout.aspect_ratio;
-    auto status = Engine::Create()->Layout(root, {width, std::numeric_limits<float>::quiet_NaN()}, &layout); if (!status.ok()) Fail(status.message());
-    if (layout_cache) { layout_cache->width = width; layout_cache->layout_revision = layout_revision; layout_cache->layout = layout; }
+    if (layout_cache.measure != measure || layout_cache.measure_context != context) {
+      layout_cache.engine = Engine::Create();
+      layout_cache.measure = measure;
+      layout_cache.measure_context = context;
     }
+    auto status = layout_cache.engine->Layout(root, {width, std::numeric_limits<float>::quiet_NaN()}, &layout); if (!status.ok()) Fail(status.message());
     json::StringBuffer b; json::Writer<json::StringBuffer> w(b); w.StartObject(); w.Key("revision"); w.Uint64(revision);
     w.Key("height"); w.Double(layout.frames.front().frame.height); w.Key("nodes"); w.StartArray();
     if (layout.frames.size() != entries.size()) Fail("layout frame count differs from element tree");

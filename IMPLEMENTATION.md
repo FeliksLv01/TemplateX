@@ -35,7 +35,7 @@
    implemented; platform registration and Yoga forwarding remain pending.
    Value/LayoutStyle comparison and equal-result layout suppression are wired
    into Document. StateStore/DependencyIndex now have production Document callers;
-   persistent node ownership and structural reconciliation remain pending.
+   persistent node ownership and structural coordination are implemented below.
 3. Persistent Element ownership and structural updates, based on Lynx
    `core/renderer/dom/element.{h,cc}` and `element_manager.{h,cc}`.
    Status: persistent ownership and identity coordination implemented; production
@@ -43,7 +43,9 @@
    be wired into the layout/queue phases, not considered complete here.
 4. Persistent Yoga layout, based on Lynx
    `core/renderer/ui_wrapper/layout/layout_context.{h,cc}` and `layout_node.{h,cc}`.
-   Status: not started.
+   Status: persistent Yoga nodes, measurement cache invalidation and LayoutActor
+   ownership implemented. Sparse layout operations and changed relative frames
+   remain pending; current transport still synchronizes an owned tree projection.
 5. Painting operations and queue consumption, based on Lynx
    `core/renderer/ui_wrapper/painting/painting_context.{h,cc}` and
    `core/shell/lynx_ui_operation{,_async}_queue.{h,cc}`.
@@ -56,8 +58,8 @@
 
 Implementation proceeds by file/dependency order. Each runtime unit requires its
 actual caller and a behavior test; adding an unused declaration is not completion.
-The production pipeline still uses Document snapshots; the changes below do not
-claim persistent Elements, persistent Yoga or incremental painting completion.
+The production pipeline still uses Document snapshots for rendering commits.
+Persistent Elements and Yoga are implemented; incremental painting is not.
 
 ## Validation and first Core changes (2026-09-23)
 
@@ -147,3 +149,34 @@ ancestor/descendant dependency tests, not merely replacing type names.
   typed painting operations and platform renderers. Production still uses the
   existing snapshot/diff path; this checkpoint establishes persistent Engine
   nodes, not the completed incremental rendering pipeline.
+
+2026-09-24 persistent layout checkpoint:
+
+- Read Lynx LayoutObject::MarkDirtyInternal/ClearCache and Element layout-node
+  insertion/removal. Use persistent Yoga nodes and its own dirty/cache behavior;
+  do not import Starlight, rendering revisions or an acknowledgement protocol.
+- YogaLayoutEngine owns its config, nodes and measurement contexts. Same ID/type
+  reuses nodes; moves detach before insertion; removed optional styles explicitly
+  reset Yoga values. A measurement-input change invalidates the corresponding
+  leaf, with ancestor propagation handled by Yoga. Failed native measurement
+  invalidates caches and does not publish a partial LayoutResult.
+- Shell's LayoutActor now creates, accesses and destroys the layout engine/cache.
+  It releases Yoga and retained callbacks before the host measurement resource.
+  Prepared tasks retain values only and receive layout ownership at execution.
+  Synchronous Document rendering retains a separate caller-owned layout cache.
+- Removed the internal layout_revision. Layout scheduling checks actual Yoga
+  dirty state and constraints; unchanged paint/event-only updates do not call
+  Yoga layout. The existing external data revision is unchanged.
+- Added persistent_layout_test for operation counts, text-specific invalidation,
+  cached siblings, reorder/reparent/ancestor inversion, type replacement, style
+  clearing, invalid candidates, failed measurement retry, opaque callbacks,
+  constraint changes and Document/composition integration against fresh layout.
+- Scope still pending: sparse Engine property/structure operations, changed
+  relative frames, typed painting/UI batches and platform renderer migration.
+  Full projections and production DiffSnapshot remain. Yoga logger forwarding
+  and host environment invalidation remain explicit follow-ups, not claimed done.
+- Verification: host 11/11, ASan/UBSan 10/10 and no-Yoga WASM 3/3 passed.
+  iOS simulator archive, iOS Demo (xcbeautify) and Android arm64 JNI builds passed.
+  Host C ABI exports, private Yoga symbols and installed Core/Expression consumer
+  builds/executions passed. No device interaction or Web/Electron UI rerun in
+  this batch; WASM coverage verifies the shared no-Yoga code still compiles/runs.

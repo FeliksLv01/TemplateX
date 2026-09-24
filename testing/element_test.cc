@@ -99,7 +99,8 @@ int main() {
     assert(pending.UpdateData(R"({"value":"new"})") == "{}");
     assert(pending.FindElement("text") == identity);
   }
-  auto old_render = delayed(nullptr, nullptr);
+  TemplateDocument::RenderCache delayed_cache;
+  auto old_render = delayed(nullptr, nullptr, delayed_cache);
   assert(old_render.find("\"text\":\"old\"") != std::string::npos);
 #endif
 }

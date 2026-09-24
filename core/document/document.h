@@ -11,11 +11,19 @@
 #endif
 
 namespace templatex {
+class Engine;
 // A versioned DSL document instance with separately owned template and JSON data.
 class TemplateDocument final {
  public:
 #ifndef TEMPLATEX_NO_YOGA
-  struct RenderCache { float width = 0; uint64_t layout_revision = 0; LayoutResult layout; };
+  // Created, accessed and destroyed on the layout runner, or synchronous caller.
+  struct RenderCache {
+    RenderCache();
+    ~RenderCache();
+    std::unique_ptr<Engine> engine;
+    TextMeasureCallback measure = nullptr;
+    void* measure_context = nullptr;
+  };
 #endif
   TemplateDocument();
   ~TemplateDocument();
@@ -34,8 +42,8 @@ class TemplateDocument final {
   std::string Render(float width, TextMeasureCallback measure = nullptr, void* context = nullptr);
   // Copies resolved values on the engine runner; the task owns its snapshot and
   // can run later on a layout runner without accessing the document or expression ASTs.
-  using RenderTask = std::function<std::string(TextMeasureCallback, void*)>;
-  RenderTask PrepareRender(float width, std::shared_ptr<RenderCache> layout_cache = {});
+  using RenderTask = std::function<std::string(TextMeasureCallback, void*, RenderCache&)>;
+  RenderTask PrepareRender(float width);
 #endif
  private:
   struct Impl;

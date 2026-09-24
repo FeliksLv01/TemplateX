@@ -46,6 +46,10 @@ struct ComponentNode final {
   LayoutStyle layout;
   MeasureFunction measure;
   std::vector<ComponentNode> children;
+  // Owned measurement input. Without it, opaque callbacks invalidate on every
+  // synchronization. Equal input assumes the same measurement environment.
+  std::optional<std::string> measure_input;
+  std::string custom_type;
 };
 
 }  // namespace templatex

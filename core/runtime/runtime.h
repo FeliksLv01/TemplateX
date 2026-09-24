@@ -11,7 +11,7 @@ class LayoutRuntime final {
  public:
   explicit LayoutRuntime(std::unique_ptr<LayoutEngine> layout_engine);
 
-  Status ComputeLayout(const ComponentNode& root, Size constraint, LayoutResult* result) const;
+  Status ComputeLayout(const ComponentNode& root, Size constraint, LayoutResult* result);
 
  private:
   std::unique_ptr<LayoutEngine> layout_engine_;

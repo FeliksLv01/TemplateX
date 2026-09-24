@@ -29,7 +29,8 @@ diffing is still present until the Painting/UI queue phase.
 NodeStatistics counts committed created/removed/reused nodes, excluding candidate
 and transport allocations. It is not an allocation profiler or renderer mutation
 counter. List/composition/custom updates may still reevaluate a full candidate
-tree; object retention does not claim minimal evaluation or persistent Yoga.
+tree; object retention does not claim minimal evaluation. The layout backend now
+retains Yoga nodes separately on its runner (see `core/layout/yoga/README.md`).
 
 `element_test` exercises retained identity, order/parent changes, type replacement,
 property removal, rejected candidates, list/composition reuse, stale event handles

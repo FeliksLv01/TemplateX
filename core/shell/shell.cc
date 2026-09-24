@@ -13,12 +13,13 @@ struct EngineActor {
   float width = 390;
 };
 struct LayoutActor {
+  std::unique_ptr<TemplateDocument::RenderCache> cache = std::make_unique<TemplateDocument::RenderCache>();
   TextMeasureCallback measure;
   void* context;
   std::function<void()> release;
   LayoutActor(TextMeasureCallback m, void* c, std::function<void()> r)
       : measure(m), context(c), release(std::move(r)) {}
-  ~LayoutActor() { if (release) release(); }
+  ~LayoutActor() { cache.reset(); if (release) release(); }
 };
 struct NativeFacade {
   UIOperationQueue queue;
@@ -35,13 +36,12 @@ struct Shell::Impl {
   std::shared_ptr<Actor<LayoutActor>> layout;
   std::shared_ptr<Actor<EngineActor>> engine;
   uint64_t sequence = 0;
-  std::shared_ptr<TemplateDocument::RenderCache> render_cache = std::make_shared<TemplateDocument::RenderCache>();
 
   void Submit(std::function<std::string(EngineActor&)> operation, bool render_after = true) {
     assert(runners.ui->RunsTasksOnCurrentThread());
     if (!alive->load()) return;
     auto seq = ++sequence;
-    engine->Act([operation = std::move(operation), render_after, seq, layout = layout, native = native, alive = alive, cache = render_cache](EngineActor& actor) {
+    engine->Act([operation = std::move(operation), render_after, seq, layout = layout, native = native, alive = alive](EngineActor& actor) {
       if (!alive->load()) return;
       auto error = operation(actor);
       if (error == "{}") error.clear();
@@ -50,10 +50,10 @@ struct Shell::Impl {
       });
       if (!render_after) return;
       // Snapshot detaches all resolved data before handing off to layout.
-      auto task = actor.document.PrepareRender(actor.width, cache);
+      auto task = actor.document.PrepareRender(actor.width);
       layout->Act([task = std::move(task), error = std::move(error), seq, native, alive](LayoutActor& actor) {
         if (!alive->load()) return;
-        auto snapshot = task(actor.measure, actor.context);
+        auto snapshot = task(actor.measure, actor.context, *actor.cache);
         if (!alive->load()) return;
         native->Act([commit = RenderCommit{seq, std::move(snapshot), std::move(error)}, alive](NativeFacade& facade) mutable {
           if (alive->load()) facade.queue.Submit(std::move(commit));
