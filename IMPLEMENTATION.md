@@ -39,8 +39,9 @@
 3. Persistent Element ownership and structural updates, based on Lynx
    `core/renderer/dom/element.{h,cc}` and `element_manager.{h,cc}`.
    Status: persistent ownership and identity coordination implemented; production
-   Document uses ElementManager. Dirty propagation and painting operations must
-   be wired into the layout/queue phases, not considered complete here.
+   Document uses ElementManager. Per-node dirty scopes/ancestor propagation now
+   gate layout input preparation. Emitting typed painting/structure operations
+   from these nodes is still pending.
 4. Persistent Yoga layout, based on Lynx
    `core/renderer/ui_wrapper/layout/layout_context.{h,cc}` and `layout_node.{h,cc}`.
    Status: persistent Yoga nodes, measurement cache invalidation and LayoutActor
@@ -180,3 +181,34 @@ ancestor/descendant dependency tests, not merely replacing type names.
   Host C ABI exports, private Yoga symbols and installed Core/Expression consumer
   builds/executions passed. No device interaction or Web/Electron UI rerun in
   this batch; WASM coverage verifies the shared no-Yoga code still compiles/runs.
+
+2026-09-24 Element dirty checkpoint:
+
+- Read Lynx Element::MarkDirty/ResetAllDirtyBits and Fiber PrepareChildren plus
+  create/update and move-action paths. Reused TemplateX's existing UpdateScope
+  catalog; no new dirty taxonomy, version counter or rendering protocol.
+- Element compares normalized resolved values and records paint/measure/layout/
+  structure/event flags. Layout-affecting changes propagate to ancestors. Manager
+  marks both old/new parent ancestry, after validating the candidate and without
+  walking transient parent cycles. New nodes always mark structure; no-op
+  composition/list candidates do not force layout. Dirty flags survive cloning.
+- Document stages affected nodes' values before publication. PrepareRender
+  transfers dirty work to its owned task and clears Engine flags. Tasks must run
+  FIFO against the same layout cache; Shell already preserves this order. Invalid
+  width is rejected before consuming dirty work. Layout/measurement failure
+  invalidates cached frames, forcing the next task to retry rather than reuse old
+  geometry. This is local cache validity, not Renderer acknowledgement/recovery.
+- Paint/event-only updates with valid frames now skip layout input construction
+  and Yoga synchronization, not merely Yoga calculation. Added actual projected
+  node/layout request counters and tests for zero work, equal normalized results,
+  composition no-ops, queued size-then-paint, errors/retries, resize and provider
+  changes. Element dirty tests also run in the no-Yoga WASM build.
+- Still pending: per-node Engine-to-Layout operations, Painting/UI accumulation,
+  relative changed-frame output, platform renderers and removing DiffSnapshot.
+  Legacy output still clones/encodes the complete Element tree; this checkpoint
+  does not claim sparse transport or complete incremental rendering.
+- Verification: host 12/12, ASan/UBSan 11/11 and no-Yoga WASM 4/4 passed.
+  iOS simulator archive/Demo and Android arm64 JNI builds passed; iOS output
+  used xcbeautify. Host C ABI/private Yoga symbol checks and installed external
+  Core/Expression consumers passed. Device interaction and Web/Electron UI tests
+  were not rerun; the no-Yoga shared code and dirty tests ran under Node/WASM.

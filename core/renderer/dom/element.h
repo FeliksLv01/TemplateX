@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "core/component/component_node.h"
+#include "core/component/property_catalog.h"
 #include "core/value/value.h"
 
 namespace templatex {
@@ -31,6 +32,18 @@ struct Element final : ElementData {
   std::vector<std::shared_ptr<Element>> children;
 
   std::shared_ptr<Element> Clone() const;
+
+  // Only validated resolved values enter here. Equal normalized values do not
+  // dirty the node; property scope comes from the existing component catalog.
+  void UpdateResolvedData(ElementData data);
+  void MarkDirty(UpdateScope scope);
+  bool IsDirty(UpdateScope scope) const;
+  bool NeedsLayout() const { return subtree_needs_layout_; }
+  void ClearDirty();
+
+ private:
+  uint8_t dirty_ = static_cast<uint8_t>(UpdateScope::kStructure);
+  bool subtree_needs_layout_ = true;
 };
 
 }  // namespace templatex

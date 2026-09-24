@@ -128,16 +128,92 @@ int main() {
   TemplateDocument::RenderCache cache;
   auto render = [&] { auto output = document.PrepareRender(300)(measure, &calls, cache); assert(output.find("error") == std::string::npos); };
   render(); auto initial = calls;
+  const auto initial_prepared_nodes = cache.prepared_layout_nodes;
+  const auto initial_layout_requests = cache.layout_requests;
   assert(document.UpdateData(R"({"url":"y"})") == "{}"); render(); assert(calls == initial);
+  assert(cache.prepared_layout_nodes == initial_prepared_nodes && cache.layout_requests == initial_layout_requests);
   assert(document.UpdateData(R"({"a":"two"})") == "{}"); render();
   assert(calls.size() == 3);
   for (const auto& [input, count] : initial) assert(calls.at(input) == count);
+  // Each task transfers its dirty work in Engine order; a later paint-only
+  // task uses the frames produced by the preceding size change.
+  TemplateDocument queued;
+  assert(queued.Load(R"({"template":{"root":{"id":"image","type":"Image","props":{"url":"${data.url}"},"style":{"height":"${data.height}"}}},"data":{"url":"a","height":20}})") == "{}");
+  TemplateDocument::RenderCache queued_cache;
+  auto first_task = queued.PrepareRender(300);
+  assert(queued.UpdateData(R"({"height":60})") == "{}");
+  auto size_task = queued.PrepareRender(300);
+  assert(queued.UpdateData(R"({"url":"c"})") == "{}");
+  auto paint_task = queued.PrepareRender(300);
+  assert(first_task(nullptr, nullptr, queued_cache).find("\"height\":20") != std::string::npos);
+  assert(size_task(nullptr, nullptr, queued_cache).find("\"height\":60") != std::string::npos);
+  auto queued_preparations = queued_cache.prepared_layout_nodes;
+  auto painted = paint_task(nullptr, nullptr, queued_cache);
+  assert(painted.find("\"height\":60") != std::string::npos && painted.find("\"url\":\"c\"") != std::string::npos);
+  assert(queued_cache.prepared_layout_nodes == queued_preparations);
+  // An invalid width is rejected before consuming the pending dirty work.
+  assert(queued.UpdateData(R"({"height":80})") == "{}");
+  assert(queued.PrepareRender(0)(nullptr, nullptr, queued_cache).find("error") != std::string::npos);
+  assert(queued.FindElement("image")->NeedsLayout());
+  assert(queued.PrepareRender(300)(nullptr, nullptr, queued_cache).find("\"height\":80") != std::string::npos);
+  auto before_bad_data = queued_cache.layout_requests;
+  assert(queued.UpdateData(R"({"height":"bad","url":"invalid"})") != "{}");
+  assert(!queued.FindElement("image")->NeedsLayout());
+  assert(queued.PrepareRender(300)(nullptr, nullptr, queued_cache).find("\"url\":\"c\"") != std::string::npos);
+  assert(queued_cache.layout_requests == before_bad_data);
+
+  TemplateDocument list;
+  assert(list.Load(R"({"template":{"root":{"id":"list","type":"List","props":{"items":"${data.items}"},"template":{"id":"item","type":"View","style":{"height":"${item.height}"}}}},"data":{"items":[{"id":"a","height":20},{"id":"b","height":30}]}})") == "{}");
+  TemplateDocument::RenderCache list_cache;
+  auto list_mount = list.PrepareRender(300);
+  assert(list.UpdateData(R"({"items":[{"id":"b","height":30},{"id":"c","height":40}]})") == "{}");
+  auto list_structure = list.PrepareRender(300);
+  assert(list.UpdateData(R"({"items":[{"id":"b","height":30,"unused":1},{"id":"c","height":40}]})") == "{}");
+  auto list_unchanged = list.PrepareRender(300);
+  assert(list_mount(nullptr, nullptr, list_cache).find("\"height\":50") != std::string::npos);
+  auto structured = list_structure(nullptr, nullptr, list_cache);
+  assert(structured.find("list/a/item") == std::string::npos);
+  assert(structured.find("list/b/item") < structured.find("list/c/item"));
+  assert(structured.find("\"height\":70") != std::string::npos);
+  auto structure_prepared = list_cache.prepared_layout_nodes;
+  assert(list_unchanged(nullptr, nullptr, list_cache).find("\"height\":70") != std::string::npos);
+  assert(list_cache.prepared_layout_nodes == structure_prepared);
+
+  TemplateDocument retry;
+  assert(retry.Load(R"({"template":{"root":{"id":"text","type":"Text","props":{"text":"${data.text}"}}},"data":{"text":"one"}})") == "{}");
+  struct Measurement { bool fail = false; int calls = 0; float height = 20; } measurement;
+  auto retry_measure = [](void* context, const char*, float, int, float, int, float* w, float* h) {
+    auto& state = *static_cast<Measurement*>(context); ++state.calls;
+    *w = state.fail ? NAN : 50; *h = state.height;
+  };
+  TemplateDocument::RenderCache retry_cache;
+  assert(retry.PrepareRender(300)(retry_measure, &measurement, retry_cache).find("\"height\":20") != std::string::npos);
+  assert(retry.UpdateData(R"({"text":"two"})") == "{}");
+  measurement.fail = true;
+  assert(retry.PrepareRender(300)(retry_measure, &measurement, retry_cache).find("error") != std::string::npos);
+  assert(!retry_cache.layout_valid);
+  assert(!retry.FindElement("text")->NeedsLayout());
+  measurement.fail = false; measurement.height = 40;
+  assert(retry.PrepareRender(300)(retry_measure, &measurement, retry_cache).find("\"height\":40") != std::string::npos);
+  assert(retry_cache.layout_valid);
+  auto retry_count = retry_cache.layout_requests;
+  // Resize and provider changes independently force preparation without a
+  // node dirty flag; the provider's input stays owned by the layout runner.
+  assert(retry.PrepareRender(200)(retry_measure, &measurement, retry_cache).find("error") == std::string::npos);
+  assert(retry_cache.layout_requests == retry_count + 1);
+  Measurement other{false, 0, 70};
+  assert(retry.PrepareRender(200)(retry_measure, &other, retry_cache).find("\"height\":70") != std::string::npos);
+  assert(other.calls > 0);
   TemplateDocument composed;
   assert(composed.Load(R"({"template":{"components":{"Label":{"props":{"text":"string"},"root":{"id":"text","type":"Text","props":{"text":"${props.text}"}}}},"root":{"id":"root","type":"Column","children":[{"id":"a","type":"Component","component":"Label","props":{"text":"${data.a}"}},{"id":"b","type":"Component","component":"Label","props":{"text":"stable"}}]}},"data":{"a":"one"}})") == "{}");
   TemplateDocument::RenderCache composition_cache;
   calls.clear();
   assert(composed.PrepareRender(300)(measure, &calls, composition_cache).find("error") == std::string::npos);
   initial = calls;
+  auto composition_requests = composition_cache.layout_requests;
+  assert(composed.UpdateData(R"({"unused":1})") == "{}");
+  assert(composed.PrepareRender(300)(measure, &calls, composition_cache).find("error") == std::string::npos);
+  assert(composition_cache.layout_requests == composition_requests && calls == initial);
   assert(composed.UpdateData(R"({"a":"two"})") == "{}");
   assert(composed.PrepareRender(300)(measure, &calls, composition_cache).find("error") == std::string::npos);
   assert(calls.size() == 3);

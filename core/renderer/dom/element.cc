@@ -2,10 +2,53 @@
 
 namespace templatex {
 
+void Element::MarkDirty(UpdateScope scope) {
+  dirty_ |= static_cast<uint8_t>(scope);
+  if (AffectsLayout(scope)) {
+    // Do not stop at an already-dirty node: it may have just moved below a new
+    // parent whose ancestry has not seen this invalidation yet.
+    for (auto* node = this; node; node = node->parent) node->subtree_needs_layout_ = true;
+  }
+}
+
+bool Element::IsDirty(UpdateScope scope) const {
+  return (dirty_ & static_cast<uint8_t>(scope)) != 0;
+}
+
+void Element::ClearDirty() {
+  dirty_ = 0;
+  subtree_needs_layout_ = false;
+}
+
+void Element::UpdateResolvedData(ElementData data) {
+  if (static_cast<const ElementData&>(*this) == data) return;
+  MarkDirty(UpdateScope::kPaint);
+  if (type != data.type || custom_type != data.custom_type) MarkDirty(UpdateScope::kStructure);
+  if (layout != data.layout) MarkDirty(UpdateScope::kLayout);
+  auto property_changed = [&](bool changed, PropertyDomain domain, std::string_view name) {
+    if (!changed) return;
+    if (const auto* property = FindProperty(data.type, domain, name)) MarkDirty(property->scope);
+  };
+  property_changed(text != data.text, PropertyDomain::kProps, "text");
+  property_changed(disabled != data.disabled, PropertyDomain::kProps, "disabled");
+  property_changed(url != data.url, PropertyDomain::kProps, "url");
+  property_changed(description != data.description, PropertyDomain::kProps, "description");
+  property_changed(fit != data.fit, PropertyDomain::kProps, "fit");
+  property_changed(font_size != data.font_size, PropertyDomain::kStyle, "fontSize");
+  property_changed(font_weight != data.font_weight, PropertyDomain::kStyle, "fontWeight");
+  property_changed(max_lines != data.max_lines, PropertyDomain::kStyle, "maxLines");
+  if (action != data.action) MarkDirty(UpdateScope::kEvent);
+  // Custom props are paint-only today: custom components have explicit sizing
+  // and no custom measurement contract. Their layout style is checked above.
+  static_cast<ElementData&>(*this) = std::move(data);
+}
+
 std::shared_ptr<Element> Element::Clone() const {
   auto result = std::make_shared<Element>();
   static_cast<ElementData&>(*result) = *this;
   result->id = id;
+  result->dirty_ = dirty_;
+  result->subtree_needs_layout_ = subtree_needs_layout_;
   result->children.reserve(children.size());
   for (const auto& child : children) {
     auto copy = child->Clone();

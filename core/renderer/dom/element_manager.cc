@@ -11,6 +11,10 @@ Element* ElementManager::Find(std::string_view id) const {
   return it == nodes_.end() ? nullptr : it->second.get();
 }
 
+void ElementManager::ClearDirty() {
+  for (auto& [id, node] : nodes_) node->ClearDirty();
+}
+
 Status ElementManager::Apply(const std::shared_ptr<Element>& candidate, bool reuse) {
   struct Update {
     std::shared_ptr<Element> target;
@@ -58,6 +62,11 @@ Status ElementManager::Apply(const std::shared_ptr<Element>& candidate, bool reu
     auto status = prepare(candidate, nullptr, 0);
     if (!status.ok()) return status;
   }
+  const bool root_changed = root_ != (candidate ? next.at(candidate->id) : nullptr);
+  // Mark old ancestors before detaching, while that topology is still valid.
+  for (const auto& update : updates) {
+    if (update.replace_children && live.contains(update.target.get())) update.target->MarkDirty(UpdateScope::kStructure);
+  }
   // Detach only changed relationships, before any insertion. Unchanged child
   // lists stay intact. Retain nodes until moves/reparenting have completed.
   for (auto& [id, node] : nodes_) {
@@ -72,11 +81,17 @@ Status ElementManager::Apply(const std::shared_ptr<Element>& candidate, bool reu
   }
   statistics_.removed += nodes_.size() - reused;
   for (auto& update : updates) {
-    if (update.replace_data) static_cast<ElementData&>(*update.target) = std::move(update.data);
     update.target->parent = update.parent;
     if (update.replace_children) update.target->children = std::move(update.children);
   }
+  // All new parent pointers must be installed before propagation. Inverting
+  // ancestry can otherwise temporarily form a cycle through old parent links.
+  for (auto& update : updates) {
+    if (update.replace_data) update.target->UpdateResolvedData(std::move(update.data));
+    if (update.replace_children || !live.contains(update.target.get())) update.target->MarkDirty(UpdateScope::kStructure);
+  }
   root_ = candidate ? next.at(candidate->id) : nullptr;
+  if (root_changed && root_) root_->MarkDirty(UpdateScope::kStructure);
   nodes_ = std::move(next);
   statistics_.created += created;
   statistics_.reused += reused;

@@ -24,6 +24,7 @@ class ElementManager final {
   // reconciliation plan before touching the live tree. Same ID/type reuses the
   // live node even across parents; a type change replaces it.
   Status Apply(const std::shared_ptr<Element>& candidate, bool reuse = true);
+  void ClearDirty();
 
  private:
   std::shared_ptr<Element> root_;

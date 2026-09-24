@@ -49,12 +49,14 @@ int main() {
     TemplateDocument::RenderCache cache; int measures = 0;
     auto first = incremental.PrepareRender(390)(CountMeasure, &measures, cache);
     assert(first.find("one") != std::string::npos && measures == 1);
+    const auto prepared = cache.prepared_layout_nodes;
     assert(incremental.UpdateData(R"({"unused":1})") == "{}");
     incremental.PrepareRender(390)(CountMeasure, &measures, cache);
     assert(measures == 1); // Unrelated data never invalidates layout.
     assert(incremental.UpdateData(R"({"disabled":true})") == "{}");
     auto disabled = incremental.PrepareRender(390)(CountMeasure, &measures, cache);
     assert(measures == 1 && disabled.find("\"disabled\":true") != std::string::npos);
+    assert(cache.prepared_layout_nodes == prepared && cache.layout_requests == 1);
     assert(incremental.UpdateData(R"({"title":"two"})") == "{}");
     auto changed = incremental.PrepareRender(390)(CountMeasure, &measures, cache);
     assert(measures == 2 && changed.find("two") != std::string::npos);

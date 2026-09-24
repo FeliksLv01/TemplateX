@@ -24,14 +24,19 @@ int main() {
   };
   render();
   const int initial_measurements = measurements;
+  const auto initial_preparations = layout_cache.prepared_layout_nodes;
+  const auto initial_layout_requests = layout_cache.layout_requests;
   assert(initial_measurements > 0);
   assert(unchanged.UpdateData(R"({"a":false,"size":{"height":20,"width":200.0}})") == "{}");
   render();
   assert(measurements == initial_measurements);
+  assert(layout_cache.prepared_layout_nodes == initial_preparations);
+  assert(layout_cache.layout_requests == initial_layout_requests);
   // Equal output still updates reads: b is now the active branch.
   assert(unchanged.UpdateData(R"({"b":18})") == "{}");
   render();
   assert(measurements > initial_measurements);
+  assert(layout_cache.layout_requests == initial_layout_requests + 1);
   auto view = FindComponent("View");
   auto label = FindComponent("Text");
   auto list = FindComponent("List");

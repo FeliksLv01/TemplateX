@@ -23,6 +23,12 @@ class TemplateDocument final {
     std::unique_ptr<Engine> engine;
     TextMeasureCallback measure = nullptr;
     void* measure_context = nullptr;
+    LayoutResult layout;
+    float width = 0;
+    bool layout_valid = false;
+    // Actual work counters, not state versions or a rendering protocol.
+    size_t layout_requests = 0;
+    size_t prepared_layout_nodes = 0;
   };
 #endif
   TemplateDocument();
@@ -42,6 +48,8 @@ class TemplateDocument final {
   std::string Render(float width, TextMeasureCallback measure = nullptr, void* context = nullptr);
   // Copies resolved values on the engine runner; the task owns its snapshot and
   // can run later on a layout runner without accessing the document or expression ASTs.
+  // Tasks transfer dirty work and must execute FIFO on the same RenderCache.
+  // Do not discard prepared tasks while continuing that document's render stream.
   using RenderTask = std::function<std::string(TextMeasureCallback, void*, RenderCache&)>;
   RenderTask PrepareRender(float width);
 #endif
