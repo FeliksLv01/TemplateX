@@ -7,29 +7,15 @@
 #include "core/document/text_measure.h"
 #include "core/renderer/dom/element_manager.h"
 #ifndef TEMPLATEX_NO_YOGA
-#include "core/runtime/runtime.h"
+#include "core/renderer/ui_wrapper/layout/layout_context.h"
 #endif
 
 namespace templatex {
-class Engine;
 // A versioned DSL document instance with separately owned template and JSON data.
 class TemplateDocument final {
  public:
 #ifndef TEMPLATEX_NO_YOGA
-  // Created, accessed and destroyed on the layout runner, or synchronous caller.
-  struct RenderCache {
-    RenderCache();
-    ~RenderCache();
-    std::unique_ptr<Engine> engine;
-    TextMeasureCallback measure = nullptr;
-    void* measure_context = nullptr;
-    LayoutResult layout;
-    float width = 0;
-    bool layout_valid = false;
-    // Actual work counters, not state versions or a rendering protocol.
-    size_t layout_requests = 0;
-    size_t prepared_layout_nodes = 0;
-  };
+  using RenderCache = LayoutContext;
 #endif
   TemplateDocument();
   ~TemplateDocument();
@@ -44,11 +30,12 @@ class TemplateDocument final {
   // Engine-thread diagnostics only. Pointers expire when the node is removed.
   const Element* FindElement(std::string_view id) const;
   ElementManager::Statistics NodeStatistics() const;
+  // One ordered consumer per document. Debug snapshots do not drain this stream.
+  MutationBatch TakeMutations();
 #ifndef TEMPLATEX_NO_YOGA
   std::string Render(float width, TextMeasureCallback measure = nullptr, void* context = nullptr);
-  // Copies resolved values on the engine runner; the task owns its snapshot and
-  // can run later on a layout runner without accessing the document or expression ASTs.
-  // Tasks transfer dirty work and must execute FIFO on the same RenderCache.
+  // Transfers owned operations, not an Element tree. Tasks execute once, FIFO,
+  // on the same RenderCache without accessing the document or expression ASTs.
   // Do not discard prepared tasks while continuing that document's render stream.
   using RenderTask = std::function<std::string(TextMeasureCallback, void*, RenderCache&)>;
   RenderTask PrepareRender(float width);

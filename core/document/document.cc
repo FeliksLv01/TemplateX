@@ -16,9 +16,6 @@
 #include "core/binding/dependency_index.h"
 #include "core/component/property_catalog.h"
 #include "core/renderer/dom/element_manager.h"
-#ifndef TEMPLATEX_NO_YOGA
-#include "core/public/templatex_engine.h"
-#endif
 
 namespace templatex {
 namespace {
@@ -413,7 +410,8 @@ struct TemplateDocument::Impl {
         if (data.disabled) current.events.erase(data.action);
         else current.events[data.action] = current.event_templates.at(data.action);
       }
-      node->UpdateResolvedData(std::move(data));
+      auto update_status = elements.UpdateResolvedData(id, std::move(data));
+      if (!update_status.ok()) Fail(update_status.message());
     }
     status = state.Replace(std::move(next)); if (!status.ok()) Fail(status.message());
     current.dependencies = std::move(dependencies);
@@ -427,6 +425,7 @@ const Element* TemplateDocument::FindElement(std::string_view id) const {
 ElementManager::Statistics TemplateDocument::NodeStatistics() const {
   return impl_->elements.statistics();
 }
+MutationBatch TemplateDocument::TakeMutations() { return impl_->elements.TakeMutations(); }
 std::string TemplateDocument::RegisterComponent(std::string_view input) {
   try {
     if (impl_->loaded) Fail("register components before load");
@@ -533,95 +532,22 @@ std::string TemplateDocument::Render(float width, TextMeasureCallback measure, v
   if (!impl_->synchronous_layout) impl_->synchronous_layout = std::make_unique<RenderCache>();
   return PrepareRender(width)(measure, context, *impl_->synchronous_layout);
 }
-TemplateDocument::RenderCache::RenderCache() : engine(Engine::Create()) {}
-TemplateDocument::RenderCache::~RenderCache() = default;
 TemplateDocument::RenderTask TemplateDocument::PrepareRender(float width) {
   if (!impl_->loaded) return [](TextMeasureCallback, void*, RenderCache&) { return Error("no template loaded"); };
   if (!std::isfinite(width) || width < 160 || width > 4096)
     return [](TextMeasureCallback, void*, RenderCache&) { return Error("width must be in [160,4096]"); };
-  const bool needs_layout = impl_->elements.root()->NeedsLayout();
-  auto root = impl_->elements.root()->Clone();
+  auto mutations = TakeMutations();
   auto revision = impl_->state.revision();
   impl_->elements.ClearDirty();
-  return [source = std::move(root), revision, width, needs_layout](TextMeasureCallback measure, void* context, RenderCache& layout_cache) -> std::string {
-  try {
-    // Non-owning traversal index into this task's detached tree, not a second
-    // property store. The persistent Engine tree never crosses runner boundaries.
-    std::vector<const Element*> entries;
-    std::function<void(const Element&)> collect = [&](const Element& node) {
-      entries.push_back(&node);
-      for (const auto& child : node.children) collect(*child);
-    };
-    collect(*source);
-    const bool environment_changed = layout_cache.measure != measure || layout_cache.measure_context != context;
-    if (environment_changed) {
-      layout_cache.engine = Engine::Create();
-      layout_cache.measure = measure;
-      layout_cache.measure_context = context;
-      layout_cache.layout_valid = false;
-    }
-    if (needs_layout || !layout_cache.layout_valid || layout_cache.width != width) {
-      // Failed preparation/measurement cannot let a later paint-only task reuse
-      // frames from before the failed update. Only success restores validity.
-      layout_cache.layout_valid = false;
-      std::function<ComponentNode(const Element&)> prepare = [&](const Element& entry) {
-        ++layout_cache.prepared_layout_nodes;
-        ComponentNode node;
-        node.id = entry.id; node.type = entry.type; node.layout = entry.layout;
-        node.custom_type = entry.custom_type;
-        if (entry.type == ComponentType::kText) {
-          if (!measure && !node.layout.height) Fail("auto-height Text requires platform text measurer");
-          if (measure) {
-            json::StringBuffer buffer; json::Writer<json::StringBuffer> writer(buffer);
-            writer.StartObject(); writer.Key("text"); writer.String(entry.text.data(), entry.text.size());
-            writer.Key("fontSize"); writer.Double(entry.font_size); writer.Key("fontWeight"); writer.Int(entry.font_weight);
-            writer.Key("maxLines"); writer.Int(entry.max_lines); writer.EndObject();
-            std::string request(buffer.GetString(), buffer.GetSize());
-            node.measure_input = request;
-            node.measure = [measure, context, request](float w, MeasureMode wm, float h, MeasureMode hm) {
-              MeasuredSize size{NAN, NAN};
-              measure(context, request.c_str(), w, static_cast<int>(wm), h, static_cast<int>(hm), &size.width, &size.height);
-              return size;
-            };
-          }
-        }
-        for (const auto& child : entry.children) node.children.push_back(prepare(*child));
-        return node;
-      };
-      auto root = prepare(*source);
-      root.layout.width = width;
-      if (root.layout.aspect_ratio && !root.layout.height) root.layout.height = width / *root.layout.aspect_ratio;
-      LayoutResult layout;
-      ++layout_cache.layout_requests;
-      auto status = layout_cache.engine->Layout(root, {width, std::numeric_limits<float>::quiet_NaN()}, &layout); if (!status.ok()) Fail(status.message());
-      layout_cache.layout = std::move(layout);
-      layout_cache.width = width;
-      layout_cache.layout_valid = true;
-    }
-    const auto& layout = layout_cache.layout;
-    json::StringBuffer b; json::Writer<json::StringBuffer> w(b); w.StartObject(); w.Key("revision"); w.Uint64(revision);
-    w.Key("height"); w.Double(layout.frames.front().frame.height); w.Key("nodes"); w.StartArray();
-    if (layout.frames.size() != entries.size()) Fail("layout frame count differs from element tree");
-    for (size_t i = 0; i < layout.frames.size(); ++i) { const auto& e = *entries[i]; auto& f = layout.frames[i].frame;
-      if (layout.frames[i].component_id != e.id) Fail("layout frame identity differs from element tree");
-      auto type_name = e.type == ComponentType::kCustom ? std::string_view(e.custom_type) : ComponentName(e.type);
-      w.StartObject(); w.Key("id"); w.String(e.id.data(), e.id.size()); w.Key("type"); w.String(type_name.data(), type_name.size());
-      w.Key("text"); w.String(e.text.data(), e.text.size()); w.Key("action"); w.String(e.action.c_str()); w.Key("disabled"); w.Bool(e.disabled);
-      if (e.type == ComponentType::kImage) {
-        w.Key("url"); w.String(e.url.data(), e.url.size());
-        w.Key("description"); w.String(e.description.data(), e.description.size());
-        w.Key("fit"); w.String(e.fit.data(), e.fit.size());
-      }
-      if (e.type == ComponentType::kCustom) {
-        json::Document props_document; auto props = ToJson(Value(e.custom_props), props_document.GetAllocator());
-        w.Key("props"); props.Accept(w);
-      }
-      w.Key("fontSize"); w.Double(e.font_size); w.Key("fontWeight"); w.Int(e.font_weight); w.Key("maxLines"); w.Int(e.max_lines);
-      w.Key("padding"); w.Double(e.layout.padding);
-      w.Key("x"); w.Double(f.x); w.Key("y"); w.Double(f.y); w.Key("width"); w.Double(f.width); w.Key("height"); w.Double(f.height); w.EndObject();
-    }
-    w.EndArray(); w.EndObject(); return {b.GetString(), b.GetSize()};
-  } catch (const Failure& f) { return Error(f.message); } catch (...) { return Error("internal render failure"); }
+  return [mutations = std::move(mutations), revision, width, consumed = false](TextMeasureCallback measure, void* context, RenderCache& layout) mutable -> std::string {
+    if (consumed) return Error("render task already consumed");
+    consumed = true;
+    try {
+      auto status = layout.Apply(mutations);
+      if (!status.ok()) return Error(status.message());
+      mutations.clear();
+      return layout.Render(width, measure, context, revision);
+    } catch (...) { return Error("internal render failure"); }
   };
 }
 #endif

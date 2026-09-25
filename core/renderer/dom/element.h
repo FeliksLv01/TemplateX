@@ -7,6 +7,7 @@
 #include "core/component/component_node.h"
 #include "core/component/property_catalog.h"
 #include "core/value/value.h"
+#include "core/base/status.h"
 
 namespace templatex {
 
@@ -22,6 +23,9 @@ struct ElementData {
   std::string custom_type;
   Value::Object custom_props;
   bool operator==(const ElementData&) const = default;
+  Value::Object Props() const;
+  Value::Object Style() const;
+  Status ApplyProperty(PropertyDomain domain, std::string_view name, const std::optional<Value>& value);
 };
 
 // Engine-thread object. Children retain their nodes; the parent is non-owning.

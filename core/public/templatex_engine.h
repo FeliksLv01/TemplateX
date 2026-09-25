@@ -12,6 +12,7 @@ class Engine final {
   static std::unique_ptr<Engine> Create();
 
   Status Layout(const ComponentNode& root, Size constraint, LayoutResult* result);
+  void DestroyLayoutNode(std::string_view id);
 
  private:
   explicit Engine(std::unique_ptr<LayoutRuntime> runtime);

@@ -70,7 +70,7 @@ int main() {
   assert(document_instance.UpdateData(R"({"title":"changed"})") == "{}");
   TemplateDocument::RenderCache detached_cache;
   assert(detached(Measure, nullptr, detached_cache).find("initial") != std::string::npos);
-  assert(detached(Measure, nullptr, detached_cache) == detached(Measure, nullptr, detached_cache));
+  assert(detached(Measure, nullptr, detached_cache).find("already consumed") != std::string::npos);
   {
     auto ui = std::make_shared<ManualRunner>();
     std::vector<uint64_t> operations; int visuals = 0; std::string snapshot;

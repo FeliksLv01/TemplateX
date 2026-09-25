@@ -1,0 +1,3 @@
+templatex_module(templatex_layout_context layout_context.cc)
+target_link_libraries(templatex_layout_context PRIVATE templatex_base templatex_diff templatex_dom templatex_public templatex_rapidjson)
+target_compile_options(templatex_layout_context PRIVATE -fexceptions)

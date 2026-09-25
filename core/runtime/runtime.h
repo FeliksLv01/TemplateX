@@ -12,6 +12,7 @@ class LayoutRuntime final {
   explicit LayoutRuntime(std::unique_ptr<LayoutEngine> layout_engine);
 
   Status ComputeLayout(const ComponentNode& root, Size constraint, LayoutResult* result);
+  void DestroyNode(std::string_view id);
 
  private:
   std::unique_ptr<LayoutEngine> layout_engine_;

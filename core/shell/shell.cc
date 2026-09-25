@@ -49,7 +49,7 @@ struct Shell::Impl {
         if (alive->load() && facade.operation_result) facade.operation_result(seq, error);
       });
       if (!render_after) return;
-      // Snapshot detaches all resolved data before handing off to layout.
+      // Transfer ordered, owning node operations; never share Engine Elements.
       auto task = actor.document.PrepareRender(actor.width);
       layout->Act([task = std::move(task), error = std::move(error), seq, native, alive](LayoutActor& actor) {
         if (!alive->load()) return;

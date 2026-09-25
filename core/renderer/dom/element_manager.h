@@ -5,6 +5,7 @@
 
 #include "core/base/status.h"
 #include "core/renderer/dom/element.h"
+#include "core/diff/mutation.h"
 
 namespace templatex {
 
@@ -15,6 +16,7 @@ class ElementManager final {
     size_t created = 0;
     size_t removed = 0;
     size_t reused = 0;
+    size_t mutations = 0;
   };
   const std::shared_ptr<Element>& root() const { return root_; }
   Element* Find(std::string_view id) const;
@@ -25,11 +27,17 @@ class ElementManager final {
   // live node even across parents; a type change replaces it.
   Status Apply(const std::shared_ptr<Element>& candidate, bool reuse = true);
   void ClearDirty();
+  Status UpdateResolvedData(std::string_view id, ElementData data);
+  // The first call starts one ordered consumer stream with a typed mount.
+  // Snapshot-only/debug users do not accumulate an unused operation journal.
+  MutationBatch TakeMutations();
 
  private:
   std::shared_ptr<Element> root_;
   std::map<std::string, std::shared_ptr<Element>, std::less<>> nodes_;
   Statistics statistics_;
+  bool recording_mutations_ = false;
+  MutationBatch pending_mutations_;
 };
 
 }  // namespace templatex

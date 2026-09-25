@@ -116,15 +116,18 @@ struct YogaLayoutEngine::Impl {
       if (auto parent = TemplateXYGNodeGetParent(node->yoga)) TemplateXYGNodeRemoveChild(parent, node->yoga);
       TemplateXYGNodeRemoveAllChildren(node->yoga);
     }
-    std::vector<const ComponentNode*> changed_children;
+    std::map<TemplateXYGNodeRef, TemplateXYGNodeRef> desired_parent;
     for (const auto* source : order) {
-      auto yoga = next.at(source->id)->yoga;
-      bool changed = TemplateXYGNodeGetChildCount(yoga) != source->children.size();
-      for (size_t i = 0; !changed && i < source->children.size(); ++i)
-        changed = TemplateXYGNodeGetChild(yoga, i) != next.at(source->children[i].id)->yoga;
-      if (changed) {
-        TemplateXYGNodeRemoveAllChildren(yoga);
-        changed_children.push_back(source);
+      auto parent = next.at(source->id)->yoga;
+      for (const auto& child : source->children) desired_parent.emplace(next.at(child.id)->yoga, parent);
+    }
+    for (const auto* source : order) {
+      auto parent = next.at(source->id)->yoga;
+      for (size_t i = 0; i < TemplateXYGNodeGetChildCount(parent);) {
+        auto child = TemplateXYGNodeGetChild(parent, i);
+        auto wanted = desired_parent.find(child);
+        if (wanted == desired_parent.end() || wanted->second != parent) TemplateXYGNodeRemoveChild(parent, child);
+        else ++i;
       }
     }
     statistics.removed += nodes.size();
@@ -146,10 +149,16 @@ struct YogaLayoutEngine::Impl {
       }
       if (measure_changed) TemplateXYGNodeMarkDirty(node.yoga);
     }
-    for (const auto* source : changed_children) {
+    for (const auto* source : order) {
       auto parent = nodes.at(source->id)->yoga;
-      for (size_t i = 0; i < source->children.size(); ++i)
-        TemplateXYGNodeInsertChild(parent, nodes.at(source->children[i].id)->yoga, i);
+      for (size_t i = 0; i < source->children.size(); ++i) {
+        auto child = nodes.at(source->children[i].id)->yoga;
+        if (i < TemplateXYGNodeGetChildCount(parent) && TemplateXYGNodeGetChild(parent, i) == child) continue;
+        // Within-parent reorder moves only the affected child. Clearing the
+        // whole list would throw away unrelated siblings' measurement caches.
+        if (TemplateXYGNodeGetParent(child) == parent) TemplateXYGNodeRemoveChild(parent, child);
+        TemplateXYGNodeInsertChild(parent, child, i);
+      }
     }
   }
 
@@ -165,6 +174,17 @@ struct YogaLayoutEngine::Impl {
 YogaLayoutEngine::YogaLayoutEngine() : impl_(std::make_unique<Impl>()) {}
 YogaLayoutEngine::~YogaLayoutEngine() = default;
 YogaLayoutEngine::Statistics YogaLayoutEngine::statistics() const { return impl_->statistics; }
+
+void YogaLayoutEngine::DestroyNode(std::string_view id) {
+  auto found = impl_->nodes.find(id);
+  if (found == impl_->nodes.end()) return;
+  auto yoga = found->second->yoga;
+  if (auto parent = TemplateXYGNodeGetParent(yoga)) TemplateXYGNodeRemoveChild(parent, yoga);
+  TemplateXYGNodeRemoveAllChildren(yoga);
+  impl_->nodes.erase(found);
+  ++impl_->statistics.removed;
+  impl_->has_layout = false;
+}
 
 Status YogaLayoutEngine::Layout(const ComponentNode& root, Size constraint, LayoutResult* result) {
   if (!result) return Status::InvalidArgument("layout result must not be null");

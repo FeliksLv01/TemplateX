@@ -14,6 +14,7 @@ class YogaLayoutEngine final : public LayoutEngine {
   YogaLayoutEngine();
   ~YogaLayoutEngine() override;
   Status Layout(const ComponentNode& root, Size constraint, LayoutResult* result) override;
+  void DestroyNode(std::string_view id) override;
   Statistics statistics() const;
 
  private:

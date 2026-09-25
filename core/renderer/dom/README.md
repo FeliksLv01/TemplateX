@@ -23,11 +23,17 @@ also handles ancestor inversion without walking transient parent cycles. Current
 custom props are paint-only because custom nodes require explicit sizing and do
 not yet have a custom measurement contract.
 
-PrepareRender copies dirty flags into its owned task and clears the Engine flags.
-Tasks belong to one FIFO render stream and must not be dropped while that stream
-continues. Shell already runs every accepted layout task in order; its UI queue
-may coalesce later snapshots, not these dirty tasks. Painting operations are not
-yet emitted from the per-node dirty flags.
+ElementManager emits owning typed property/event and structural operations.
+The first TakeMutations mounts the current tree and starts one ordered consumer
+stream; later drains preserve every pending operation. Snapshot-only users do
+not accumulate an unused journal. Moves remove/insert relations without destroying
+nodes. Changed parent lists currently detach/reinsert all their children.
+Property removal is explicit and distinct from a typed null value.
+
+PrepareRender transfers these operations into its task and clears Engine flags.
+Tasks execute once, FIFO, and must not be dropped while the stream continues.
+Shell already runs every accepted layout task in order; its UI queue may coalesce
+later snapshots, not these node operations. Typed painting consumption is pending.
 
 This follows the ownership and detach/insert responsibilities visible in Lynx
 `Element::InsertNodeBeforeInternal`, `RemoveNodeInternal`, and ElementManager's
@@ -36,15 +42,15 @@ Fiber PrepareChildren/PrepareForCreateOrUpdate flow. TemplateX has no logical/re
 inheritance or flattening; those Lynx subsystems are not being recreated here.
 
 Document no longer maintains ComponentNode + Entry as parallel active trees.
-The existing layout bridge still clones resolved Elements into an owning task
-and projects ComponentNode values on the Layout runner. This is a temporary
-transport/layout representation, never a second mutable Engine state. RenderTree
-and mobile snapshot encoding read these Elements directly. Production snapshot
-diffing is still present until the Painting/UI queue phase.
+LayoutContext applies the operations to runner-local records after validation;
+there are no Element pointers or full Element clones in the transport. It projects
+ComponentNode values locally only when layout is invalid. RenderTree reads Engine
+Elements independently; legacy mobile snapshot output reads LayoutContext records.
+Production snapshot diffing remains until the Painting/UI queue phase.
 
 NodeStatistics counts committed created/removed/reused nodes, excluding candidate
-and transport allocations. It is not an allocation profiler or renderer mutation
-counter. List/composition/custom updates may still reevaluate a full candidate
+and transport allocations. Its mutation count measures drained operations, not
+platform applications or allocations. List/composition/custom updates may still reevaluate a full candidate
 tree; object retention does not claim minimal evaluation. The layout backend now
 retains Yoga nodes separately on its runner (see `core/layout/yoga/README.md`).
 
@@ -53,3 +59,5 @@ property removal, rejected candidates, list/composition reuse, stale event handl
 after removal/recreation, and layout-task independence after Document destruction.
 `element_dirty_test` exercises scope classification, equal results, propagation,
 old/new parents, rejected structural candidates and detached dirty copies.
+`mutation_test` uses a RecordingRenderer to check typed operations, ordering,
+retained identity, explicit clears, accumulated updates and LayoutContext rollback.

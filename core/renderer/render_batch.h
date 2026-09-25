@@ -8,7 +8,6 @@
 namespace templatex {
 
 struct RenderBatch final {
-  uint64_t revision = 0;
   MutationBatch mutations;
 };
 

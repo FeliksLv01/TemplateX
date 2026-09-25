@@ -5,6 +5,34 @@
 #include <utility>
 
 namespace templatex {
+namespace {
+void AppendProperties(MutationBatch& batch, const std::string& id, const ElementData* before, const ElementData& after) {
+  auto append = [&](PropertyDomain domain, const Value::Object& old, const Value::Object& next) {
+    for (const auto& [name, value] : next) {
+      auto found = old.find(name);
+      if (found == old.end() || found->second != value) batch.emplace_back(SetProperty{id, domain, name, value});
+    }
+    for (const auto& [name, value] : old)
+      if (!next.contains(name)) batch.emplace_back(SetProperty{id, domain, name, std::nullopt});
+  };
+  append(PropertyDomain::kProps, before ? before->Props() : Value::Object{}, after.Props());
+  append(PropertyDomain::kStyle, before ? before->Style() : Value::Object{}, after.Style());
+  if ((!before && !after.action.empty()) || (before && before->action != after.action))
+    batch.emplace_back(SetEvent{id, after.action});
+}
+void AppendMount(MutationBatch& batch, const Element& root) {
+  std::vector<const Element*> order;
+  std::function<void(const Element&)> create = [&](const Element& node) {
+    order.push_back(&node);
+    batch.emplace_back(CreateNode{node.id, node.type, node.custom_type});
+    AppendProperties(batch, node.id, nullptr, node);
+    for (const auto& child : node.children) create(*child);
+  };
+  create(root);
+  for (const auto* node : order)
+    for (size_t i = 0; i < node->children.size(); ++i) batch.emplace_back(InsertChild{node->id, node->children[i]->id, i});
+}
+}  // namespace
 
 Element* ElementManager::Find(std::string_view id) const {
   auto it = nodes_.find(id);
@@ -13,6 +41,30 @@ Element* ElementManager::Find(std::string_view id) const {
 
 void ElementManager::ClearDirty() {
   for (auto& [id, node] : nodes_) node->ClearDirty();
+}
+
+MutationBatch ElementManager::TakeMutations() {
+  if (!recording_mutations_) {
+    if (root_) {
+      AppendMount(pending_mutations_, *root_);
+      pending_mutations_.emplace_back(SetRoot{root_->id});
+    }
+    recording_mutations_ = true;
+  }
+  MutationBatch result;
+  result.swap(pending_mutations_);
+  statistics_.mutations += result.size();
+  return result;
+}
+
+Status ElementManager::UpdateResolvedData(std::string_view id, ElementData data) {
+  auto* node = Find(id);
+  if (!node || node->type != data.type || node->custom_type != data.custom_type)
+    return Status::InvalidArgument("property update requires the same node type");
+  if (static_cast<const ElementData&>(*node) == data) return Status::Ok();
+  if (recording_mutations_) AppendProperties(pending_mutations_, node->id, node, data);
+  node->UpdateResolvedData(std::move(data));
+  return Status::Ok();
 }
 
 Status ElementManager::Apply(const std::shared_ptr<Element>& candidate, bool reuse) {
@@ -63,6 +115,35 @@ Status ElementManager::Apply(const std::shared_ptr<Element>& candidate, bool reu
     if (!status.ok()) return status;
   }
   const bool root_changed = root_ != (candidate ? next.at(candidate->id) : nullptr);
+  if (recording_mutations_) {
+    MutationBatch batch;
+    std::set<const Element*> changed_parents;
+    for (const auto& update : updates) if (update.replace_children) changed_parents.insert(update.target.get());
+    std::vector<const Element*> removed;
+    std::function<void(const Element&)> detach = [&](const Element& node) {
+      auto found = next.find(node.id);
+      const bool retained = found != next.end() && found->second.get() == &node;
+      if (!retained || changed_parents.contains(&node))
+        for (const auto& child : node.children) batch.emplace_back(RemoveChild{node.id, child->id});
+      for (const auto& child : node.children) detach(*child);
+      if (!retained) removed.push_back(&node);
+    };
+    if (root_) detach(*root_);
+    for (const auto* node : removed) batch.emplace_back(DeleteNode{node->id});
+    // Update planning is postorder. Reverse it for parent-before-child creation.
+    for (auto it = updates.rbegin(); it != updates.rend(); ++it) {
+      const bool created = !live.contains(it->target.get());
+      if (created) batch.emplace_back(CreateNode{it->target->id, it->data.type, it->data.custom_type});
+      if (created || it->replace_data) AppendProperties(batch, it->target->id, created ? nullptr : it->target.get(), it->data);
+    }
+    for (auto it = updates.rbegin(); it != updates.rend(); ++it) {
+      if (!it->replace_children && live.contains(it->target.get())) continue;
+      for (size_t i = 0; i < it->children.size(); ++i)
+        batch.emplace_back(InsertChild{it->target->id, it->children[i]->id, i});
+    }
+    if (root_changed) batch.emplace_back(SetRoot{candidate ? candidate->id : std::string()});
+    pending_mutations_.insert(pending_mutations_.end(), std::make_move_iterator(batch.begin()), std::make_move_iterator(batch.end()));
+  }
   // Mark old ancestors before detaching, while that topology is still valid.
   for (const auto& update : updates) {
     if (update.replace_children && live.contains(update.target.get())) update.target->MarkDirty(UpdateScope::kStructure);

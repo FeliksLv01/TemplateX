@@ -6,6 +6,8 @@
 
 namespace templatex {
 
+void Engine::DestroyLayoutNode(std::string_view id) { runtime_->DestroyNode(id); }
+
 Engine::Engine(std::unique_ptr<LayoutRuntime> runtime) : runtime_(std::move(runtime)) {}
 
 std::unique_ptr<Engine> Engine::Create() {

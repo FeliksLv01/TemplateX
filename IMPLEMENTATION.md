@@ -40,13 +40,14 @@
    `core/renderer/dom/element.{h,cc}` and `element_manager.{h,cc}`.
    Status: persistent ownership and identity coordination implemented; production
    Document uses ElementManager. Per-node dirty scopes/ancestor propagation now
-   gate layout input preparation. Emitting typed painting/structure operations
-   from these nodes is still pending.
+   gate layout input preparation. Typed property/structure operations now feed
+   LayoutContext; painting/platform consumers remain pending.
 4. Persistent Yoga layout, based on Lynx
    `core/renderer/ui_wrapper/layout/layout_context.{h,cc}` and `layout_node.{h,cc}`.
    Status: persistent Yoga nodes, measurement cache invalidation and LayoutActor
-   ownership implemented. Sparse layout operations and changed relative frames
-   remain pending; current transport still synchronizes an owned tree projection.
+   ownership implemented. Engine-to-Layout transport uses owning node operations.
+   Local Yoga synchronization still prepares a tree projection when layout is
+   invalid; direct sparse Yoga updates and changed relative frames remain pending.
 5. Painting operations and queue consumption, based on Lynx
    `core/renderer/ui_wrapper/painting/painting_context.{h,cc}` and
    `core/shell/lynx_ui_operation{,_async}_queue.{h,cc}`.
@@ -59,7 +60,7 @@
 
 Implementation proceeds by file/dependency order. Each runtime unit requires its
 actual caller and a behavior test; adding an unused declaration is not completion.
-The production pipeline still uses Document snapshots for rendering commits.
+The downstream production pipeline still uses snapshots for rendering commits.
 Persistent Elements and Yoga are implemented; incremental painting is not.
 
 ## Validation and first Core changes (2026-09-23)
@@ -212,3 +213,38 @@ ancestor/descendant dependency tests, not merely replacing type names.
   used xcbeautify. Host C ABI/private Yoga symbol checks and installed external
   Core/Expression consumers passed. Device interaction and Web/Electron UI tests
   were not rerun; the no-Yoga shared code and dirty tests ran under Node/WASM.
+
+2026-09-25 typed Engine-to-Layout checkpoint:
+
+- Read Lynx LayoutContext, PaintingContext create/insert/remove/destroy/update
+  responsibilities and LynxUIOperationQueue ordered accumulation at the recorded
+  baseline. No rendering revision, acknowledgement or recovery protocol added;
+  removed the unused RenderBatch revision placeholder.
+- ElementManager now emits owning CreateNode, SetProperty, SetEvent, RemoveChild,
+  InsertChild, DeleteNode and SetRoot operations. Typed null and property removal
+  are distinct. Moves retain identity; removal/recreation keeps both operations.
+  A changed parent's children currently detach/reinsert together, not a minimal
+  move sequence. The first drain mounts the current tree and starts one consumer
+  stream; snapshot-only users do not accumulate an unused operation journal.
+- PrepareRender transfers operations instead of cloning Elements. LayoutContext
+  owns runner-local records and validates staged changes before publication.
+  Only touched records are cloned; staging still shallow-copies the node index,
+  so this is not a claim of O(changes) total CPU. Tasks run once, FIFO, on the same
+  context; debug snapshots do not consume this stream.
+- Deletion explicitly releases the Yoga node even when the same ID/type is
+  recreated before the next layout. Yoga synchronization preserves unchanged
+  sibling relations and their measurement caches instead of clearing every
+  changed parent's child list. Failed operation validation changes no live tree.
+- Added RecordingRenderer mutation tests for mount ordering, exact property
+  operations, accumulated updates, move identity, null vs clear, type changes,
+  rejected batches and delete/recreate measurement lifetime. Mutation counters
+  count actual operations, not versions.
+- Remaining: layout-affecting updates still build a local ComponentNode projection;
+  downstream output still encodes full absolute-frame snapshots. PaintingContext,
+  typed UI accumulation, platform consumers, relative changed frames and removal
+  of production DiffSnapshot are not completed. Logging bridges/Yoga forwarding
+  remain pending. No mobile interaction or Web/Electron UI rerun in this batch.
+- Verification: host 13/13, ASan/UBSan 12/12 and no-Yoga WASM 5/5 passed.
+  iOS simulator archive/Demo (xcbeautify) and Android arm64 JNI rebuilt successfully.
+  Host C ABI exports, private Yoga symbols and installed external Core/Expression
+  consumer builds/executions passed.
