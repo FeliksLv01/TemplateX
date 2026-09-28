@@ -10,4 +10,4 @@
 - Android uses Kotlin + native Views + JNI. Native methods belong to the platform library Runtime, not to the demo Activity.
 - Scheduling follows Lynx Shell/Actor/TaskRunner layering without a JS thread. Mobile uses background Engine/Layout work; Web/Electron runs WASM on the browser event loop. Teardown tasks must still run after close.
 - Prefer batched platform calls over per-node or per-property language-boundary calls.
-- Do not commit without a request. Commit messages use English `feat/fix/chore/refactor(templatex.xxx): ...`.
+- Do not commit without a request. This is a standalone repository: commit messages use English `feat/fix/chore/refactor(scope): ...`, for example `feat(apple): ...`; do not prefix scopes with `templatex.`.
