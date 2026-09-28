@@ -56,8 +56,10 @@ class NativeRendererTest {
             submit { runtime.load(document.toByteArray(), 300f) }
             lateinit var first: View
             lateinit var second: View
+            lateinit var oldButton: View
             instrumentation.runOnMainSync {
                 first = renderer.viewForId("list/a/label")!!; second = renderer.viewForId("list/b/label")!!
+                oldButton = renderer.viewForId("button")!!
                 val list = renderer.viewForId("list") as ViewGroup
                 assertSame(list, first.parent); assertSame(first, list.getChildAt(0))
                 assertSame(renderer.viewForId("root"), list.parent); assertSame(host, list.parent.parent)
@@ -79,6 +81,14 @@ class NativeRendererTest {
                 assertEquals(1, host.childCount); assertSame(renderer.viewForId("root"), host.getChildAt(0))
                 assertNull(renderer.viewForId("list")); assertNull(second.parent)
             }
+            submit { runtime.load(document.toByteArray(), 300f) }
+            val stale = CountDownLatch(1)
+            instrumentation.runOnMainSync {
+                assertNotSame(oldButton, renderer.viewForId("button"))
+                runtime.onBatch = { stale.countDown() }
+                oldButton.performClick()
+            }
+            assertFalse("old View dispatched recreated handle", stale.await(300, TimeUnit.MILLISECONDS))
         } finally { instrumentation.runOnMainSync { runtime.close(); renderer.close(); assertEquals(0, host.childCount) } }
     }
 

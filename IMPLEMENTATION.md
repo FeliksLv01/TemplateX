@@ -59,14 +59,14 @@
    Expose the host logging registration through Swift/JNI/WASM with owned
    callback lifetimes; route Yoga warnings/errors through the Core entry during
    layout migration, without changing Yoga fatal termination behavior.
-   Status: Android default Runtime/Demo now consumes typed batches in the library
-   NativeRenderer. Apple and Web migration, shared PaintingContext finalization,
+   Status: Android Runtime and Apple AsyncDocumentEngine/Demos now consume typed
+   batches in platform NativeRenderers. Web migration, shared PaintingContext finalization,
    logging bridges and final legacy-path removal remain pending.
 
 Implementation proceeds by file/dependency order. Each runtime unit requires its
 actual caller and a behavior test; adding an unused declaration is not completion.
-Android's default production path now consumes typed operations without snapshots.
-Apple and Web still use their existing snapshot paths. Persistent Elements and
+Both default mobile DSL paths now consume typed operations without snapshots.
+Apple A2UI and Web still use their existing snapshot paths. Persistent Elements and
 Yoga are implemented; cross-platform incremental painting is not yet complete.
 
 ## Validation and first Core changes (2026-09-23)
@@ -314,3 +314,36 @@ ancestor/descendant dependency tests, not merely replacing type names.
   passed 11/11 after the final Kotlin cleanup. Android lint passed with 0 errors
   and 8 warnings. iOS simulator library/Demo built with xcbeautify; host export
   allowlist, private Yoga symbols and installed external consumers passed.
+
+2026-09-28 Apple renderer checkpoint:
+
+- Rechecked Lynx PaintingContext move/destroy responsibilities. Apple uses the
+  existing shared operation encoder at its C callback boundary. Swift decodes
+  owning RenderOperation values; the default AsyncDocumentEngine disables tree
+  snapshot generation and DiffSnapshot, matching Android's default typed path.
+- NativeRenderer owns UIKit hierarchy and resolved values on MainActor. Moved
+  node creation/update/removal out of the Demo. Custom factories receive resolved
+  props before attachment; explicit null is distinct from removal. Position-only
+  frame changes do not reconstruct NativeTextLayout. Image requests survive
+  temporary detach and release on explicit deletion/close.
+- Old detached buttons must match the current node's UIView identity before
+  reading its event handle. Fixed the equivalent Android callback and added
+  real-runtime stale-View regressions on both platforms.
+- onBatch may throw. Decoder/consumer failure closes AsyncDocumentEngine before
+  reporting the error; no new rendering revision, ACK or remount protocol. Existing
+  operation callbacks and close/resource ownership are preserved. A2UIDocumentEngine
+  explicitly retains compatibility snapshots pending its own typed migration.
+- Used Swift Concurrency skill to verify Swift 5.9 settings and UI isolation;
+  moved registry default construction into the MainActor initializer after the
+  compiler identified default-argument isolation. No concurrency flags changed.
+  Simulator setup skills selected/booted the iOS device and reused Android for
+  XCTest/instrumentation rather than claiming cross-builds as runtime validation.
+- Remaining: Web/Electron store/DOM migration, typed A2UI platform integration,
+  shared PaintingContext finalization, logging bridges/Yoga forwarding and final
+  removal of compatibility DiffSnapshot. Layout-affecting work still projects the
+  full local Yoga input tree. No physical-device performance claim is made.
+- Verification: iOS simulator XCTest 14/14 (including the final stale-View test),
+  Android instrumentation 11/11, host CTest 14/14 and ASan/UBSan 13/13 passed.
+  iOS library/Demo built, with xcodebuild output through xcbeautify. Dynamic C ABI
+  exports, private Yoga symbols and installed external consumers passed. WASM
+  and browser UI regressions were not rerun for this platform-only batch.

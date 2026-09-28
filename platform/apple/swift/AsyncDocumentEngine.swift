@@ -5,6 +5,9 @@ import UIKit
 
 private final class Callbacks: NSObject {
     var onSnapshot: ((DocumentSnapshot) -> Void)?
+    var onBatch: (([RenderOperation]) throws -> Void)?
+    var onFailure: (() -> Void)?
+    var snapshotCompatibility = false
     var onError: ((String) -> Void)?
     var closed = false
     private var frameTasks: [() -> Void] = []
@@ -31,6 +34,18 @@ private final class Callbacks: NSObject {
     func commit(_ snapshot: String, error: String) {
         precondition(Thread.isMainThread)
         guard !closed else { return }
+        if !snapshotCompatibility {
+            do {
+                let batch = try JSONDecoder().decode([RenderOperation].self, from: Data(snapshot.utf8))
+                try onBatch?(batch)
+                operation(error)
+            } catch {
+                let report = onError
+                onFailure?()
+                report?(error.localizedDescription)
+            }
+            return
+        }
         if let data = snapshot.data(using: .utf8),
            let value = try? JSONDecoder().decode(DocumentSnapshot.self, from: data) {
             onSnapshot?(value)
@@ -63,12 +78,17 @@ public final class AsyncDocumentEngine {
         get { callbacks.onSnapshot }
         set { callbacks.onSnapshot = newValue }
     }
+    public var onBatch: (([RenderOperation]) throws -> Void)? {
+        get { callbacks.onBatch }
+        set { callbacks.onBatch = newValue }
+    }
     public var onError: ((String) -> Void)? {
         get { callbacks.onError }
         set { callbacks.onError = newValue }
     }
 
-    public init() {
+    public init(snapshotCompatibility: Bool = false) {
+        callbacks.snapshotCompatibility = snapshotCompatibility
         let retained = Unmanaged.passRetained(callbacks).toOpaque()
         runtime = TemplateXAppleAsyncCreate(retained, { _, json, width, mode, _, _, outWidth, outHeight in
             guard let json, let outWidth, let outHeight,
@@ -88,7 +108,8 @@ public final class AsyncDocumentEngine {
         }, { context, run, task in
             guard let context, let run, let task else { return }
             Unmanaged<Callbacks>.fromOpaque(context).takeUnretainedValue().scheduleFrame { run(task) }
-        })
+        }, snapshotCompatibility)
+        callbacks.onFailure = { [weak self] in self?.close() }
     }
 
     public func load(_ json: String, width: CGFloat) {
@@ -114,6 +135,8 @@ public final class AsyncDocumentEngine {
         guard runtime != nil else { return }
         callbacks.closed = true
         callbacks.onSnapshot = nil
+        callbacks.onBatch = nil
+        callbacks.onFailure = nil
         callbacks.onError = nil
         TemplateXAppleAsyncDestroy(runtime)
         runtime = nil

@@ -1,5 +1,6 @@
 #include "platform/apple/templatex_swift.h"
 #include "core/shell/shell.h"
+#include "platform/common/render_batch.h"
 #include <dispatch/dispatch.h>
 #include <pthread.h>
 #include <memory>
@@ -31,14 +32,17 @@ struct Runtime {
   std::shared_ptr<Context> context;
   std::unique_ptr<templatex::Shell> shell;
   Runtime(void* value, templatex::TextMeasureCallback measure,
-          TemplateXAppleCommit commit, TemplateXAppleOperation operation, TemplateXAppleRelease release, TemplateXAppleScheduleFrame frame)
+          TemplateXAppleCommit commit, TemplateXAppleOperation operation, TemplateXAppleRelease release, TemplateXAppleScheduleFrame frame,
+          bool snapshot_compatibility)
       : context(std::make_shared<Context>(value, commit, operation, release, frame)) {
     auto ui = std::make_shared<MainRunner>();
     auto runners = templatex::TaskRunners::Create(templatex::ThreadStrategy::kMostOnEngine, ui);
     auto retained = context;
     shell = std::make_unique<templatex::Shell>(runners, measure, value,
-      [retained] {}, [retained](templatex::RenderCommit result) {
-        retained->commit(retained->value, result.snapshot.c_str(), result.operation_error.c_str());
+      [retained] {}, [retained, snapshot_compatibility](templatex::RenderCommit result) {
+        const auto payload = snapshot_compatibility ? std::move(result.snapshot) : templatex::EncodeRenderBatch(result.batch);
+        const auto& error = snapshot_compatibility ? result.operation_error : result.snapshot;
+        retained->commit(retained->value, payload.c_str(), error.c_str());
       }, [retained](uint64_t sequence, const std::string& error) {
         retained->operation(retained->value, sequence, error.c_str());
       }, [retained](templatex::Task task) {
@@ -46,7 +50,7 @@ struct Runtime {
         retained->frame(retained->value, [](void* pointer) {
           std::unique_ptr<templatex::Task> owned(static_cast<templatex::Task*>(pointer)); (*owned)();
         }, pending);
-      });
+      }, snapshot_compatibility);
   }
 };
 Runtime* Instance(void* handle) { return static_cast<Runtime*>(handle); }
@@ -54,8 +58,9 @@ Runtime* Instance(void* handle) { return static_cast<Runtime*>(handle); }
 
 extern "C" void* TemplateXAppleAsyncCreate(void* context, templatex::TextMeasureCallback measure,
                                              TemplateXAppleCommit commit, TemplateXAppleOperation operation,
-                                             TemplateXAppleRelease release, TemplateXAppleScheduleFrame frame) {
-  return new Runtime(context, measure, commit, operation, release, frame);
+                                             TemplateXAppleRelease release, TemplateXAppleScheduleFrame frame,
+                                             bool snapshot_compatibility) {
+  return new Runtime(context, measure, commit, operation, release, frame, snapshot_compatibility);
 }
 extern "C" void TemplateXAppleAsyncLoad(void* handle, const char* json, float width) {
   Instance(handle)->shell->Load(json, width);

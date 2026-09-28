@@ -51,7 +51,8 @@ typedef void (*TemplateXAppleRelease)(void*);
 typedef void (*TemplateXAppleScheduleFrame)(void*, void (*)(void*), void*);
 void* TemplateXAppleAsyncCreate(void* context, templatex::TextMeasureCallback measure,
                                 TemplateXAppleCommit commit, TemplateXAppleOperation operation,
-                                TemplateXAppleRelease release, TemplateXAppleScheduleFrame frame);
+                                TemplateXAppleRelease release, TemplateXAppleScheduleFrame frame,
+                                bool snapshot_compatibility);
 void TemplateXAppleAsyncLoad(void* handle, const char* json, float width);
 void TemplateXAppleAsyncRegisterComponent(void* handle, const char* manifest);
 void TemplateXAppleAsyncUpdate(void* handle, const char* patch);

@@ -20,7 +20,7 @@ public final class A2UIDocumentEngine {
 
     private var processor = templatex.A2UIProcessor()
     private lazy var renderer: AsyncDocumentEngine = {
-        let engine = AsyncDocumentEngine()
+        let engine = AsyncDocumentEngine(snapshotCompatibility: true)
         engine.onSnapshot = onSnapshot
         engine.onError = onError
         return engine

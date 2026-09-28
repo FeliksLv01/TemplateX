@@ -12,6 +12,7 @@ public protocol ImageLoader {
 
 @MainActor
 public final class NativeImageView: UIImageView {
+    var rendererOwned = false
     private let loader: ImageLoader
     private var task: ImageLoadTask?
     private var currentURL: String?
@@ -65,12 +66,14 @@ public final class NativeImageView: UIImageView {
 
     public override func didMoveToWindow() {
         super.didMoveToWindow()
-        if window == nil {
-            generation += 1
-            task?.cancel()
-            task = nil
-            currentURL = nil
-            image = nil
-        }
+        if window == nil && !rendererOwned { releaseImage() }
+    }
+
+    func releaseImage() {
+        generation += 1
+        task?.cancel()
+        task = nil
+        currentURL = nil
+        image = nil
     }
 }

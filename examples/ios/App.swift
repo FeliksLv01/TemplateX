@@ -63,15 +63,18 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 final class CardController: UIViewController {
     private lazy var engine: AsyncDocumentEngine = {
         let engine = AsyncDocumentEngine()
-        engine.onSnapshot = { [weak self] snapshot in self?.apply(snapshot) }
+        engine.onBatch = { [weak self] operations in
+            guard let self else { return }
+            try self.renderer.apply(operations)
+            self.updateHostLayout()
+        }
         engine.onError = { [weak self] message in self?.status.text = message }
         return engine
     }()
     private var template: String?
-    private var views: [String: UIView] = [:]
     private let customComponents = NativeComponentRegistry()
-    private var eventHandles: [String: String] = [:]
     private let imageLoader = DemoImageLoader()
+    private lazy var renderer = NativeRenderer(host: card, engine: engine, imageLoader: imageLoader, components: customComponents)
     private lazy var scroll: UIScrollView = {
         let view = UIScrollView()
         view.alwaysBounceVertical = true
@@ -117,86 +120,18 @@ final class CardController: UIViewController {
         engine.resize(min(520, view.bounds.width - 32))
     }
 
-    func shutdown() { engine.close() }
+    func shutdown() { engine.close(); renderer.close() }
 
     @objc private func reset() {
         guard let template else { return }
         engine.load(template, width: view.bounds.width >= 192 ? min(520, view.bounds.width - 32) : 390)
     }
 
-    @objc private func tap(_ button: UIButton) {
-        guard let id = button.accessibilityIdentifier, let handle = eventHandles[id] else { return }
-        engine.dispatch(handle)
-    }
-
-    private func apply(_ snapshot: DocumentSnapshot) {
-        guard template != nil, view.bounds.width >= 192 else { return }
-            let width = min(520, view.bounds.width - 32)
-            var present = Set<String>()
-            var missingComponent: String?
-            for node in snapshot.nodes {
-                let isButton = node.type == "Button"
-                let isText = node.type == "Text"
-                let isImage = node.type == "Image"
-                let isCard = node.type == "Card"
-                let structural = ["View", "Row", "Column", "List"].contains(node.type)
-                if !structural && !isButton && !isText && !isImage && !isCard && !customComponents.supports(node.type) {
-                    missingComponent = node.type
-                    continue
-                }
-                guard isButton || isText || isImage || isCard || customComponents.supports(node.type) || node.id.hasSuffix("/row") else { continue }
-                present.insert(node.id)
-                let child: UIView
-                if let existing = views[node.id] {
-                    child = existing
-                } else {
-                    if isButton {
-                        let button = UIButton(type: .system)
-                        button.addTarget(self, action: #selector(tap(_:)), for: .touchUpInside)
-                        child = button
-                    } else if isCard {
-                        child = NativeCardView(frame: .zero)
-                    } else if isImage {
-                        child = NativeImageView(loader: imageLoader)
-                    } else if let custom = customComponents.create(node) {
-                        child = custom
-                    } else {
-                        child = isText ? NativeTextView() : UIView()
-                    }
-                    child.accessibilityIdentifier = node.id
-                    views[node.id] = child
-                    card.addSubview(child)
-                }
-                child.frame = CGRect(x: node.x, y: node.y, width: node.width, height: node.height)
-                if let label = child as? NativeTextView {
-                    label.configure(node)
-                } else if customComponents.supports(node.type) {
-                    customComponents.update(child, node: node)
-                } else if let image = child as? NativeImageView {
-                    image.configure(node)
-                } else if child is NativeCardView {
-                    // Platform-owned Card appearance is configured by NativeCardView.
-                } else if let button = child as? UIButton {
-                    eventHandles[node.id] = node.action
-                    button.isEnabled = !node.disabled && !node.action.isEmpty
-                    button.setTitle(node.text, for: .normal)
-                    button.titleLabel?.font = .systemFont(ofSize: node.fontSize, weight: node.fontWeight == 700 ? .bold : .regular)
-                    button.setTitleColor(node.id == "refresh" ? color(0x245d4c) : .white, for: .normal)
-                    button.backgroundColor = color(node.id == "refresh" ? 0xe9eee9 : 0x245d4c)
-                    button.layer.cornerRadius = 10
-                } else {
-                    child.backgroundColor = color(0xf2f5f1)
-                    child.layer.cornerRadius = 12
-                }
-            }
-            for id in Array(views.keys) where snapshot.delta != true && !present.contains(id) || (snapshot.removed ?? []).contains(id) {
-                views.removeValue(forKey: id)?.removeFromSuperview()
-                eventHandles.removeValue(forKey: id)
-            }
-            card.frame = CGRect(x: (view.bounds.width - width) / 2, y: 20, width: width, height: snapshot.height)
-            status.frame = CGRect(x: 16, y: snapshot.height + 36, width: view.bounds.width - 32, height: 44)
-            status.text = missingComponent.map { "Missing native component: \($0)" } ??
-                "Swift ↔ C++ · Yoga · 数据版本 \(snapshot.revision)\n刷新使用本地模拟数据"
-            scroll.contentSize = CGSize(width: view.bounds.width, height: snapshot.height + 100)
+    private func updateHostLayout() {
+        let width = renderer.size.width, height = renderer.size.height
+        card.frame = CGRect(x: (view.bounds.width - width) / 2, y: 20, width: width, height: height)
+        status.frame = CGRect(x: 16, y: height + 36, width: view.bounds.width - 32, height: 44)
+        status.text = "Swift ↔ C++ · 增量 UI 操作\n刷新使用本地模拟数据"
+        scroll.contentSize = CGSize(width: view.bounds.width, height: height + 100)
     }
 }

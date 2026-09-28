@@ -52,8 +52,8 @@ class NativeRenderer(private val host: FrameLayout, private val runtime: Runtime
                 isAllCaps = false; gravity = Gravity.CENTER; setPadding(0, 0, 0, 0)
                 setTextColor(Color.WHITE)
                 background = GradientDrawable().apply { setColor(0xff245d4c.toInt()); cornerRadius = dp(10.0).toFloat() }
-                setOnClickListener {
-                    nodes[id]?.takeIf { !closed && it.event.isNotEmpty() }?.let { node ->
+                setOnClickListener { clicked ->
+                    nodes[id]?.takeIf { !closed && it.view === clicked && it.event.isNotEmpty() }?.let { node ->
                         runCatching { runtime.dispatch(node.event) }.onFailure { runtime.onError?.invoke(it.toString()) }
                     }
                 }
