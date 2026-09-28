@@ -7,6 +7,7 @@
 #include "core/base/status.h"
 #include "core/document/text_measure.h"
 #include "core/layout/layout_types.h"
+#include "core/renderer/render_batch.h"
 
 namespace templatex {
 class Engine;
@@ -14,10 +15,13 @@ class Engine;
 // Layout-runner owner. Messages contain values, never Engine Element pointers.
 class LayoutContext final {
  public:
-  LayoutContext();
+  // Snapshot-only callers need no retained painting journal. Shell enables it.
+  explicit LayoutContext(bool collect_painting_operations = false);
   ~LayoutContext();
   Status Apply(const MutationBatch& mutations);
   std::string Render(float width, TextMeasureCallback measure, void* context, uint64_t data_revision);
+  // Drain after successful layout; failed layout retains operations for retry.
+  RenderBatch TakeRenderBatch();
 
   std::unique_ptr<Engine> engine;
   TextMeasureCallback measure = nullptr;

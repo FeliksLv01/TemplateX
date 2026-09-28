@@ -47,11 +47,14 @@
    Status: persistent Yoga nodes, measurement cache invalidation and LayoutActor
    ownership implemented. Engine-to-Layout transport uses owning node operations.
    Local Yoga synchronization still prepares a tree projection when layout is
-   invalid; direct sparse Yoga updates and changed relative frames remain pending.
+   invalid; direct sparse Yoga updates remain pending. Changed relative frames
+   now reach the Shell callback as typed operations.
 5. Painting operations and queue consumption, based on Lynx
    `core/renderer/ui_wrapper/painting/painting_context.{h,cc}` and
    `core/shell/lynx_ui_operation{,_async}_queue.{h,cc}`.
-   Status: not started.
+   Status: typed node/layout batches now accumulate through the real Shell/UI
+   queue. PaintingContext/platform consumers remain pending; compatibility
+   snapshots and their DiffSnapshot path are still delivered alongside batches.
 6. Platform renderer migration and removal of production JSON snapshot diffing.
    Expose the host logging registration through Swift/JNI/WASM with owned
    callback lifetimes; route Yoga warnings/errors through the Core entry during
@@ -248,3 +251,31 @@ ancestor/descendant dependency tests, not merely replacing type names.
   iOS simulator archive/Demo (xcbeautify) and Android arm64 JNI rebuilt successfully.
   Host C ABI exports, private Yoga symbols and installed external Core/Expression
   consumer builds/executions passed.
+
+2026-09-28 typed Layout-to-UI checkpoint:
+
+- Rechecked Lynx PaintingContext insert/remove/destroy/UpdateLayout and Enqueue,
+  plus LynxUIOperationQueue PopAll-before-callback and ordered consumption at the
+  recorded baseline. No new rendering revision, ACK or replay protocol introduced.
+- Added SetLayout (parent-relative coordinates) and SetRootSize output operations.
+  LayoutContext retains accepted node operations until successful layout, emits
+  changed frames only, and drains owning RenderBatch values into Shell. Deletion
+  clears per-node frame history so identical-ID recreation still gets its frame.
+  Paint-only work skips frame comparison as well as Yoga preparation/calculation.
+- Shell enables painting collection; snapshot-only LayoutContext users do not
+  retain a journal. UIOperationQueue appends every typed operation in arrival order
+  while coalescing only the legacy snapshot. Existing Shell request IDs reject
+  stale/duplicate submissions. Independent action-result callbacks remain intact.
+- Added painting_queue_test with RecordingRenderer for relative frames, parent
+  movement without unchanged-child frames, recreation, failed measurement then
+  retry, intermediate lifecycle preservation, reentrant submission and close.
+  Extended all four Shell strategy tests to assert typed mount/update retention.
+- Remaining: platform callbacks still consume compatibility JSON; the typed
+  batch consumer in this checkpoint is RecordingRenderer. PaintingContext and
+  platform renderers must be connected before removing DiffSnapshot. Full local
+  Yoga projections and legacy snapshot encoding remain, so this does not claim
+  an end-to-end incremental platform pipeline. Web still uses its existing CSS
+  path. No device interaction or browser UI regression was rerun in this batch.
+- Verification: host 14/14, ASan/UBSan 13/13 and no-Yoga WASM 5/5 passed.
+  iOS simulator archive/Demo (xcbeautify), Android arm64 JNI, host C ABI/private
+  Yoga symbol checks and installed Core/Expression consumer execution passed.

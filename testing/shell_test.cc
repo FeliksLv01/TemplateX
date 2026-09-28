@@ -90,6 +90,7 @@ int main() {
     auto ui = std::make_shared<ManualRunner>();
     auto runners = TaskRunners::Create(strategy, ui);
     uint64_t last = 0; bool released = false; int callbacks = 0;
+    size_t typed_creates = 0, typed_text_updates = 0;
     std::vector<uint64_t> reported; std::string last_error;
     {
       Shell shell(runners, Measure, runners.layout.get(), [&] {
@@ -99,6 +100,10 @@ int main() {
         assert(ui->RunsTasksOnCurrentThread()); assert(commit.request_id > last);
         last = commit.request_id; ++callbacks;
         assert(commit.snapshot.find("error") == std::string::npos);
+        for (const auto& mutation : commit.batch.mutations) {
+          if (std::holds_alternative<CreateNode>(mutation)) ++typed_creates;
+          if (const auto* property = std::get_if<SetProperty>(&mutation); property && property->name == "text") ++typed_text_updates;
+        }
         if (last == 3) assert(commit.snapshot.find("changed") != std::string::npos);
       }, [&](uint64_t seq, const std::string& error) {
         assert(ui->RunsTasksOnCurrentThread());
@@ -106,6 +111,7 @@ int main() {
       });
       shell.Load(document, 390); shell.UpdateData(R"({"title":"changed"})"); shell.Resize(320);
       ui->Until([&] { return last == 3; });
+      assert(typed_creates == 1 && typed_text_updates == 2);
       shell.Resize(0); ui->Until([&] { return last == 4; });
       assert((reported == std::vector<uint64_t>{1, 2, 3, 4}));
       assert(!last_error.empty());

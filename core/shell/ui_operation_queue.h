@@ -5,18 +5,21 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <iterator>
 #include <string>
 #include "core/base/threading/task_runner.h"
+#include "core/renderer/render_batch.h"
 
 namespace templatex {
 struct RenderCommit {
   uint64_t request_id;
   std::string snapshot;
   std::string operation_error;
+  RenderBatch batch;
 };
 
-// Coalescing never removes engine-side actions; visual diffs are calculated
-// against the last *delivered* snapshot, after obsolete frames are dropped.
+// Typed operations accumulate in execution order, including intermediate
+// create/delete and layout operations. Only the compatibility snapshot coalesces.
 std::string DiffSnapshot(const std::string& previous, const std::string& current);
 class UIOperationQueue final {
   struct State {
@@ -35,7 +38,16 @@ class UIOperationQueue final {
     assert(ui_->RunsTasksOnCurrentThread());
     if (state_->closed || commit.request_id <= state_->committed ||
         (state_->pending && commit.request_id <= state_->pending->request_id)) return;
-    state_->pending = std::make_unique<RenderCommit>(std::move(commit));
+    if (state_->pending) {
+      auto& pending = *state_->pending;
+      pending.batch.mutations.insert(pending.batch.mutations.end(),
+          std::make_move_iterator(commit.batch.mutations.begin()), std::make_move_iterator(commit.batch.mutations.end()));
+      pending.request_id = commit.request_id;
+      pending.snapshot = std::move(commit.snapshot);
+      pending.operation_error = std::move(commit.operation_error);
+    } else {
+      state_->pending = std::make_unique<RenderCommit>(std::move(commit));
+    }
     if (state_->scheduled) return;
     state_->scheduled = true;
     auto flush = [state = state_] {

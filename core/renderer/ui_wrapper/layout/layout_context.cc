@@ -48,10 +48,24 @@ struct LayoutContext::Impl {
   // are copied while validating a batch; failure leaves current records intact.
   std::map<std::string, std::shared_ptr<const Node>, std::less<>> nodes;
   std::string root;
+  bool collect_painting = false;
+  bool painting_ready = false;
+  RenderBatch pending;
+  std::map<std::string, Rect, std::less<>> painting_frames;
+  std::optional<Size> root_size;
 };
 
-LayoutContext::LayoutContext() : engine(Engine::Create()), impl_(std::make_unique<Impl>()) {}
+LayoutContext::LayoutContext(bool collect_painting_operations) : engine(Engine::Create()), impl_(std::make_unique<Impl>()) {
+  impl_->collect_painting = collect_painting_operations;
+}
 LayoutContext::~LayoutContext() = default;
+
+RenderBatch LayoutContext::TakeRenderBatch() {
+  RenderBatch batch;
+  if (impl_->painting_ready) batch.mutations.swap(impl_->pending.mutations);
+  impl_->painting_ready = false;
+  return batch;
+}
 
 Status LayoutContext::Apply(const MutationBatch& mutations) {
   if (mutations.empty()) return Status::Ok();
@@ -102,6 +116,8 @@ Status LayoutContext::Apply(const MutationBatch& mutations) {
         next.erase(found); edited.erase(op.id); if (root == op.id) root.clear(); structural = true;
       } else if constexpr (std::is_same_v<T, SetRoot>) {
         root = op.id; structural = true;
+      } else {
+        return Status::InvalidArgument("layout output is not an engine mutation");
       }
       return Status::Ok();
     }, mutation);
@@ -128,18 +144,28 @@ Status LayoutContext::Apply(const MutationBatch& mutations) {
   for (const auto& mutation : mutations)
     if (const auto* removed = std::get_if<DeleteNode>(&mutation)) engine->DestroyLayoutNode(removed->id);
   if (needs_layout || structural) layout_valid = false;
+  if (impl_->collect_painting) {
+    impl_->painting_ready = false;
+    impl_->pending.mutations.insert(impl_->pending.mutations.end(), mutations.begin(), mutations.end());
+    for (const auto& mutation : mutations) {
+      if (const auto* removed = std::get_if<DeleteNode>(&mutation)) impl_->painting_frames.erase(removed->id);
+      if (std::holds_alternative<SetRoot>(mutation)) impl_->root_size.reset();
+    }
+  }
   applied_mutations += mutations.size();
   return Status::Ok();
 }
 
 std::string LayoutContext::Render(float requested_width, TextMeasureCallback callback, void* context, uint64_t data_revision) {
+  impl_->painting_ready = false;
   try {
     if (!std::isfinite(requested_width) || requested_width < 160 || requested_width > 4096) return Error("width must be in [160,4096]");
     if (impl_->root.empty()) return Error("no template loaded");
     if (measure != callback || measure_context != context) {
       engine = Engine::Create(); measure = callback; measure_context = context; layout_valid = false;
     }
-    if (!layout_valid || width != requested_width) {
+    const bool layout_changed = !layout_valid || width != requested_width;
+    if (layout_changed) {
       layout_valid = false;
       std::function<ComponentNode(const std::string&)> prepare = [&](const std::string& id) {
         ++prepared_layout_nodes;
@@ -166,6 +192,29 @@ std::string LayoutContext::Render(float requested_width, TextMeasureCallback cal
       Check(engine->Layout(root, {requested_width, NAN}, &result));
       layout = std::move(result); width = requested_width; layout_valid = true;
     }
+    if (impl_->collect_painting && layout_changed) {
+      std::map<std::string, Rect, std::less<>> absolute;
+      for (const auto& frame : layout.frames) absolute.emplace(frame.component_id, frame.frame);
+      for (const auto& frame : layout.frames) {
+        auto relative = frame.frame;
+        const auto& parent = impl_->nodes.at(frame.component_id)->parent;
+        if (!parent.empty()) {
+          const auto& origin = absolute.at(parent);
+          relative.x -= origin.x; relative.y -= origin.y;
+        }
+        auto previous = impl_->painting_frames.find(frame.component_id);
+        if (previous == impl_->painting_frames.end() || previous->second.x != relative.x ||
+            previous->second.y != relative.y || previous->second.width != relative.width || previous->second.height != relative.height) {
+          impl_->pending.mutations.emplace_back(SetLayout{frame.component_id, relative.x, relative.y, relative.width, relative.height});
+          impl_->painting_frames.insert_or_assign(frame.component_id, relative);
+        }
+      }
+      const auto& root_frame = absolute.at(impl_->root);
+      if (!impl_->root_size || impl_->root_size->width != root_frame.width || impl_->root_size->height != root_frame.height) {
+        impl_->pending.mutations.emplace_back(SetRootSize{root_frame.width, root_frame.height});
+        impl_->root_size = Size{root_frame.width, root_frame.height};
+      }
+    }
     // Compatibility output for the current flat platform renderers. This is an
     // encoding of retained Layout records, never input to node reconciliation.
     json::StringBuffer b; Writer w(b); w.StartObject(); w.Key("revision"); w.Uint64(data_revision);
@@ -183,7 +232,7 @@ std::string LayoutContext::Render(float requested_width, TextMeasureCallback cal
       w.Key("padding"); w.Double(e.layout.padding); w.Key("x"); w.Double(f.x); w.Key("y"); w.Double(f.y);
       w.Key("width"); w.Double(f.width); w.Key("height"); w.Double(f.height); w.EndObject();
     }
-    w.EndArray(); w.EndObject(); return {b.GetString(), b.GetSize()};
+    w.EndArray(); w.EndObject(); impl_->painting_ready = true; return {b.GetString(), b.GetSize()};
   } catch (const Failure& error) { return Error(error.message); }
   catch (...) { layout_valid = false; return Error("internal layout failure"); }
 }

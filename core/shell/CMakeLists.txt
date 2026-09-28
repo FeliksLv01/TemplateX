@@ -1,2 +1,2 @@
 templatex_module(templatex_shell shell.cc ui_operation_queue.cc)
-target_link_libraries(templatex_shell PRIVATE templatex_threading templatex_document templatex_rapidjson)
+target_link_libraries(templatex_shell PRIVATE templatex_threading templatex_document templatex_renderer templatex_rapidjson)

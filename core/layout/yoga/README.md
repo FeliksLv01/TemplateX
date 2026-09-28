@@ -46,6 +46,8 @@ TemplateX uses Yoga's dirty propagation/cache rather than copying Starlight.
 Engine-to-Layout transport is incremental, but layout-affecting work still
 prepares a full local ComponentNode projection for Yoga synchronization. Mobile
 output still encodes complete absolute-frame snapshots for the flattened renderer.
-Direct sparse Yoga updates, changed-frame output, parent-relative coordinates
-and removing production DiffSnapshot are pending.
+Typed Shell batches now carry only changed parent-relative frames and root size.
+Their pending node operations survive failed layout until a successful result.
+Snapshot-only contexts do not retain a painting journal. Direct sparse Yoga
+updates, typed platform consumers and removing production DiffSnapshot are pending.
 Yoga warning/error forwarding to the host logger also remains pending.

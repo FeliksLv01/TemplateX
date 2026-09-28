@@ -13,7 +13,7 @@ struct EngineActor {
   float width = 390;
 };
 struct LayoutActor {
-  std::unique_ptr<TemplateDocument::RenderCache> cache = std::make_unique<TemplateDocument::RenderCache>();
+  std::unique_ptr<TemplateDocument::RenderCache> cache = std::make_unique<TemplateDocument::RenderCache>(true);
   TextMeasureCallback measure;
   void* context;
   std::function<void()> release;
@@ -54,8 +54,9 @@ struct Shell::Impl {
       layout->Act([task = std::move(task), error = std::move(error), seq, native, alive](LayoutActor& actor) {
         if (!alive->load()) return;
         auto snapshot = task(actor.measure, actor.context, *actor.cache);
+        auto batch = actor.cache->TakeRenderBatch();
         if (!alive->load()) return;
-        native->Act([commit = RenderCommit{seq, std::move(snapshot), std::move(error)}, alive](NativeFacade& facade) mutable {
+        native->Act([commit = RenderCommit{seq, std::move(snapshot), std::move(error), std::move(batch)}, alive](NativeFacade& facade) mutable {
           if (alive->load()) facade.queue.Submit(std::move(commit));
         });
       });
