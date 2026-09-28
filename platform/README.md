@@ -25,9 +25,10 @@ signals, platform-language exceptions or fatal allocation failures.
 Only logging.cc and the logging bridge enable exceptions locally; other modules
 retain their existing settings. Android exposes `Runtime.setLogCallback` through
 JNI with retained callback lifetime and UTF-8 byte-array transfer (see
-`android/README.md`). Swift/JavaScript registration wrappers and Yoga warning/error
-forwarding are still pending. Their build success does not mean platform logging
-is already connected.
+`android/README.md`). Swift exposes `TemplateXLogging.setLogCallback` with a
+nonthrowing `@Sendable` host closure (see `apple/README.md`). These are registration
+bridges for the integrator's logger, not SDK-owned logging systems. JavaScript
+registration and Yoga warning/error forwarding are still pending.
 
 ## Measurement and rendering
 

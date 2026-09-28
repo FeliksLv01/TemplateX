@@ -2,6 +2,7 @@
 
 #include "core/document/document.h"
 #include "core/a2ui/demo_surface.h"
+#include "platform/common/templatex_logging.h"
 #include <memory>
 #include <cstdint>
 #include <string>

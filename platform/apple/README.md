@@ -2,6 +2,31 @@
 
 This directory provides Swift/C++ interoperability. `module.modulemap` imports `templatex_swift.h` as the `TemplateXCore` module. Xcode uses `SWIFT_OBJC_INTEROP_MODE = objcxx`, and the C++ standard matches the core at C++20. iOS has been verified; a native macOS renderer is not provided yet.
 
+## Host logging
+
+`TemplateXLogging.setLogCallback` registers the host's own logger through the
+common C logging boundary. Its closure receives `LogLevel.warning` or `.error`
+and an owned Swift String decoded from explicit-length UTF-8 bytes. There is no
+default output, storage, upload, or separate logging system. Pass nil to disable.
+The returned Bool reports native registration success; failure leaves the old
+callback active. Swift allocation failure and process crashes are not recoverable
+through this API.
+
+The callback is synchronous on the emitting thread and may run concurrently.
+Its type is `@Sendable`; it must be prompt and must not directly access UIKit or
+main-actor state. Register at host initialization and forward to the host's
+thread-safe logger. Do not capture a screen/controller as the owner of this
+process-wide callback. Closing an individual document does not unregister it.
+
+The common boundary retains the Swift callback context until replacement/disable
+and the final in-flight call have completed. Registration transfers ownership on
+both success and failure; release may run on any thread. Reentrant unregister is
+supported without dispatching to another queue. The closure is nonthrowing; this
+does not intercept Swift traps or Objective-C exceptions. Normal operation errors
+still reach the document's existing error interface independently of logging.
+
+## Document integration
+
 `templatex::Runtime` owns TemplateDocument through RAII without exposing Yoga or ANTLR types. Swift calls load/updateData/dispatch/render directly. Input and batched snapshots remain JSON; this path does not pass through a C ABI or Objective-C++. The returned `std::string` owns its data, which Swift immediately converts into its own String/Data. Copies of the facade share the same document, so calls must be serialized; the demo's `@MainActor DocumentEngine` enforces that requirement. The document runtime converts normal evaluation and validation failures into JSON errors, which Swift maps to Error. C++ exceptions must not cross the language boundary. This is not yet a full production RenderBatch interface and does not promise recovery from out-of-memory failures.
 
 The internal layout coordinator is `templatex::LayoutRuntime`, distinct from the public Runtime. `testing/runtime_interop_test.cc` references both interfaces and checks type distinction, shared ownership, and destruction. It passed host and ASan/UBSan tests, guarding against same-named types across translation units causing ODR or destruction errors.

@@ -487,3 +487,28 @@ ancestor/descendant dependency tests, not merely replacing type names.
   passed. Unchanged host/Core binaries reran at 14/14 and ASan/UBSan 13/13. No
   Swift or Web build/UI rerun in this Android-only batch. Remaining: Swift/JS
   wrappers, Yoga forwarding, wider boundary audits and snapshot-path cleanup.
+
+2026-09-28 Swift host logging wrapper:
+
+- Confirmed the integrator owns its logger. TemplateX only forwards warning/error
+  through registration bridges; no default output, storage or upload is added.
+- Added TemplateXLogging.setLogCallback and imported the existing C logging
+  header through TemplateXCore. An immutable Sendable context owns the host's
+  nonthrowing @Sendable closure. The C boundary consumes its retained reference
+  on registration success/failure and releases it after all in-flight calls.
+  Messages become owned Swift Strings using explicit-length UTF-8 decoding.
+- Callback execution stays on the emitting thread, not MainActor. Project Swift
+  mode remains 5.9 with no new strict-concurrency/default-isolation/upcoming
+  settings or unchecked Sendable escapes. Reference: Lynx's Darwin platform
+  callback in base/src/log/logging_darwin.mm; its multi-delegate routing is not
+  imported. Swift traps/Objective-C exceptions are not intercepted.
+- Three XCTest regressions cover Engine-worker logs with continued rendering,
+  replacement/disable releasing captured objects, and reentrant disable retaining
+  the active callback until return. An initial test directly imported hidden C++
+  symbols and failed to link; it now uses the existing public DocumentEngine.
+  No symbol visibility was widened to satisfy the test.
+- Verification: simulator archive build and full iOS suite 20/20 passed, result
+  out/xcode/Logs/Test/Test-TemplateXDemo-2026.09.28_16-59-53-+0800.xcresult.
+  Unchanged host/Core binaries reran at 14/14 and ASan/UBSan 13/13. Android/Web
+  were not rerun for this Swift-only change. Next: JavaScript registration,
+  Yoga forwarding, broader boundary audits and legacy snapshot cleanup.
