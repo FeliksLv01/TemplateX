@@ -8,7 +8,7 @@ TemplateX is a cross-platform JSON UI DSL engine. Cards and A2UI surfaces are ap
 TemplateX/
 ├── cmake/                  CMake compiler options and package configuration
 ├── core/
-│   ├── base/               Status, revisions, and basic types
+│   ├── base/               Status, logging, and threading primitives
 │   ├── value/              JSON value model
 │   ├── catalog/            Component, function, and action capabilities
 │   ├── component/          Typed components, property catalog, and stable IDs
@@ -67,4 +67,4 @@ python3 tools/build_demo.py web
 - iOS and Android use the pinned Yoga layout engine. The default Web/Electron build sets `TEMPLATEX_ENABLE_YOGA=OFF`: WASM evaluates the JSON document and emits typed node mutations, while browser CSS Flexbox measures and lays it out.
 - Private Yoga `YG*` identifiers and its C++ namespace are prefixed during dependency sync. The dynamic library exports only the `TemplateX*` C ABI, allowing coexistence with a host's Yoga copy.
 - Mobile Yoga and browser Flexbox consume the same resolved, typed style subset, but browser default sizing, text measurement, and pixel output may differ; cross-platform parity needs explicit tests.
-- The demos include RapidJSON decoding, expression-bound properties, click-time event evaluation, list expansion, and dependency-aware updates. Mobile uses platform text measurement and Yoga; Web/Electron use DOM text measurement and CSS Flexbox. Mobile frame commits retain the Shell scheduling path; the Web DOM adapter accumulates synchronous mutations into a microtask batch and updates per-node stores/DOM hosts. Yoga nodes are retained. Sparse layout preparation, final compatibility-path removal, production performance baselines, and network actions remain open work.
+- The demos include RapidJSON decoding, expression-bound properties, click-time event evaluation, list expansion, and dependency-aware updates. Mobile uses platform text measurement and persistent Yoga; Web/Electron use DOM text measurement and CSS Flexbox. Shell sends typed batches through PaintingContext/Renderer::Apply, while Web accumulates mutations into a microtask and updates per-node stores/DOM hosts. Native layout inputs are prepared only for dirty nodes. Full snapshots are diagnostic exports; no snapshot diff drives production rendering. Physical-device performance baselines and network actions are outside this migration.

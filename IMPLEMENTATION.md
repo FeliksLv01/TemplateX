@@ -677,3 +677,32 @@ ancestor/descendant dependency tests, not merely replacing type names.
   rejection, active destroy safety, subsequent valid use and null-handle errors.
   TypeScript/Vite build, WASM CTest 5/5, Web's 22 typed-renderer assertions plus
   logging/DSL/A2UI tests, and Electron DSL/A2UI regression passed.
+
+## Final migration acceptance (2026-09-28)
+
+The ordered migration checklist above is implemented for the existing supported
+DSL/Catalog/A2UI slice. Later checkpoints supersede historical "remaining" notes.
+
+| Area | Verification |
+|---|---|
+| Host | 17/17 CTest targets; includes existing expression, state, component, Shell and A2UI regressions |
+| Memory/undefined behavior | ASan/UBSan 16/16 targets, including Actor failure, callback replacement and in-flight close |
+| WASM | No-Yoga build and 5/5 same-source CTest targets |
+| iOS | arm64 simulator/device archives; simulator XCTest 20/20, including UIKit identity and A2UI lifecycle |
+| Android | arm64 JNI archive/library; API 35 instrumentation 16/16; lintDebug passed |
+| Web/Electron | TypeScript/Vite build; Playwright DSL/A2UI and DOM identity regressions, 22 typed-renderer assertions, logging and raw WASM reentry checks |
+| Distribution/editor | Host C export allowlist; private Yoga symbol checks on host/iOS simulator/device/Android; external installed find_package Core/Expression consumers run; clangd Core header and Apple source checks report zero errors |
+
+Runtime regression proves paint-only updates skip preparation/measurement/layout,
+text changes prepare one affected input, siblings retain identity/cache, structural
+mutations preserve every intermediate operation, explicit clears differ from null,
+invalid patches preserve resolved values, and renderer failures stop dependent
+commits. Full-tree JSON is not a production diff input on any platform.
+
+Boundaries intentionally unchanged: the existing small Catalog and A2UI subset,
+no network/model/STREAM integration, no virtualization or new expression syntax,
+and no automatic renderer recovery protocol. Debug snapshots and the standalone
+tree-based layout API are retained. Structural candidate validation and frame
+collection can still visit the tree. Simulator/emulator regression is not a
+physical-device performance benchmark or proof that native fatal crashes can be
+caught and converted into UI errors. Local commits only; no remote push.
