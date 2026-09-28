@@ -38,7 +38,7 @@ class TemplateDocument final {
   // on the same RenderCache without accessing the document or expression ASTs.
   // Do not discard prepared tasks while continuing that document's render stream.
   using RenderTask = std::function<std::string(TextMeasureCallback, void*, RenderCache&)>;
-  RenderTask PrepareRender(float width);
+  RenderTask PrepareRender(float width, bool emit_snapshot = true);
 #endif
  private:
   struct Impl;

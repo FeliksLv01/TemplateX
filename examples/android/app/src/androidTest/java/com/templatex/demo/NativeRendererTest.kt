@@ -1,0 +1,129 @@
+package com.templatex.demo
+
+import android.graphics.drawable.Drawable
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import androidx.test.platform.app.InstrumentationRegistry
+import com.templatex.android.ImageLoader
+import com.templatex.android.ImageLoadTask
+import com.templatex.android.NativeComponentRegistry
+import com.templatex.android.NativeRenderer
+import com.templatex.android.Runtime
+import org.json.JSONArray
+import org.junit.Assert.*
+import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+
+class NativeRendererTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val loader = object : ImageLoader {
+        override fun load(url: String, completion: (Drawable?) -> Unit): ImageLoadTask? = null
+    }
+
+    @Test fun typedRuntimeRetainsHierarchyAndDispatchesCurrentEvent() {
+        lateinit var runtime: Runtime
+        lateinit var renderer: NativeRenderer
+        lateinit var host: FrameLayout
+        val failure = AtomicReference<String>()
+        instrumentation.runOnMainSync {
+            runtime = Runtime(instrumentation.targetContext)
+            host = FrameLayout(instrumentation.targetContext).apply { layoutParams = FrameLayout.LayoutParams(300, 1) }
+            renderer = NativeRenderer(host, runtime, loader)
+            runtime.onSnapshot = { failure.set("typed runtime emitted a snapshot") }
+            runtime.onError = { failure.set(it) }
+        }
+        fun submit(action: () -> Unit) {
+            val complete = CountDownLatch(1)
+            instrumentation.runOnMainSync {
+                runtime.onBatch = { batch ->
+                    try { renderer.apply(batch) } catch (error: Throwable) { failure.set(error.toString()) }
+                    complete.countDown()
+                }
+                action()
+            }
+            assertTrue("batch timeout: ${failure.get()}", complete.await(10, TimeUnit.SECONDS))
+            assertNull(failure.get())
+        }
+        val document = """{"template":{"root":{"id":"root","type":"Column","style":{"padding":10},"children":[
+          {"id":"title","type":"Text","props":{"text":"${'$'}{data.title}"}},
+          {"id":"button","type":"Button","props":{"text":"go"},"events":{"press":{"action":"set","params":{"title":"clicked"}}}},
+          {"id":"list","type":"List","props":{"items":"${'$'}{data.items}"},"template":{"id":"label","type":"Text","props":{"text":"${'$'}{item.text}"}}}
+        ]}},"data":{"title":"initial","items":[{"id":"a","text":"A"},{"id":"b","text":"B"}]}}"""
+        try {
+            submit { runtime.load(document.toByteArray(), 300f) }
+            lateinit var first: View
+            lateinit var second: View
+            instrumentation.runOnMainSync {
+                first = renderer.viewForId("list/a/label")!!; second = renderer.viewForId("list/b/label")!!
+                val list = renderer.viewForId("list") as ViewGroup
+                assertSame(list, first.parent); assertSame(first, list.getChildAt(0))
+                assertSame(renderer.viewForId("root"), list.parent); assertSame(host, list.parent.parent)
+            }
+            submit { runtime.updateData("""{"items":[{"id":"b","text":"B"},{"id":"a","text":"A2"}]}""") }
+            instrumentation.runOnMainSync {
+                assertSame(first, renderer.viewForId("list/a/label")); assertSame(second, renderer.viewForId("list/b/label"))
+                assertSame(second, (renderer.viewForId("list") as ViewGroup).getChildAt(0))
+                assertEquals("A2", first.contentDescription.toString())
+            }
+            submit { renderer.viewForId("button")!!.performClick() }
+            instrumentation.runOnMainSync { assertEquals("clicked", renderer.viewForId("title")!!.contentDescription.toString()) }
+            submit { runtime.updateData("""{"items":[{"id":"b","text":"B"}]}""") }
+            instrumentation.runOnMainSync { assertNull(renderer.viewForId("list/a/label")); assertNull(first.parent) }
+            submit { runtime.updateData("""{"items":[{"id":"a","text":"new"},{"id":"b","text":"B"}]}""") }
+            instrumentation.runOnMainSync { assertNotSame(first, renderer.viewForId("list/a/label")); assertSame(second, renderer.viewForId("list/b/label")) }
+            submit { runtime.load("""{"template":{"root":{"id":"root","type":"Text","props":{"text":"replacement"}}},"data":{}}""".toByteArray(), 300f) }
+            instrumentation.runOnMainSync {
+                assertEquals(1, host.childCount); assertSame(renderer.viewForId("root"), host.getChildAt(0))
+                assertNull(renderer.viewForId("list")); assertNull(second.parent)
+            }
+        } finally { instrumentation.runOnMainSync { runtime.close(); renderer.close(); assertEquals(0, host.childCount) } }
+    }
+
+    @Test fun customNullClearAndImageMoveLifetime() {
+        instrumentation.runOnMainSync {
+            val runtime = Runtime(instrumentation.targetContext)
+            val host = FrameLayout(instrumentation.targetContext)
+            var loads = 0; var cancellations = 0; var initialLabel = ""
+            val renderer = NativeRenderer(host, runtime, object : ImageLoader {
+                override fun load(url: String, completion: (Drawable?) -> Unit): ImageLoadTask {
+                    loads++; return ImageLoadTask { cancellations++ }
+                }
+            })
+            runtime.components.register("""{"name":"Badge","props":{"label":"string"}}""", object : NativeComponentRegistry.Factory {
+                override fun create(context: android.content.Context, node: org.json.JSONObject): View {
+                    initialLabel = node.getJSONObject("props").getString("label"); return View(context)
+                }
+                override fun update(view: View, node: org.json.JSONObject) {}
+            })
+            try {
+                renderer.apply(JSONArray("""[
+                  {"op":"create","id":"root","type":"View"},
+                  {"op":"create","id":"image","type":"Image"},
+                  {"op":"property","id":"image","domain":"props","name":"url","remove":false,"value":"https://example.test/image"},
+                  {"op":"create","id":"badge","type":"Badge"},
+                  {"op":"property","id":"badge","domain":"props","name":"label","remove":false,"value":"ready"},
+                  {"op":"insert","parent":"root","child":"image","index":0},
+                  {"op":"insert","parent":"root","child":"badge","index":1},
+                  {"op":"root","id":"root"}
+                ]"""))
+                assertEquals("ready", initialLabel); assertEquals(1, loads)
+                val image = renderer.viewForId("image")
+                renderer.apply(JSONArray("""[
+                  {"op":"remove","parent":"root","child":"image"},
+                  {"op":"insert","parent":"root","child":"image","index":1},
+                  {"op":"property","id":"badge","domain":"props","name":"label","remove":false,"value":null}
+                ]"""))
+                assertSame(image, renderer.viewForId("image")); assertEquals(1, loads); assertEquals(0, cancellations)
+                assertTrue(renderer.resolvedNode("badge")!!.getJSONObject("props").isNull("label"))
+                renderer.apply(JSONArray("""[
+                  {"op":"property","id":"badge","domain":"props","name":"label","remove":true},
+                  {"op":"remove","parent":"root","child":"image"},{"op":"delete","id":"image"}
+                ]"""))
+                assertFalse(renderer.resolvedNode("badge")!!.getJSONObject("props").has("label")); assertEquals(1, cancellations)
+            } finally { runtime.close(); renderer.close() }
+        }
+    }
+}

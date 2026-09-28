@@ -56,8 +56,10 @@ class UIOperationQueue final {
       auto commit = std::move(state->pending);
       state->committed = commit->request_id;
       auto complete = std::move(commit->snapshot);
-      commit->snapshot = DiffSnapshot(state->delivered_snapshot, complete);
-      state->delivered_snapshot = std::move(complete);
+      if (!complete.empty()) {
+        commit->snapshot = DiffSnapshot(state->delivered_snapshot, complete);
+        state->delivered_snapshot = std::move(complete);
+      }
       state->apply(std::move(*commit));
     };
     if (schedule_frame_) schedule_frame_(std::move(flush)); else ui_->Post(std::move(flush));

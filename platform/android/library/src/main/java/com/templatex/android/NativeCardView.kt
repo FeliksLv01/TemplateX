@@ -3,10 +3,10 @@ package com.templatex.android
 import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
-import android.view.View
+import android.widget.FrameLayout
 import kotlin.math.roundToInt
 
-class NativeCardView(context: Context) : View(context) {
+class NativeCardView(context: Context) : FrameLayout(context) {
     init {
         val density = resources.displayMetrics.density
         background = GradientDrawable().apply {

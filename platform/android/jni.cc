@@ -3,6 +3,7 @@
 #include <string>
 #include <thread>
 #include "core/shell/shell.h"
+#include "platform/common/render_batch.h"
 
 namespace {
 // JNIEnv is thread-local; only JavaVM and global references cross runners.
@@ -71,7 +72,7 @@ bool ScheduleFrame(const std::shared_ptr<Bridge>& bridge, templatex::Task task) 
 }
 templatex::Shell* Shell(jlong handle) { return reinterpret_cast<templatex::Shell*>(handle); }
 }
-extern "C" JNIEXPORT jlong JNICALL Java_com_templatex_android_Runtime_create(JNIEnv* env, jclass, jobject runtime) {
+extern "C" JNIEXPORT jlong JNICALL Java_com_templatex_android_Runtime_create(JNIEnv* env, jclass, jobject runtime, jboolean snapshot_compatibility) {
     auto bridge = std::make_shared<Bridge>(env, runtime);
     if (env->ExceptionCheck() || !bridge->runtime || !bridge->post || !bridge->frame || !bridge->measure || !bridge->commit || !bridge->operation) return 0;
     auto ui = std::make_shared<MainRunner>(bridge);
@@ -90,10 +91,11 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_templatex_android_Runtime_create(JNI
         if (env->ExceptionCheck()) env->ExceptionClear();
         if (input) env->DeleteLocalRef(input);
         if (result) env->DeleteLocalRef(result);
-      }, bridge.get(), [bridge] {}, [bridge](templatex::RenderCommit commit) {
+      }, bridge.get(), [bridge] {}, [bridge, snapshot_compatibility](templatex::RenderCommit commit) {
         Environment scope(bridge->vm); auto env = scope.env;
         if (!env) return;
-        auto snapshot = Bytes(env, commit.snapshot); auto error = Bytes(env, commit.operation_error);
+        auto snapshot = Bytes(env, snapshot_compatibility ? commit.snapshot : templatex::EncodeRenderBatch(commit.batch));
+        auto error = Bytes(env, snapshot_compatibility ? commit.operation_error : commit.snapshot);
         if (snapshot && error) env->CallVoidMethod(bridge->runtime, bridge->commit, static_cast<jlong>(commit.request_id), snapshot, error);
         if (env->ExceptionCheck()) env->ExceptionClear();
         if (snapshot) env->DeleteLocalRef(snapshot);
@@ -107,7 +109,7 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_templatex_android_Runtime_create(JNI
         if (bytes) env->DeleteLocalRef(bytes);
       }, [bridge](templatex::Task task) {
         ScheduleFrame(bridge, std::move(task));
-      }));
+      }, snapshot_compatibility));
 }
 extern "C" JNIEXPORT void JNICALL Java_com_templatex_android_Runtime_runTask(JNIEnv*, jclass, jlong pointer) {
   std::unique_ptr<templatex::Task> task(reinterpret_cast<templatex::Task*>(pointer));

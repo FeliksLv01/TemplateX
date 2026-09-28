@@ -532,21 +532,21 @@ std::string TemplateDocument::Render(float width, TextMeasureCallback measure, v
   if (!impl_->synchronous_layout) impl_->synchronous_layout = std::make_unique<RenderCache>();
   return PrepareRender(width)(measure, context, *impl_->synchronous_layout);
 }
-TemplateDocument::RenderTask TemplateDocument::PrepareRender(float width) {
+TemplateDocument::RenderTask TemplateDocument::PrepareRender(float width, bool emit_snapshot) {
   if (!impl_->loaded) return [](TextMeasureCallback, void*, RenderCache&) { return Error("no template loaded"); };
   if (!std::isfinite(width) || width < 160 || width > 4096)
     return [](TextMeasureCallback, void*, RenderCache&) { return Error("width must be in [160,4096]"); };
   auto mutations = TakeMutations();
   auto revision = impl_->state.revision();
   impl_->elements.ClearDirty();
-  return [mutations = std::move(mutations), revision, width, consumed = false](TextMeasureCallback measure, void* context, RenderCache& layout) mutable -> std::string {
+  return [mutations = std::move(mutations), revision, width, emit_snapshot, consumed = false](TextMeasureCallback measure, void* context, RenderCache& layout) mutable -> std::string {
     if (consumed) return Error("render task already consumed");
     consumed = true;
     try {
       auto status = layout.Apply(mutations);
       if (!status.ok()) return Error(status.message());
       mutations.clear();
-      return layout.Render(width, measure, context, revision);
+      return layout.Render(width, measure, context, revision, emit_snapshot);
     } catch (...) { return Error("internal render failure"); }
   };
 }

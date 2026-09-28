@@ -19,7 +19,7 @@ class LayoutContext final {
   explicit LayoutContext(bool collect_painting_operations = false);
   ~LayoutContext();
   Status Apply(const MutationBatch& mutations);
-  std::string Render(float width, TextMeasureCallback measure, void* context, uint64_t data_revision);
+  std::string Render(float width, TextMeasureCallback measure, void* context, uint64_t data_revision, bool emit_snapshot = true);
   // Drain after successful layout; failed layout retains operations for retry.
   RenderBatch TakeRenderBatch();
 

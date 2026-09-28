@@ -156,7 +156,7 @@ Status LayoutContext::Apply(const MutationBatch& mutations) {
   return Status::Ok();
 }
 
-std::string LayoutContext::Render(float requested_width, TextMeasureCallback callback, void* context, uint64_t data_revision) {
+std::string LayoutContext::Render(float requested_width, TextMeasureCallback callback, void* context, uint64_t data_revision, bool emit_snapshot) {
   impl_->painting_ready = false;
   try {
     if (!std::isfinite(requested_width) || requested_width < 160 || requested_width > 4096) return Error("width must be in [160,4096]");
@@ -215,6 +215,7 @@ std::string LayoutContext::Render(float requested_width, TextMeasureCallback cal
         impl_->root_size = Size{root_frame.width, root_frame.height};
       }
     }
+    if (!emit_snapshot) { impl_->painting_ready = true; return "{}"; }
     // Compatibility output for the current flat platform renderers. This is an
     // encoding of retained Layout records, never input to node reconciliation.
     json::StringBuffer b; Writer w(b); w.StartObject(); w.Key("revision"); w.Uint64(data_revision);

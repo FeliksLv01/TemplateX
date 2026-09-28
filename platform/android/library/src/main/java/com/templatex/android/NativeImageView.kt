@@ -5,6 +5,7 @@ import android.widget.ImageView
 import org.json.JSONObject
 
 class NativeImageView(context: Context, private val loader: ImageLoader) : ImageView(context) {
+    internal var rendererOwned = false
     private var currentUrl: String? = null
     private var task: ImageLoadTask? = null
     private var generation = 0
@@ -46,12 +47,16 @@ class NativeImageView(context: Context, private val loader: ImageLoader) : Image
         if (fit == "scaleDown") updateScaleType()
     }
 
-    override fun onDetachedFromWindow() {
+    internal fun release() {
         generation++
         task?.cancel()
         task = null
         currentUrl = null
         setImageDrawable(null)
+    }
+
+    override fun onDetachedFromWindow() {
+        if (!rendererOwned) release()
         super.onDetachedFromWindow()
     }
 }

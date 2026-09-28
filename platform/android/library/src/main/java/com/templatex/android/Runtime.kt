@@ -5,11 +5,12 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Choreographer
 import org.json.JSONObject
+import org.json.JSONArray
 
-class Runtime(context: Context) : AutoCloseable {
+class Runtime(context: Context, private val snapshotCompatibility: Boolean = false) : AutoCloseable {
     companion object {
         init { System.loadLibrary("templatex_jni") }
-        @JvmStatic private external fun create(runtime: Runtime): Long
+        @JvmStatic private external fun create(runtime: Runtime, snapshotCompatibility: Boolean): Long
         @JvmStatic private external fun destroy(handle: Long)
         @JvmStatic private external fun runTask(task: Long)
         @JvmStatic private external fun load(handle: Long, json: ByteArray, width: Float)
@@ -22,10 +23,11 @@ class Runtime(context: Context) : AutoCloseable {
     val textMeasurer = NativeTextMeasurer(context)
     val components = NativeComponentRegistry(this)
     var onSnapshot: ((JSONObject) -> Unit)? = null
+    var onBatch: ((JSONArray) -> Unit)? = null
     var onError: ((String) -> Unit)? = null
     private var handle = 0L
     private var committed = 0L
-    init { ui(); handle = create(this); check(handle != 0L) }
+    init { ui(); handle = create(this, snapshotCompatibility); check(handle != 0L) }
     private fun ui() = check(Looper.myLooper() == Looper.getMainLooper()) { "Runtime requires UI thread" }
     private fun alive() { ui(); check(handle != 0L) { "Runtime is closed" } }
     // Called by any native runner. Teardown tasks must still run after close.
@@ -48,10 +50,23 @@ class Runtime(context: Context) : AutoCloseable {
         if (handle == 0L || sequence <= committed) return
         committed = sequence
         try {
+            if (!snapshotCompatibility) {
+                onBatch?.invoke(JSONArray(snapshot.toString(Charsets.UTF_8)))
+                if (error.isNotEmpty()) operation(sequence, error)
+                return
+            }
             val value = JSONObject(snapshot.toString(Charsets.UTF_8))
             if (value.has("error")) onError?.invoke(value.getString("error")) else onSnapshot?.invoke(value)
             // Operation errors arrive independently, even when a visual commit is coalesced.
-        } catch (failure: Exception) { onError?.invoke(failure.toString()) }
+        } catch (failure: Exception) {
+            // A host/factory failure may have partially applied the batch.
+            // Stop this stream; do not silently continue dependent deltas.
+            if (!snapshotCompatibility) {
+                val report = onError
+                close()
+                report?.invoke(failure.toString())
+            } else onError?.invoke(failure.toString())
+        }
     }
     @Suppress("unused")
     private fun operation(sequence: Long, error: ByteArray) {
@@ -69,7 +84,7 @@ class Runtime(context: Context) : AutoCloseable {
     override fun close() {
         ui()
         val old = handle
-        handle = 0L; onSnapshot = null; onError = null
+        handle = 0L; onSnapshot = null; onBatch = null; onError = null
         if (old != 0L) destroy(old)
     }
 }

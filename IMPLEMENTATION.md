@@ -59,12 +59,15 @@
    Expose the host logging registration through Swift/JNI/WASM with owned
    callback lifetimes; route Yoga warnings/errors through the Core entry during
    layout migration, without changing Yoga fatal termination behavior.
-   Status: not started.
+   Status: Android default Runtime/Demo now consumes typed batches in the library
+   NativeRenderer. Apple and Web migration, shared PaintingContext finalization,
+   logging bridges and final legacy-path removal remain pending.
 
 Implementation proceeds by file/dependency order. Each runtime unit requires its
 actual caller and a behavior test; adding an unused declaration is not completion.
-The downstream production pipeline still uses snapshots for rendering commits.
-Persistent Elements and Yoga are implemented; incremental painting is not.
+Android's default production path now consumes typed operations without snapshots.
+Apple and Web still use their existing snapshot paths. Persistent Elements and
+Yoga are implemented; cross-platform incremental painting is not yet complete.
 
 ## Validation and first Core changes (2026-09-23)
 
@@ -279,3 +282,35 @@ ancestor/descendant dependency tests, not merely replacing type names.
 - Verification: host 14/14, ASan/UBSan 13/13 and no-Yoga WASM 5/5 passed.
   iOS simulator archive/Demo (xcbeautify), Android arm64 JNI, host C ABI/private
   Yoga symbol checks and installed Core/Expression consumer execution passed.
+
+2026-09-28 Android renderer checkpoint:
+
+- Rechecked Lynx PaintingContext insert/remove/destroy and move lifecycle before
+  migrating the Android consumer. NativeRenderer owns actual ViewGroups and
+  same-identity Views, receives typed property/event/structure/relative-frame
+  operations, and releases nodes only on explicit deletion/close. No separate
+  unused C++ PaintingContext forwarding wrapper was added in this batch.
+- Core snapshot output is now optional. Default Android Runtime disables it;
+  successful commits carry only an owning batch through the UI queue, encoded
+  as ordered JSON operations at JNI. This encoding never constructs a tree and
+  does not compute a diff. Android bypasses production DiffSnapshot; Apple and
+  explicit snapshotCompatibility tests still use the legacy path.
+- Moved Demo View creation/update/delete into the platform library. NativeCardView
+  is a real container. Custom factories get initialized props; typed null and
+  removal stay distinct. Renderer-owned image requests survive temporary detach
+  during moves and cancel on deletion/close. Events read the latest handle.
+- Platform callback/factory failure closes Runtime and reports the error instead
+  of continuing dependent deltas. There is no automatic renderer rollback/remount
+  protocol. Hosts retain teardown responsibility for NativeRenderer resources.
+- Android emulator setup skill located/booted TemplateX_API35 for instrumentation.
+  NativeRendererTest verifies real JNI-to-View hierarchy, reorder identity,
+  deletion/recreation, root replacement, event dispatch, custom values and image
+  lifetime; old snapshot assertions explicitly opt into compatibility mode.
+- Remaining: Apple/Web consumers, shared PaintingContext finalization, typed
+  A2UI platform integration, logging bridges/Yoga forwarding and removal of all
+  legacy snapshot paths. Local Yoga projections are still full on layout changes.
+- Verification: host 14/14, ASan/UBSan 13/13 and no-Yoga WASM 5/5 passed.
+  Android arm64 JNI and app/test APK builds passed; TemplateX_API35 instrumentation
+  passed 11/11 after the final Kotlin cleanup. Android lint passed with 0 errors
+  and 8 warnings. iOS simulator library/Demo built with xcbeautify; host export
+  allowlist, private Yoga symbols and installed external consumers passed.

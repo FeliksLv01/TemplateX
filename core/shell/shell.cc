@@ -36,12 +36,13 @@ struct Shell::Impl {
   std::shared_ptr<Actor<LayoutActor>> layout;
   std::shared_ptr<Actor<EngineActor>> engine;
   uint64_t sequence = 0;
+  bool emit_snapshots = true;
 
   void Submit(std::function<std::string(EngineActor&)> operation, bool render_after = true) {
     assert(runners.ui->RunsTasksOnCurrentThread());
     if (!alive->load()) return;
     auto seq = ++sequence;
-    engine->Act([operation = std::move(operation), render_after, seq, layout = layout, native = native, alive = alive](EngineActor& actor) {
+    engine->Act([operation = std::move(operation), render_after, seq, layout = layout, native = native, alive = alive, emit_snapshots = emit_snapshots](EngineActor& actor) {
       if (!alive->load()) return;
       auto error = operation(actor);
       if (error == "{}") error.clear();
@@ -50,10 +51,11 @@ struct Shell::Impl {
       });
       if (!render_after) return;
       // Transfer ordered, owning node operations; never share Engine Elements.
-      auto task = actor.document.PrepareRender(actor.width);
-      layout->Act([task = std::move(task), error = std::move(error), seq, native, alive](LayoutActor& actor) {
+      auto task = actor.document.PrepareRender(actor.width, emit_snapshots);
+      layout->Act([task = std::move(task), error = std::move(error), seq, native, alive, emit_snapshots](LayoutActor& actor) {
         if (!alive->load()) return;
         auto snapshot = task(actor.measure, actor.context, *actor.cache);
+        if (!emit_snapshots && snapshot == "{}") snapshot.clear();
         auto batch = actor.cache->TakeRenderBatch();
         if (!alive->load()) return;
         native->Act([commit = RenderCommit{seq, std::move(snapshot), std::move(error), std::move(batch)}, alive](NativeFacade& facade) mutable {
@@ -67,10 +69,11 @@ struct Shell::Impl {
 Shell::Shell(TaskRunners runners, TextMeasureCallback measure, void* context,
              std::function<void()> release, std::function<void(RenderCommit)> apply,
              std::function<void(uint64_t, const std::string&)> operation_result,
-             std::function<void(Task)> schedule_frame)
+             std::function<void(Task)> schedule_frame, bool emit_snapshots)
     : impl_(std::make_unique<Impl>()) {
   assert(runners.valid() && runners.ui->RunsTasksOnCurrentThread());
   impl_->runners = runners;
+  impl_->emit_snapshots = emit_snapshots;
   auto alive = impl_->alive;
   impl_->native = std::make_shared<Actor<NativeFacade>>(runners.ui, [ui = runners.ui, apply = std::move(apply), report = std::move(operation_result), frame = std::move(schedule_frame), alive] {
     return std::make_unique<NativeFacade>(ui, [apply, alive](RenderCommit commit) {

@@ -7,6 +7,7 @@
 #include "core/document/document.h"
 #include "core/renderer/renderer.h"
 #include "core/shell/shell.h"
+#include "platform/common/render_batch.h"
 
 using namespace templatex;
 
@@ -54,6 +55,11 @@ class RecordingRenderer final : public Renderer {
 const char* document = R"({"template":{"root":{"id":"root","type":"Column","style":{"padding":10},"children":[{"id":"container","type":"Column","style":{"padding":5},"children":[{"id":"image","type":"Image","style":{"width":40,"height":20},"props":{"url":"${data.url}"}}]}]}},"data":{"url":"one"}})";
 
 int main() {
+  const auto encoded = EncodeRenderBatch({{SetProperty{"a", PropertyDomain::kProps, "nullable", Value()},
+      SetProperty{"a", PropertyDomain::kProps, "removed", std::nullopt}, SetLayout{"a", 1, 2, 3, 4}}});
+  assert(encoded.find("\"remove\":false,\"value\":null") != std::string::npos);
+  assert(encoded.find("\"remove\":true}") != std::string::npos);
+  assert(encoded.find("\"op\":\"layout\"") != std::string::npos && encoded.find("nodes") == std::string::npos);
   TemplateDocument source;
   assert(source.Load(document) == "{}");
   TemplateDocument::RenderCache layout(true);
@@ -148,9 +154,9 @@ int main() {
   RecordingRenderer shell_renderer;
   size_t results = 0, deliveries = 0;
   Shell shell(TaskRunners::Create(ThreadStrategy::kAllOnUI, ui), nullptr, nullptr, [] {},
-      [&](RenderCommit commit) { ++deliveries; assert(shell_renderer.Apply(commit.batch).ok()); },
+      [&](RenderCommit commit) { ++deliveries; assert(commit.snapshot.empty()); assert(shell_renderer.Apply(commit.batch).ok()); },
       [&](uint64_t, const std::string& error) { assert(error.empty()); ++results; },
-      [&](Task task) { frames.push_back(std::move(task)); });
+      [&](Task task) { frames.push_back(std::move(task)); }, false);
   shell.Load(document, 300);
   shell.UpdateData(R"({"url":"two"})");
   shell.UpdateData(R"({"url":"three"})");
