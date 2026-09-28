@@ -22,12 +22,12 @@ public final class A2UIDocumentEngine {
 
     private var processor = templatex.A2UIProcessor()
     private var renderer: AsyncDocumentEngine?
-    private let snapshotCompatibility: Bool
+    private let debugSnapshots: Bool
     private var closed = false
 
     private func renderEngine() -> AsyncDocumentEngine {
         if let renderer { return renderer }
-        let engine = AsyncDocumentEngine(snapshotCompatibility: snapshotCompatibility)
+        let engine = AsyncDocumentEngine(debugSnapshots: debugSnapshots)
         engine.onSnapshot = onSnapshot
         engine.onBatch = onBatch
         engine.onError = { [weak self, weak engine] message in
@@ -43,7 +43,7 @@ public final class A2UIDocumentEngine {
     private var lastDataKeys: Set<String> = []
     private var width: CGFloat = 390
 
-    public init(snapshotCompatibility: Bool = false) { self.snapshotCompatibility = snapshotCompatibility }
+    public init(debugSnapshots: Bool = false) { self.debugSnapshots = debugSnapshots }
 
     private func requireOpen() throws {
         if closed { throw EngineError(message: "A2UI engine is closed") }
@@ -51,6 +51,7 @@ public final class A2UIDocumentEngine {
 
     public func applyMessage(_ message: String, width: CGFloat) throws {
         try requireOpen()
+        guard width.isFinite, (160...4096).contains(width) else { throw EngineError(message: "Invalid width") }
         self.width = width
         try consume(processor.applyMessage(std.string(message)))
     }
@@ -64,6 +65,7 @@ public final class A2UIDocumentEngine {
 
     public func resize(_ width: CGFloat) {
         guard !closed else { onError?("A2UI engine is closed"); return }
+        guard width.isFinite, (160...4096).contains(width) else { onError?("Invalid width"); return }
         self.width = width
         renderer?.resize(width)
     }
@@ -77,7 +79,7 @@ public final class A2UIDocumentEngine {
 
     public func reset() {
         guard !closed else { onError?("A2UI engine is closed"); return }
-        processor.reset()
+        guard processor.reset() else { onError?("Unable to reset A2UI processor"); return }
         deleteSurface()
     }
 
@@ -96,7 +98,7 @@ public final class A2UIDocumentEngine {
         closed = true
         renderer?.close()
         renderer = nil
-        processor.reset()
+        processor.close()
         lastTemplate = nil
         lastDataKeys.removeAll()
         onSnapshot = nil; onBatch = nil; onError = nil; onAction = nil; onDeleted = nil

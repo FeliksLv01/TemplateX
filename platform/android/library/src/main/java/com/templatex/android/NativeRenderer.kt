@@ -14,7 +14,8 @@ import org.json.JSONObject
 import kotlin.math.roundToInt
 
 /** UI-thread owner of persistent platform nodes. Receives operations, not trees. */
-class NativeRenderer(private val host: FrameLayout, private val runtime: Runtime, private val imageLoader: ImageLoader) : AutoCloseable {
+class NativeRenderer(private val host: FrameLayout, private val runtime: Runtime, private val imageLoader: ImageLoader,
+                     private val onAction: ((String) -> Unit)? = null) : AutoCloseable {
     private class Node(val id: String, val type: String, val view: View) {
         val props = JSONObject()
         val style = JSONObject()
@@ -53,8 +54,9 @@ class NativeRenderer(private val host: FrameLayout, private val runtime: Runtime
                 setTextColor(Color.WHITE)
                 background = GradientDrawable().apply { setColor(0xff245d4c.toInt()); cornerRadius = dp(10.0).toFloat() }
                 setOnClickListener { clicked ->
-                    nodes[id]?.takeIf { !closed && it.view === clicked && it.event.isNotEmpty() }?.let { node ->
-                        runCatching { runtime.dispatch(node.event) }.onFailure { runtime.onError?.invoke(it.toString()) }
+                    nodes[id]?.takeIf { !closed && it.view === clicked && (onAction != null || it.event.isNotEmpty()) }?.let { node ->
+                        runCatching { if (onAction != null) onAction.invoke(node.id) else runtime.dispatch(node.event) }
+                            .onFailure { runtime.onError?.invoke(it.toString()) }
                     }
                 }
             }
@@ -157,7 +159,7 @@ class NativeRenderer(private val host: FrameLayout, private val runtime: Runtime
                 is Button -> {
                     view.text = value.getString("text"); view.textSize = value.getDouble("fontSize").toFloat()
                     view.setTypeface(null, if (value.getInt("fontWeight") == 700) Typeface.BOLD else Typeface.NORMAL)
-                    view.isEnabled = !value.getBoolean("disabled") && node.event.isNotEmpty()
+                    view.isEnabled = !value.getBoolean("disabled") && (onAction != null || node.event.isNotEmpty())
                 }
                 else -> Unit
             }

@@ -9,6 +9,7 @@
 #include <string>
 #include "core/base/threading/task_runner.h"
 #include "core/renderer/render_batch.h"
+#include "core/renderer/ui_wrapper/painting/painting_context.h"
 
 namespace templatex {
 struct RenderCommit {
@@ -19,20 +20,25 @@ struct RenderCommit {
 };
 
 // Typed operations accumulate in execution order, including intermediate
-// create/delete and layout operations. Only the compatibility snapshot coalesces.
-std::string DiffSnapshot(const std::string& previous, const std::string& current);
+// create/delete and layout operations. Optional diagnostic snapshots coalesce,
+// but are never compared to generate render operations.
 class UIOperationQueue final {
   struct State {
     bool closed = false, scheduled = false;
     uint64_t committed = 0;
     std::unique_ptr<RenderCommit> pending;
-    std::string delivered_snapshot;
     std::function<void(RenderCommit)> apply;
+    std::shared_ptr<PaintingContext> painting;
+    std::function<void(uint64_t, const std::string&)> failed;
   };
  public:
   UIOperationQueue(std::shared_ptr<TaskRunner> ui, std::function<void(RenderCommit)> apply,
-                   std::function<void(Task)> schedule_frame = {})
-      : ui_(std::move(ui)), state_(std::make_shared<State>()), schedule_frame_(std::move(schedule_frame)) { state_->apply = std::move(apply); }
+                   std::function<void(Task)> schedule_frame = {}, std::shared_ptr<Renderer> renderer = {},
+                   std::function<void(uint64_t, const std::string&)> failed = {})
+      : ui_(std::move(ui)), state_(std::make_shared<State>()), schedule_frame_(std::move(schedule_frame)) {
+    state_->apply = std::move(apply); state_->failed = std::move(failed);
+    if (renderer) state_->painting = std::make_shared<PaintingContext>(std::move(renderer));
+  }
   ~UIOperationQueue() { Close(); }
   void Submit(RenderCommit commit) {
     assert(ui_->RunsTasksOnCurrentThread());
@@ -54,19 +60,31 @@ class UIOperationQueue final {
       state->scheduled = false;
       if (state->closed || !state->pending) return;
       auto commit = std::move(state->pending);
-      state->committed = commit->request_id;
-      auto complete = std::move(commit->snapshot);
-      if (!complete.empty()) {
-        commit->snapshot = DiffSnapshot(state->delivered_snapshot, complete);
-        state->delivered_snapshot = std::move(complete);
+      auto painting = state->painting;
+      if (painting) {
+        auto status = painting->Apply(commit->batch);
+        if (!status.ok()) {
+          state->closed = true; state->pending.reset();
+          auto failed = state->failed;
+          state->apply = {}; state->failed = {}; state->painting.reset();
+          if (failed) failed(commit->request_id, status.message());
+          return;
+        }
       }
-      state->apply(std::move(*commit));
+      state->committed = commit->request_id;
+      if (state->closed) return;
+      // Closing from inside the callback clears state->apply. Keep its captures
+      // alive until the invocation returns, even if the queue itself is deleted.
+      auto apply = state->apply;
+      if (apply) apply(std::move(*commit));
     };
     if (schedule_frame_) schedule_frame_(std::move(flush)); else ui_->Post(std::move(flush));
   }
   void Close() {
     assert(ui_->RunsTasksOnCurrentThread());
     state_->closed = true; state_->pending.reset(); state_->apply = {};
+    if (state_->painting) state_->painting->Close();
+    state_->painting.reset(); state_->failed = {};
   }
  private:
   std::shared_ptr<TaskRunner> ui_;

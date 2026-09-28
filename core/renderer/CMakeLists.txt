@@ -1,2 +1,5 @@
 add_library(templatex_renderer INTERFACE)
 target_link_libraries(templatex_renderer INTERFACE templatex_base templatex_diff)
+templatex_module(templatex_painting ui_wrapper/painting/painting_context.cc)
+target_compile_options(templatex_painting PRIVATE -fexceptions)
+target_link_libraries(templatex_painting PRIVATE templatex_renderer)

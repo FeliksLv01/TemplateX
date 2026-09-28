@@ -16,7 +16,8 @@ class Shell final {
   Shell(TaskRunners runners, TextMeasureCallback measure, void* context,
         std::function<void()> release_measure, std::function<void(RenderCommit)> apply,
         std::function<void(uint64_t, const std::string&)> operation_result = {},
-        std::function<void(Task)> schedule_frame = {}, bool emit_snapshots = true);
+        std::function<void(Task)> schedule_frame = {}, bool emit_snapshots = false,
+        std::shared_ptr<Renderer> renderer = {});
   ~Shell();
   Shell(const Shell&) = delete;
   Shell& operator=(const Shell&) = delete;

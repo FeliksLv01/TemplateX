@@ -62,24 +62,26 @@ separate checks; using shared_ptr alone is not evidence that they are safe.
    `core/renderer/ui_wrapper/painting/painting_context.{h,cc}` and
    `core/shell/lynx_ui_operation{,_async}_queue.{h,cc}`.
    Status: typed node/layout batches now accumulate through the real Shell/UI
-   queue. Default mobile consumers disable compatibility snapshots; explicit
-   compatibility consumers retain DiffSnapshot. Shared painting finalization remains.
+   queue into PaintingContext and Renderer::Apply. Only successful Apply advances
+   the delivered request. Failure stops the stream and reports to the host.
+   DiffSnapshot is removed; full snapshots are opt-in diagnostics only.
 6. Platform renderer migration and removal of production JSON snapshot diffing.
    Expose the host logging registration through Swift/JNI/WASM with owned
    callback lifetimes; route Yoga warnings/errors through the Core entry during
    layout migration, without changing Yoga fatal termination behavior.
    Status: Android Runtime and Apple AsyncDocumentEngine/Demos now consume typed
    batches in platform NativeRenderers. Web/Electron consume the same node mutations
-   through NodeStore and DOMRenderer. Logging bridges are implemented. Shared
-   PaintingContext finalization, Android A2UI platform entry, boundary/ownership
-   auditing and final legacy-path removal remain pending.
+   through NodeStore and DOMRenderer. Logging bridges and Android A2UI are connected.
+   C/Swift/JNI/WASM entry guards and asynchronous ownership tests are implemented;
+   fatal native crashes and arbitrary allocator failures remain unrecoverable.
 
 Implementation proceeds by file/dependency order. Each runtime unit requires its
 actual caller and a behavior test; adding an unused declaration is not completion.
 Both default mobile DSL paths now consume typed operations without snapshots.
-Web/Electron DSL and A2UI use typed operations and CSS layout. Apple A2UI defaults
-to typed operations as well, with explicit snapshot compatibility. Persistent Elements/Yoga and default
-platform consumers are implemented; the final legacy-path removal is not complete.
+Web/Electron DSL and A2UI use typed operations and CSS layout. Both mobile A2UI
+entries use the same typed native pipeline as DSL. Persistent Elements/Yoga and
+platform consumers are connected; legacy snapshot diffing is removed. Diagnostic
+exports intentionally remain separate from the production stream.
 
 ## Validation and first Core changes (2026-09-23)
 
@@ -636,3 +638,29 @@ ancestor/descendant dependency tests, not merely replacing type names.
 - Host 17/17, ASan/UBSan 16/16 and no-Yoga WASM 5/5 passed. Structural updates still
   allocate/validate a bounded detached candidate; this is not a claim of optimal
   candidate allocation or measured end-to-end performance.
+
+2026-09-28 painting, platform boundaries and Android A2UI:
+
+- Added the real UI-runner PaintingContext owner and platform CallbackRenderer.
+  Shell's production queue now calls Renderer::Apply and advances its delivered
+  request only on success. Status/throw failures close the stream; callback close
+  retains in-flight captures. No revision, ACK, generation, replay or automatic
+  remount mechanism was introduced. Layout errors report independently, so a
+  later successful frame cannot coalesce them away.
+- Removed DiffSnapshot and its old queue state. Mobile debugSnapshots explicitly
+  exports a full diagnostic snapshot without comparison. Typed Apply is the only
+  default mobile submission path, including Apple and Android A2UI.
+- Android A2UIRuntime uses the shared processor and ordinary Runtime/NativeRenderer.
+  It preserves current-context actions, node reuse and delete/recreate/reset/close
+  semantics. The standalone screen remains the DSL sample; real A2UI integration
+  is exercised by instrumentation tests, not claimed as a model/STREAM integration.
+- Engine/Layout Actors contain escaping operation/factory failures and close their
+  mailbox. JNI entry failures become Java errors; Apple asynchronous creation owns
+  the callback context on success and failure. Swift synchronous facade methods
+  reuse guarded C handles and retain them across reentrant host replacement.
+  The Swift concurrency skill kept UIKit ownership on MainActor without introducing
+  extra tasks, actors, unchecked Sendable conformances or a language-version change.
+- Verified host 17/17 and sanitizer 16/16, iOS 20/20 and Android 16/16 during this
+  implementation. Final all-target validation and packaging results follow below.
+  These guards cannot intercept native signals, Swift traps, Java VM fatal errors
+  or throws inside third-party noexcept/no-exceptions frames.

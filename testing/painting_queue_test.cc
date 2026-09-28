@@ -3,8 +3,10 @@
 #include <map>
 #include <set>
 #include <type_traits>
+#include <stdexcept>
 
 #include "core/document/document.h"
+#include "core/base/threading/actor.h"
 #include "core/renderer/renderer.h"
 #include "core/shell/shell.h"
 #include "platform/common/render_batch.h"
@@ -55,6 +57,23 @@ class RecordingRenderer final : public Renderer {
 const char* document = R"({"template":{"root":{"id":"root","type":"Column","style":{"padding":10},"children":[{"id":"container","type":"Column","style":{"padding":5},"children":[{"id":"image","type":"Image","style":{"width":40,"height":20},"props":{"url":"${data.url}"}}]}]}},"data":{"url":"one"}})";
 
 int main() {
+  // Actor failures are terminal and release their implementation on its runner.
+  for (bool factory_failure : {false, true}) {
+    auto runner = std::make_shared<ManualRunner>();
+    int failures = 0, destroyed = 0, operations = 0;
+    struct Owned { int& destroyed; ~Owned() { ++destroyed; } };
+    Actor<Owned> actor(runner, [&]() -> std::unique_ptr<Owned> {
+      if (factory_failure) throw std::runtime_error("factory");
+      return std::unique_ptr<Owned>(new Owned{destroyed});
+    }, [&] { ++failures; });
+    actor.Act([&](Owned&) { ++operations; throw std::runtime_error("operation"); });
+    actor.Act([&](Owned&) { ++operations; });
+    runner->Drain();
+    assert(failures == 1 && operations == (factory_failure ? 0 : 1));
+    assert(destroyed == (factory_failure ? 0 : 1));
+    assert(!actor.Act([](Owned&) {}));
+    actor.Close(); runner->Drain();
+  }
   const auto encoded = EncodeRenderBatch({{SetProperty{"a", PropertyDomain::kProps, "nullable", Value()},
       SetProperty{"a", PropertyDomain::kProps, "removed", std::nullopt}, SetLayout{"a", 1, 2, 3, 4}}});
   assert(encoded.find("\"remove\":false,\"value\":null") != std::string::npos);
@@ -150,13 +169,26 @@ int main() {
   assert((reentrant_ids == std::vector<uint64_t>{1})); flush();
   assert((reentrant_ids == std::vector<uint64_t>{1, 2}));
 
+  auto capture = std::make_shared<int>(42);
+  std::weak_ptr<int> weak_capture = capture;
+  std::unique_ptr<UIOperationQueue> self_closing;
+  self_closing = std::make_unique<UIOperationQueue>(ui, [owned = capture, &self_closing](RenderCommit) {
+    self_closing.reset();
+    assert(*owned == 42); // Closure storage must survive destruction of its owner.
+  });
+  capture.reset();
+  self_closing->Submit({1, "", "", {}});
+  ui->Drain();
+  assert(weak_capture.expired());
+
   // Real Shell caller delivers the typed stream, not only compatibility JSON.
-  RecordingRenderer shell_renderer;
+  auto platform_renderer = std::make_shared<RecordingRenderer>();
+  auto& shell_renderer = *platform_renderer;
   size_t results = 0, deliveries = 0;
   Shell shell(TaskRunners::Create(ThreadStrategy::kAllOnUI, ui), nullptr, nullptr, [] {},
-      [&](RenderCommit commit) { ++deliveries; assert(commit.snapshot.empty()); assert(shell_renderer.Apply(commit.batch).ok()); },
+      [&](RenderCommit commit) { ++deliveries; assert(commit.snapshot.empty()); },
       [&](uint64_t, const std::string& error) { assert(error.empty()); ++results; },
-      [&](Task task) { frames.push_back(std::move(task)); }, false);
+      [&](Task task) { frames.push_back(std::move(task)); }, false, platform_renderer);
   shell.Load(document, 300);
   shell.UpdateData(R"({"url":"two"})");
   shell.UpdateData(R"({"url":"three"})");
@@ -168,4 +200,24 @@ int main() {
       urls.push_back(std::get<std::string>(property->value->storage()));
   assert((urls == std::vector<std::string>{"one", "two", "three"}));
   shell.Close(); ui->Drain();
+
+  class FailingRenderer final : public Renderer {
+   public:
+    int calls = 0;
+    bool throws = false;
+    Status Apply(const RenderBatch&) override {
+      ++calls;
+      if (throws) throw std::runtime_error("platform throw");
+      return Status::Internal("platform rejected batch");
+    }
+  };
+  for (bool throws : {false, true}) {
+    auto failing = std::make_shared<FailingRenderer>(); failing->throws = throws;
+    int reports = 0, delivered = 0;
+    UIOperationQueue rejected(ui, [&](RenderCommit) { ++delivered; }, {}, failing,
+      [&](uint64_t, const std::string& error) { ++reports; assert(!error.empty()); });
+    rejected.Submit({1, "", "", {}}); ui->Drain();
+    rejected.Submit({2, "", "", {}}); ui->Drain();
+    assert(failing->calls == 1 && reports == 1 && delivered == 0);
+  }
 }

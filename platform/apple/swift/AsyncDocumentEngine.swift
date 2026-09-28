@@ -7,7 +7,6 @@ private final class Callbacks: NSObject {
     var onSnapshot: ((DocumentSnapshot) -> Void)?
     var onBatch: (([RenderOperation]) throws -> Void)?
     var onFailure: (() -> Void)?
-    var snapshotCompatibility = false
     var onError: ((String) -> Void)?
     var closed = false
     private var frameTasks: [() -> Void] = []
@@ -34,18 +33,6 @@ private final class Callbacks: NSObject {
     func commit(_ snapshot: String, error: String) {
         precondition(Thread.isMainThread)
         guard !closed else { return }
-        if !snapshotCompatibility {
-            do {
-                let batch = try JSONDecoder().decode([RenderOperation].self, from: Data(snapshot.utf8))
-                try onBatch?(batch)
-                operation(error)
-            } catch {
-                let report = onError
-                onFailure?()
-                report?(error.localizedDescription)
-            }
-            return
-        }
         if let data = snapshot.data(using: .utf8),
            let value = try? JSONDecoder().decode(DocumentSnapshot.self, from: data) {
             onSnapshot?(value)
@@ -58,13 +45,30 @@ private final class Callbacks: NSObject {
         _ = error
     }
 
-    func operation(_ error: String) {
+    func applyBatch(_ payload: String) -> Bool {
+        precondition(Thread.isMainThread)
+        guard !closed else { return false }
+        do {
+            let batch = try JSONDecoder().decode([RenderOperation].self, from: Data(payload.utf8))
+            try onBatch?(batch)
+            return !closed
+        } catch {
+            let report = onError
+            onFailure?()
+            report?(error.localizedDescription)
+            return false
+        }
+    }
+
+    func operation(_ error: String, terminal: Bool = false) {
         precondition(Thread.isMainThread)
         if !closed && !error.isEmpty {
+            let report = onError
+            if terminal { onFailure?() }
             if let data = error.data(using: .utf8),
                let failure = try? JSONSerialization.jsonObject(with: data) as? [String: String] {
-                onError?(failure["error"] ?? error)
-            } else { onError?(error) }
+                report?(failure["error"] ?? error)
+            } else { report?(error) }
         }
     }
 }
@@ -88,8 +92,7 @@ public final class AsyncDocumentEngine {
         set { callbacks.onError = newValue }
     }
 
-    public init(snapshotCompatibility: Bool = false) {
-        callbacks.snapshotCompatibility = snapshotCompatibility
+    public init(debugSnapshots: Bool = false) {
         let retained = Unmanaged.passRetained(callbacks).toOpaque()
         runtime = TemplateXAppleAsyncCreate(retained, { _, json, width, mode, _, _, outWidth, outHeight in
             guard let json, let outWidth, let outHeight,
@@ -101,32 +104,35 @@ public final class AsyncDocumentEngine {
             guard let context, let snapshot, let error else { return }
             Unmanaged<Callbacks>.fromOpaque(context).takeUnretainedValue()
                 .commit(String(cString: snapshot), error: String(cString: error))
-        }, { context, _, error in
+        }, { context, sequence, error in
             guard let context, let error else { return }
-            Unmanaged<Callbacks>.fromOpaque(context).takeUnretainedValue().operation(String(cString: error))
+            Unmanaged<Callbacks>.fromOpaque(context).takeUnretainedValue().operation(String(cString: error), terminal: sequence == 0)
         }, { context in
             if let context { Unmanaged<Callbacks>.fromOpaque(context).release() }
         }, { context, run, task in
             guard let context, let run, let task else { return }
             Unmanaged<Callbacks>.fromOpaque(context).takeUnretainedValue().scheduleFrame { run(task) }
-        }, snapshotCompatibility)
+        }, debugSnapshots, { context, payload in
+            guard let context, let payload else { return false }
+            return Unmanaged<Callbacks>.fromOpaque(context).takeUnretainedValue().applyBatch(String(cString: payload))
+        })
         callbacks.onFailure = { [weak self] in self?.close() }
     }
 
     public func load(_ json: String, width: CGFloat) {
-        guard let runtime else { return }
+        guard let runtime else { callbacks.onError?("Engine is closed or unavailable"); return }
         json.withCString { TemplateXAppleAsyncLoad(runtime, $0, Float(width)) }
     }
     public func registerComponent(_ manifest: String) {
-        guard let runtime else { return }
+        guard let runtime else { callbacks.onError?("Engine is closed or unavailable"); return }
         manifest.withCString { TemplateXAppleAsyncRegisterComponent(runtime, $0) }
     }
     public func updateData(_ patch: String) {
-        guard let runtime else { return }
+        guard let runtime else { callbacks.onError?("Engine is closed or unavailable"); return }
         patch.withCString { TemplateXAppleAsyncUpdate(runtime, $0) }
     }
     public func dispatch(_ handle: String, payload: String = "{}") {
-        guard let runtime else { return }
+        guard let runtime else { callbacks.onError?("Engine is closed or unavailable"); return }
         handle.withCString { event in payload.withCString { data in
             TemplateXAppleAsyncDispatch(runtime, event, data)
         } }

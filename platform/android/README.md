@@ -53,12 +53,27 @@ Runtime closes the stream and reports the error; dependent deltas are not applie
 to partially updated Views. No automatic remount or retry protocol is added.
 The host must close both Runtime and NativeRenderer during teardown.
 
-`snapshotCompatibility = true` is a temporary explicit path for the preexisting
+`debugSnapshots = true` is an explicit diagnostic path for the preexisting
 snapshot regression tests. Apple and Web also consume typed mutations; Web uses
 CSS layout rather than Yoga frames.
-`onSnapshot` is used only in compatibility mode. Do not subscribe to it on the
+`onSnapshot` is used only in debug mode. Do not subscribe to it on the
 default typed runtime.
 
 NativeRendererTest covers the real JNI path, hierarchy, identity after reorder,
 deletion/recreation, root replacement, current events, custom null vs removal and
 image request lifetime. RuntimeTest preserves the previous snapshot coverage.
+
+## A2UI entry
+
+`A2UIRuntime(context)` accepts complete supported v0.9.1 messages after host stream
+framing. It shares the C processor with Apple, then loads/updates the ordinary
+typed Runtime. Its `onBatch(runtime, batch)` supplies the active runtime so the
+host can create a NativeRenderer for that Surface; pass `onAction = entry::dispatch`
+to the renderer. The processor evaluates action context at click time and
+`onAction` supplies the encoded client action for host authorization/transport.
+
+Close the current NativeRenderer on `onDeleted`; a subsequent Surface gets a new
+Runtime and full initial mount. reset/close cancel queued work before releasing
+the old Surface. Consumer failure closes both entries. The standalone screen
+still uses the DSL sample; A2UIRuntimeTest exercises JNI, NativeRenderer reuse,
+current action context, invalid input, delete/recreate/reset and callback failure.

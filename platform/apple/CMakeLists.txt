@@ -1,2 +1,3 @@
-templatex_module(templatex_apple async_runtime.cc)
-target_link_libraries(templatex_apple PRIVATE templatex_document templatex_shell templatex_a2ui templatex_batch_encoder)
+templatex_module(templatex_apple async_runtime.cc synchronous_runtime.cc)
+target_compile_options(templatex_apple PRIVATE -fexceptions)
+target_link_libraries(templatex_apple PRIVATE templatex_shell templatex_c_api templatex_batch_encoder)

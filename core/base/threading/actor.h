@@ -13,12 +13,19 @@ class Actor final {
   struct State {
     std::atomic_bool closed{false};
     std::unique_ptr<T> impl;
+    std::function<void()> failed;
   };
  public:
-  Actor(std::shared_ptr<TaskRunner> runner, std::function<std::unique_ptr<T>()> factory)
+  Actor(std::shared_ptr<TaskRunner> runner, std::function<std::unique_ptr<T>()> factory,
+        std::function<void()> failed = {})
       : runner_(std::move(runner)), state_(std::make_shared<State>()) {
+    state_->failed = std::move(failed);
     bool accepted = runner_->Post([state = state_, factory = std::move(factory)] {
-      state->impl = factory();
+      try { state->impl = factory(); }
+      catch (...) {
+        if (!state->failed) throw;
+        state->closed.store(true); state->failed(); return;
+      }
       if (state->closed.load()) state->impl.reset();
     });
     assert(accepted);
@@ -32,7 +39,13 @@ class Actor final {
     // Always enqueue even on the same loop: accepted event/data order is FIFO,
     // and callbacks cannot synchronously re-enter a partially applied update.
     return runner_->Post([state = state_, operation = std::move(operation)] {
-      if (!state->closed.load() && state->impl) operation(*state->impl);
+      if (!state->closed.load() && state->impl) {
+        try { operation(*state->impl); }
+        catch (...) {
+          if (!state->failed) throw;
+          state->closed.store(true); state->impl.reset(); state->failed();
+        }
+      }
     });
   }
   void Close() {

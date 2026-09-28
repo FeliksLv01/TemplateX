@@ -1,6 +1,6 @@
 # Shell and execution queues
 
-As of 2026-09-28, the mobile architecture follows Lynx-style Shell, Actor, TaskRunner, and UI-commit layering without a JS runtime or JS thread. Shell delivers ordered typed batches with optional compatibility snapshots. Android Runtime and Apple AsyncDocumentEngine default to NativeRenderer consumption without snapshots. Apple A2UI still explicitly uses compatibility output. The current Web/Electron demo takes a separate no-Yoga resolved-tree path and does not link Shell.
+As of 2026-09-28, the mobile architecture follows Lynx-style Shell, Actor, TaskRunner, PaintingContext and UI-commit layering without a JS runtime or JS thread. Shell delivers ordered typed batches to Renderer::Apply; diagnostic snapshots are opt-in. Android and Apple DSL/A2UI entries use NativeRenderer without snapshots. Web/Electron consume the same node operations without Yoga or Shell.
 
 ## Ownership and execution order
 
@@ -17,7 +17,7 @@ Actor implementation objects are created, used, and destroyed on their respectiv
 | kPartOnLayout | Main thread | Main thread | Worker queue A |
 | kMultiThreads | Main thread | Worker queue A | Worker queue B |
 
-Queues need not map one-to-one to physical threads. Android and Apple demos use `kMostOnEngine`, sharing a background worker for engine and layout. The optional Yoga-backed WASM path uses `kAllOnUI`; the current no-Yoga Web/Electron path does not instantiate Shell. The browser host still runs JavaScript, but the engine has no additional JS execution thread.
+Queues need not map one-to-one to physical threads. Android and Apple demos use `kMostOnEngine`, sharing a background worker for engine and layout. Web/Electron do not instantiate Shell. The browser host still runs JavaScript, but the engine has no additional JS execution thread.
 
 ## Deliberate differences and boundaries
 
@@ -25,10 +25,11 @@ Queues need not map one-to-one to physical threads. Android and Apple demos use 
 - Act always queues FIFO, even on the same thread, to avoid synchronous reentrancy. There is no ActSync, cross-queue blocking wait, or JS Actor.
 - The engine reevaluates only bindings whose expression reads intersect the data patch. A changed list `items` binding still reevaluates a candidate structure. Text and layout-style changes invalidate layout; unrelated changes reuse previous Yoga frames. No layout version counter is used.
 - The UI queue accumulates typed operations in order, including all intermediate create/delete/recreate and frame changes. Layout output uses parent-relative frames, followed by root size when changed. On layout failure, pending operations stay on the Layout runner until a successful layout. This is not renderer replay or acknowledgement.
-- Compatibility snapshots alone still coalesce and derive `{delta,nodes,removed,order}` against the last delivered snapshot using DiffSnapshot. Both default mobile typed paths disable snapshot encoding and skip this diff; Apple A2UI and explicit compatibility tests retain it. Existing `request_id` rejects duplicate/stale Shell submissions; it is not a new batch version.
-- Android uses Choreographer and Apple uses CADisplayLink for visual commits. The optional Yoga-backed Web path uses requestAnimationFrame; the current DOM path coalesces tree commits in a microtask and lets the browser schedule layout/paint. Priorities, delayed work and scheduling traces are not implemented. Persistent mobile Yoga nodes are implemented.
+- DiffSnapshot is removed. Optional diagnostic snapshots coalesce but never generate mutations. Existing `request_id` rejects duplicate/stale Shell submissions; it is not a new batch version.
+- PaintingContext owns the platform Renderer on the UI runner. Apply success advances the queue's delivered request; failure closes the queue and reports an error. No replay or automatic remount is attempted. Hosts close/recreate the instance explicitly. Callback captures survive close from inside Apply.
+- Android uses Choreographer and Apple uses CADisplayLink for visual commits. The DOM path accumulates operations in a microtask and lets the browser schedule layout/paint. Priorities, delayed work and scheduling traces are not implemented.
 - Every processed operation gets an independent UI-queue `operation_result` callback (empty string on success), separate from coalescible render snapshots. The older `RenderCommit.operation_error` field remains for hosts without the new callback; all four demos use the independent result to avoid losing errors across consecutive operations. Inputs still waiting when the runtime closes are cancelled, so this is not a durable acknowledgement for out-of-process business actions.
 
 ## Verification
 
-`testing/shell_test.cc` covers all four strategies, owning task isolation, typed operation retention, layout reuse, compatibility deltas, close cancellation and owner-runner measurement-resource release. `testing/painting_queue_test.cc` checks relative frames, unchanged-child frame suppression, delete/recreate, measurement-failure retention, ordered frame accumulation, duplicate rejection, reentrant submission and the real Shell callback path through RecordingRenderer. Platform interaction and physical-device performance were not rerun for this batch.
+`testing/shell_test.cc` covers all four strategies, owning task isolation, typed operation retention, sparse layout preparation, diagnostic snapshots, independent layout errors, close cancellation and owner-runner resource release. `testing/painting_queue_test.cc` checks relative frames, delete/recreate, measurement-failure retention, ordered frame accumulation, duplicate rejection, callback close, Actor failures and the actual Shell → PaintingContext → RecordingRenderer path. See IMPLEMENTATION.md for current platform verification; no physical-device performance claim is made.

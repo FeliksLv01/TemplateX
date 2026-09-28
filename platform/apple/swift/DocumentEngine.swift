@@ -39,9 +39,6 @@ public struct DocumentSnapshot: Decodable {
     public let revision: UInt64
     public let height: CGFloat
     public let nodes: [Node]
-    public let delta: Bool?
-    public let removed: [String]?
-    public let order: [String]?
 }
 
 @MainActor

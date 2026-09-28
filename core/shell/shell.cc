@@ -25,8 +25,11 @@ struct NativeFacade {
   UIOperationQueue queue;
   std::function<void(uint64_t, const std::string&)> operation_result;
   NativeFacade(std::shared_ptr<TaskRunner> ui, std::function<void(RenderCommit)> apply,
-               std::function<void(uint64_t, const std::string&)> report, std::function<void(Task)> frame)
-      : queue(std::move(ui), std::move(apply), std::move(frame)), operation_result(std::move(report)) {}
+               std::function<void(uint64_t, const std::string&)> report, std::function<void(Task)> frame,
+               std::shared_ptr<Renderer> renderer, std::shared_ptr<std::atomic_bool> alive)
+      : queue(std::move(ui), std::move(apply), std::move(frame), std::move(renderer),
+          [report, alive](uint64_t id, const std::string& error) { if (report) report(id, error); alive->store(false); }),
+        operation_result(std::move(report)) {}
 };
 }
 struct Shell::Impl {
@@ -36,7 +39,7 @@ struct Shell::Impl {
   std::shared_ptr<Actor<LayoutActor>> layout;
   std::shared_ptr<Actor<EngineActor>> engine;
   uint64_t sequence = 0;
-  bool emit_snapshots = true;
+  bool emit_snapshots = false;
 
   void Submit(std::function<std::string(EngineActor&)> operation, bool render_after = true) {
     assert(runners.ui->RunsTasksOnCurrentThread());
@@ -55,6 +58,13 @@ struct Shell::Impl {
       layout->Act([task = std::move(task), error = std::move(error), seq, native, alive, emit_snapshots](LayoutActor& actor) {
         if (!alive->load()) return;
         auto snapshot = task(actor.measure, actor.context, *actor.cache);
+        if (snapshot.starts_with("{\"error\":")) {
+          // Layout errors are operation results, not coalescible visual state.
+          native->Act([seq, error = std::move(snapshot), alive](NativeFacade& facade) {
+            if (alive->load() && facade.operation_result) facade.operation_result(seq, error);
+          });
+          return;
+        }
         if (!emit_snapshots && snapshot == "{}") snapshot.clear();
         auto batch = actor.cache->TakeRenderBatch();
         if (!alive->load()) return;
@@ -69,25 +79,35 @@ struct Shell::Impl {
 Shell::Shell(TaskRunners runners, TextMeasureCallback measure, void* context,
              std::function<void()> release, std::function<void(RenderCommit)> apply,
              std::function<void(uint64_t, const std::string&)> operation_result,
-             std::function<void(Task)> schedule_frame, bool emit_snapshots)
+             std::function<void(Task)> schedule_frame, bool emit_snapshots, std::shared_ptr<Renderer> renderer)
     : impl_(std::make_unique<Impl>()) {
   assert(runners.valid() && runners.ui->RunsTasksOnCurrentThread());
   impl_->runners = runners;
   impl_->emit_snapshots = emit_snapshots;
   auto alive = impl_->alive;
-  impl_->native = std::make_shared<Actor<NativeFacade>>(runners.ui, [ui = runners.ui, apply = std::move(apply), report = std::move(operation_result), frame = std::move(schedule_frame), alive] {
+  impl_->native = std::make_shared<Actor<NativeFacade>>(runners.ui, [ui = runners.ui, apply = std::move(apply), report = std::move(operation_result), frame = std::move(schedule_frame), alive, renderer = std::move(renderer)] {
     return std::make_unique<NativeFacade>(ui, [apply, alive](RenderCommit commit) {
-      if (alive->load()) apply(std::move(commit));
+      if (alive->load() && apply) apply(std::move(commit));
     }, [report, alive](uint64_t seq, const std::string& error) {
       if (alive->load() && report) report(seq, error);
-    }, frame);
+    }, frame, renderer, alive);
   });
+  auto failed = [native = impl_->native, alive] {
+    native->Act([alive](NativeFacade& facade) {
+      if (!alive->load()) return;
+      facade.queue.Close();
+      auto report = facade.operation_result;
+      if (report) report(0, "internal asynchronous engine failure; close this instance");
+      alive->store(false);
+    });
+  };
   // Actor construction/destruction also runs if Close wins the initialization
   // race, so measurement resource release is never skipped.
   impl_->layout = std::make_shared<Actor<LayoutActor>>(runners.layout, [measure, context, release = std::move(release)] {
-    return std::make_unique<LayoutActor>(measure, context, release);
-  });
-  impl_->engine = std::make_shared<Actor<EngineActor>>(runners.engine, [] { return std::make_unique<EngineActor>(); });
+    try { return std::make_unique<LayoutActor>(measure, context, release); }
+    catch (...) { if (release) release(); throw; }
+  }, failed);
+  impl_->engine = std::make_shared<Actor<EngineActor>>(runners.engine, [] { return std::make_unique<EngineActor>(); }, failed);
 }
 Shell::~Shell() { Close(); }
 void Shell::Load(std::string json, float width) {
@@ -113,7 +133,7 @@ void Shell::Resize(float width) {
 }
 void Shell::Close() {
   assert(impl_->runners.ui->RunsTasksOnCurrentThread());
-  if (!impl_->alive->exchange(false)) return;
+  impl_->alive->store(false);
   impl_->engine->Close(); impl_->layout->Close(); impl_->native->Close();
 }
 }

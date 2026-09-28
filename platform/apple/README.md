@@ -27,7 +27,7 @@ still reach the document's existing error interface independently of logging.
 
 ## Document integration
 
-`templatex::Runtime` owns TemplateDocument through RAII without exposing Yoga or ANTLR types. Swift calls load/updateData/dispatch/render directly. Input and batched snapshots remain JSON; this path does not pass through a C ABI or Objective-C++. The returned `std::string` owns its data, which Swift immediately converts into its own String/Data. Copies of the facade share the same document, so calls must be serialized; the demo's `@MainActor DocumentEngine` enforces that requirement. The document runtime converts normal evaluation and validation failures into JSON errors, which Swift maps to Error. C++ exceptions must not cross the language boundary. This is not yet a full production RenderBatch interface and does not promise recovery from out-of-memory failures.
+`templatex::Runtime` is a synchronous diagnostic facade retaining the shared C handle through RAII. Swift calls load/updateData/dispatch/render directly; the facade reuses the C boundary's same-handle reentry guard and copies responses into owned std::string values. Its out-of-line noexcept methods catch escaping C++ failures; allocation failure while copying a response returns empty output, which Swift rejects. Copies share the same handle and must be serialized; DocumentEngine uses MainActor. A2UIProcessor follows the same ownership rules, and failed reset preserves the old processor. Fatal dependency allocation failures, native signals and Swift traps are not recoverable. Production rendering uses the typed asynchronous path below.
 
 The internal layout coordinator is `templatex::LayoutRuntime`, distinct from the public Runtime. `testing/runtime_interop_test.cc` references both interfaces and checks type distinction, shared ownership, and destruction. It passed host and ASan/UBSan tests, guarding against same-named types across translation units causing ODR or destruction errors.
 
@@ -48,7 +48,7 @@ content is now a real child UIView with a parent-relative Yoga frame.
 loading and pass each batch to `NativeRenderer.apply`. The Apple C boundary uses
 the same operation encoder as Android; it owns the encoded string for the callback
 duration and Swift immediately decodes owning values. It does not encode a tree,
-and the default path bypasses production DiffSnapshot. `RenderOperation.property`
+and DiffSnapshot has been removed. `RenderOperation.property`
 distinguishes missing/removal from an explicit JSONValue.null.
 
 NativeRenderer owns UIKit nodes, resolved props/style and parent/child relations
@@ -65,10 +65,10 @@ automatic remount/replay/ACK protocol is introduced. Host error callbacks remain
 separate from operation results. The existing Core FIFO runner and callback
 ownership rules are unchanged; no extra Swift tasks or actors were introduced.
 
-`snapshotCompatibility: true` explicitly preserves old snapshot regression coverage
+`debugSnapshots: true` explicitly preserves old snapshot regression coverage
 in both AsyncDocumentEngine and A2UIDocumentEngine. Both default to typed batches.
 `DocumentEngine` retains synchronous snapshots for interop/debug tests.
-Do not treat the default async migration as removal of every legacy path.
+These are diagnostic exports, not a second production diff path.
 
 ## A2UI typed host integration
 

@@ -3,10 +3,13 @@
 #include <memory>
 #include <new>
 #include <string>
+#include <stdexcept>
 #include <thread>
 #include "core/shell/shell.h"
 #include "platform/common/render_batch.h"
+#include "platform/common/callback_renderer.h"
 #include "platform/common/templatex_logging.h"
+#include "platform/common/templatex_c_api.h"
 
 namespace {
 // JNIEnv is thread-local; only JavaVM and global references cross runners.
@@ -48,19 +51,31 @@ struct LogSink {
   }
 };
 jbyteArray Bytes(JNIEnv* env, const std::string& text) {
+  if (env->ExceptionCheck()) return nullptr;
+  if (text.size() > static_cast<size_t>(std::numeric_limits<jsize>::max())) throw std::length_error("JNI payload too large");
   auto bytes = env->NewByteArray(text.size());
   if (bytes) env->SetByteArrayRegion(bytes, 0, text.size(), reinterpret_cast<const jbyte*>(text.data()));
   return bytes;
 }
 std::string Read(JNIEnv* env, jbyteArray bytes) {
+  if (!bytes || env->ExceptionCheck()) throw std::invalid_argument("invalid JNI input");
   std::string value(env->GetArrayLength(bytes), '\0');
   env->GetByteArrayRegion(bytes, 0, value.size(), reinterpret_cast<jbyte*>(value.data()));
+  if (env->ExceptionCheck()) throw std::runtime_error("JNI input read failed");
   return value;
+}
+void ReportFailure(JNIEnv* env) noexcept {
+  if (env->ExceptionCheck()) return;
+  auto type = env->FindClass("java/lang/IllegalStateException");
+  if (type) {
+    env->ThrowNew(type, "internal native engine failure; close this instance");
+    env->DeleteLocalRef(type);
+  }
 }
 struct Bridge {
   JavaVM* vm;
   jobject runtime;
-  jmethodID post, frame, measure, commit, operation;
+  jmethodID post, frame, measure, commit, operation, apply_batch;
   Bridge(JNIEnv* env, jobject object) {
     env->GetJavaVM(&vm); runtime = env->NewGlobalRef(object);
     auto type = env->GetObjectClass(object);
@@ -69,6 +84,7 @@ struct Bridge {
     measure = env->GetMethodID(type, "measure", "([BFIFI)[F");
     commit = env->GetMethodID(type, "commit", "(J[B[B)V");
     operation = env->GetMethodID(type, "operation", "(J[B)V");
+    apply_batch = env->GetMethodID(type, "applyBatch", "([B)Z");
     env->DeleteLocalRef(type);
   }
   ~Bridge() { Environment scope(vm); if (scope.env) scope.env->DeleteGlobalRef(runtime); }
@@ -117,11 +133,21 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_templatex_android_Runtime_setLogS
   // The common boundary owns sink even if registration fails.
   return TemplateXSetLogCallback(sink, LogSink::Emit, LogSink::Release) != 0;
 }
-extern "C" JNIEXPORT jlong JNICALL Java_com_templatex_android_Runtime_create(JNIEnv* env, jclass, jobject runtime, jboolean snapshot_compatibility) {
+extern "C" JNIEXPORT jlong JNICALL Java_com_templatex_android_Runtime_create(JNIEnv* env, jclass, jobject runtime, jboolean debug_snapshots) try {
     auto bridge = std::make_shared<Bridge>(env, runtime);
-    if (env->ExceptionCheck() || !bridge->runtime || !bridge->post || !bridge->frame || !bridge->measure || !bridge->commit || !bridge->operation) return 0;
+    if (env->ExceptionCheck() || !bridge->runtime || !bridge->post || !bridge->frame || !bridge->measure || !bridge->commit || !bridge->operation || !bridge->apply_batch) return 0;
     auto ui = std::make_shared<MainRunner>(bridge);
     auto runners = templatex::TaskRunners::Create(templatex::ThreadStrategy::kMostOnEngine, ui);
+    auto renderer = std::make_shared<templatex::CallbackRenderer>([bridge](const templatex::RenderBatch& batch) {
+      Environment scope(bridge->vm); auto env = scope.env;
+      if (!env) return templatex::Status::Internal("JNI renderer thread unavailable");
+      auto bytes = Bytes(env, templatex::EncodeRenderBatch(batch));
+      const bool ok = bytes && !env->ExceptionCheck() && env->CallBooleanMethod(bridge->runtime, bridge->apply_batch, bytes);
+      const bool failed = env->ExceptionCheck();
+      if (failed) env->ExceptionClear();
+      if (bytes) env->DeleteLocalRef(bytes);
+      return ok && !failed ? templatex::Status::Ok() : templatex::Status::Internal("Android renderer failed");
+    });
     return reinterpret_cast<jlong>(new templatex::Shell(runners,
       [](void* context, const char* json, float w, int wm, float h, int hm, float* ow, float* oh) {
         auto& bridge = *static_cast<Bridge*>(context);
@@ -136,11 +162,20 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_templatex_android_Runtime_create(JNI
         if (env->ExceptionCheck()) env->ExceptionClear();
         if (input) env->DeleteLocalRef(input);
         if (result) env->DeleteLocalRef(result);
-      }, bridge.get(), [bridge] {}, [bridge, snapshot_compatibility](templatex::RenderCommit commit) {
+      }, bridge.get(), [bridge] {}, [bridge, debug_snapshots](templatex::RenderCommit commit) {
         Environment scope(bridge->vm); auto env = scope.env;
         if (!env) return;
-        auto snapshot = Bytes(env, snapshot_compatibility ? commit.snapshot : templatex::EncodeRenderBatch(commit.batch));
-        auto error = Bytes(env, snapshot_compatibility ? commit.operation_error : commit.snapshot);
+        if (!debug_snapshots) {
+          if (!commit.snapshot.empty()) {
+            auto error = Bytes(env, commit.snapshot);
+            if (error) env->CallVoidMethod(bridge->runtime, bridge->operation, static_cast<jlong>(commit.request_id), error);
+            if (env->ExceptionCheck()) env->ExceptionClear();
+            if (error) env->DeleteLocalRef(error);
+          }
+          return;
+        }
+        auto snapshot = Bytes(env, commit.snapshot);
+        auto error = Bytes(env, commit.operation_error);
         if (snapshot && error) env->CallVoidMethod(bridge->runtime, bridge->commit, static_cast<jlong>(commit.request_id), snapshot, error);
         if (env->ExceptionCheck()) env->ExceptionClear();
         if (snapshot) env->DeleteLocalRef(snapshot);
@@ -153,24 +188,37 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_templatex_android_Runtime_create(JNI
         if (env->ExceptionCheck()) env->ExceptionClear();
         if (bytes) env->DeleteLocalRef(bytes);
       }, [bridge](templatex::Task task) {
-        ScheduleFrame(bridge, std::move(task));
-      }, snapshot_compatibility));
-}
-extern "C" JNIEXPORT void JNICALL Java_com_templatex_android_Runtime_runTask(JNIEnv*, jclass, jlong pointer) {
+        if (!ScheduleFrame(bridge, std::move(task))) throw std::runtime_error("Android UI rejected frame task");
+      }, debug_snapshots, debug_snapshots ? nullptr : renderer));
+} catch (...) { ReportFailure(env); return 0; }
+extern "C" JNIEXPORT void JNICALL Java_com_templatex_android_Runtime_runTask(JNIEnv* env, jclass, jlong pointer) try {
   std::unique_ptr<templatex::Task> task(reinterpret_cast<templatex::Task*>(pointer));
-  (*task)();
-}
+  if (task) (*task)();
+} catch (...) { ReportFailure(env); }
 extern "C" JNIEXPORT void JNICALL Java_com_templatex_android_Runtime_destroy(JNIEnv*, jclass, jlong handle) { delete Shell(handle); }
-extern "C" JNIEXPORT void JNICALL Java_com_templatex_android_Runtime_load(JNIEnv* env, jclass, jlong handle, jbyteArray input, jfloat width) {
+extern "C" JNIEXPORT jlong JNICALL Java_com_templatex_android_Runtime_a2uiCreate(JNIEnv*, jclass) {
+  return reinterpret_cast<jlong>(TemplateXA2UICreate());
+}
+extern "C" JNIEXPORT void JNICALL Java_com_templatex_android_Runtime_a2uiDestroy(JNIEnv*, jclass, jlong handle) {
+  TemplateXA2UIDestroy(reinterpret_cast<TemplateXA2UIProcessor*>(handle));
+}
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_templatex_android_Runtime_a2uiApply(JNIEnv* env, jclass, jlong handle, jbyteArray message) try {
+  return Bytes(env, TemplateXA2UIApply(reinterpret_cast<TemplateXA2UIProcessor*>(handle), Read(env, message).c_str()));
+} catch (...) { ReportFailure(env); return nullptr; }
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_templatex_android_Runtime_a2uiEvent(JNIEnv* env, jclass, jlong handle, jbyteArray id) try {
+  return Bytes(env, TemplateXA2UIEvent(reinterpret_cast<TemplateXA2UIProcessor*>(handle), Read(env, id).c_str()));
+} catch (...) { ReportFailure(env); return nullptr; }
+extern "C" JNIEXPORT void JNICALL Java_com_templatex_android_Runtime_load(JNIEnv* env, jclass, jlong handle, jbyteArray input, jfloat width) try {
   Shell(handle)->Load(Read(env, input), width);
-}
-extern "C" JNIEXPORT void JNICALL Java_com_templatex_android_Runtime_registerComponent(JNIEnv* env, jclass, jlong handle, jbyteArray input) {
+} catch (...) { ReportFailure(env); }
+extern "C" JNIEXPORT void JNICALL Java_com_templatex_android_Runtime_registerComponent(JNIEnv* env, jclass, jlong handle, jbyteArray input) try {
   Shell(handle)->RegisterComponent(Read(env, input));
-}
-extern "C" JNIEXPORT void JNICALL Java_com_templatex_android_Runtime_dispatch(JNIEnv* env, jclass, jlong handle, jbyteArray event, jbyteArray payload) {
+} catch (...) { ReportFailure(env); }
+extern "C" JNIEXPORT void JNICALL Java_com_templatex_android_Runtime_dispatch(JNIEnv* env, jclass, jlong handle, jbyteArray event, jbyteArray payload) try {
   Shell(handle)->Dispatch(Read(env, event), Read(env, payload));
-}
-extern "C" JNIEXPORT void JNICALL Java_com_templatex_android_Runtime_update(JNIEnv* env, jclass, jlong handle, jbyteArray input) {
+} catch (...) { ReportFailure(env); }
+extern "C" JNIEXPORT void JNICALL Java_com_templatex_android_Runtime_update(JNIEnv* env, jclass, jlong handle, jbyteArray input) try {
   Shell(handle)->UpdateData(Read(env, input));
-}
-extern "C" JNIEXPORT void JNICALL Java_com_templatex_android_Runtime_resize(JNIEnv*, jclass, jlong handle, jfloat width) { Shell(handle)->Resize(width); }
+} catch (...) { ReportFailure(env); }
+extern "C" JNIEXPORT void JNICALL Java_com_templatex_android_Runtime_resize(JNIEnv* env, jclass, jlong handle, jfloat width) try { Shell(handle)->Resize(width); }
+catch (...) { ReportFailure(env); }

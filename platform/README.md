@@ -10,9 +10,12 @@ as measurement. A different handle can be used independently.
 Destroy during an active call is ignored: callers must retain the handle and
 destroy it after the outer call returns. There is no deferred delete, extra
 queue or cross-thread synchronization. A null handle can be destroyed; stale
-handles and double destruction remain invalid. These checks cover the common C
-handle APIs, not the separate Swift/C++ facade, JNI Shell or WASM handle entries.
-Allocation-failure containment and those other entry points remain under audit.
+handles and double destruction remain invalid. Swift's synchronous facade now
+reuses these handles. WASM handles enforce equivalent active-call rules. JNI and
+Apple asynchronous calls submit owning messages to Shell; escaping C++ failures
+at entry are converted to platform errors. Engine/Layout Actor failures close
+the mailbox and report on UI. This does not promise general OOM, native-signal,
+Swift-trap or fatal-third-party recovery.
 
 ## Host logging
 
@@ -36,8 +39,8 @@ defensive C++ exception guards prevent a violating sink from breaking document
 evaluation or permanently suppressing future logs. This does not catch native
 signals, platform-language exceptions or fatal allocation failures.
 
-Only logging.cc and the logging bridge enable exceptions locally; other modules
-retain their existing settings. Android exposes `Runtime.setLogCallback` through
+Exception guards are enabled locally in boundary/dispatch implementation targets;
+third-party exception policies remain unchanged. Android exposes `Runtime.setLogCallback` through
 JNI with retained callback lifetime and UTF-8 byte-array transfer (see
 `android/README.md`). Swift exposes `TemplateXLogging.setLogCallback` with a
 nonthrowing `@Sendable` host closure (see `apple/README.md`). These are registration
@@ -55,7 +58,7 @@ Platform code belongs in the SDK, not the business demos:
 
 - Apple: `apple/swift` contains DocumentEngine, NativeTextLayout, and NativeTextView. The Xcode TemplateXApple static-library module is consumed by the demo; Swift calls the C++ Runtime directly.
 - Android: `android/library` is an independent Android library with a Kotlin Runtime, NativeTextMeasurer, and NativeTextView. JNI names target `com.templatex.android.Runtime`, not MainActivity.
-- Web/Electron: `web/dom_runtime.ts` manages the no-Yoga WASM document instance and resolved-tree commits. The demo's `engine.ts` re-exports it; the React page maps nodes to DOM/CSS Flexbox. `web/runtime.ts` is the older Yoga-backed integration path.
+- Web/Electron: `web/dom_runtime.ts` manages the no-Yoga WASM document instance and typed mutation commits. The demo's `engine.ts` re-exports it; per-node stores drive DOM/CSS Flexbox. The unused Yoga-backed Web path has been removed.
 
 Mobile Text returns native typography measurements through Yoga's measure callback: Apple uses TextKit (`NSTextStorage`, `NSLayoutManager`, `NSTextContainer`) and Android uses StaticLayout. The current Web/Electron path lets browser DOM/CSS measure and draw text directly. The platforms do not share a cached layout artifact across phases.
 

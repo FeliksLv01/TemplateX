@@ -1,9 +1,11 @@
 #include "platform/apple/templatex_swift.h"
 #include "core/shell/shell.h"
 #include "platform/common/render_batch.h"
+#include "platform/common/callback_renderer.h"
 #include <dispatch/dispatch.h>
 #include <pthread.h>
 #include <memory>
+#include <utility>
 
 namespace {
 struct Context {
@@ -14,8 +16,12 @@ struct Context {
   TemplateXAppleScheduleFrame frame;
   Context(void* v, TemplateXAppleCommit c, TemplateXAppleOperation o, TemplateXAppleRelease r, TemplateXAppleScheduleFrame f)
       : value(v), commit(c), operation(o), release(r), frame(f) {}
-  ~Context() { if (release) release(value); }
+  Context(const Context&) = delete;
+  Context(Context&& other) noexcept : value(other.value), commit(other.commit), operation(other.operation),
+      release(std::exchange(other.release, nullptr)), frame(other.frame) {}
+  ~Context() { try { if (release) release(value); } catch (...) {} }
 };
+
 class MainRunner final : public templatex::TaskRunner {
  public:
   bool Post(templatex::Task task) override {
@@ -31,18 +37,21 @@ class MainRunner final : public templatex::TaskRunner {
 struct Runtime {
   std::shared_ptr<Context> context;
   std::unique_ptr<templatex::Shell> shell;
-  Runtime(void* value, templatex::TextMeasureCallback measure,
-          TemplateXAppleCommit commit, TemplateXAppleOperation operation, TemplateXAppleRelease release, TemplateXAppleScheduleFrame frame,
-          bool snapshot_compatibility)
-      : context(std::make_shared<Context>(value, commit, operation, release, frame)) {
+  Runtime(std::shared_ptr<Context> retained_context, templatex::TextMeasureCallback measure,
+          bool debug_snapshots, TemplateXAppleApply apply)
+      : context(std::move(retained_context)) {
     auto ui = std::make_shared<MainRunner>();
     auto runners = templatex::TaskRunners::Create(templatex::ThreadStrategy::kMostOnEngine, ui);
     auto retained = context;
-    shell = std::make_unique<templatex::Shell>(runners, measure, value,
-      [retained] {}, [retained, snapshot_compatibility](templatex::RenderCommit result) {
-        const auto payload = snapshot_compatibility ? std::move(result.snapshot) : templatex::EncodeRenderBatch(result.batch);
-        const auto& error = snapshot_compatibility ? result.operation_error : result.snapshot;
-        retained->commit(retained->value, payload.c_str(), error.c_str());
+    auto renderer = std::make_shared<templatex::CallbackRenderer>([retained, apply](const templatex::RenderBatch& batch) {
+      const auto payload = templatex::EncodeRenderBatch(batch);
+      return apply && apply(retained->value, payload.c_str()) ? templatex::Status::Ok()
+          : templatex::Status::Internal("Apple renderer failed");
+    });
+    shell = std::make_unique<templatex::Shell>(runners, measure, context->value,
+      [retained] {}, [retained, debug_snapshots](templatex::RenderCommit result) {
+        if (debug_snapshots) retained->commit(retained->value, result.snapshot.c_str(), result.operation_error.c_str());
+        else if (!result.snapshot.empty()) retained->operation(retained->value, result.request_id, result.snapshot.c_str());
       }, [retained](uint64_t sequence, const std::string& error) {
         retained->operation(retained->value, sequence, error.c_str());
       }, [retained](templatex::Task task) {
@@ -50,29 +59,44 @@ struct Runtime {
         retained->frame(retained->value, [](void* pointer) {
           std::unique_ptr<templatex::Task> owned(static_cast<templatex::Task*>(pointer)); (*owned)();
         }, pending);
-      }, snapshot_compatibility);
+      }, debug_snapshots, debug_snapshots ? nullptr : renderer);
   }
 };
 Runtime* Instance(void* handle) { return static_cast<Runtime*>(handle); }
+template <typename Operation>
+void Invoke(void* handle, Operation operation) noexcept {
+  if (!handle) return;
+  auto* runtime = Instance(handle);
+  auto retained = runtime->context;
+  try { operation(*runtime->shell); }
+  catch (...) {
+    try { runtime->shell->Close(); } catch (...) {}
+    try { retained->operation(retained->value, 0, "internal Apple engine failure; close this instance"); } catch (...) {}
+  }
+}
 }
 
 extern "C" void* TemplateXAppleAsyncCreate(void* context, templatex::TextMeasureCallback measure,
                                              TemplateXAppleCommit commit, TemplateXAppleOperation operation,
                                              TemplateXAppleRelease release, TemplateXAppleScheduleFrame frame,
-                                             bool snapshot_compatibility) {
-  return new Runtime(context, measure, commit, operation, release, frame, snapshot_compatibility);
+                                             bool debug_snapshots, TemplateXAppleApply apply) {
+  Context owned(context, commit, operation, release, frame);
+  try {
+    if (!commit || !operation || !frame || (!debug_snapshots && !apply)) return nullptr;
+    return new Runtime(std::make_shared<Context>(std::move(owned)), measure, debug_snapshots, apply);
+  } catch (...) { return nullptr; }
 }
 extern "C" void TemplateXAppleAsyncLoad(void* handle, const char* json, float width) {
-  Instance(handle)->shell->Load(json, width);
+  Invoke(handle, [&](auto& shell) { shell.Load(json ? json : "", width); });
 }
 extern "C" void TemplateXAppleAsyncRegisterComponent(void* handle, const char* manifest) {
-  Instance(handle)->shell->RegisterComponent(manifest);
+  Invoke(handle, [&](auto& shell) { shell.RegisterComponent(manifest ? manifest : ""); });
 }
 extern "C" void TemplateXAppleAsyncUpdate(void* handle, const char* patch) {
-  Instance(handle)->shell->UpdateData(patch);
+  Invoke(handle, [&](auto& shell) { shell.UpdateData(patch ? patch : ""); });
 }
 extern "C" void TemplateXAppleAsyncDispatch(void* handle, const char* event, const char* payload) {
-  Instance(handle)->shell->Dispatch(event, payload);
+  Invoke(handle, [&](auto& shell) { shell.Dispatch(event ? event : "", payload ? payload : "{}"); });
 }
-extern "C" void TemplateXAppleAsyncResize(void* handle, float width) { Instance(handle)->shell->Resize(width); }
+extern "C" void TemplateXAppleAsyncResize(void* handle, float width) { Invoke(handle, [&](auto& shell) { shell.Resize(width); }); }
 extern "C" void TemplateXAppleAsyncDestroy(void* handle) { delete Instance(handle); }

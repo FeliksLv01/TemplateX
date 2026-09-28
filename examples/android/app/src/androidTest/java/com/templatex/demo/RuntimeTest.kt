@@ -32,7 +32,7 @@ class RuntimeTest {
         var runtime: Runtime? = null
         val json = instrumentation.targetContext.assets.open("card.json").use { it.readBytes() }
         instrumentation.runOnMainSync {
-            runtime = Runtime(instrumentation.targetContext, snapshotCompatibility = true).apply {
+            runtime = Runtime(instrumentation.targetContext, debugSnapshots = true).apply {
                 onError = { failure.set(it); loaded.countDown(); edited.countDown() }
                 onSnapshot = { snapshot ->
                     val nodes = snapshot.getJSONArray("nodes")
@@ -68,7 +68,7 @@ class RuntimeTest {
         val failure = AtomicReference<String>()
         var runtime: Runtime? = null
         instrumentation.runOnMainSync {
-            runtime = Runtime(instrumentation.targetContext, snapshotCompatibility = true).apply {
+            runtime = Runtime(instrumentation.targetContext, debugSnapshots = true).apply {
                 onError = { failure.set(it); committed.countDown() }
                 onSnapshot = { snapshot ->
                     val nodes = snapshot.getJSONArray("nodes")
@@ -94,7 +94,7 @@ class RuntimeTest {
         val failure = AtomicReference<String>()
         var runtime: Runtime? = null
         instrumentation.runOnMainSync {
-            runtime = Runtime(instrumentation.targetContext, snapshotCompatibility = true).apply {
+            runtime = Runtime(instrumentation.targetContext, debugSnapshots = true).apply {
                 components.register("""{"name":"BusinessBadge","props":{"label":"string"}}""", object : com.templatex.android.NativeComponentRegistry.Factory {
                     override fun create(context: android.content.Context, node: JSONObject) = android.widget.TextView(context)
                     override fun update(view: android.view.View, node: JSONObject) {
@@ -131,7 +131,7 @@ class RuntimeTest {
         var runtime: Runtime? = null
         instrumentation.runOnMainSync {
             assertNotNull(NativeCardView(instrumentation.targetContext).background)
-            runtime = Runtime(instrumentation.targetContext, snapshotCompatibility = true).apply {
+            runtime = Runtime(instrumentation.targetContext, debugSnapshots = true).apply {
                 onError = { failure.set(it); committed.countDown() }
                 onSnapshot = { snapshot ->
                     val nodes = snapshot.getJSONArray("nodes")
@@ -165,7 +165,7 @@ class RuntimeTest {
         lateinit var view: NativeImageView
         instrumentation.runOnMainSync {
             view = NativeImageView(instrumentation.targetContext, loader)
-            runtime = Runtime(instrumentation.targetContext, snapshotCompatibility = true).apply {
+            runtime = Runtime(instrumentation.targetContext, debugSnapshots = true).apply {
                 onError = { failure.set(it); loaded.countDown(); updated.countDown() }
                 onSnapshot = { snapshot ->
                     val node = snapshot.getJSONArray("nodes").getJSONObject(0)
@@ -200,7 +200,7 @@ class RuntimeTest {
         var runtime: Runtime? = null
         var event = ""
         instrumentation.runOnMainSync {
-            runtime = Runtime(instrumentation.targetContext, snapshotCompatibility = true).apply {
+            runtime = Runtime(instrumentation.targetContext, debugSnapshots = true).apply {
                 onError = { failure.set(it); first.countDown(); final.countDown() }
                 onSnapshot = { snapshot ->
                     if (Looper.myLooper() != Looper.getMainLooper()) failure.set("callback is not on UI")
@@ -236,7 +236,7 @@ class RuntimeTest {
         val failure = AtomicReference<String>()
         instrumentation.runOnMainSync {
             repeat(40) {
-                Runtime(instrumentation.targetContext, snapshotCompatibility = true).apply {
+                Runtime(instrumentation.targetContext, debugSnapshots = true).apply {
                     onSnapshot = { failure.set("callback after close") }
                     load(document.toByteArray(), 320f)
                     updateData("""{"title":"cancelled"}""")
@@ -266,7 +266,7 @@ class RuntimeTest {
         val message = AtomicReference<String>()
         var runtime: Runtime? = null
         instrumentation.runOnMainSync {
-            runtime = Runtime(instrumentation.targetContext, snapshotCompatibility = true).apply {
+            runtime = Runtime(instrumentation.targetContext, debugSnapshots = true).apply {
                 onSnapshot = { loaded.countDown() }
                 onError = { message.set(it); failed.countDown() }
                 load(document.toByteArray(), 390f)

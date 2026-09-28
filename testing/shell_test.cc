@@ -43,6 +43,19 @@ void CountMeasure(void* context, const char*, float, int, float, int, float* w, 
 }
 int main() {
   {
+    auto ui = std::make_shared<ManualRunner>();
+    int measures = 0, errors = 0, visuals = 0;
+    Shell shell(TaskRunners::Create(ThreadStrategy::kAllOnUI, ui),
+      [](void* context, const char*, float, int, float, int, float* w, float* h) {
+        if (++*static_cast<int*>(context) > 1) { *w = 80; *h = 20; }
+      }, &measures, [] {}, [&](RenderCommit) { ++visuals; },
+      [&](uint64_t, const std::string& error) { if (!error.empty()) ++errors; });
+    shell.Load(document, 300); shell.UpdateData(R"({"title":"recovered"})");
+    ui->Until([&] { return visuals == 1; });
+    assert(errors == 1 && measures >= 2); // A later valid frame cannot erase a layout error.
+    shell.Close();
+  }
+  {
     TemplateDocument incremental;
     const char* bound = R"({"template":{"root":{"id":"root","type":"Column","children":[{"id":"label","type":"Text","props":{"text":"${data.title}"}},{"id":"button","type":"Button","props":{"text":"go","disabled":"${data.disabled}"},"events":{"press":{"action":"set","params":{"title":"clicked"}}}}]}},"data":{"title":"one","disabled":false,"unused":0}})";
     assert(incremental.Load(bound) == "{}");
@@ -60,10 +73,8 @@ int main() {
     assert(incremental.UpdateData(R"({"title":"two"})") == "{}");
     auto changed = incremental.PrepareRender(390)(CountMeasure, &measures, cache);
     assert(measures == 2 && changed.find("two") != std::string::npos);
-    auto diff = DiffSnapshot(disabled, changed);
-    assert(diff.find("\"delta\":true") != std::string::npos);
-    assert(diff.find("\"id\":\"label\"") != std::string::npos);
-    assert(diff.find("\"id\":\"button\"") == std::string::npos);
+    assert(cache.prepared_layout_nodes == prepared + 1); // Only the changed text input is prepared.
+    assert(changed.find("\"id\":\"label\"") != std::string::npos);
   }
   TemplateDocument document_instance; assert(document_instance.Load(document) == "{}");
   auto detached = document_instance.PrepareRender(390);
@@ -76,7 +87,7 @@ int main() {
     std::vector<uint64_t> operations; int visuals = 0; std::string snapshot;
     Shell shell(TaskRunners::Create(ThreadStrategy::kAllOnUI, ui), nullptr, nullptr, [] {},
                 [&](RenderCommit result) { ++visuals; snapshot = result.snapshot; },
-                [&](uint64_t seq, const std::string& error) { assert(error.empty()); operations.push_back(seq); });
+                [&](uint64_t seq, const std::string& error) { assert(error.empty()); operations.push_back(seq); }, {}, true);
     shell.RegisterComponent(R"({"name":"BusinessBadge","props":{"label":"string"}})");
     ui->Until([&] { return operations.size() == 1; });
     assert(visuals == 0); // Registration is not a render transaction.
@@ -108,7 +119,7 @@ int main() {
       }, [&](uint64_t seq, const std::string& error) {
         assert(ui->RunsTasksOnCurrentThread());
         reported.push_back(seq); last_error = error;
-      });
+      }, {}, true);
       shell.Load(document, 390); shell.UpdateData(R"({"title":"changed"})"); shell.Resize(320);
       ui->Until([&] { return last == 3; });
       assert(typed_creates == 1 && typed_text_updates == 2);
@@ -146,13 +157,12 @@ int main() {
     vsync.Submit({2, intermediate, ""}); vsync.Submit({3, latest, ""});
     assert(frames.size() == 1);
     frame = std::move(frames.front()); frames.pop_front(); frame();
-    assert(delivered.size() == 2 && delivered[1].find("\"delta\":true") != std::string::npos);
+    assert(delivered.size() == 2 && delivered[1] == latest);
     assert(delivered[1].find("three") != std::string::npos);
     assert(delivered[1].find("discarded") == std::string::npos);
-    assert(delivered[1].find("\"removed\":[]") != std::string::npos);
     vsync.Submit({4, R"({"revision":4,"height":0,"nodes":[]})", ""});
     frame = std::move(frames.front()); frames.pop_front(); frame();
-    assert(delivered.back().find("\"removed\":[\"a\"]") != std::string::npos);
+    assert(delivered.back().find("\"nodes\":[]") != std::string::npos);
   }
   std::cout << "PASS: four strategies, detached snapshots, ordered/coalesced commits, cancellation and owner-thread release\n";
 }

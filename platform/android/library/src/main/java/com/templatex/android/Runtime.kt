@@ -7,7 +7,7 @@ import android.view.Choreographer
 import org.json.JSONObject
 import org.json.JSONArray
 
-class Runtime(context: Context, private val snapshotCompatibility: Boolean = false) : AutoCloseable {
+class Runtime(context: Context, private val debugSnapshots: Boolean = false) : AutoCloseable {
     companion object {
         init { System.loadLibrary("templatex_jni") }
         @JvmStatic private external fun setLogSink(sink: LogSink?): Boolean
@@ -19,7 +19,7 @@ class Runtime(context: Context, private val snapshotCompatibility: Boolean = fal
          */
         @JvmStatic fun setLogCallback(callback: ((LogLevel, String) -> Unit)?): Boolean =
             setLogSink(callback?.let { LogSink(it) })
-        @JvmStatic private external fun create(runtime: Runtime, snapshotCompatibility: Boolean): Long
+        @JvmStatic private external fun create(runtime: Runtime, debugSnapshots: Boolean): Long
         @JvmStatic private external fun destroy(handle: Long)
         @JvmStatic private external fun runTask(task: Long)
         @JvmStatic private external fun load(handle: Long, json: ByteArray, width: Float)
@@ -27,6 +27,14 @@ class Runtime(context: Context, private val snapshotCompatibility: Boolean = fal
         @JvmStatic private external fun dispatch(handle: Long, event: ByteArray, payload: ByteArray)
         @JvmStatic private external fun update(handle: Long, json: ByteArray)
         @JvmStatic private external fun resize(handle: Long, width: Float)
+        @JvmStatic private external fun a2uiCreate(): Long
+        @JvmStatic private external fun a2uiDestroy(handle: Long)
+        @JvmStatic private external fun a2uiApply(handle: Long, message: ByteArray): ByteArray
+        @JvmStatic private external fun a2uiEvent(handle: Long, id: ByteArray): ByteArray
+        internal fun createA2UIProcessor() = a2uiCreate()
+        internal fun destroyA2UIProcessor(handle: Long) = a2uiDestroy(handle)
+        internal fun applyA2UIMessage(handle: Long, message: String) = a2uiApply(handle, message.toByteArray()).toString(Charsets.UTF_8)
+        internal fun getA2UIEvent(handle: Long, id: String) = a2uiEvent(handle, id.toByteArray()).toString(Charsets.UTF_8)
     }
     enum class LogLevel { WARNING, ERROR }
     private class LogSink(private val callback: (LogLevel, String) -> Unit) {
@@ -42,17 +50,18 @@ class Runtime(context: Context, private val snapshotCompatibility: Boolean = fal
     var onBatch: ((JSONArray) -> Unit)? = null
     var onError: ((String) -> Unit)? = null
     private var handle = 0L
+    val isClosed: Boolean get() { ui(); return handle == 0L }
     private var committed = 0L
-    init { ui(); handle = create(this, snapshotCompatibility); check(handle != 0L) }
+    init { ui(); handle = create(this, debugSnapshots); check(handle != 0L) }
     private fun ui() = check(Looper.myLooper() == Looper.getMainLooper()) { "Runtime requires UI thread" }
     private fun alive() { ui(); check(handle != 0L) { "Runtime is closed" } }
     // Called by any native runner. Teardown tasks must still run after close.
     @Suppress("unused")
-    private fun postTask(task: Long): Boolean = main.post { runTask(task) }
+    private fun postTask(task: Long): Boolean = main.post { nativeCall { runTask(task) } }
     @Suppress("unused")
     private fun postFrameTask(task: Long): Boolean {
         ui()
-        Choreographer.getInstance().postFrameCallback { runTask(task) }
+        Choreographer.getInstance().postFrameCallback { nativeCall { runTask(task) } }
         return true
     }
     @Suppress("unused")
@@ -61,27 +70,29 @@ class Runtime(context: Context, private val snapshotCompatibility: Boolean = fal
         return textMeasurer.measure(json, w, wm, h, hm)
     }
     @Suppress("unused")
+    private fun applyBatch(batch: ByteArray): Boolean {
+        ui()
+        if (handle == 0L) return false
+        return try {
+            onBatch?.invoke(JSONArray(batch.toString(Charsets.UTF_8)))
+            handle != 0L
+        } catch (failure: Exception) {
+            val report = onError
+            close(); report?.invoke(failure.toString())
+            false
+        }
+    }
+    @Suppress("unused")
     private fun commit(sequence: Long, snapshot: ByteArray, error: ByteArray) {
         ui()
         if (handle == 0L || sequence <= committed) return
         committed = sequence
         try {
-            if (!snapshotCompatibility) {
-                onBatch?.invoke(JSONArray(snapshot.toString(Charsets.UTF_8)))
-                if (error.isNotEmpty()) operation(sequence, error)
-                return
-            }
             val value = JSONObject(snapshot.toString(Charsets.UTF_8))
             if (value.has("error")) onError?.invoke(value.getString("error")) else onSnapshot?.invoke(value)
             // Operation errors arrive independently, even when a visual commit is coalesced.
         } catch (failure: Exception) {
-            // A host/factory failure may have partially applied the batch.
-            // Stop this stream; do not silently continue dependent deltas.
-            if (!snapshotCompatibility) {
-                val report = onError
-                close()
-                report?.invoke(failure.toString())
-            } else onError?.invoke(failure.toString())
+            onError?.invoke(failure.toString())
         }
     }
     @Suppress("unused")
@@ -89,14 +100,22 @@ class Runtime(context: Context, private val snapshotCompatibility: Boolean = fal
         ui()
         if (handle != 0L && error.isNotEmpty()) {
             val text = error.toString(Charsets.UTF_8)
-            onError?.invoke(runCatching { JSONObject(text).getString("error") }.getOrDefault(text))
+            val report = onError
+            if (sequence == 0L) close()
+            report?.invoke(runCatching { JSONObject(text).getString("error") }.getOrDefault(text))
         }
     }
-    fun load(json: ByteArray, width: Float) { alive(); load(handle, json, width) }
-    fun registerComponent(manifest: String) { alive(); registerComponent(handle, manifest.toByteArray()) }
-    fun dispatch(event: String, payload: String = "{}") { alive(); dispatch(handle, event.toByteArray(), payload.toByteArray()) }
-    fun updateData(json: String) { alive(); update(handle, json.toByteArray()) }
-    fun resize(width: Float) { alive(); resize(handle, width) }
+    private inline fun nativeCall(operation: () -> Unit) {
+        try { operation() } catch (failure: Exception) {
+            val report = onError
+            close(); report?.invoke(failure.toString())
+        }
+    }
+    fun load(json: ByteArray, width: Float) { alive(); nativeCall { load(handle, json, width) } }
+    fun registerComponent(manifest: String) { alive(); nativeCall { registerComponent(handle, manifest.toByteArray()) } }
+    fun dispatch(event: String, payload: String = "{}") { alive(); nativeCall { dispatch(handle, event.toByteArray(), payload.toByteArray()) } }
+    fun updateData(json: String) { alive(); nativeCall { update(handle, json.toByteArray()) } }
+    fun resize(width: Float) { alive(); nativeCall { resize(handle, width) } }
     override fun close() {
         ui()
         val old = handle

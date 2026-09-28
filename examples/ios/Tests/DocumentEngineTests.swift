@@ -28,7 +28,7 @@ final class DocumentEngineTests: XCTestCase {
     @MainActor
     func testA2UIDocumentEngineUpdatesAndClickTimeContext() async throws {
         let updated = expectation(description: "A2UI data update")
-        let engine = A2UIDocumentEngine(snapshotCompatibility: true)
+        let engine = A2UIDocumentEngine(debugSnapshots: true)
         engine.onError = { XCTFail($0) }
         engine.onSnapshot = { snapshot in
             if snapshot.nodes.first(where: { $0.id == "title" })?.text == "iOS A2UI" {
@@ -116,7 +116,7 @@ final class DocumentEngineTests: XCTestCase {
     func testAsyncShellEventOrderAndCallbackClose() async throws {
         let loaded = expectation(description: "initial snapshot")
         let updated = expectation(description: "updated snapshot")
-        let engine = AsyncDocumentEngine(snapshotCompatibility: true)
+        let engine = AsyncDocumentEngine(debugSnapshots: true)
         var handle = ""
         engine.onError = { XCTFail($0) }
         engine.onSnapshot = { snapshot in
@@ -148,7 +148,7 @@ final class DocumentEngineTests: XCTestCase {
         let unexpected = expectation(description: "callback after close")
         unexpected.isInverted = true
         for _ in 0..<30 {
-            let engine = AsyncDocumentEngine(snapshotCompatibility: true)
+            let engine = AsyncDocumentEngine(debugSnapshots: true)
             engine.onSnapshot = { _ in unexpected.fulfill() }
             engine.load(#"{"template":{"root":{"id":"text","type":"Text","props":{"text":"hello"}}},"data":{}}"#, width: 390)
             engine.close()
@@ -160,7 +160,7 @@ final class DocumentEngineTests: XCTestCase {
     func testAsyncOperationErrorSurvivesSnapshotCoalescing() async {
         let loaded = expectation(description: "initial snapshot")
         let failed = expectation(description: "operation error")
-        let engine = AsyncDocumentEngine(snapshotCompatibility: true)
+        let engine = AsyncDocumentEngine(debugSnapshots: true)
         var didLoad = false
         engine.onSnapshot = { snapshot in
             if snapshot.revision == 1 && !didLoad { didLoad = true; loaded.fulfill() }
