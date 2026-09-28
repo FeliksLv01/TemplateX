@@ -664,3 +664,16 @@ ancestor/descendant dependency tests, not merely replacing type names.
   implementation. Final all-target validation and packaging results follow below.
   These guards cannot intercept native signals, Swift traps, Java VM fatal errors
   or throws inside third-party noexcept/no-exceptions frames.
+
+2026-09-28 Web boundary and legacy-path cleanup:
+
+- Raw WASM handles now reject synchronous same-handle reentry, ignore destroy
+  until the active call returns, return null on caught creation failure and use
+  static error responses at allocation boundaries. The independent expression
+  export also avoids allocating an error response inside its outer catch.
+- Removed the unused Yoga-backed Web runtime.ts/wasm_api.cc path. Git history
+  preserves it; ignored artifacts are not deleted. Web/Electron remain CSS-only.
+- Browser regression calls the raw WASM exports from a logger to verify nested
+  rejection, active destroy safety, subsequent valid use and null-handle errors.
+  TypeScript/Vite build, WASM CTest 5/5, Web's 22 typed-renderer assertions plus
+  logging/DSL/A2UI tests, and Electron DSL/A2UI regression passed.

@@ -129,8 +129,8 @@ extern "C" EMSCRIPTEN_KEEPALIVE const char* TemplateXExpressionEvaluate(
   try {
     return Evaluate(source, context_json);
   } catch (const std::exception&) {
-    return Error("internal", "InternalError: expression WASM bridge failed");
+    return "{\"ok\":false,\"phase\":\"internal\",\"error\":\"expression WASM bridge failed\"}";
   } catch (...) {
-    return Error("internal", "InternalError: unknown expression WASM bridge failure");
+    return "{\"ok\":false,\"phase\":\"internal\",\"error\":\"unknown expression WASM bridge failure\"}";
   }
 }

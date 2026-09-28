@@ -38,6 +38,27 @@ async function verify(page, platform) {
   await page.waitForFunction(()=>document.querySelector('#card')?.clientWidth===320);
   assert.equal(errors.length,0,errors.join('\n'));
   if (platform === 'web') {
+    const boundary = await page.evaluate(async () => {
+      const {default: factory} = await import('/engine/templatex_wasm.js');
+      const module = await factory();
+      const create = module.cwrap('TemplateXWebTreeCreate', 'number', []);
+      const destroy = module.cwrap('TemplateXWebTreeDestroy', null, ['number']);
+      const load = module.cwrap('TemplateXWebTreeLoad', 'number', ['number', 'string']);
+      const render = module.cwrap('TemplateXWebTreeRender', 'number', ['number']);
+      const logging = module.cwrap('TemplateXWebSetLogging', 'number', ['number']);
+      const decode = pointer => JSON.parse(module.UTF8ToString(pointer));
+      const handle = create(); let nested;
+      try {
+        module.templatexLogCallback = () => {nested = decode(render(handle)); destroy(handle);};
+        logging(1);
+        const invalid = decode(load(handle, '{}'));
+        logging(0);
+        const valid = decode(load(handle, JSON.stringify({template:{root:{id:'root',type:'View'}},data:{}})));
+        return {invalid:!!invalid.error, nested:nested.error, valid, root:decode(render(handle)).root.id, nil:decode(render(0)).error};
+      } finally {logging(0); destroy(handle); destroy(0);}
+    });
+    assert.deepEqual(boundary, {invalid:true, nested:'reentrant WASM call', valid:{}, root:'root', nil:'null instance'});
+    console.log('PASS raw WASM boundary: reentry, active destroy, null, recovery');
     const logging = await page.evaluate(async () => {
       const {createEngine} = await import('/src/engine.ts');
       const logs=[], failures=[];

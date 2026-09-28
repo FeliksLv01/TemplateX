@@ -1,6 +1,6 @@
 # Web integration
 
-The Web demo builds the C++ document runtime without Yoga (`TEMPLATEX_ENABLE_YOGA=OFF`). WASM owns JSON decoding, typed property validation, expression evaluation, data binding, actions, and persistent Elements. It drains typed mutations through the shared platform batch encoder. Browser CSS Flexbox owns measurement and layout; no Yoga frames cross this boundary. Vite handles development and production builds. Mobile targets keep Yoga. The older Yoga-backed `runtime.ts` is retained as historical source only; CMake and the current demo use `dom_runtime.ts`.
+The Web demo builds the C++ document runtime without Yoga (`TEMPLATEX_ENABLE_YOGA=OFF`). WASM owns JSON decoding, typed property validation, expression evaluation, data binding, actions, and persistent Elements. It drains typed mutations through the shared platform batch encoder. Browser CSS Flexbox owns measurement and layout; no Yoga frames cross this boundary. Vite handles development and production builds. Mobile targets keep Yoga. The obsolete Yoga/snapshot Web path was removed; CMake and the demo use `dom_runtime.ts`.
 
 ## Host logging
 
@@ -22,8 +22,8 @@ engine, including dispose, are rejected during the callback to avoid reentering
 or freeing a document while native evaluation is still active. Schedule such
 work after returning if needed. Ordinary dispose clears the callback and native
 sink, and later registration is rejected. No function-table allocation, extra
-logging queue or runtime identifier is introduced. The historical runtime.ts and
-standalone expression WASM export are not wired to this registration wrapper.
+logging queue or runtime identifier is introduced. The separate
+standalone expression WASM export is not wired to this registration wrapper.
 
 ## Incremental rendering
 
