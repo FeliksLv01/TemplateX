@@ -12,6 +12,8 @@ typedef struct TemplateXEngine TemplateXEngine;
 typedef struct TemplateXA2UIProcessor TemplateXA2UIProcessor;
 
 TEMPLATEX_API const char* TemplateXGetVersion(void);
+// Creation returns NULL for a caught C++ failure. Fatal errors in dependencies
+// are not recoverable. An internal C API failure requires destroying the handle.
 TEMPLATEX_API TemplateXEngine* TemplateXEngineCreate(void);
 // Destroy(NULL) is allowed. Destroy during an active call is ignored: the host
 // must call again after the outer call returns. No deferred destruction occurs.

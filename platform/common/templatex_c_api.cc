@@ -2,12 +2,10 @@
 
 #include <memory>
 
-#include "core/public/templatex_engine.h"
 #include "core/document/document.h"
 #include "core/a2ui/demo_surface.h"
 
 struct TemplateXEngine {
-  std::unique_ptr<templatex::Engine> implementation;
   templatex::TemplateDocument document;
   std::string response;
   bool active = false;
@@ -30,12 +28,19 @@ const char* Call(Handle* handle, Operation operation) {
     explicit Scope(bool& value) : active(value) { active = true; }
     ~Scope() { active = false; }
   } scope(handle->active);
-  handle->response = operation();
-  return handle->response.c_str();
+  try {
+    handle->response = operation();
+    return handle->response.c_str();
+  } catch (...) {
+    // Do not allocate or invoke host code while reporting a boundary failure.
+    return "{\"error\":\"internal C API failure; destroy this instance\"}";
+  }
 }
 }
 
-TemplateXA2UIProcessor* TemplateXA2UICreate(void) { return new TemplateXA2UIProcessor(); }
+TemplateXA2UIProcessor* TemplateXA2UICreate(void) {
+  try { return new TemplateXA2UIProcessor(); } catch (...) { return nullptr; }
+}
 void TemplateXA2UIDestroy(TemplateXA2UIProcessor* processor) {
   if (processor && processor->active) return;
   delete processor;
@@ -52,11 +57,7 @@ const char* TemplateXA2UIEvent(TemplateXA2UIProcessor* processor, const char* co
 const char* TemplateXGetVersion(void) { return "0.1.0"; }
 
 TemplateXEngine* TemplateXEngineCreate(void) {
-  auto engine = templatex::Engine::Create();
-  if (engine == nullptr) {
-    return nullptr;
-  }
-  return new TemplateXEngine{std::move(engine), {}, {}};
+  try { return new TemplateXEngine(); } catch (...) { return nullptr; }
 }
 
 void TemplateXEngineDestroy(TemplateXEngine* engine) {

@@ -598,3 +598,17 @@ ancestor/descendant dependency tests, not merely replacing type names.
 - Verification: rebuilt host 16/16 and ASan/UBSan 15/15 passed. iOS simulator
   archive and Android arm64 JNI builds passed; the C header syntax check and
   dynamic export allowlist passed. No mobile UI or Web rerun for this C-only change.
+
+2026-09-28 C allocation boundary:
+
+- Common C creation catches escaping C++ failures and returns null; operation
+  wrappers return a static fallback error on an escaping exception. The scope
+  guard restores active-call state on unwind. The caller must destroy an
+  instance after an internal boundary failure; rollback under allocation failure
+  is not promised. Only the bridge locally enables exceptions.
+- Removed an unused Engine instance from the C handle: TemplateDocument owns the
+  actual layout cache. No second Yoga runtime is allocated for this wrapper.
+- Deterministic global-new failure at each handle's initial allocation returns
+  null; subsequent creation/destruction succeeds. Host 17/17 and sanitizer 16/16
+  passed. This does not promise recovery from allocator aborts or throws in
+  third-party/no-exceptions frames.

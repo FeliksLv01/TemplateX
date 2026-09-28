@@ -8,5 +8,6 @@ target_link_libraries(templatex_batch_encoder PRIVATE templatex_renderer templat
 if(TEMPLATEX_ENABLE_YOGA)
   templatex_module(templatex_c_api templatex_c_api.cc)
   target_compile_definitions(templatex_c_api PRIVATE TEMPLATEX_EXPORT_SYMBOLS=1)
-  target_link_libraries(templatex_c_api PRIVATE templatex_public templatex_document templatex_a2ui)
+  target_compile_options(templatex_c_api PRIVATE -fexceptions)
+  target_link_libraries(templatex_c_api PRIVATE templatex_document templatex_a2ui)
 endif()
