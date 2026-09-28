@@ -1,5 +1,19 @@
 # Platform measurement and integration
 
+## Synchronous C handle lifetime
+
+Calls on one C engine/A2UI handle must be serialized by the host. The common C
+boundary rejects same-handle reentry from synchronous callbacks with an error
+literal, preserving the outer response/state. This includes host logging as well
+as measurement. A different handle can be used independently.
+
+Destroy during an active call is ignored: callers must retain the handle and
+destroy it after the outer call returns. There is no deferred delete, extra
+queue or cross-thread synchronization. A null handle can be destroyed; stale
+handles and double destruction remain invalid. These checks cover the common C
+handle APIs, not the separate Swift/C++ facade, JNI Shell or WASM handle entries.
+Allocation-failure containment and those other entry points remain under audit.
+
 ## Host logging
 
 `common/templatex_logging.h` exposes `TemplateXSetLogCallback(context, callback,

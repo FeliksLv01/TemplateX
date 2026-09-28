@@ -577,3 +577,24 @@ ancestor/descendant dependency tests, not merely replacing type names.
   C creation/response allocation guards, other platform entry points, callback
   reentry and asynchronous lifetime audits remain open; this is not a claim of
   general out-of-memory or native-crash recovery.
+
+2026-09-28 synchronous C callback reentry audit:
+
+- Common C handles previously documented no reentry but did not enforce it. A
+  measurer or error logger could recursively update, render or delete the same
+  engine while its outer operation was still using it.
+- All synchronous C engine/A2UI operations now use a per-handle active-call
+  scope. Nested operations return a static error without touching the outer
+  response. Destroy while active is ignored; the host must destroy after return.
+  No deferred deletion, thread lock, registry or generation protocol was added.
+  Different handles remain independent; hosts still serialize each handle.
+- Extended C API regressions attempt load/update/register/dispatch/render and
+  destroy from a measurement callback, then update/destroy from a logger. The
+  outer operation remains valid, rejected updates do not publish, another handle
+  can be used inside logging, and later updates/destruction remain valid.
+- Scope remains the common C handle API. Separate Swift/C++ facade, JNI Shell,
+  WASM entry points and allocation-failure boundaries still need auditing. No
+  safety claim is made for stale handles, double destroy or concurrent calls.
+- Verification: rebuilt host 16/16 and ASan/UBSan 15/15 passed. iOS simulator
+  archive and Android arm64 JNI builds passed; the C header syntax check and
+  dynamic export allowlist passed. No mobile UI or Web rerun for this C-only change.

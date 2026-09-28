@@ -13,10 +13,14 @@ typedef struct TemplateXA2UIProcessor TemplateXA2UIProcessor;
 
 TEMPLATEX_API const char* TemplateXGetVersion(void);
 TEMPLATEX_API TemplateXEngine* TemplateXEngineCreate(void);
+// Destroy(NULL) is allowed. Destroy during an active call is ignored: the host
+// must call again after the outer call returns. No deferred destruction occurs.
 TEMPLATEX_API void TemplateXEngineDestroy(TemplateXEngine* engine);
 
 // Returned UTF-8 is owned by engine, valid until its next call. Copy before reuse.
 // Calls on a single engine must be serialized. Errors are {"error":"..."}.
+// Reentry on the same handle (including from a logger/measurer) returns an error
+// without modifying the outer operation. This is not cross-thread synchronization.
 TEMPLATEX_API const char* TemplateXLoad(TemplateXEngine* engine, const char* json);
 TEMPLATEX_API const char* TemplateXRegisterComponent(TemplateXEngine* engine, const char* manifest_json);
 TEMPLATEX_API const char* TemplateXDispatch(TemplateXEngine* engine, const char* id);
@@ -32,6 +36,7 @@ TEMPLATEX_API const char* TemplateXRenderWithTextMeasurer(TemplateXEngine* engin
                                                        TemplateXTextMeasurer measure, void* context);
 
 // Complete A2UI messages only. Returned UTF-8 is owned by processor until its next call.
+// The same serialization, reentry and active-call destruction rules apply here.
 TEMPLATEX_API TemplateXA2UIProcessor* TemplateXA2UICreate(void);
 TEMPLATEX_API void TemplateXA2UIDestroy(TemplateXA2UIProcessor* processor);
 TEMPLATEX_API const char* TemplateXA2UIApply(TemplateXA2UIProcessor* processor, const char* message);
