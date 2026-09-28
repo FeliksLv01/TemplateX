@@ -28,7 +28,7 @@ final class DocumentEngineTests: XCTestCase {
     @MainActor
     func testA2UIDocumentEngineUpdatesAndClickTimeContext() async throws {
         let updated = expectation(description: "A2UI data update")
-        let engine = A2UIDocumentEngine()
+        let engine = A2UIDocumentEngine(snapshotCompatibility: true)
         engine.onError = { XCTFail($0) }
         engine.onSnapshot = { snapshot in
             if snapshot.nodes.first(where: { $0.id == "title" })?.text == "iOS A2UI" {

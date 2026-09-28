@@ -33,7 +33,8 @@ public final class NativeRenderer {
         public var errorDescription: String? { message }
     }
     private let host: UIView
-    private let engine: AsyncDocumentEngine
+    private let dispatch: (String, String) -> Void
+    private let requiresEventHandle: Bool
     private let components: NativeComponentRegistry
     private let imageLoader: ImageLoader
     private var nodes: [String: Node] = [:]
@@ -43,7 +44,15 @@ public final class NativeRenderer {
 
     public init(host: UIView, engine: AsyncDocumentEngine, imageLoader: ImageLoader,
                 components: NativeComponentRegistry? = nil) {
-        self.host = host; self.engine = engine; self.imageLoader = imageLoader; self.components = components ?? NativeComponentRegistry()
+        self.host = host; self.imageLoader = imageLoader; self.components = components ?? NativeComponentRegistry()
+        self.requiresEventHandle = true
+        self.dispatch = { _, handle in engine.dispatch(handle) }
+    }
+    public init(host: UIView, engine: A2UIDocumentEngine, imageLoader: ImageLoader,
+                components: NativeComponentRegistry? = nil) {
+        self.host = host; self.imageLoader = imageLoader; self.components = components ?? NativeComponentRegistry()
+        self.requiresEventHandle = false
+        self.dispatch = { id, _ in engine.dispatch(id) }
     }
     public func view(for id: String) -> UIView? { nodes[id]?.view }
     public func resolvedNode(_ id: String) -> DocumentSnapshot.Node? { nodes[id]?.resolved() }
@@ -68,8 +77,9 @@ public final class NativeRenderer {
                 let id = node.id
                 button.addAction(UIAction { [weak self, weak button] _ in
                     guard let self, !self.closed, let button, let node = self.nodes[id],
-                          node.view === button, !node.event.isEmpty else { return }
-                    self.engine.dispatch(node.event)
+                          node.view === button, button.isEnabled,
+                          !self.requiresEventHandle || !node.event.isEmpty else { return }
+                    self.dispatch(id, node.event)
                 }, for: .touchUpInside)
                 button.backgroundColor = UIColor(red: 0x24 / 255, green: 0x5d / 255, blue: 0x4c / 255, alpha: 1)
                 button.setTitleColor(.white, for: .normal); button.layer.cornerRadius = 10
@@ -134,7 +144,7 @@ public final class NativeRenderer {
             else if let text = view as? NativeTextView { text.configure(value) }
             else if let image = view as? NativeImageView { image.configure(value) }
             else if let button = view as? UIButton {
-                button.isEnabled = !value.disabled && !value.action.isEmpty
+                button.isEnabled = !value.disabled && (!requiresEventHandle || !value.action.isEmpty)
                 button.setTitle(value.text, for: .normal)
                 button.titleLabel?.font = .systemFont(ofSize: value.fontSize, weight: value.fontWeight == 700 ? .bold : .regular)
             }

@@ -73,6 +73,7 @@ private final class Callbacks: NSObject {
 public final class AsyncDocumentEngine {
     private let callbacks = Callbacks()
     private var runtime: UnsafeMutableRawPointer?
+    public var isClosed: Bool { runtime == nil }
 
     public var onSnapshot: ((DocumentSnapshot) -> Void)? {
         get { callbacks.onSnapshot }

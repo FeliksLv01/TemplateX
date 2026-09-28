@@ -24,6 +24,13 @@
 
 ## Ordered checklist
 
+Risk policy confirmed on 2026-09-28: prefer RAII and explicit ownership, validate
+before publication, and retain sanitizer/lifecycle regressions. Smart pointers do
+not make mutable objects thread-safe or make fatal native crashes recoverable.
+Do not add signal-based UI recovery or process isolation as an implicit scope
+expansion. Cross-language exception boundaries and non-owning references require
+separate checks; using shared_ptr alone is not evidence that they are safe.
+
 1. CMake dependency targets, Core modules, platform targets, tests and packaging.
    Status: migrated; tracked GN configuration and GN source-list generation
    removed after host/mobile/WASM builds passed. Old ignored build artifacts
@@ -67,8 +74,8 @@
 Implementation proceeds by file/dependency order. Each runtime unit requires its
 actual caller and a behavior test; adding an unused declaration is not completion.
 Both default mobile DSL paths now consume typed operations without snapshots.
-Web/Electron DSL and A2UI use typed operations and CSS layout. Apple A2UI still
-uses its compatibility snapshot path. Persistent Elements/Yoga and default
+Web/Electron DSL and A2UI use typed operations and CSS layout. Apple A2UI defaults
+to typed operations as well, with explicit snapshot compatibility. Persistent Elements/Yoga and default
 platform consumers are implemented; the final legacy-path removal is not complete.
 
 ## Validation and first Core changes (2026-09-23)
@@ -381,3 +388,31 @@ ancestor/descendant dependency tests, not merely replacing type names.
   bridges/Yoga forwarding and removal of compatibility DiffSnapshot. Candidate
   structural reevaluation, local Yoga projections and Web index copies remain;
   no sparse-work or device-performance claim is made.
+
+2026-09-28 Apple A2UI checkpoint:
+
+- A2UIDocumentEngine defaults to typed batches and feeds the existing UIKit
+  NativeRenderer; snapshotCompatibility is now explicit. Buttons retain the
+  adapter's component-ID action route, evaluate current context at click time,
+  and reject detached/disabled views. No synthetic event-handle protocol added.
+- Delete/reset closes the old asynchronous engine before onDeleted, preventing
+  in-flight callbacks from restoring a removed Surface. Hosts close the old
+  NativeRenderer and create another for the next Surface's initial mount.
+  Close is terminal; consumer failure also closes the A2UI entry point.
+- Swift Concurrency review retained existing MainActor isolation and Swift 5.9
+  settings. No new task, actor or unsafe Sendable escape hatch was introduced.
+  Simulator setup reused the booted iPhone 18 Pro.
+- Initial XCTest run failed because the new lifecycle test waited on the same
+  inverted expectation more than once. XCTest logged an API violation before
+  aborting in Swift task deallocation. Each phase now has its own expectation;
+  the focused rerun and full 17/17 suite passed. This was a test bug, not evidence
+  of a C++ render crash. Full passing result: out/xcode/Logs/Test/
+  Test-TemplateXDemo-2026.09.28_16-18-21-+0800.xcresult.
+- Host 14/14 and ASan/UBSan 13/13 passed. Mobile UI coverage includes reuse,
+  reorder, action context, delete/recreate, reset/close with in-flight work and
+  consumer failure. Android/Web were not rerun for this Apple-only change.
+- Remaining: shared painting finalization, logging bridges/Yoga forwarding,
+  exception/ownership edge audits and legacy snapshot removal. The standalone
+  iOS screen still uses DSL; A2UI integration is verified through platform tests.
+  Adapter-to-asynchronous-renderer atomicity and broader A2UI support are not
+  claimed by this batch.

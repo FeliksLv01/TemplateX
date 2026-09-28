@@ -11,58 +11,102 @@ public final class A2UIDocumentEngine {
     }
 
     public var onSnapshot: ((DocumentSnapshot) -> Void)? {
-        didSet { renderer.onSnapshot = onSnapshot }
+        didSet { renderer?.onSnapshot = onSnapshot }
     }
-    public var onError: ((String) -> Void)? {
-        didSet { renderer.onError = onError }
+    public var onBatch: (([RenderOperation]) throws -> Void)? {
+        didSet { renderer?.onBatch = onBatch }
     }
+    public var onError: ((String) -> Void)?
+    public var onAction: ((String) -> Void)?
     public var onDeleted: (() -> Void)?
 
     private var processor = templatex.A2UIProcessor()
-    private lazy var renderer: AsyncDocumentEngine = {
-        let engine = AsyncDocumentEngine(snapshotCompatibility: true)
+    private var renderer: AsyncDocumentEngine?
+    private let snapshotCompatibility: Bool
+    private var closed = false
+
+    private func renderEngine() -> AsyncDocumentEngine {
+        if let renderer { return renderer }
+        let engine = AsyncDocumentEngine(snapshotCompatibility: snapshotCompatibility)
         engine.onSnapshot = onSnapshot
-        engine.onError = onError
+        engine.onBatch = onBatch
+        engine.onError = { [weak self, weak engine] message in
+            guard let self else { return }
+            let report = self.onError
+            if engine?.isClosed == true { self.close() }
+            report?(message)
+        }
+        renderer = engine
         return engine
-    }()
+    }
     private var lastTemplate: String?
     private var lastDataKeys: Set<String> = []
     private var width: CGFloat = 390
 
-    public init() {}
+    public init(snapshotCompatibility: Bool = false) { self.snapshotCompatibility = snapshotCompatibility }
+
+    private func requireOpen() throws {
+        if closed { throw EngineError(message: "A2UI engine is closed") }
+    }
 
     public func applyMessage(_ message: String, width: CGFloat) throws {
+        try requireOpen()
         self.width = width
         try consume(processor.applyMessage(std.string(message)))
     }
 
     public func action(for componentId: String) throws -> String {
+        try requireOpen()
         var action = try object(processor.event(std.string(componentId)))
         action["timestamp"] = ISO8601DateFormatter().string(from: Date())
         return try encode(["version": "v0.9.1", "action": action])
     }
 
     public func resize(_ width: CGFloat) {
+        guard !closed else { onError?("A2UI engine is closed"); return }
         self.width = width
-        renderer.resize(width)
+        renderer?.resize(width)
+    }
+
+    public func dispatch(_ componentId: String) {
+        do {
+            let event = try action(for: componentId)
+            onAction?(event)
+        } catch { onError?(error.localizedDescription) }
     }
 
     public func reset() {
+        guard !closed else { onError?("A2UI engine is closed"); return }
         processor.reset()
+        deleteSurface()
+    }
+
+    private func deleteSurface() {
+        // Close first: queued engine/layout/frame callbacks must not resurrect
+        // a removed Surface. A subsequent Surface gets a fresh full mount.
+        renderer?.close()
+        renderer = nil
         lastTemplate = nil
         lastDataKeys.removeAll()
         onDeleted?()
     }
 
-    public func close() { renderer.close() }
+    public func close() {
+        guard !closed else { return }
+        closed = true
+        renderer?.close()
+        renderer = nil
+        processor.reset()
+        lastTemplate = nil
+        lastDataKeys.removeAll()
+        onSnapshot = nil; onBatch = nil; onError = nil; onAction = nil; onDeleted = nil
+    }
 
     private func consume(_ response: std.string) throws {
         let output = try object(response)
         let result = output
         if result["deleted"] as? Bool == true {
-            lastTemplate = nil
-            lastDataKeys.removeAll()
-            onDeleted?()
+            deleteSurface()
             return
         }
         guard let document = result["document"] as? [String: Any],
@@ -72,9 +116,9 @@ public final class A2UIDocumentEngine {
         let dataJSON = try encode(data)
         let keys = Set(data.keys)
         if lastTemplate == templateJSON && lastDataKeys.isSubset(of: keys) {
-            renderer.updateData(dataJSON)
+            renderEngine().updateData(dataJSON)
         } else {
-            renderer.load(try encode(document), width: width)
+            renderEngine().load(try encode(document), width: width)
         }
         lastTemplate = templateJSON
         lastDataKeys = keys
