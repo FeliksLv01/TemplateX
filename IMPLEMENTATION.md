@@ -416,3 +416,22 @@ ancestor/descendant dependency tests, not merely replacing type names.
   iOS screen still uses DSL; A2UI integration is verified through platform tests.
   Adapter-to-asynchronous-renderer atomicity and broader A2UI support are not
   claimed by this batch.
+
+2026-09-28 retained-child lifetime hardening:
+
+- Audited Element's shared child ownership versus its non-owning parent pointer.
+  ElementManager's normal removal path already detaches links, but releasing a
+  manager or cloned tree could leave an externally retained child's parent
+  pointing at a destroyed ancestor. Smart-pointer retention of the child alone
+  does not retain its parent.
+- Element destruction now clears direct children's parent pointers only when
+  they still refer to that Element. It neither takes parent ownership nor
+  allocates a new lifetime mechanism. Reference: Lynx Element destruction and
+  Element::MarkPlatformNodeDestroyed's conditional parent-link cleanup.
+- Regression covers retained children after manager destruction, retained nested
+  clone descendants, dirty propagation after ancestor release, and preservation
+  of a newer parent when an obsolete owner is destroyed.
+- Verification: host 14/14, ASan/UBSan 13/13, no-Yoga WASM 5/5; iOS simulator
+  archive and Android arm64 JNI cross-builds passed. Platform UI suites were not
+  rerun after this Core-only change; the preceding Apple A2UI result remains a
+  separate 17/17 run. This does not make arbitrary raw-pointer retention safe.

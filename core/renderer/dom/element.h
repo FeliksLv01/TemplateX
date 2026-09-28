@@ -31,6 +31,7 @@ struct ElementData {
 // Engine-thread object. Children retain their nodes; the parent is non-owning.
 // ElementManager coordinates replacement/moves so retained nodes keep identity.
 struct Element final : ElementData {
+  ~Element();
   std::string id;
   Element* parent = nullptr;
   std::vector<std::shared_ptr<Element>> children;

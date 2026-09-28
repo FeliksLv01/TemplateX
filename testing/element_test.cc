@@ -13,6 +13,37 @@ std::shared_ptr<Element> Node(std::string id, std::vector<std::shared_ptr<Elemen
 }
 
 int main() {
+  // shared_ptr keeps a child alive, not its non-owning parent. Teardown must
+  // leave retained nodes usable without walking freed ancestors.
+  std::shared_ptr<Element> retained;
+  std::weak_ptr<Element> released_root;
+  {
+    ElementManager owner;
+    assert(owner.Apply(Node("owner", {Node("retained")})).ok());
+    released_root = owner.root();
+    retained = owner.root()->children.front();
+    assert(retained->parent == owner.root().get());
+  }
+  assert(released_root.expired() && retained->parent == nullptr);
+  retained->ClearDirty();
+  retained->MarkDirty(UpdateScope::kLayout);
+  assert(retained->NeedsLayout());
+  {
+    auto owner = Node("clone-owner", {Node("middle", {Node("leaf")})});
+    auto copy = owner->Clone();
+    retained = copy->children.front()->children.front();
+    released_root = copy;
+  }
+  assert(released_root.expired() && retained->parent == nullptr);
+  retained->MarkDirty(UpdateScope::kStructure);
+  // An obsolete reference in another tree must not clear a newer parent link.
+  auto current_parent = Node("current", {retained});
+  retained->parent = current_parent.get();
+  { auto obsolete_parent = Node("obsolete", {retained}); }
+  assert(retained->parent == current_parent.get());
+  current_parent.reset();
+  assert(retained->parent == nullptr);
+
   ElementManager manager;
   assert(manager.Apply(Node("root", {Node("a", {Node("leaf")}), Node("b")})).ok());
   auto* a = manager.Find("a");

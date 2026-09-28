@@ -2,6 +2,14 @@
 
 namespace templatex {
 
+Element::~Element() {
+  // A caller may retain a child after its owning tree is released. Clear only
+  // links still pointing here; a child moved elsewhere belongs to its new parent.
+  for (const auto& child : children) {
+    if (child && child->parent == this) child->parent = nullptr;
+  }
+}
+
 void Element::MarkDirty(UpdateScope scope) {
   dirty_ |= static_cast<uint8_t>(scope);
   if (AffectsLayout(scope)) {
