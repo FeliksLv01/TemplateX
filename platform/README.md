@@ -27,8 +27,10 @@ retain their existing settings. Android exposes `Runtime.setLogCallback` through
 JNI with retained callback lifetime and UTF-8 byte-array transfer (see
 `android/README.md`). Swift exposes `TemplateXLogging.setLogCallback` with a
 nonthrowing `@Sendable` host closure (see `apple/README.md`). These are registration
-bridges for the integrator's logger, not SDK-owned logging systems. JavaScript
-registration and Yoga warning/error forwarding are still pending.
+bridges for the integrator's logger, not SDK-owned logging systems. Web exposes
+`engine.setLogCallback` per independently instantiated WASM module, with no
+default console output (see `web/README.md`). Yoga warning/error forwarding is
+still pending.
 
 ## Measurement and rendering
 

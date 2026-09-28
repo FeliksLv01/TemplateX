@@ -1,9 +1,25 @@
 #include "core/a2ui/demo_surface.h"
 #include "core/document/document.h"
 #include "platform/common/render_batch.h"
+#include "platform/common/templatex_logging.h"
 
 #include <emscripten/emscripten.h>
 #include <string>
+
+EM_JS(void, EmitHostLog, (int level, const char* message, size_t length), {
+  try {
+    const callback = Module['templatexLogCallback'];
+    if (callback) callback(level, new TextDecoder('utf-8').decode(HEAPU8.subarray(message, message + length)));
+  } catch (_) {
+    // Host logging must not throw through WASM or recursively report itself.
+  }
+});
+
+extern "C" EMSCRIPTEN_KEEPALIVE int TemplateXWebSetLogging(int enabled) {
+  return TemplateXSetLogCallback(nullptr, enabled ? +[](void*, int level, const char* message, size_t length) {
+    EmitHostLog(level, message, length);
+  } : nullptr, nullptr);
+}
 
 namespace {
 struct WebDocument {

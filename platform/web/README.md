@@ -2,6 +2,29 @@
 
 The Web demo builds the C++ document runtime without Yoga (`TEMPLATEX_ENABLE_YOGA=OFF`). WASM owns JSON decoding, typed property validation, expression evaluation, data binding, actions, and persistent Elements. It drains typed mutations through the shared platform batch encoder. Browser CSS Flexbox owns measurement and layout; no Yoga frames cross this boundary. Vite handles development and production builds. Mobile targets keep Yoga. The older Yoga-backed `runtime.ts` is retained as historical source only; CMake and the current demo use `dom_runtime.ts`.
 
+## Host logging
+
+After `createEngine`, call `engine.setLogCallback((level, message) => ...)` to
+forward warning/error messages to the integrator's own logger. Pass null to
+disable. No callback means no output; the SDK does not write to console, retain
+log records or upload them. Registration returns false on native failure and
+leaves the old callback intact. Normal operation errors still reach `onError`.
+
+Each engine currently creates its own WASM module, so its Core-wide sink is
+isolated from other engines. Messages are decoded using the explicit UTF-8 byte
+length (not a NUL terminator) into owned JavaScript strings. Calls are synchronous
+on the current JS thread. Callbacks must be prompt and synchronous; synchronous
+throws are contained at the JS/WASM boundary, not reported recursively. Async
+callback rejections are the host's responsibility.
+
+A callback may replace or unregister itself. Other operations on that same
+engine, including dispose, are rejected during the callback to avoid reentering
+or freeing a document while native evaluation is still active. Schedule such
+work after returning if needed. Ordinary dispose clears the callback and native
+sink, and later registration is rejected. No function-table allocation, extra
+logging queue or runtime identifier is introduced. The historical runtime.ts and
+standalone expression WASM export are not wired to this registration wrapper.
+
 ## Incremental rendering
 
 `createEngine(onCommit, onError)` exposes a `store`. Each successful operation

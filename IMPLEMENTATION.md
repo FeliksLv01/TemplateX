@@ -512,3 +512,25 @@ ancestor/descendant dependency tests, not merely replacing type names.
   Unchanged host/Core binaries reran at 14/14 and ASan/UBSan 13/13. Android/Web
   were not rerun for this Swift-only change. Next: JavaScript registration,
   Yoga forwarding, broader boundary audits and legacy snapshot cleanup.
+
+2026-09-28 Web host logging wrapper:
+
+- Added engine.setLogCallback for the integrator's logger, routed through
+  TemplateXWebSetLogging and the existing common C registration boundary. No
+  default console output, log storage, uploader, function-table allocation or
+  logging queue was added. Each engine's separate WASM module has its own sink.
+- The JS boundary decodes explicit-length UTF-8 bytes into an owned String and
+  contains synchronous host throws. Replacement/unregister from a callback is
+  allowed; document reentry/dispose inside that callback is rejected to prevent
+  native use-after-free. Normal dispose clears both the JS closure and Core sink.
+  The callback is synchronous; async rejection handling belongs to the host.
+- Browser regressions cover ordinary errors without a logger, repeated throwing
+  callbacks, self-unregister, replacement, module isolation, reentrant dispose
+  rejection, successful rendering after logging failures and registration after
+  close. Existing Web typed renderer checks (22 assertions), DSL/A2UI browser and
+  Electron flows passed. TypeScript/production build and WASM CTest 5/5 passed.
+  Electron's existing flow does not separately exercise logger registration.
+- This changes only the current no-Yoga document WASM integration. Historical
+  runtime.ts and standalone expression WASM logging are not connected. Mobile
+  and host/sanitizer suites were not rerun for this Web-only batch. Remaining:
+  Yoga forwarding, wider boundary audits and legacy snapshot cleanup.

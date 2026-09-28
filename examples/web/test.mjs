@@ -38,6 +38,37 @@ async function verify(page, platform) {
   await page.waitForFunction(()=>document.querySelector('#card')?.clientWidth===320);
   assert.equal(errors.length,0,errors.join('\n'));
   if (platform === 'web') {
+    const logging = await page.evaluate(async () => {
+      const {createEngine} = await import('/src/engine.ts');
+      const logs=[], failures=[];
+      let commits=0, replacement=0, otherLogs=0, reentryRejected=false;
+      const instance=await createEngine(()=>commits++, error=>failures.push(error));
+      const other=await createEngine(()=>{}, ()=>{});
+      const invalid=()=>instance.registerComponent({name:'',props:{}});
+      try {
+        invalid(); // No logger is required for operation errors.
+        instance.setLogCallback((level,message)=>{logs.push([level,message]); throw new Error('host logger failure');});
+        invalid(); invalid();
+        instance.setLogCallback(()=>{replacement++; instance.setLogCallback(null);});
+        invalid(); invalid();
+        instance.setLogCallback(()=>{try {instance.dispose();} catch {reentryRejected=true;}});
+        invalid();
+        other.setLogCallback(()=>otherLogs++);
+        instance.setLogCallback(null);
+        invalid();
+        other.registerComponent({name:'',props:{}});
+        instance.load({template:{root:{id:'root',type:'View'}},data:{}},320);
+        await new Promise(resolve=>queueMicrotask(resolve));
+        instance.dispose();
+        let closed=false;
+        try {instance.setLogCallback(()=>{});} catch {closed=true;}
+        return {logs,errors:failures.length,replacement,otherLogs,reentryRejected,commits,closed};
+      } finally {instance.dispose(); other.dispose();}
+    });
+    assert.equal(logging.logs.length,2);
+    assert.ok(logging.logs.every(([level,message])=>level==='error' && message.length>0));
+    assert.deepEqual({...logging,logs:undefined},{logs:undefined,errors:7,replacement:1,otherLogs:1,reentryRejected:true,commits:1,closed:true});
+    console.log('PASS web host logging: errors, throwing callback, replacement, disable, isolation, safe close');
     const assertions=await page.evaluate(async()=> (await import('/src/renderer-tests.tsx')).runRendererTests());
     console.log(`PASS web typed renderer: ${assertions} assertions`);
     const composition = await page.evaluate(async () => {
