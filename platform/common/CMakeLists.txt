@@ -1,3 +1,8 @@
+templatex_module(templatex_logging_bridge templatex_logging.cc)
+target_compile_definitions(templatex_logging_bridge PRIVATE TEMPLATEX_EXPORT_SYMBOLS=1)
+target_compile_options(templatex_logging_bridge PRIVATE -fexceptions)
+target_link_libraries(templatex_logging_bridge PRIVATE templatex_base)
+
 templatex_module(templatex_batch_encoder render_batch.cc)
 target_link_libraries(templatex_batch_encoder PRIVATE templatex_renderer templatex_rapidjson)
 if(TEMPLATEX_ENABLE_YOGA)

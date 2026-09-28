@@ -39,7 +39,8 @@ separate checks; using shared_ptr alone is not evidence that they are safe.
    and existing state/binding integration. Wire warn/error to actual error paths;
    test absent callbacks, severity, concurrent emission and callback lifetime.
    Status: in progress. Core logging callback and Document error emission are
-   implemented; platform registration and Yoga forwarding remain pending.
+   implemented, including the shared C callback boundary. Swift/JNI/WASM host
+   registration wrappers and Yoga forwarding remain pending.
    Value/LayoutStyle comparison and equal-result layout suppression are wired
    into Document. StateStore/DependencyIndex now have production Document callers;
    persistent node ownership and structural coordination are implemented below.
@@ -435,3 +436,28 @@ ancestor/descendant dependency tests, not merely replacing type names.
   archive and Android arm64 JNI cross-builds passed. Platform UI suites were not
   rerun after this Core-only change; the preceding Apple A2UI result remains a
   separate 17/17 run. This does not make arbitrary raw-pointer retention safe.
+
+2026-09-28 common host logging boundary:
+
+- Added installed/exported TemplateXSetLogCallback with explicit UTF-8 byte
+  length, warning/error levels, registration status and owned context release.
+  It feeds the existing process-wide Core callback; no extra channel, logger
+  queue, runtime identifier or automatic platform output was added. Lynx's
+  logging_base.h callback entry remains the reference, not its multi-delegate
+  routing system.
+- A shared RAII context survives concurrent in-flight calls after replacement or
+  unregister. Context ownership transfers even on registration failure/disable,
+  and release occurs outside the Core registration lock. The host must provide
+  thread-safe, nonblocking callbacks and copy retained messages.
+- Core Log is now noexcept and catches host C++ exceptions, restoring recursion
+  suppression through a scope guard. Only logging.cc and the logging bridge
+  locally enable exceptions; other module settings remain unchanged. Guards do
+  not recover native signals, aborts or arbitrary platform-language exceptions.
+- Logging regressions cover actual Document errors through the C callback,
+  embedded NUL bytes, callback replacement, delayed release, disabling and
+  repeated throwing host callbacks. The installed package consumer exercises
+  the exported registration API; the header passes a C-language syntax check.
+- Verification: host 14/14, ASan/UBSan 13/13, WASM 5/5, iOS simulator archive and
+  Android arm64 JNI builds passed. The C export allowlist includes the new symbol.
+  Platform UI tests were not rerun. Swift/JNI/JS callback wrappers, Yoga
+  forwarding and the wider asynchronous/C ABI exception audit remain pending.

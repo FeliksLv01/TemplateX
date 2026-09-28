@@ -6,6 +6,7 @@ from pathlib import Path
 
 
 EXPECTED_SYMBOLS = {
+    "TemplateXSetLogCallback",
     "TemplateXLoad",
     "TemplateXRegisterComponent",
     "TemplateXDispatch",

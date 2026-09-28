@@ -83,7 +83,7 @@ install(TARGETS templatex_static templatex_expression_static EXPORT TemplateXTar
   ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
 install(DIRECTORY core/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/core
   FILES_MATCHING PATTERN "*.h" PATTERN "yoga" EXCLUDE)
-install(FILES platform/common/templatex_c_api.h platform/common/templatex_export.h
+install(FILES platform/common/templatex_c_api.h platform/common/templatex_export.h platform/common/templatex_logging.h
   DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/platform/common)
 install(EXPORT TemplateXTargets NAMESPACE TemplateX:: DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/TemplateX)
 configure_package_config_file(cmake/TemplateXConfig.cmake.in

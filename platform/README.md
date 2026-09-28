@@ -1,5 +1,34 @@
 # Platform measurement and integration
 
+## Host logging
+
+`common/templatex_logging.h` exposes `TemplateXSetLogCallback(context, callback,
+release)` in the installed Core library. It uses the same process-wide sink as
+C++ `SetLogFunction`, not a separate platform logging channel. Levels are warning
+and error only. Register once at host initialization; a NULL callback disables
+logging. No sink means no output. Operation errors remain separate from logs.
+
+The callback receives borrowed UTF-8 bytes plus a length; copy them before
+retaining. Calls are synchronous on the emitting thread and may be concurrent.
+Neither callback may touch UI directly or block. Replacement does not wait for
+in-flight calls; owned context survives until the final call finishes. The release
+callback can run on the registration or emitting thread. Context ownership is
+transferred even when registration fails; release runs exactly once when supplied.
+Without release, the host must keep context valid until all calls finish.
+
+Registration returns 1 on success and 0 on a caught C++ failure. A failed
+registration leaves the previous sink in place. Host callbacks must not throw;
+defensive C++ exception guards prevent a violating sink from breaking document
+evaluation or permanently suppressing future logs. This does not catch native
+signals, platform-language exceptions or fatal allocation failures.
+
+Only logging.cc and the logging bridge enable exceptions locally; other modules
+retain their existing settings. Swift/JNI/JavaScript registration wrappers and
+Yoga warning/error forwarding are still pending. Their build success does not
+mean platform logging is already connected.
+
+## Measurement and rendering
+
 Platform code belongs in the SDK, not the business demos:
 
 - Apple: `apple/swift` contains DocumentEngine, NativeTextLayout, and NativeTextView. The Xcode TemplateXApple static-library module is consumed by the demo; Swift calls the C++ Runtime directly.

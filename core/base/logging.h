@@ -14,6 +14,8 @@ using LogFunction = std::function<void(LogLevel, std::string_view)>;
 // Called synchronously on the emitting thread, possibly concurrently. Hosts must
 // return promptly, must not throw, and must copy the message before retaining it.
 void SetLogFunction(LogFunction callback);
-void Log(LogLevel level, std::string_view message);
+// A misbehaving callback's C++ exception is discarded; logging must not fail
+// an otherwise valid operation. This cannot recover native signals or aborts.
+void Log(LogLevel level, std::string_view message) noexcept;
 
 }  // namespace templatex

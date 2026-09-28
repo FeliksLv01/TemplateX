@@ -2,6 +2,7 @@
 #define TEMPLATEX_PLATFORM_COMMON_TEMPLATEX_C_API_H_
 
 #include "platform/common/templatex_export.h"
+#include "platform/common/templatex_logging.h"
 
 #ifdef __cplusplus
 extern "C" {
