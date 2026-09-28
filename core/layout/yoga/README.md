@@ -50,8 +50,10 @@ LayoutContext validates and applies node operations to retained runner-local
 records, invalidating layout for structure and measure/layout property changes.
 It explicitly destroys removed Yoga nodes, including deletion/recreation of the
 same ID/type before one layout. With valid frames and unchanged width/provider,
-paint/event-only updates skip the ComponentNode projection and Yoga synchronization
-entirely. RenderCache counters record projected nodes and layout requests, not
+paint/event-only updates skip layout preparation entirely. LayoutContext applies
+create/move/remove operations directly to Yoga. Style and measurement preparation
+visits only dirty nodes; resize prepares the root, and provider replacement
+rebuilds the owned backend. RenderCache counters record prepared nodes and layout requests, not
 versions. Failed preparation/measurement leaves the frame cache invalid; the next
 ordered task retries even when its own changes are paint-only. Invalid width
 is rejected before consuming Engine operations.
@@ -61,11 +63,11 @@ MarkDirtyInternal/ClearCache and `core/renderer/dom/fiber/fiber_element.cc`
 InsertLayoutNode/RemoveLayoutNode at 60e55bc5873216ca602773d9d66c80380dc065a0.
 TemplateX uses Yoga's dirty propagation/cache rather than copying Starlight.
 
-Engine-to-Layout transport is incremental, but layout-affecting work still
-prepares a full local ComponentNode projection for Yoga synchronization. Mobile
-output still encodes complete absolute-frame snapshots for the flattened renderer.
-Typed Shell batches now carry only changed parent-relative frames and root size.
+The tree-based Engine::Layout entry remains for standalone layout consumers and
+reference tests; Document/Shell use the sparse Yoga entry. Yoga calculates from the
+root and owns cache/dependency propagation. Collecting results may traverse the
+tree, but typed Shell batches carry only changed parent-relative frames and root size.
 Their pending node operations survive failed layout until a successful result.
-Snapshot-only contexts do not retain a painting journal. Direct sparse Yoga
-updates, typed platform consumers and removing production DiffSnapshot are pending.
-Yoga warning/error forwarding to the host logger also remains pending.
+Snapshot-only contexts do not retain a painting journal. Platform renderers consume
+typed operations; absolute-frame snapshots are diagnostics only. Yoga logging is
+forwarded as described above.

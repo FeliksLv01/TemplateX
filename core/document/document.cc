@@ -22,7 +22,10 @@ namespace {
 namespace json = templatex_rapidjson;
 using J = json::Value;
 using Allocator = json::Document::AllocatorType;
-using Cache = std::map<std::string, std::shared_ptr<const CompiledExpression>>;
+struct Cache {
+  std::map<std::string, std::shared_ptr<const CompiledExpression>> expressions;
+  mutable size_t evaluations = 0;
+};
 struct Failure { std::string message; };
 [[noreturn]] void Fail(std::string message) { throw Failure{std::move(message)}; }
 std::string String(const J& v) { return {v.GetString(), v.GetStringLength()}; }
@@ -71,10 +74,10 @@ std::string Source(const J& v) {
 }
 void CompileValues(const J& v, Cache& cache) {
   auto source = Source(v);
-  if (!source.empty() && !cache.contains(source)) {
-    if (cache.size() >= 256) Fail("expression cache budget exceeded");
+  if (!source.empty() && !cache.expressions.contains(source)) {
+    if (cache.expressions.size() >= 256) Fail("expression cache budget exceeded");
     std::shared_ptr<const CompiledExpression> compiled; auto status = CompiledExpression::Compile(source, &compiled);
-    if (!status.ok()) Fail(status.message()); cache.emplace(source, std::move(compiled));
+    if (!status.ok()) Fail(status.message()); cache.expressions.emplace(source, std::move(compiled));
   }
   if (v.IsArray()) for (auto& x : v.GetArray()) CompileValues(x, cache);
   if (v.IsObject()) for (auto i = v.MemberBegin(); i != v.MemberEnd(); ++i) CompileValues(i->value, cache);
@@ -82,7 +85,8 @@ void CompileValues(const J& v, Cache& cache) {
 Value Evaluate(const J& v, const Value& context, const Cache& cache, size_t depth = 0, std::set<std::string>* reads = nullptr) {
   if (depth > 32) Fail("binding depth exceeded"); auto source = Source(v);
   if (!source.empty()) {
-    auto i = cache.find(source); if (i == cache.end()) Fail("expression not compiled");
+    auto i = cache.expressions.find(source); if (i == cache.expressions.end()) Fail("expression not compiled");
+    ++cache.evaluations;
     ExpressionResult result; auto status = i->second->Evaluate(context, &result); if (!status.ok()) Fail(status.message());
     if (reads) reads->insert(result.reads.begin(), result.reads.end());
     return result.value; // Evaluated strings/objects are data, never executed again.
@@ -110,7 +114,12 @@ bool ValidTypeName(const std::string& name) {
 }
 struct CustomDefinition { std::map<std::string, std::string> props; };
 struct EventBinding { const J* params; Value item; size_t index; bool has_item; Value component_props; };
-struct Binding { std::string id; const PropertyDefinition* property; const J* source; Value item; size_t index; bool has_item; };
+struct Binding {
+  std::string id; const PropertyDefinition* property; const J* source; Value item; size_t index; bool has_item;
+  std::string custom_name = {}, custom_type = {};
+  Value evaluated = {}, component_props = {};
+  std::set<std::string> reads = {};
+};
 std::set<std::string> DataReads(std::set<std::string> reads) {
   // The evaluator records context ancestors too. A concrete data read shadows
   // /data; otherwise expressions consuming the whole data object keep it.
@@ -124,9 +133,11 @@ struct Snapshot {
   std::shared_ptr<Element> root; std::map<std::string, EventBinding> events;
   std::map<std::string, EventBinding> event_templates;
   std::map<std::string, std::string> handles; std::set<std::string> ids; std::vector<Binding> bindings;
-  bool has_composition = false;
   DependencyIndex dependencies;
+  std::map<std::pair<std::string, const J*>, size_t> binding_lookup;
   void AddBinding(Binding binding, std::set<std::string> reads) {
+    binding.reads = reads;
+    binding_lookup.emplace(std::make_pair(binding.id, binding.source), bindings.size());
     dependencies.Replace(bindings.size(), DataReads(std::move(reads)));
     bindings.push_back(std::move(binding));
   }
@@ -149,10 +160,29 @@ struct TemplateDocument::Impl {
     if (item) { context.emplace("item", *item); context.emplace("index", Value(static_cast<double>(index))); }
     if (event) context.emplace("event", *event); return Value(std::move(context));
   }
+  Value Resolve(Binding binding, const Value& context, const Cache& expressions, Snapshot& out,
+                const Value* component_props, const std::set<size_t>* affected) {
+    binding.component_props = component_props ? *component_props : Value();
+    auto old = current.binding_lookup.find({binding.id, binding.source});
+    if (affected && old != current.binding_lookup.end() && !affected->contains(old->second)) {
+      const auto& previous = current.bindings[old->second];
+      if (previous.item == binding.item && previous.index == binding.index && previous.component_props == binding.component_props) {
+        binding.evaluated = previous.evaluated;
+        auto value = binding.evaluated;
+        out.AddBinding(std::move(binding), previous.reads);
+        return value;
+      }
+    }
+    std::set<std::string> reads;
+    auto value = Evaluate(*binding.source, context, expressions, 0, &reads);
+    if (!reads.empty()) { binding.evaluated = value; out.AddBinding(std::move(binding), std::move(reads)); }
+    return value;
+  }
   std::shared_ptr<Element> Build(const J& def, const J* composites, const Value& state, const Cache& expressions, Snapshot& out,
                       const std::map<std::string, std::string>& previous, const Value* item = nullptr,
                       size_t index = 0, std::string prefix = {}, size_t depth = 0,
-                      const Value* component_props = nullptr, std::vector<std::string> stack = {}) {
+                      const Value* component_props = nullptr, std::vector<std::string> stack = {},
+                      const std::set<size_t>* affected = nullptr) {
     if (depth > 32 || out.ids.size() >= 1000) Fail("template node budget exceeded");
     auto type_name = Text(def, "type");
     if (type_name == "Component") Keys(def, {"id", "type", "component", "props", "style"});
@@ -164,7 +194,7 @@ struct TemplateDocument::Impl {
       auto definition = Field(*composites, name.c_str());
       if (!definition) Fail("unknown composite component: " + name);
       if (std::find(stack.begin(), stack.end(), name) != stack.end()) Fail("recursive composite component: " + name);
-      stack.push_back(name); out.has_composition = true;
+      stack.push_back(name);
       auto parameters = Field(*definition, "props"); auto supplied = Field(def, "props");
       if (supplied && !supplied->IsObject()) Fail("component props must be object");
       Value::Object values;
@@ -172,7 +202,10 @@ struct TemplateDocument::Impl {
       if (parameters) for (auto i = parameters->MemberBegin(); i != parameters->MemberEnd(); ++i) {
         auto key = String(i->name); auto source = supplied ? Field(*supplied, key.c_str()) : nullptr;
         if (!source) Fail("missing component prop: " + name + "." + key);
-        auto value = Evaluate(*source, parent_context, expressions);
+        auto value = Resolve({prefix + local, nullptr, source, item ? *item : Value(), index, item != nullptr},
+                             parent_context, expressions, out, component_props, affected);
+        // Component inputs trigger a candidate subtree only when their actual
+        // data dependencies change; unrelated state never reevaluates it.
         auto expected = String(i->value); if (!MatchesType(value, expected)) Fail("component prop " + name + "." + key + " must be " + expected);
         values.emplace(std::move(key), std::move(value));
       }
@@ -180,14 +213,15 @@ struct TemplateDocument::Impl {
         if (!parameters || !Field(*parameters, i->name.GetString())) Fail("unknown component prop: " + name + "." + String(i->name));
       Value scope(std::move(values));
       auto node = Build(*Field(*definition, "root"), composites, state, expressions, out, previous,
-                        item, index, prefix + local + "/", depth + 1, &scope, std::move(stack));
+                        item, index, prefix + local + "/", depth + 1, &scope, std::move(stack), affected);
       if (auto style = Field(def, "style")) {
         if (!style->IsObject()) Fail("component style must be object");
         auto* entry = node.get();
         for (auto i = style->MemberBegin(); i != style->MemberEnd(); ++i) {
           auto key = String(i->name); auto property = FindProperty(node->type, PropertyDomain::kStyle, key);
           if (!property) Fail("component root style." + key + " is unsupported");
-          auto value = Evaluate(i->value, parent_context, expressions); std::string error;
+          auto value = Resolve({prefix + local, nullptr, &i->value, item ? *item : Value(), index, item != nullptr},
+                               parent_context, expressions, out, component_props, affected); std::string error;
           if (!ValidateProperty(*property, value, &error)) Fail("component root style." + key + " " + error);
           float number = static_cast<float>(std::get<double>(value.storage()));
           switch (property->id) {
@@ -224,16 +258,17 @@ struct TemplateDocument::Impl {
         if (is_custom) {
           auto definition = custom->second.props.find(name);
           if (definition == custom->second.props.end()) Fail(node.id + ".props." + name + " is unsupported");
-          std::set<std::string> reads; auto value = Evaluate(i->value, context, expressions, 0, &reads);
           const auto& expected = definition->second;
+          auto value = Resolve({node.id, nullptr, &i->value, item ? *item : Value(), index, item != nullptr, name, expected},
+                               context, expressions, out, component_props, affected);
           if (!MatchesType(value, expected)) Fail(node.id + ".props." + name + " must be " + expected);
           entry.custom_props.emplace(name, std::move(value));
-          if (!reads.empty()) out.AddBinding({node.id, nullptr, &i->value, item ? *item : Value(), index, item != nullptr}, std::move(reads));
           continue;
         }
         auto property = FindProperty(node.type, PropertyDomain::kProps, name);
         if (!property) Fail(node.id + ".props." + name + " is unsupported");
-        std::set<std::string> reads; auto value = Evaluate(i->value, context, expressions, 0, &reads);
+        auto value = Resolve({node.id, property, &i->value, item ? *item : Value(), index, item != nullptr},
+                             context, expressions, out, component_props, affected);
         std::string error; if (!ValidateProperty(*property, value, &error)) Fail(node.id + ".props." + name + " " + error);
         switch (property->id) {
           case PropertyId::kText: entry.text = std::get<std::string>(value.storage()); break;
@@ -244,7 +279,6 @@ struct TemplateDocument::Impl {
           case PropertyId::kFit: entry.fit = std::get<std::string>(value.storage()); break;
           default: Fail("invalid prop registration");
         }
-        if (!reads.empty()) out.AddBinding({node.id, property, &i->value, item ? *item : Value(), index, item != nullptr}, std::move(reads));
       }
     }
     if ((text || button) && (!props || !Field(*props, "text"))) Fail(node.id + ".props.text is required");
@@ -257,10 +291,10 @@ struct TemplateDocument::Impl {
       for (auto i = style->MemberBegin(); i != style->MemberEnd(); ++i) {
         auto name = String(i->name); auto property = FindProperty(node.type, PropertyDomain::kStyle, name);
         if (!property) Fail(node.id + ".style." + name + " is unsupported");
-        std::set<std::string> reads; auto value = Evaluate(i->value, context, expressions, 0, &reads); auto n = std::get_if<double>(&value.storage());
+        auto value = Resolve({node.id, property, &i->value, item ? *item : Value(), index, item != nullptr},
+                             context, expressions, out, component_props, affected); auto n = std::get_if<double>(&value.storage());
         std::string error; if (!ValidateProperty(*property, value, &error)) Fail(node.id + ".style." + name + " " + error);
         float v = static_cast<float>(*n);
-        if (!reads.empty()) out.AddBinding({node.id, property, &i->value, item ? *item : Value(), index, item != nullptr}, std::move(reads));
         switch (property->id) {
           case PropertyId::kFontSize: entry.font_size = v; break;
           case PropertyId::kFontWeight: entry.font_weight = static_cast<int>(v); break;
@@ -292,19 +326,19 @@ struct TemplateDocument::Impl {
         auto& row = (*array)[i]; auto obj = std::get_if<Value::Object>(&row.storage()); if (!obj) Fail("list item must be object");
         auto key = obj->find("id"); auto id = key == obj->end() ? nullptr : std::get_if<std::string>(&key->second.storage());
         if (!id || id->empty() || id->find('/') != std::string::npos) Fail("item id must be nonempty string without slash");
-        node.children.push_back(Build(*model, composites, state, expressions, out, previous, &row, i, node.id + "/" + *id + "/", depth + 1, component_props, stack));
+        node.children.push_back(Build(*model, composites, state, expressions, out, previous, &row, i, node.id + "/" + *id + "/", depth + 1, component_props, stack, affected));
       }
     } else {
       if (Field(def, "template")) Fail("template is only supported on List");
       if (auto children = Field(def, "children")) { if (!children->IsArray() || !component->can_have_children) Fail("invalid children");
-        for (auto& child : children->GetArray()) node.children.push_back(Build(child, composites, state, expressions, out, previous, item, index, prefix, depth + 1, component_props, stack));
+        for (auto& child : children->GetArray()) node.children.push_back(Build(child, composites, state, expressions, out, previous, item, index, prefix, depth + 1, component_props, stack, affected));
       }
       if (card && node.children.size() != 1) Fail(node.id + " Card requires exactly one child");
     }
     for (auto& child : node.children) child->parent = &node;
     return result;
   }
-  Snapshot BuildDocument(const J& def, const Value& state, const Cache& expressions, bool preserve) {
+  Snapshot BuildDocument(const J& def, const Value& state, const Cache& expressions, bool preserve, const std::set<size_t>* affected = nullptr) {
     Keys(def, {"root", "components"}); if (!std::holds_alternative<Value::Object>(state.storage()) || !Field(def, "root")) Fail("template.root and object data required");
     auto composites = Field(def, "components");
     if (composites) {
@@ -323,7 +357,7 @@ struct TemplateDocument::Impl {
       }
     }
     Snapshot result; const std::map<std::string, std::string> empty;
-    result.root = Build(def["root"], composites, state, expressions, result, preserve ? current.handles : empty); return result;
+    result.root = Build(def["root"], composites, state, expressions, result, preserve ? current.handles : empty, nullptr, 0, {}, 0, nullptr, {}, affected); return result;
   }
   void Publish(Snapshot candidate, bool reuse) {
     auto status = elements.Apply(candidate.root, reuse);
@@ -349,7 +383,7 @@ struct TemplateDocument::Impl {
       status = state.Replace(std::move(next)); if (!status.ok()) Fail(status.message());
       return;
     }
-    bool structural = current.has_composition;
+    bool structural = false;
     std::set<size_t> affected;
     for (const auto& path : changed) {
       auto consumers = current.dependencies.ConsumersFor(path);
@@ -357,10 +391,10 @@ struct TemplateDocument::Impl {
     }
     for (auto index : affected) {
       const auto& binding = current.bindings[index];
-      if (!binding.property || binding.property->scope == UpdateScope::kStructure) { structural = true; break; }
+      if ((!binding.property && binding.custom_name.empty()) || (binding.property && binding.property->scope == UpdateScope::kStructure)) { structural = true; break; }
     }
     if (structural) {
-      auto snapshot = BuildDocument(definition, next, cache, true);
+      auto snapshot = BuildDocument(definition, next, cache, true, &affected);
       Publish(std::move(snapshot), true);
       status = state.Replace(std::move(next)); if (!status.ok()) Fail(status.message());
       return;
@@ -372,18 +406,21 @@ struct TemplateDocument::Impl {
       std::set<std::string> reads;
       auto value = Evaluate(*binding.source, Context(next, binding.has_item ? &binding.item : nullptr, binding.index), cache, 0, &reads);
       std::string error;
-      if (!ValidateProperty(*binding.property, value, &error))
+      if (!binding.property) {
+        if (!MatchesType(value, binding.custom_type)) Fail(binding.id + ".props." + binding.custom_name + " must be " + binding.custom_type);
+      } else if (!ValidateProperty(*binding.property, value, &error))
         Fail(binding.id + "." + (binding.property->domain == PropertyDomain::kProps ? "props." : "style.") + std::string(binding.property->name) + " " + error);
       updates.push_back({i, std::move(value), std::move(reads)});
     }
     auto dependencies = current.dependencies;
-    for (auto& update : updates) dependencies.Replace(update.index, DataReads(std::move(update.reads)));
+    for (auto& update : updates) dependencies.Replace(update.index, DataReads(update.reads));
     std::map<std::string, ElementData> node_updates;
     for (auto& update : updates) {
       auto& binding = current.bindings[update.index];
       auto* node = elements.Find(binding.id); if (!node) Fail("binding node missing");
       auto candidate = node_updates.try_emplace(binding.id, static_cast<const ElementData&>(*node)).first;
       auto* entry = &candidate->second;
+      if (!binding.property) { entry->custom_props[binding.custom_name] = std::move(update.value); continue; }
       auto property = binding.property->id;
       if (property == PropertyId::kText) entry->text = std::get<std::string>(update.value.storage());
       else if (property == PropertyId::kUrl) entry->url = std::get<std::string>(update.value.storage());
@@ -414,6 +451,13 @@ struct TemplateDocument::Impl {
       if (!update_status.ok()) Fail(update_status.message());
     }
     status = state.Replace(std::move(next)); if (!status.ok()) Fail(status.message());
+    for (auto& update : updates) {
+      auto& binding = current.bindings[update.index];
+      // Custom values may have been moved into node_updates above.
+      binding.evaluated = binding.property ? std::move(update.value)
+          : elements.Find(binding.id)->custom_props.at(binding.custom_name);
+      binding.reads = std::move(update.reads);
+    }
     current.dependencies = std::move(dependencies);
   }
 };
@@ -425,6 +469,7 @@ const Element* TemplateDocument::FindElement(std::string_view id) const {
 ElementManager::Statistics TemplateDocument::NodeStatistics() const {
   return impl_->elements.statistics();
 }
+size_t TemplateDocument::BindingEvaluations() const { return impl_->cache.evaluations; }
 MutationBatch TemplateDocument::TakeMutations() { return impl_->elements.TakeMutations(); }
 std::string TemplateDocument::RegisterComponent(std::string_view input) {
   try {

@@ -113,6 +113,31 @@ int main() {
   auto accumulated = document.TakeMutations(); assert(accumulated.size() == 2); apply(accumulated);
   assert(document.UpdateData(R"({"url":42})") != "{}" && document.TakeMutations().empty());
 
+  TemplateDocument scoped;
+  assert(scoped.RegisterComponent(R"({"name":"Badge","props":{"label":"string"}})") == "{}");
+  assert(scoped.Load(R"({"template":{"components":{"Label":{"props":{"label":"string"},"root":{"id":"text","type":"Text","props":{"text":"${props.label}"},"style":{"height":20}}}},"root":{"id":"root","type":"Column","children":[{"id":"composite","type":"Component","component":"Label","props":{"label":"${data.useA ? data.a : data.b}"}},{"id":"custom","type":"Badge","props":{"label":"${data.custom}"},"style":{"height":20}}]}},"data":{"useA":true,"a":"A","b":"B","custom":"one","unused":0}})") == "{}");
+  scoped.TakeMutations();
+  auto evaluations = scoped.BindingEvaluations();
+  auto reused = scoped.NodeStatistics().reused;
+  assert(scoped.UpdateData(R"({"unused":1,"b":"B2"})") == "{}");
+  assert(scoped.BindingEvaluations() == evaluations && scoped.TakeMutations().empty());
+  assert(scoped.NodeStatistics().reused == reused); // No structural candidate.
+  assert(scoped.UpdateData(R"({"custom":"two"})") == "{}");
+  assert(scoped.BindingEvaluations() == evaluations + 1 && scoped.NodeStatistics().reused == reused);
+  auto custom_update = scoped.TakeMutations();
+  assert(custom_update.size() == 1 && std::get<SetProperty>(custom_update[0]).id == "custom");
+  assert(scoped.UpdateData(R"({"custom":42})") != "{}" && scoped.TakeMutations().empty());
+  assert(scoped.FindElement("custom")->custom_props.at("label") == Value(std::string("two")));
+  evaluations = scoped.BindingEvaluations();
+  assert(scoped.UpdateData(R"({"useA":false})") == "{}");
+  assert(scoped.BindingEvaluations() == evaluations + 2); // Component input + dependent leaf, not the custom sibling.
+  assert(scoped.FindElement("composite/text")->text == "B2");
+  scoped.TakeMutations(); evaluations = scoped.BindingEvaluations();
+  assert(scoped.UpdateData(R"({"a":"A2"})") == "{}");
+  assert(scoped.BindingEvaluations() == evaluations && scoped.TakeMutations().empty());
+  assert(scoped.UpdateData(R"({"b":"B3"})") == "{}");
+  assert(scoped.FindElement("composite/text")->text == "B3");
+
   ElementManager manager;
   assert(manager.Apply(Node("root", {Node("a", {Node("leaf")}), Node("b")})).ok());
   RecordingRenderer tree;

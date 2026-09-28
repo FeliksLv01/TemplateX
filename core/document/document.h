@@ -30,6 +30,8 @@ class TemplateDocument final {
   // Engine-thread diagnostics only. Pointers expire when the node is removed.
   const Element* FindElement(std::string_view id) const;
   ElementManager::Statistics NodeStatistics() const;
+  // Actual expression evaluations since the last successful Load, including failures.
+  size_t BindingEvaluations() const;
   // One ordered consumer per document. Debug snapshots do not drain this stream.
   MutationBatch TakeMutations();
 #ifndef TEMPLATEX_NO_YOGA

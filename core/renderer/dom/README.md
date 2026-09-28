@@ -27,13 +27,15 @@ ElementManager emits owning typed property/event and structural operations.
 The first TakeMutations mounts the current tree and starts one ordered consumer
 stream; later drains preserve every pending operation. Snapshot-only users do
 not accumulate an unused journal. Moves remove/insert relations without destroying
-nodes. Changed parent lists currently detach/reinsert all their children.
+nodes. Changed parent lists retain their longest unchanged sibling subsequence,
+detaching only removed, reparented or moved children.
 Property removal is explicit and distinct from a typed null value.
 
 PrepareRender transfers these operations into its task and clears Engine flags.
 Tasks execute once, FIFO, and must not be dropped while the stream continues.
 Shell already runs every accepted layout task in order; its UI queue may coalesce
-later snapshots, not these node operations. Typed painting consumption is pending.
+diagnostic snapshots, not these node operations. PaintingContext forwards the
+accumulated typed batch to the platform Renderer and stops the queue on failure.
 
 This follows the ownership and detach/insert responsibilities visible in Lynx
 `Element::InsertNodeBeforeInternal`, `RemoveNodeInternal`, and ElementManager's
@@ -44,14 +46,17 @@ inheritance or flattening; those Lynx subsystems are not being recreated here.
 Document no longer maintains ComponentNode + Entry as parallel active trees.
 LayoutContext applies the operations to runner-local records after validation;
 there are no Element pointers or full Element clones in the transport. It projects
-ComponentNode values locally only when layout is invalid. RenderTree reads Engine
-Elements independently; legacy mobile snapshot output reads LayoutContext records.
-Production snapshot diffing remains until the Painting/UI queue phase.
+shallow ComponentNode inputs only for dirty nodes; persistent Yoga relationships
+are updated directly. RenderTree reads Engine Elements independently; optional
+mobile debug snapshots read LayoutContext records. Neither feeds reconciliation.
 
 NodeStatistics counts committed created/removed/reused nodes, excluding candidate
 and transport allocations. Its mutation count measures drained operations, not
-platform applications or allocations. List/composition/custom updates may still reevaluate a full candidate
-tree; object retention does not claim minimal evaluation. The layout backend now
+platform applications or allocations. BindingEvaluations counts actual expression
+evaluations. Structural candidates reuse unhit bindings when their item/index/
+component-prop scope is unchanged; custom prop-only updates directly change the
+retained node. List/composition structural work still validates a bounded candidate
+tree; object retention does not claim minimal candidate allocation. The layout backend
 retains Yoga nodes separately on its runner (see `core/layout/yoga/README.md`).
 
 `element_test` exercises retained identity, order/parent changes, type replacement,

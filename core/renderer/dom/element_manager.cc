@@ -1,6 +1,7 @@
 #include "core/renderer/dom/element_manager.h"
 
 #include <functional>
+#include <algorithm>
 #include <set>
 #include <utility>
 
@@ -117,14 +118,31 @@ Status ElementManager::Apply(const std::shared_ptr<Element>& candidate, bool reu
   const bool root_changed = root_ != (candidate ? next.at(candidate->id) : nullptr);
   if (recording_mutations_) {
     MutationBatch batch;
-    std::set<const Element*> changed_parents;
-    for (const auto& update : updates) if (update.replace_children) changed_parents.insert(update.target.get());
+    // Keep the longest existing sibling subsequence. Only changed edges move;
+    // removing every child would invalidate unrelated native measurement caches.
+    std::set<const Element*> retained_edges;
+    for (const auto& update : updates) {
+      if (!live.contains(update.target.get())) continue;
+      std::map<const Element*, size_t> positions;
+      for (size_t i = 0; i < update.children.size(); ++i) positions.emplace(update.children[i].get(), i);
+      std::vector<const Element*> candidates;
+      std::vector<size_t> tails, tail_indices, previous;
+      for (const auto& child : update.target->children) {
+        auto found = positions.find(child.get()); if (found == positions.end()) continue;
+        auto slot = std::lower_bound(tails.begin(), tails.end(), found->second) - tails.begin();
+        previous.push_back(slot ? tail_indices[slot - 1] : static_cast<size_t>(-1));
+        candidates.push_back(child.get());
+        if (static_cast<size_t>(slot) == tails.size()) { tails.push_back(found->second); tail_indices.push_back(candidates.size() - 1); }
+        else { tails[slot] = found->second; tail_indices[slot] = candidates.size() - 1; }
+      }
+      if (!tail_indices.empty()) for (size_t i = tail_indices.back(); i != static_cast<size_t>(-1); i = previous[i]) retained_edges.insert(candidates[i]);
+    }
     std::vector<const Element*> removed;
     std::function<void(const Element&)> detach = [&](const Element& node) {
       auto found = next.find(node.id);
       const bool retained = found != next.end() && found->second.get() == &node;
-      if (!retained || changed_parents.contains(&node))
-        for (const auto& child : node.children) batch.emplace_back(RemoveChild{node.id, child->id});
+      for (const auto& child : node.children)
+        if (!retained || !retained_edges.contains(child.get())) batch.emplace_back(RemoveChild{node.id, child->id});
       for (const auto& child : node.children) detach(*child);
       if (!retained) removed.push_back(&node);
     };
@@ -139,7 +157,7 @@ Status ElementManager::Apply(const std::shared_ptr<Element>& candidate, bool reu
     for (auto it = updates.rbegin(); it != updates.rend(); ++it) {
       if (!it->replace_children && live.contains(it->target.get())) continue;
       for (size_t i = 0; i < it->children.size(); ++i)
-        batch.emplace_back(InsertChild{it->target->id, it->children[i]->id, i});
+        if (!retained_edges.contains(it->children[i].get())) batch.emplace_back(InsertChild{it->target->id, it->children[i]->id, i});
     }
     if (root_changed) batch.emplace_back(SetRoot{candidate ? candidate->id : std::string()});
     pending_mutations_.insert(pending_mutations_.end(), std::make_move_iterator(batch.begin()), std::make_move_iterator(batch.end()));

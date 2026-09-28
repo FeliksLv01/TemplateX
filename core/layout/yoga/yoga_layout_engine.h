@@ -14,6 +14,11 @@ class YogaLayoutEngine final : public LayoutEngine {
   YogaLayoutEngine();
   ~YogaLayoutEngine() override;
   Status Layout(const ComponentNode& root, Size constraint, LayoutResult* result) override;
+  // LayoutContext validates transactions before applying these sparse changes.
+  Status UpdateNode(const ComponentNode& node);
+  Status InsertChild(std::string_view parent, std::string_view child, size_t index);
+  Status RemoveChild(std::string_view parent, std::string_view child);
+  Status Layout(std::string_view root, Size constraint, LayoutResult* result);
   void DestroyNode(std::string_view id) override;
   Statistics statistics() const;
 

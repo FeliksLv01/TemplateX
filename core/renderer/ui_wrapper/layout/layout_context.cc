@@ -9,7 +9,7 @@
 #include <rapidjson/writer.h>
 
 #include "core/base/logging.h"
-#include "core/public/templatex_engine.h"
+#include "core/layout/yoga/yoga_layout_engine.h"
 #include "core/renderer/dom/element.h"
 
 namespace templatex {
@@ -48,6 +48,8 @@ struct LayoutContext::Impl {
   // are copied while validating a batch; failure leaves current records intact.
   std::map<std::string, std::shared_ptr<const Node>, std::less<>> nodes;
   std::string root;
+  std::set<std::string> dirty;
+  bool rebuild_yoga = false;
   bool collect_painting = false;
   bool painting_ready = false;
   RenderBatch pending;
@@ -55,7 +57,7 @@ struct LayoutContext::Impl {
   std::optional<Size> root_size;
 };
 
-LayoutContext::LayoutContext(bool collect_painting_operations) : engine(Engine::Create()), impl_(std::make_unique<Impl>()) {
+LayoutContext::LayoutContext(bool collect_painting_operations) : engine(std::make_unique<YogaLayoutEngine>()), impl_(std::make_unique<Impl>()) {
   impl_->collect_painting = collect_painting_operations;
 }
 LayoutContext::~LayoutContext() = default;
@@ -82,6 +84,7 @@ Status LayoutContext::Apply(const MutationBatch& mutations) {
     return copy.get();
   };
   bool needs_layout = false, structural = false;
+  auto dirty = impl_->dirty;
   for (const auto& mutation : mutations) {
     auto status = std::visit([&](const auto& op) -> Status {
       using T = std::decay_t<decltype(op)>;
@@ -89,12 +92,14 @@ Status LayoutContext::Apply(const MutationBatch& mutations) {
         if (op.id.empty() || next.contains(op.id)) return Status::InvalidArgument("duplicate or empty create id");
         if (ComponentName(op.type).empty() && op.type != ComponentType::kCustom) return Status::InvalidArgument("invalid node type");
         auto node = std::make_shared<Impl::Node>(); node->data.type = op.type; node->data.custom_type = op.custom_type;
-        next.emplace(op.id, node); edited.emplace(op.id, node); structural = true;
+        next.emplace(op.id, node); edited.emplace(op.id, node); structural = true; dirty.insert(op.id);
       } else if constexpr (std::is_same_v<T, SetProperty>) {
         auto* node = edit(op.id); if (!node) return Status::InvalidArgument("property node missing");
         auto status = node->data.ApplyProperty(op.domain, op.name, op.value); if (!status.ok()) return status;
         const auto* property = FindProperty(node->data.type, op.domain, op.name);
-        needs_layout |= op.domain == PropertyDomain::kStyle || (property && AffectsLayout(property->scope));
+        if (op.domain == PropertyDomain::kStyle || (property && AffectsLayout(property->scope))) {
+          needs_layout = true; dirty.insert(op.id);
+        }
       } else if constexpr (std::is_same_v<T, SetEvent>) {
         auto* node = edit(op.id); if (!node) return Status::InvalidArgument("event node missing");
         node->data.action = op.handle;
@@ -113,8 +118,10 @@ Status LayoutContext::Apply(const MutationBatch& mutations) {
         auto found = next.find(op.id);
         if (found == next.end() || !found->second->parent.empty() || !found->second->children.empty())
           return Status::InvalidArgument("delete requires a detached leaf");
-        next.erase(found); edited.erase(op.id); if (root == op.id) root.clear(); structural = true;
+        next.erase(found); edited.erase(op.id); dirty.erase(op.id); if (root == op.id) root.clear(); structural = true;
       } else if constexpr (std::is_same_v<T, SetRoot>) {
+        if (!root.empty()) dirty.insert(root);
+        if (!op.id.empty()) dirty.insert(op.id);
         root = op.id; structural = true;
       } else {
         return Status::InvalidArgument("layout output is not an engine mutation");
@@ -138,11 +145,22 @@ Status LayoutContext::Apply(const MutationBatch& mutations) {
     if (!root.empty()) { auto status = validate(root, {}, 0); if (!status.ok()) return status; }
     if (visited.size() != next.size()) return Status::InvalidArgument("unattached layout node");
   }
-  impl_->nodes = std::move(next); impl_->root = std::move(root);
-  // Preserve removal even if the same ID/type was recreated before this flush.
-  // A final-tree synchronization alone would incorrectly retain its old cache.
-  for (const auto& mutation : mutations)
-    if (const auto* removed = std::get_if<DeleteNode>(&mutation)) engine->DestroyLayoutNode(removed->id);
+  // Apply validated relationships directly to the persistent Yoga tree. Style
+  // and measurement inputs are prepared only for dirty nodes at layout time.
+  if (!impl_->rebuild_yoga) for (const auto& mutation : mutations) {
+    auto status = std::visit([&](const auto& op) -> Status {
+      using T = std::decay_t<decltype(op)>;
+      if constexpr (std::is_same_v<T, CreateNode>) {
+        ComponentNode node; node.id = op.id; node.type = op.type; node.custom_type = op.custom_type;
+        return engine->UpdateNode(node);
+      } else if constexpr (std::is_same_v<T, RemoveChild>) return engine->RemoveChild(op.parent, op.child);
+      else if constexpr (std::is_same_v<T, InsertChild>) return engine->InsertChild(op.parent, op.child, op.index);
+      else if constexpr (std::is_same_v<T, DeleteNode>) engine->DestroyNode(op.id);
+      return Status::Ok();
+    }, mutation);
+    if (!status.ok()) { impl_->rebuild_yoga = true; layout_valid = false; return status; }
+  }
+  impl_->nodes = std::move(next); impl_->root = std::move(root); impl_->dirty = std::move(dirty);
   if (needs_layout || structural) layout_valid = false;
   if (impl_->collect_painting) {
     impl_->painting_ready = false;
@@ -162,12 +180,23 @@ std::string LayoutContext::Render(float requested_width, TextMeasureCallback cal
     if (!std::isfinite(requested_width) || requested_width < 160 || requested_width > 4096) return Error("width must be in [160,4096]");
     if (impl_->root.empty()) return Error("no template loaded");
     if (measure != callback || measure_context != context) {
-      engine = Engine::Create(); measure = callback; measure_context = context; layout_valid = false;
+      impl_->rebuild_yoga = true; measure = callback; measure_context = context; layout_valid = false;
     }
     const bool layout_changed = !layout_valid || width != requested_width;
     if (layout_changed) {
       layout_valid = false;
-      std::function<ComponentNode(const std::string&)> prepare = [&](const std::string& id) {
+      if (impl_->rebuild_yoga) {
+        engine = std::make_unique<YogaLayoutEngine>();
+        for (const auto& [id, record] : impl_->nodes) {
+          ComponentNode node; node.id = id; node.type = record->data.type; node.custom_type = record->data.custom_type;
+          Check(engine->UpdateNode(node)); impl_->dirty.insert(id);
+        }
+        for (const auto& [id, record] : impl_->nodes)
+          for (size_t i = 0; i < record->children.size(); ++i) Check(engine->InsertChild(id, record->children[i], i));
+        impl_->rebuild_yoga = false;
+      }
+      if (width != requested_width) impl_->dirty.insert(impl_->root);
+      auto prepare = [&](const std::string& id) {
         ++prepared_layout_nodes;
         const auto& record = *impl_->nodes.at(id); const auto& data = record.data;
         ComponentNode node; node.id = id; node.type = data.type; node.custom_type = data.custom_type; node.layout = data.layout;
@@ -183,13 +212,16 @@ std::string LayoutContext::Render(float requested_width, TextMeasureCallback cal
             };
           }
         }
-        for (const auto& child : record.children) node.children.push_back(prepare(child));
+        if (id == impl_->root) {
+          node.layout.width = requested_width;
+          if (node.layout.aspect_ratio && !node.layout.height) node.layout.height = requested_width / *node.layout.aspect_ratio;
+        }
         return node;
       };
-      auto root = prepare(impl_->root); root.layout.width = requested_width;
-      if (root.layout.aspect_ratio && !root.layout.height) root.layout.height = requested_width / *root.layout.aspect_ratio;
+      for (const auto& id : impl_->dirty) if (impl_->nodes.contains(id)) Check(engine->UpdateNode(prepare(id)));
+      impl_->dirty.clear();
       LayoutResult result; ++layout_requests;
-      Check(engine->Layout(root, {requested_width, NAN}, &result));
+      Check(engine->Layout(impl_->root, {requested_width, NAN}, &result));
       layout = std::move(result); width = requested_width; layout_valid = true;
     }
     if (impl_->collect_painting && layout_changed) {

@@ -54,9 +54,10 @@ separate checks; using shared_ptr alone is not evidence that they are safe.
    `core/renderer/ui_wrapper/layout/layout_context.{h,cc}` and `layout_node.{h,cc}`.
    Status: persistent Yoga nodes, measurement cache invalidation and LayoutActor
    ownership implemented. Engine-to-Layout transport uses owning node operations.
-   Local Yoga synchronization still prepares a tree projection when layout is
-   invalid; direct sparse Yoga updates remain pending. Changed relative frames
-   now reach the Shell callback as typed operations.
+   LayoutContext applies sparse create/move/remove operations directly to Yoga;
+   only dirty nodes prepare style/measurement input. Changed relative frames
+   reach the Shell callback as typed operations. The tree-based layout API stays
+   available for standalone/reference consumers, not Document production work.
 5. Painting operations and queue consumption, based on Lynx
    `core/renderer/ui_wrapper/painting/painting_context.{h,cc}` and
    `core/shell/lynx_ui_operation{,_async}_queue.{h,cc}`.
@@ -612,3 +613,26 @@ ancestor/descendant dependency tests, not merely replacing type names.
   null; subsequent creation/destruction succeeds. Host 17/17 and sanitizer 16/16
   passed. This does not promise recovery from allocator aborts or throws in
   third-party/no-exceptions frames.
+
+2026-09-28 sparse layout and dependency completion:
+
+- Followed Lynx LayoutContext create/insert/remove/style consumption and the
+  existing ElementManager delegate boundary. LayoutContext now owns YogaLayoutEngine
+  directly, applies validated structural operations and prepares only dirty
+  style/measurement inputs. Width changes prepare the root; changing the measurement
+  provider rebuilds that runner's backend. Yoga still calculates from the root.
+- Coordination retains the longest unchanged sibling subsequence instead of
+  detaching an entire child list. A regression initially caught unnecessary
+  remeasurement of a surviving sibling; minimal edge mutations fix that failure.
+- Component input dependencies now participate in the existing dependency index.
+  Unrelated patches skip composition work. Custom prop changes use the same
+  validated node update path as built-ins. Structural candidates reuse binding
+  results only when dependencies and item/index/component-prop scope allow it.
+  Dynamic dependency changes replace the cached reads after successful publication.
+- BindingEvaluations exposes actual evaluation counts, complementing existing
+  Element, mutation, measurement, layout and prepared-input counters. Regression
+  verifies zero evaluation for unrelated composite state, one custom binding for
+  a custom-only patch and only input/leaf evaluation for a changed composition.
+- Host 17/17, ASan/UBSan 16/16 and no-Yoga WASM 5/5 passed. Structural updates still
+  allocate/validate a bounded detached candidate; this is not a claim of optimal
+  candidate allocation or measured end-to-end performance.

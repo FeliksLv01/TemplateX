@@ -10,7 +10,7 @@
 #include "core/renderer/render_batch.h"
 
 namespace templatex {
-class Engine;
+class YogaLayoutEngine;
 
 // Layout-runner owner. Messages contain values, never Engine Element pointers.
 class LayoutContext final {
@@ -23,7 +23,7 @@ class LayoutContext final {
   // Drain after successful layout; failed layout retains operations for retry.
   RenderBatch TakeRenderBatch();
 
-  std::unique_ptr<Engine> engine;
+  std::unique_ptr<YogaLayoutEngine> engine;
   TextMeasureCallback measure = nullptr;
   void* measure_context = nullptr;
   LayoutResult layout;
