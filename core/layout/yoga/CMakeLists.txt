@@ -1,2 +1,3 @@
 templatex_module(templatex_yoga_layout yoga_layout_engine.cc yoga_logging.cc)
+set_source_files_properties(yoga_layout_engine.cc PROPERTIES COMPILE_OPTIONS -fexceptions)
 target_link_libraries(templatex_yoga_layout PRIVATE templatex_base templatex_layout templatex_yoga)

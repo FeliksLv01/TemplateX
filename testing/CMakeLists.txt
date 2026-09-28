@@ -21,6 +21,7 @@ if(TARGET templatex_shared AND NOT CMAKE_CROSSCOMPILING AND NOT TEMPLATEX_SANITI
     ${CMAKE_CURRENT_SOURCE_DIR}/card_test.py $<TARGET_FILE:templatex_shared>)
 endif()
 if(TEMPLATEX_ENABLE_YOGA)
+  templatex_test(c_api_boundary_test)
   templatex_test(yoga_logging_test)
   target_link_libraries(yoga_logging_test PRIVATE templatex_yoga)
   templatex_test(layout_smoke_test)

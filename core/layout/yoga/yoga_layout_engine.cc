@@ -87,10 +87,18 @@ struct YogaLayoutEngine::Impl {
   }
 
   static TemplateXYGSize Measure(TemplateXYGNodeConstRef yoga, float width, TemplateXYGMeasureMode wm,
-                                float height, TemplateXYGMeasureMode hm) {
+                                float height, TemplateXYGMeasureMode hm) noexcept {
     auto& node = *static_cast<Node*>(TemplateXYGNodeGetContext(yoga));
     ++node.owner->statistics.measurements;
-    auto size = node.measure(width, static_cast<MeasureMode>(wm), height, static_cast<MeasureMode>(hm));
+    MeasuredSize size{NAN, NAN};
+    try {
+      size = node.measure(width, static_cast<MeasureMode>(wm), height, static_cast<MeasureMode>(hm));
+    } catch (...) {
+      // Never unwind through Yoga's noexcept/no-exceptions frames. Reuse the
+      // invalid-measure path so no frame is published and retry invalidates caches.
+      node.owner->invalid_measure = true;
+      return {0, 0};
+    }
     if (!std::isfinite(size.width) || !std::isfinite(size.height) || size.width < 0 || size.height < 0) {
       node.owner->invalid_measure = true;
       return {0, 0};

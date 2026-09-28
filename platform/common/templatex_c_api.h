@@ -24,6 +24,8 @@ TEMPLATEX_API const char* TemplateXDispatchEvent(TemplateXEngine* engine, const 
 TEMPLATEX_API const char* TemplateXUpdateData(TemplateXEngine* engine, const char* patch_json);
 TEMPLATEX_API const char* TemplateXRender(TemplateXEngine* engine, float width);
 // Callback is synchronous and retained only for this call. No engine re-entry.
+// Must not throw. A defensive C++ exception guard reports measurement failure;
+// native signals, Swift traps and Objective-C/Java exceptions are not caught here.
 // Modes: 0 undefined, 1 exactly, 2 at most. NaN output reports measurement failure.
 typedef void (*TemplateXTextMeasurer)(void*, const char*, float, int, float, int, float*, float*);
 TEMPLATEX_API const char* TemplateXRenderWithTextMeasurer(TemplateXEngine* engine, float width,

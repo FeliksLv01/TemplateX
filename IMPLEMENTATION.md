@@ -38,9 +38,9 @@ separate checks; using shared_ptr alone is not evidence that they are safe.
 2. Core foundation: host-injected logging, then type-aware property comparison
    and existing state/binding integration. Wire warn/error to actual error paths;
    test absent callbacks, severity, concurrent emission and callback lifetime.
-   Status: in progress. Core logging callback and Document error emission are
-   implemented, including the shared C callback boundary. Swift/JNI/WASM host
-   registration wrappers and Yoga forwarding remain pending.
+   Status: Core logging callback, Document error emission, shared C callback
+   boundary, Swift/JNI/WASM host registration and mobile Yoga forwarding are
+   implemented. See the 2026-09-28 checkpoints for scope and verification.
    Value/LayoutStyle comparison and equal-result layout suppression are wired
    into Document. StateStore/DependencyIndex now have production Document callers;
    persistent node ownership and structural coordination are implemented below.
@@ -69,8 +69,9 @@ separate checks; using shared_ptr alone is not evidence that they are safe.
    layout migration, without changing Yoga fatal termination behavior.
    Status: Android Runtime and Apple AsyncDocumentEngine/Demos now consume typed
    batches in platform NativeRenderers. Web/Electron consume the same node mutations
-   through NodeStore and DOMRenderer. Shared PaintingContext finalization,
-   logging bridges and final legacy-path removal remain pending.
+   through NodeStore and DOMRenderer. Logging bridges are implemented. Shared
+   PaintingContext finalization, Android A2UI platform entry, boundary/ownership
+   auditing and final legacy-path removal remain pending.
 
 Implementation proceeds by file/dependency order. Each runtime unit requires its
 actual caller and a behavior test; adding an unused declaration is not completion.
@@ -553,3 +554,26 @@ ancestor/descendant dependency tests, not merely replacing type names.
 - Verification: rebuilt host 15/15 and ASan/UBSan 14/14 passed, iOS simulator
   archive and Android arm64 JNI builds passed, both mobile archives passed Yoga
   symbol isolation checks. This batch did not rerun mobile UI suites or Web.
+
+2026-09-28 measurement exception boundary audit:
+
+- Auditing the public C API led to the shared Yoga measurement callback: a host
+  C++ exception could unwind through upstream Yoga's noexcept/no-exceptions
+  frames before reaching the existing outer Document error handler. An outer
+  catch alone is not sufficient protection.
+- The measurement trampoline is now noexcept and catches at the callback entry,
+  treating any thrown exception as an invalid measurement even after partial
+  output writes. Existing invalid-measure handling rejects layout publication and
+  dirties measurement caches for a later retry. Only yoga_layout_engine.cc
+  locally enables exceptions; upstream Yoga's build/termination policy is intact.
+- Added a public C API regression: successful render, data update, two throwing
+  measurement attempts, then recovery on the same engine/provider/context. Each
+  failed attempt returns an error without node output and invokes measurement
+  again; the recovered render includes the updated data and valid frame.
+- Host 16/16 and ASan/UBSan 15/15 passed after rebuilding. iOS simulator archive
+  and Android arm64 JNI cross-builds passed. Mobile UI and Web were not rerun.
+- The host callback contract remains nonthrowing/non-reentrant. This guard does
+  not catch native signals, Swift traps or Objective-C/Java exceptions. Public
+  C creation/response allocation guards, other platform entry points, callback
+  reentry and asynchronous lifetime audits remain open; this is not a claim of
+  general out-of-memory or native-crash recovery.

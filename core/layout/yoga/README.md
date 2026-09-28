@@ -34,6 +34,14 @@ output untouched and invalidates measurement caches before retry. A host that
 changes font/environment behavior under the same callback/context must replace
 the layout cache; a dedicated environment invalidation API is not implemented.
 
+The Yoga measurement trampoline is noexcept and catches C++ exceptions before
+they can unwind through Yoga. A throwing host measurer follows the same failure
+and cache-invalidation path as invalid dimensions, even if it wrote partial
+outputs first. Only yoga_layout_engine.cc enables exceptions for this guard;
+upstream Yoga remains compiled without exceptions. Hosts must still provide
+nonthrowing callbacks. This is not recovery from native signals, Swift traps or
+Objective-C/Java exceptions, nor does it make callback-driven engine reentry safe.
+
 No layout revision is used. Unchanged trees and constraints skip the Yoga layout
 call. Statistics count actual Yoga creation/removal, measurement calls and layout
 calls. They do not count temporary transport allocations or Renderer operations.
