@@ -461,3 +461,29 @@ ancestor/descendant dependency tests, not merely replacing type names.
   Android arm64 JNI builds passed. The C export allowlist includes the new symbol.
   Platform UI tests were not rerun. Swift/JNI/JS callback wrappers, Yoga
   forwarding and the wider asynchronous/C ABI exception audit remain pending.
+
+2026-09-28 Android host logging wrapper:
+
+- Runtime.setLogCallback exposes warning/error host registration through the
+  common C boundary. It shares the process-wide sink, has no default Logcat
+  output, and does not change per-runtime operation error callbacks.
+- JNI owns a global callback reference until the common boundary releases its
+  final in-flight context. It attaches emitting/releasing native threads, passes
+  explicit-length byte arrays and decodes UTF-8 in Kotlin. Reference: local Lynx
+  base/src/log/logging_android.cc's thread attachment and Java byte-message path;
+  no multi-delegate/service routing was imported.
+- Native context allocation is nothrow; registration failures leave the old
+  sink intact. Logging clears only newly raised Java exceptions, never an
+  exception pending before entry. Replacement and reentrant unregister do not
+  wait for callbacks or hold the registration lock during host code. Consumer
+  shrinker rules preserve the JNI-invoked method; minified release execution has
+  not been tested.
+- Added three Android instrumentation regressions: throwing callbacks followed
+  by further errors and successful rendering; replacement during an in-flight
+  callback then disable; callback-driven unregister. The initial count assertion
+  used an unloaded document, which also logs a render failure after a load error.
+  Tests now use invalid registration to isolate one parsing error per operation.
+- Verification: Android arm64 JNI build and full API 35 emulator suite 14/14
+  passed. Unchanged host/Core binaries reran at 14/14 and ASan/UBSan 13/13. No
+  Swift or Web build/UI rerun in this Android-only batch. Remaining: Swift/JS
+  wrappers, Yoga forwarding, wider boundary audits and snapshot-path cleanup.

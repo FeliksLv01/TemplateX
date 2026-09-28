@@ -6,3 +6,6 @@
     private void commit(long, byte[], byte[]);
     private void operation(long, byte[]);
 }
+-keep class com.templatex.android.Runtime$LogSink {
+    private void onLog(int, byte[]);
+}

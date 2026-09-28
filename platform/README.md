@@ -23,9 +23,11 @@ evaluation or permanently suppressing future logs. This does not catch native
 signals, platform-language exceptions or fatal allocation failures.
 
 Only logging.cc and the logging bridge enable exceptions locally; other modules
-retain their existing settings. Swift/JNI/JavaScript registration wrappers and
-Yoga warning/error forwarding are still pending. Their build success does not
-mean platform logging is already connected.
+retain their existing settings. Android exposes `Runtime.setLogCallback` through
+JNI with retained callback lifetime and UTF-8 byte-array transfer (see
+`android/README.md`). Swift/JavaScript registration wrappers and Yoga warning/error
+forwarding are still pending. Their build success does not mean platform logging
+is already connected.
 
 ## Measurement and rendering
 

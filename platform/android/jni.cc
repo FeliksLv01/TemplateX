@@ -1,9 +1,12 @@
 #include <jni.h>
+#include <limits>
 #include <memory>
+#include <new>
 #include <string>
 #include <thread>
 #include "core/shell/shell.h"
 #include "platform/common/render_batch.h"
+#include "platform/common/templatex_logging.h"
 
 namespace {
 // JNIEnv is thread-local; only JavaVM and global references cross runners.
@@ -17,6 +20,32 @@ class Environment {
   JNIEnv* env = nullptr;
  private:
   JavaVM* vm_; bool attached_ = false;
+};
+struct LogSink {
+  JavaVM* vm;
+  jobject object;
+  jmethodID method;
+  ~LogSink() {
+    Environment scope(vm);
+    if (scope.env) scope.env->DeleteGlobalRef(object);
+  }
+  static void Release(void* context) { delete static_cast<LogSink*>(context); }
+  static void Emit(void* context, int level, const char* message, size_t length) {
+    auto& sink = *static_cast<LogSink*>(context);
+    Environment scope(sink.vm);
+    auto env = scope.env;
+    // Never erase an exception that was pending before entering the logger.
+    if (!env || env->ExceptionCheck() || length > static_cast<size_t>(std::numeric_limits<jsize>::max())) return;
+    auto bytes = env->NewByteArray(static_cast<jsize>(length));
+    if (bytes) {
+      if (length) env->SetByteArrayRegion(bytes, 0, static_cast<jsize>(length), reinterpret_cast<const jbyte*>(message));
+      if (!env->ExceptionCheck()) env->CallVoidMethod(sink.object, sink.method, level, bytes);
+      env->DeleteLocalRef(bytes);
+    }
+    // A host logging failure must not poison the worker's next JNI operation.
+    // Do not log it recursively or create a second reporting channel.
+    if (env->ExceptionCheck()) env->ExceptionClear();
+  }
 };
 jbyteArray Bytes(JNIEnv* env, const std::string& text) {
   auto bytes = env->NewByteArray(text.size());
@@ -71,6 +100,22 @@ bool ScheduleFrame(const std::shared_ptr<Bridge>& bridge, templatex::Task task) 
   pending.release(); return true;
 }
 templatex::Shell* Shell(jlong handle) { return reinterpret_cast<templatex::Shell*>(handle); }
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_com_templatex_android_Runtime_setLogSink(JNIEnv* env, jclass, jobject object) {
+  if (!object) return TemplateXSetLogCallback(nullptr, nullptr, nullptr) != 0;
+  JavaVM* vm = nullptr;
+  if (env->GetJavaVM(&vm) != JNI_OK) return JNI_FALSE;
+  auto type = env->GetObjectClass(object);
+  if (!type) return JNI_FALSE;
+  auto method = env->GetMethodID(type, "onLog", "(I[B)V");
+  env->DeleteLocalRef(type);
+  if (!method || env->ExceptionCheck()) return JNI_FALSE;
+  auto retained = env->NewGlobalRef(object);
+  if (!retained) return JNI_FALSE;
+  auto sink = new (std::nothrow) LogSink{vm, retained, method};
+  if (!sink) { env->DeleteGlobalRef(retained); return JNI_FALSE; }
+  // The common boundary owns sink even if registration fails.
+  return TemplateXSetLogCallback(sink, LogSink::Emit, LogSink::Release) != 0;
 }
 extern "C" JNIEXPORT jlong JNICALL Java_com_templatex_android_Runtime_create(JNIEnv* env, jclass, jobject runtime, jboolean snapshot_compatibility) {
     auto bridge = std::make_shared<Bridge>(env, runtime);

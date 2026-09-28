@@ -2,6 +2,33 @@
 
 This directory contains the JNI bridge and Android native renderer. JNI transfers state and render changes in batches per surface instead of making a cross-language call for every property.
 
+## Host logging
+
+Register a process-wide host callback with `Runtime.setLogCallback` before
+loading documents. It returns false on native registration failure, leaving the
+previous callback active. JVM allocation/linkage exceptions can still propagate
+during registration. Pass null to disable; closing an individual Runtime does
+not clear the shared logger.
+
+```kotlin
+Runtime.setLogCallback { level, message ->
+    when (level) {
+        Runtime.LogLevel.WARNING -> android.util.Log.w("TemplateX", message)
+        Runtime.LogLevel.ERROR -> android.util.Log.e("TemplateX", message)
+    }
+}
+```
+
+Logcat here is the host's choice, not SDK default output. The callback receives
+an owned UTF-8-decoded String on the emitting thread, potentially concurrently;
+it must be prompt, thread-safe and must not touch UI directly. Avoid capturing
+Activities or Views in this process-wide callback. JNI retains the callback with
+a global reference until replacement/unregistration and all in-flight calls
+finish. Reentrant unregister is supported. The boundary clears Java exceptions
+raised by logging callbacks so they cannot poison later JNI work; it does not
+recover process crashes or replace Runtime.onError. Consumer shrinker rules
+preserve the native callback entry. Yoga forwarding is not connected yet.
+
 ## Incremental path (2026-09-28)
 
 `Runtime(context)` defaults to typed operations. Set `onBatch` before loading and
@@ -26,8 +53,8 @@ to partially updated Views. No automatic remount or retry protocol is added.
 The host must close both Runtime and NativeRenderer during teardown.
 
 `snapshotCompatibility = true` is a temporary explicit path for the preexisting
-snapshot regression tests. Apple remains on that old Core output path and Web
-still uses its existing resolved-tree/CSS path; neither migration is claimed done.
+snapshot regression tests. Apple and Web also consume typed mutations; Web uses
+CSS layout rather than Yoga frames.
 `onSnapshot` is used only in compatibility mode. Do not subscribe to it on the
 default typed runtime.
 
