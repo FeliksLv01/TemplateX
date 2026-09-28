@@ -1,4 +1,5 @@
 #include "core/layout/yoga/yoga_layout_engine.h"
+#include "core/layout/yoga/yoga_logging.h"
 
 #include <algorithm>
 #include <cmath>
@@ -73,7 +74,10 @@ struct YogaLayoutEngine::Impl {
   Size constraint;
   std::string root_id;
 
-  Impl() { TemplateXYGConfigSetUseWebDefaults(config, false); }
+  Impl() {
+    ConfigureYogaLogging(config);
+    TemplateXYGConfigSetUseWebDefaults(config, false);
+  }
   ~Impl() {
     // Nodes are independently owned, not recursively freed by Yoga. Disconnect
     // all links while every target is still alive, then release nodes/config.

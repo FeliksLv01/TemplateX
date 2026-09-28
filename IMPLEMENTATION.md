@@ -534,3 +534,22 @@ ancestor/descendant dependency tests, not merely replacing type names.
   runtime.ts and standalone expression WASM logging are not connected. Mobile
   and host/sanitizer suites were not rerun for this Web-only batch. Remaining:
   Yoga forwarding, wider boundary audits and legacy snapshot cleanup.
+
+2026-09-28 mobile Yoga host logging:
+
+- Installed a logger on each TemplateX-owned Yoga config in the shared mobile
+  layout target. It forwards warn/error to the existing host callback with a
+  [Yoga] prefix; info/debug/verbose are ignored. Fatal diagnostics map to error
+  without changing upstream assertFatal/fatalWithMessage termination behavior.
+  Web/Electron remain CSS-only and do not compile this target.
+- Formatting uses a bounded 4096-byte stack buffer and an explicit truncation
+  suffix. No upstream source, global default config/logger, extra sink or
+  platform-specific logger implementation was introduced. Yoga diagnostics that
+  have no config still use upstream defaults; only owned-config output is routed.
+- Regression drives Yoga's actual config logging entry and an actual invalid
+  measure warning, checking levels, formatted parameters, Unicode, embedded NUL,
+  truncation, ignored levels and disabled host callback. Fatal severity mapping
+  is tested without invoking a process-terminating assertion.
+- Verification: rebuilt host 15/15 and ASan/UBSan 14/14 passed, iOS simulator
+  archive and Android arm64 JNI builds passed, both mobile archives passed Yoga
+  symbol isolation checks. This batch did not rerun mobile UI suites or Web.

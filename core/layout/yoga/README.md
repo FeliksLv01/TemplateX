@@ -1,5 +1,15 @@
 # Persistent Yoga layout
 
+TemplateX-owned Yoga configs install the shared host logging adapter on creation.
+Warnings map to warning, errors/fatal diagnostics to error; info/debug/verbose
+are ignored. Fatal assertions retain Yoga's own termination behavior. The adapter
+uses a 4096-byte stack buffer including `[Yoga]` prefix and terminator, with an
+explicit truncation marker for oversized messages. Formatting does not allocate;
+host callbacks still obey the common logging contract. The adapter neither
+mutates global/default configs nor changes upstream Yoga source. Diagnostics
+without a config still follow Yoga's upstream default logger. This target is
+used by iOS/Android and native host tests, not the no-Yoga Web/Electron build.
+
 YogaLayoutEngine is mutable and confined to its caller's runner. It owns a Yoga
 config, independently owned nodes indexed by document ID, and owned measurement
 callbacks/inputs. Shell creates and destroys this engine in LayoutActor, before

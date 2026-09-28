@@ -29,8 +29,11 @@ JNI with retained callback lifetime and UTF-8 byte-array transfer (see
 nonthrowing `@Sendable` host closure (see `apple/README.md`). These are registration
 bridges for the integrator's logger, not SDK-owned logging systems. Web exposes
 `engine.setLogCallback` per independently instantiated WASM module, with no
-default console output (see `web/README.md`). Yoga warning/error forwarding is
-still pending.
+default console output (see `web/README.md`). Mobile Yoga configs forward warning
+and error diagnostics through this same sink, with a `[Yoga]` prefix. Fatal
+diagnostics map to error without changing Yoga's termination behavior. No host
+sink means no output for these configured diagnostics. No-config Yoga global
+diagnostics retain upstream behavior; the adapter does not modify global defaults.
 
 ## Measurement and rendering
 

@@ -27,7 +27,8 @@ a global reference until replacement/unregistration and all in-flight calls
 finish. Reentrant unregister is supported. The boundary clears Java exceptions
 raised by logging callbacks so they cannot poison later JNI work; it does not
 recover process crashes or replace Runtime.onError. Consumer shrinker rules
-preserve the native callback entry. Yoga forwarding is not connected yet.
+preserve the native callback entry. TemplateX-owned Yoga configs forward their
+warning/error diagnostics through the same callback with a `[Yoga]` prefix.
 
 ## Incremental path (2026-09-28)
 
