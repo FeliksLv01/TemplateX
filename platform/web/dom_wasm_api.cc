@@ -1,5 +1,6 @@
 #include "core/a2ui/demo_surface.h"
 #include "core/document/document.h"
+#include "platform/common/render_batch.h"
 
 #include <emscripten/emscripten.h>
 #include <string>
@@ -40,6 +41,11 @@ extern "C" EMSCRIPTEN_KEEPALIVE const char* TemplateXWebTreeDispatch(void* handl
 extern "C" EMSCRIPTEN_KEEPALIVE const char* TemplateXWebTreeRender(void* handle) {
   auto* instance = static_cast<WebDocument*>(handle);
   return Store(instance, instance->document.RenderTree());
+}
+extern "C" EMSCRIPTEN_KEEPALIVE const char* TemplateXWebTakeMutations(void* handle) {
+  auto* instance = static_cast<WebDocument*>(handle);
+  try { return Store(instance, templatex::EncodeRenderBatch({instance->document.TakeMutations()})); }
+  catch (...) { return Store(instance, "{\"error\":\"mutation encoding failed\"}"); }
 }
 
 extern "C" EMSCRIPTEN_KEEPALIVE void* TemplateXWebA2UICreate() { return new A2UIHandle(); }

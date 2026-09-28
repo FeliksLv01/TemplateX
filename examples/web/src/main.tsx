@@ -1,7 +1,7 @@
-import {memo, useCallback, useEffect, useRef, useState, type ComponentType, type CSSProperties} from 'react';
+import {useCallback, useEffect, useRef, useState, type ComponentType} from 'react';
 import {createRoot} from 'react-dom/client';
-import {createEngine, textStyle, ComponentRegistry, type Engine, type FrameNode, type Snapshot} from './engine';
-import {browserImageLoader} from '../../../platform/web/image';
+import {createEngine, ComponentRegistry, type Engine, type FrameNode, type NodeStore} from './engine';
+import {DOMRenderer} from '../../../platform/web/react_renderer';
 import template from '../../shared/card.json';
 import a2uiDemo from '../../shared/a2ui-demo.json';
 import {A2UIJsonlFramer} from './a2ui-jsonl';
@@ -12,27 +12,10 @@ const customComponents = new ComponentRegistry<ComponentType<{node: FrameNode}>>
 type ModelMessage = {role: 'user'|'assistant'; content: string};
 declare global {interface Window {templatexModel?: {stream: (messages: ModelMessage[], onDelta: (delta: string) => void) => {result: Promise<{content: string; model: string}>; cancel: () => void}}}}
 
-const CardNode = memo(function CardNode({node, onAction, a2ui}: {node: FrameNode; onAction: (id?: string) => void; a2ui: boolean}) {
-  const Custom = customComponents.get(node.type);
-  const imageRef = useRef<HTMLImageElement>(null);
-  useEffect(() => {
-    const element = imageRef.current;
-    if (node.type !== 'Image' || !element || !node.url) return;
-    return browserImageLoader.load(node.url, element);
-  }, [node.type, node.url]);
-  const container = ['View','Row','Column','List','Card'].includes(node.type);
-  const className='node '+(node.type==='Button'?'button':node.type==='Text'?'text':node.type==='Image'?'image':node.type==='Card'?'surface-card':node.id.endsWith('/row')?'row':'container')+' '+node.id.split('/').at(-1)+(node.id==='refresh'?' secondary':'');
-  const style: CSSProperties={...node.style, display:container?'flex':undefined, minWidth:node.style.minWidth ?? 0,
-    ...(node.type==='Text'||node.type==='Button'?textStyle(node):{})};
-  return Custom ? <div data-id={node.id} className={className} style={style}><Custom node={node}/></div>
-    : node.type==='Button' ? <button data-id={node.id} className={className} style={style} disabled={node.disabled || (!node.action && !a2ui)} onClick={()=>onAction(a2ui ? node.id : node.action)}>{node.text}</button>
-    : node.type==='Image' ? <img ref={imageRef} data-id={node.id} className={className} style={{...style, objectFit:node.fit === 'scaleDown' ? 'scale-down' : node.fit as 'contain'|'cover'|'fill'|'none'|undefined}} alt={node.description ?? ''}/>
-    : <div data-id={node.id} className={className} style={style}>{node.text}{node.children.map(child=><CardNode key={child.id} node={child} onAction={onAction} a2ui={a2ui}/>)}</div>;
-});
-
 function App() {
   const engine = useRef<Engine | null>(null);
-  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+  const [store, setStore] = useState<NodeStore | null>(null);
+  const [nodeCount, setNodeCount] = useState(0);
   const [width, setWidth] = useState(390);
   const [viewport, setViewport] = useState(window.innerWidth);
   const [error, setError] = useState('');
@@ -54,7 +37,7 @@ function App() {
   const refresh = () => {engine.current?.resize(widthRef.current);};
   useEffect(() => {
     let disposed = false;
-    createEngine(setSnapshot, setError).then(instance => {
+    createEngine(value => {setStore(value); setNodeCount(value.size);}, setError).then(instance => {
       if(disposed) {instance.dispose();return;}
       engine.current = instance;
       instance.load(template, widthRef.current);
@@ -65,10 +48,6 @@ function App() {
   useEffect(() => {try {refresh();}catch(e){setError(String(e));}},[actualWidth]);
   useEffect(() => {const changed=()=>{try {refresh();}catch(e){setError(String(e));}}; document.fonts.addEventListener('loadingdone',changed); return()=>document.fonts.removeEventListener('loadingdone',changed);},[]);
   useEffect(() => {const resize=()=>setViewport(window.innerWidth); window.addEventListener('resize',resize);return()=>window.removeEventListener('resize',resize);},[]);
-  useEffect(() => {
-    const missing = snapshot?.nodes.find(n=>!['View','Row','Column','List','Text','Button','Image','Card'].includes(n.type) && !customComponents.get(n.type));
-    if (missing) setError(`Missing web component: ${missing.type}`);
-  }, [snapshot]);
   const applyA2UI = (messages: unknown[]) => {
     const instance = engine.current; if (!instance) return;
     for (const message of messages) {
@@ -82,7 +61,7 @@ function App() {
         else instance.load(document, widthRef.current);
         a2uiTemplate.current = structure; a2uiData.current = document.data;
       }
-      if (result.deleted) {a2uiTemplate.current=''; a2uiData.current=null; setSnapshot(null);}
+      if (result.deleted) {a2uiTemplate.current=''; a2uiData.current=null; setStore(null);}
     }
   };
   const deliverA2UIJsonl = (messages: unknown[]) => {
@@ -137,7 +116,7 @@ function App() {
     }
     else if (next === 'live') {
       if (a2uiStarted.current) applyA2UI([{version:'v0.9.1',deleteSurface:{surfaceId:a2uiDemo.surfaceId}}]);
-      a2uiStarted.current = false; setSnapshot(null); setLiveText('');
+      a2uiStarted.current = false; setStore(null); setLiveText('');
     } else engine.current.load(template, widthRef.current);
   } catch(e) {setError(String(e));}};
   const act = useCallback((id?:string) => {try {
@@ -167,9 +146,9 @@ function App() {
     setError('');
   }catch(e){setError(String(e));}}, []);
   return <><header><span className="brand">T<span>×</span></span><span>TemplateX <small>ENGINE LAB / 001</small></span><span className="live">● REACT · CSS FLEX · WASM</span></header>
-    <main><section className="intro"><p className="kicker">ONE TEMPLATE. EVERY SCREEN.</p><h1>{mode==='dsl' ? <>一张卡片，<br/>四端同频。</> : <>A2UI 消息，<br/>驱动原生语义。</>}</h1><p>{mode==='live' ? 'Electron 主进程连接真实模型；宿主接收流并组帧，完整 A2UI 消息进入 C++ 引擎。' : mode==='a2ui' ? '固定 A2UI 消息样例与本地模拟 Agent 响应，用于离线回归。' : <>JSON 定义内容，WASM 处理数据，<br/>浏览器 Flexbox 计算布局。点击，看看变化。</>}</p><div className="mode-switch"><button id="mode-dsl" aria-pressed={mode==='dsl'} onClick={()=>switchMode('dsl')}>DSL 示例</button><button id="mode-a2ui" aria-pressed={mode==='a2ui'} onClick={()=>switchMode('a2ui')}>固定样例</button>{window.templatexModel&&<button id="mode-live" aria-pressed={mode==='live'} onClick={()=>switchMode('live')}>AI 实时</button>}</div>{mode==='live'&&<div className="live-input"><textarea id="live-prompt" value={livePrompt} onChange={e=>setLivePrompt(e.target.value)} disabled={liveBusy} aria-label="界面需求"/><button id="live-send" disabled={liveBusy||!livePrompt.trim()} onClick={()=>void runLive(livePrompt,true)}>{liveBusy?'生成中…':'生成界面 ↗'}</button><p id="live-text" aria-live="polite">{liveText}</p></div>}<div className="chips">{['iOS','Android','Electron','Web'].map(x=><span key={x}>{x}</span>)}</div><label htmlFor="size">预览宽度 <output>{actualWidth}</output> px</label><input id="size" type="range" min="320" max="520" value={width} onChange={e=>setWidth(Number(e.target.value))}/><button id="reset" disabled={mode==='live'?liveBusy:!snapshot} onClick={()=>act()}>{mode==='live'?'重新生成 ↗':mode==='a2ui'?'重置 Surface ↗':'重置卡片 ↗'}</button><p id="diagnostic" role="status">{error || (snapshot ? '引擎已就绪 · 数据版本 '+snapshot.revision : '正在加载引擎…')}</p>{mode!=='dsl'&&<p id="a2ui-event" role="status">{eventLog || '等待 userAction…'}</p>}<small>{mode==='live'?'真实模型请求；密钥只在 Electron 主进程读取。':mode==='a2ui'?'本地固定样例，无网络请求。':'刷新使用本地模拟数据，无网络请求。'}</small></section>
-    <section className="preview"><div className="caption">{mode==='a2ui'?'A2UI LIVE PREVIEW':'LIVE PREVIEW'} <span>REV {String(snapshot?.revision || 0).padStart(2,'0')}</span></div><div id="card" aria-label="TemplateX 预览" style={{width:actualWidth}}>
-      {snapshot&&<CardNode node={snapshot.root} onAction={act} a2ui={mode!=='dsl'}/>}
-    </div><div id="metrics">{snapshot && snapshot.nodes.length+' nodes · '+actualWidth+' px · React + Vite'}</div></section></main></>;
+    <main><section className="intro"><p className="kicker">ONE TEMPLATE. EVERY SCREEN.</p><h1>{mode==='dsl' ? <>一张卡片，<br/>四端同频。</> : <>A2UI 消息，<br/>驱动原生语义。</>}</h1><p>{mode==='live' ? 'Electron 主进程连接真实模型；宿主接收流并组帧，完整 A2UI 消息进入 C++ 引擎。' : mode==='a2ui' ? '固定 A2UI 消息样例与本地模拟 Agent 响应，用于离线回归。' : <>JSON 定义内容，WASM 处理数据，<br/>浏览器 Flexbox 计算布局。点击，看看变化。</>}</p><div className="mode-switch"><button id="mode-dsl" aria-pressed={mode==='dsl'} onClick={()=>switchMode('dsl')}>DSL 示例</button><button id="mode-a2ui" aria-pressed={mode==='a2ui'} onClick={()=>switchMode('a2ui')}>固定样例</button>{window.templatexModel&&<button id="mode-live" aria-pressed={mode==='live'} onClick={()=>switchMode('live')}>AI 实时</button>}</div>{mode==='live'&&<div className="live-input"><textarea id="live-prompt" value={livePrompt} onChange={e=>setLivePrompt(e.target.value)} disabled={liveBusy} aria-label="界面需求"/><button id="live-send" disabled={liveBusy||!livePrompt.trim()} onClick={()=>void runLive(livePrompt,true)}>{liveBusy?'生成中…':'生成界面 ↗'}</button><p id="live-text" aria-live="polite">{liveText}</p></div>}<div className="chips">{['iOS','Android','Electron','Web'].map(x=><span key={x}>{x}</span>)}</div><label htmlFor="size">预览宽度 <output>{actualWidth}</output> px</label><input id="size" type="range" min="320" max="520" value={width} onChange={e=>setWidth(Number(e.target.value))}/><button id="reset" disabled={mode==='live'?liveBusy:!store} onClick={()=>act()}>{mode==='live'?'重新生成 ↗':mode==='a2ui'?'重置 Surface ↗':'重置卡片 ↗'}</button><p id="diagnostic" role="status">{error || (store ? '引擎已就绪 · 增量渲染' : '正在加载引擎…')}</p>{mode!=='dsl'&&<p id="a2ui-event" role="status">{eventLog || '等待 userAction…'}</p>}<small>{mode==='live'?'真实模型请求；密钥只在 Electron 主进程读取。':mode==='a2ui'?'本地固定样例，无网络请求。':'刷新使用本地模拟数据，无网络请求。'}</small></section>
+    <section className="preview"><div className="caption">{mode==='a2ui'?'A2UI LIVE PREVIEW':'LIVE PREVIEW'} <span>INCREMENTAL</span></div><div id="card" aria-label="TemplateX 预览" style={{width:actualWidth}}>
+      {store&&<DOMRenderer store={store} registry={customComponents} onAction={act} a2ui={mode!=='dsl'} onError={failure=>{engine.current?.dispose(); setError(String(failure));}}/>}
+    </div><div id="metrics">{store && nodeCount+' nodes · '+actualWidth+' px · React + Vite'}</div></section></main></>;
 }
 createRoot(document.getElementById('root')!).render(<App/>);

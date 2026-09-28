@@ -41,7 +41,7 @@
    Status: persistent ownership and identity coordination implemented; production
    Document uses ElementManager. Per-node dirty scopes/ancestor propagation now
    gate layout input preparation. Typed property/structure operations now feed
-   LayoutContext; painting/platform consumers remain pending.
+   LayoutContext and platform renderers.
 4. Persistent Yoga layout, based on Lynx
    `core/renderer/ui_wrapper/layout/layout_context.{h,cc}` and `layout_node.{h,cc}`.
    Status: persistent Yoga nodes, measurement cache invalidation and LayoutActor
@@ -53,21 +53,23 @@
    `core/renderer/ui_wrapper/painting/painting_context.{h,cc}` and
    `core/shell/lynx_ui_operation{,_async}_queue.{h,cc}`.
    Status: typed node/layout batches now accumulate through the real Shell/UI
-   queue. PaintingContext/platform consumers remain pending; compatibility
-   snapshots and their DiffSnapshot path are still delivered alongside batches.
+   queue. Default mobile consumers disable compatibility snapshots; explicit
+   compatibility consumers retain DiffSnapshot. Shared painting finalization remains.
 6. Platform renderer migration and removal of production JSON snapshot diffing.
    Expose the host logging registration through Swift/JNI/WASM with owned
    callback lifetimes; route Yoga warnings/errors through the Core entry during
    layout migration, without changing Yoga fatal termination behavior.
    Status: Android Runtime and Apple AsyncDocumentEngine/Demos now consume typed
-   batches in platform NativeRenderers. Web migration, shared PaintingContext finalization,
+   batches in platform NativeRenderers. Web/Electron consume the same node mutations
+   through NodeStore and DOMRenderer. Shared PaintingContext finalization,
    logging bridges and final legacy-path removal remain pending.
 
 Implementation proceeds by file/dependency order. Each runtime unit requires its
 actual caller and a behavior test; adding an unused declaration is not completion.
 Both default mobile DSL paths now consume typed operations without snapshots.
-Apple A2UI and Web still use their existing snapshot paths. Persistent Elements and
-Yoga are implemented; cross-platform incremental painting is not yet complete.
+Web/Electron DSL and A2UI use typed operations and CSS layout. Apple A2UI still
+uses its compatibility snapshot path. Persistent Elements/Yoga and default
+platform consumers are implemented; the final legacy-path removal is not complete.
 
 ## Validation and first Core changes (2026-09-23)
 
@@ -347,3 +349,35 @@ ancestor/descendant dependency tests, not merely replacing type names.
   iOS library/Demo built, with xcodebuild output through xcbeautify. Dynamic C ABI
   exports, private Yoga symbols and installed external consumers passed. WASM
   and browser UI regressions were not rerun for this platform-only batch.
+
+2026-09-28 Web/Electron renderer checkpoint:
+
+- Rechecked Lynx PaintingContext's insert/remove(move)/destroy separation. Web
+  reuses the existing typed node operations and shared boundary encoder, now a
+  Yoga-independent CMake target. It does not introduce another rendering protocol.
+- WASM TakeMutations feeds an owning ordered JS queue. Every successful operation
+  drains immediately; microtask batching accumulates deltas, including same-ID
+  delete/recreate. Production no longer exports full resolved trees. TreeRender
+  is only called by the explicit debugSnapshot API and reference tests.
+- NodeStore publishes validated candidates, preserves node identity and notifies
+  per-node subscriptions. DOMRenderer lives in the platform library. Flat React
+  portals preserve DOM/custom contents during cross-parent moves; images release
+  only on URL changes/deletion/unmount. Old button closures cannot dispatch a
+  recreated node's event. CSS continues to own all Web/Electron layout.
+- Demo DSL and A2UI now share this renderer. A2UI still produces documents at the
+  input adapter boundary; this is not full A2UI conformance or a new public DSL.
+  Store/consumer errors close the runtime; React errors tear down the renderer
+  and call the host error handler. No automatic remount/replay is introduced.
+- Web typed-renderer regression passed 22 assertions: transactional rejection,
+  null/removal, CSS-frame rejection, delta accumulation, selective custom renders,
+  debug-reference equality, cross-parent reuse, type replacement, stale events,
+  invalid-state preservation, root/list changes and close/failure behavior.
+  Web and Electron DSL/A2UI end-to-end suites passed, including DOM identity checks.
+- Verification: TypeScript/Vite build, host 14/14, ASan/UBSan 13/13, WASM 5/5,
+  iOS simulator archive and Android arm64 JNI builds passed. Host C ABI exports,
+  private Yoga symbols and installed external Core/Expression consumers passed.
+  Mobile UI tests were not rerun for this Web/shared-build batch.
+- Remaining: Apple A2UI typed migration, shared painting finalization, host logging
+  bridges/Yoga forwarding and removal of compatibility DiffSnapshot. Candidate
+  structural reevaluation, local Yoga projections and Web index copies remain;
+  no sparse-work or device-performance claim is made.

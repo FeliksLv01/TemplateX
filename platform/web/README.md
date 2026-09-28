@@ -1,6 +1,35 @@
 # Web integration
 
-The Web demo builds the C++ document runtime without Yoga (`TEMPLATEX_ENABLE_YOGA=OFF`). WASM still owns JSON decoding, typed property validation, expression evaluation, data binding, actions, and the resolved component tree. React maps that tree to DOM elements; browser CSS Flexbox owns measurement and layout. Vite handles development and production builds. Mobile targets keep Yoga. The older Yoga-backed `runtime.ts` is retained as historical source only; CMake and the current demo use `dom_runtime.ts`.
+The Web demo builds the C++ document runtime without Yoga (`TEMPLATEX_ENABLE_YOGA=OFF`). WASM owns JSON decoding, typed property validation, expression evaluation, data binding, actions, and persistent Elements. It drains typed mutations through the shared platform batch encoder. Browser CSS Flexbox owns measurement and layout; no Yoga frames cross this boundary. Vite handles development and production builds. Mobile targets keep Yoga. The older Yoga-backed `runtime.ts` is retained as historical source only; CMake and the current demo use `dom_runtime.ts`.
+
+## Incremental rendering
+
+`createEngine(onCommit, onError)` exposes a `store`. Each successful operation
+drains its owning mutation array immediately; one microtask applies all queued
+operations in order. This preserves delete/recreate identity even when several
+updates happen before React commits. An invalid input reports an operation error
+without publishing changes. A batch decoding/store/consumer failure closes the
+engine instead of continuing dependent deltas. There is no revision/ACK or replay
+protocol. `dispose()` rejects later operations and cancels queued callbacks; the
+host must also unmount its renderer to release DOM/image resources.
+
+`NodeStore` validates a candidate before publication and notifies subscriptions
+on touched nodes. Property removal is distinct from a JSON null. It copies the
+node index for validation, not a serialized tree. Structural batches additionally
+validate the final hierarchy; this is not a claim of O(delta) total CPU work.
+
+`DOMRenderer` owns stable DOM hosts and paints React contents through flat keyed
+portals. Parent changes move the same host, instead of reparenting a recursive
+React component tree. Explicit deletion releases the host; recreation with the
+same ID has a new StoredNode/DOM identity. Text and custom props subscribe per
+node. Image effects survive moves, and stale button closures check node identity
+before reading the current event handle. Pass `onError` to close the engine when
+a React render/custom component fails; the error boundary tears down the UI.
+
+The production Demo never calls full-tree rendering. `engine.debugSnapshot()`
+explicitly exports the reference tree for diagnostics and regression comparisons.
+The A2UI adapter still constructs a document at the *input* boundary, after which
+DSL and A2UI use the same Element/mutation/store/DOM path.
 
 Web and Electron share `examples/web`. The no-Yoga WASM artifact exports only the explicitly allowlisted TemplateX tree and A2UI APIs; it does not link Yoga, Shell, or the generic C ABI. See the [demo guide](../../examples/README.md).
 

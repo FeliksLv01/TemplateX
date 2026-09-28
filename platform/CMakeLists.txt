@@ -1,5 +1,5 @@
+add_subdirectory(common)
 if(TEMPLATEX_ENABLE_YOGA)
-  add_subdirectory(common)
   if(APPLE)
     add_subdirectory(apple)
   endif()

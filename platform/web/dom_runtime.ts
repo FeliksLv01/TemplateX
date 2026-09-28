@@ -1,3 +1,5 @@
+import {NodeStore, type Mutation} from './node_store';
+
 export interface NodeStyle {width?: number; height?: number; minWidth?: number; minHeight?: number; maxWidth?: number; maxHeight?: number; aspectRatio?: number; flexGrow: number; flexShrink: number; flexDirection: 'row'|'column'; padding: number; gap: number}
 export interface FrameNode {id: string; type: string; text: string; action: string; disabled: boolean; fontSize: number; fontWeight: number; maxLines: number; style: NodeStyle; children: FrameNode[]; url?: string; description?: string; fit?: string; props?: Record<string, unknown>}
 export interface Snapshot {revision: number; root: FrameNode; nodes: FrameNode[]}
@@ -17,7 +19,7 @@ function flatten(root: FrameNode): FrameNode[] {
   const visit = (node: FrameNode) => {nodes.push(node); node.children.forEach(visit);};
   visit(root); return nodes;
 }
-export async function createEngine(onSnapshot: (snapshot: Snapshot) => void, onError: (error: string) => void,
+export async function createEngine(onCommit: (store: NodeStore) => void, onError: (error: string) => void,
                                    url = new URL('engine/templatex_wasm.js', document.baseURI).href) {
   const {default: factory} = await import(/* @vite-ignore */ url);
   const module = await factory();
@@ -28,6 +30,7 @@ export async function createEngine(onSnapshot: (snapshot: Snapshot) => void, onE
   const updateData = module.cwrap('TemplateXWebTreeUpdate', 'number', ['number','string']);
   const dispatch = module.cwrap('TemplateXWebTreeDispatch', 'number', ['number','string','string']);
   const render = module.cwrap('TemplateXWebTreeRender', 'number', ['number']);
+  const takeMutations = module.cwrap('TemplateXWebTakeMutations', 'number', ['number']);
   const a2uiCreate = module.cwrap('TemplateXWebA2UICreate', 'number', []);
   const a2uiApply = module.cwrap('TemplateXWebA2UIApply', 'number', ['number','string']);
   const a2uiEvent = module.cwrap('TemplateXWebA2UIEvent', 'number', ['number','string']);
@@ -35,19 +38,27 @@ export async function createEngine(onSnapshot: (snapshot: Snapshot) => void, onE
   const handle: number = create();
   if (!handle) throw new Error('TemplateX engine creation failed');
   let disposed = false, pending = false, a2uiHandle = 0;
+  const store = new NodeStore();
+  let operations: Mutation[] = [];
+  const dispose = () => {if (!disposed) {disposed = true; operations=[]; if (a2uiHandle) a2uiDestroy(a2uiHandle); destroy(handle);}};
   const alive = () => {if (disposed) throw new Error('TemplateX engine is disposed');};
   const decode = (pointer: number) => {const result = JSON.parse(module.UTF8ToString(pointer)); if (result.error) throw new Error(result.error); return result;};
   const commit = () => {
+    try {operations=operations.concat(decode(takeMutations(handle)) as Mutation[]);}
+    catch(failure) {dispose(); throw failure;}
     if (pending) return; pending = true;
     queueMicrotask(() => {
       pending = false; if (disposed) return;
-      try {const tree = decode(render(handle)) as {revision: number; root: FrameNode}; onSnapshot({...tree, nodes:flatten(tree.root)});}
-      catch (failure) {onError(String(failure));}
+      const batch=operations; operations=[];
+      try {store.apply(batch); onCommit(store);}
+      catch (failure) {dispose(); onError(String(failure));}
     });
   };
   const operate = (result: number, needsRender: boolean) => {try {decode(result); if (needsRender) commit();} catch (failure) {onError(String(failure));}};
   const processor = () => {alive(); if (!a2uiHandle) a2uiHandle = a2uiCreate(); if (!a2uiHandle) throw new Error('A2UI processor creation failed'); return a2uiHandle;};
   return {
+    store,
+    debugSnapshot: (): Snapshot => {alive(); const tree=decode(render(handle)) as {revision:number; root:FrameNode}; return {...tree,nodes:flatten(tree.root)};},
     applyA2UI: (message: unknown): {ready?: boolean; deleted?: boolean; document?: unknown} => decode(a2uiApply(processor(), JSON.stringify(message))),
     a2uiEvent: (componentId: string): {version: 'v0.9.1'; action: {name: string; surfaceId: string; sourceComponentId: string; timestamp: string; context: Record<string, unknown>}} =>
       ({version:'v0.9.1', action:{...decode(a2uiEvent(processor(), componentId)), timestamp:new Date().toISOString()}}),
@@ -56,7 +67,8 @@ export async function createEngine(onSnapshot: (snapshot: Snapshot) => void, onE
     dispatch: (eventHandle: string, payload: unknown = {}) => {alive(); operate(dispatch(handle,eventHandle,JSON.stringify(payload)),true);},
     updateData: (patch: unknown) => {alive(); operate(updateData(handle,JSON.stringify(patch)),true);},
     resize: (_width: number) => {alive();}, // CSS handles width and reflow.
-    dispose: () => {if (!disposed) {disposed = true; if (a2uiHandle) a2uiDestroy(a2uiHandle); destroy(handle);}},
+    dispose,
   };
 }
 export type Engine = Awaited<ReturnType<typeof createEngine>>;
+export {NodeStore} from './node_store';

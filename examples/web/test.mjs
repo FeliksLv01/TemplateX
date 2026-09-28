@@ -13,6 +13,7 @@ async function verify(page, platform) {
   assert.equal(await page.locator('[data-id="compositionClicks/value"]').textContent(),'未触发');
   assert.equal(await page.locator('[data-id="compositionItems/value"]').textContent(),'3 项');
   assert.equal(await page.locator('#card .row').count(),3);
+  await page.evaluate(() => {window.savedHeadline=document.querySelector('[data-id="headline"]'); window.savedEdit=document.querySelector('[data-id="edit"]');});
   const initialHeight = await page.locator('#card').evaluate(e=>e.clientHeight);
   await page.screenshot({path:new URL(platform+'-initial.png',evidence).pathname,fullPage:true});
   await page.locator('[data-id="edit"]').click();
@@ -29,6 +30,7 @@ async function verify(page, platform) {
   assert.equal(await page.locator('[data-id="compositionItems/value"]').textContent(),'2 项');
   assert.ok(await page.locator('#card').evaluate(e=>e.clientHeight)<initialHeight);
   await page.screenshot({path:new URL(platform+'-refreshed.png',evidence).pathname,fullPage:true});
+  assert.equal(await page.evaluate(() => window.savedHeadline===document.querySelector('[data-id="headline"]') && window.savedEdit===document.querySelector('[data-id="edit"]')),true,'property and list updates retain DOM identity');
   await page.locator('#reset').click();
   await page.waitForFunction(()=>document.querySelectorAll('#card .row').length===3);
   await page.waitForFunction(()=>document.querySelector('[data-id="compositionClicks/value"]')?.textContent==='未触发');
@@ -36,11 +38,13 @@ async function verify(page, platform) {
   await page.waitForFunction(()=>document.querySelector('#card')?.clientWidth===320);
   assert.equal(errors.length,0,errors.join('\n'));
   if (platform === 'web') {
+    const assertions=await page.evaluate(async()=> (await import('/src/renderer-tests.tsx')).runRendererTests());
+    console.log(`PASS web typed renderer: ${assertions} assertions`);
     const composition = await page.evaluate(async () => {
       const {createEngine} = await import('/src/engine.ts');
       let resolve, reject;
       const ready = new Promise((yes,no) => {resolve=yes; reject=no;});
-      const instance = await createEngine(resolve, reject);
+      const instance = await createEngine(() => resolve(instance.debugSnapshot()), reject);
       instance.load({template:{components:{Label:{props:{value:'string'},root:{id:'root',type:'Text',props:{text:'${props.value}'},style:{height:20}}}},root:{id:'page',type:'Column',children:[{id:'left',type:'Component',component:'Label',props:{value:'${data.left}'}},{id:'right',type:'Component',component:'Label',props:{value:'${data.right}'}}]}},data:{left:'One',right:'Two'}},200);
       const frame = await ready;
       instance.dispose();
@@ -51,7 +55,7 @@ async function verify(page, platform) {
       const {createEngine, ComponentRegistry} = await import('/src/engine.ts');
       const frames = [];
       const errors = [];
-      const instance = await createEngine(frame => frames.push(frame), error => errors.push(error));
+      const instance = await createEngine(() => frames.push(instance.debugSnapshot()), error => errors.push(error));
       const registry = new ComponentRegistry();
       registry.register(instance, {name:'BusinessBadge',props:{label:'string'}}, node => node.props.label);
       instance.load({template:{root:{id:'badge',type:'BusinessBadge',props:{label:'${data.label}'},style:{height:24}}},data:{label:'Draft'}},200);
@@ -67,7 +71,7 @@ async function verify(page, platform) {
       const {createEngine} = await import('/src/engine.ts');
       let resolveSnapshot;
       const snapshot = new Promise(resolve => {resolveSnapshot = resolve;});
-      const instance = await createEngine(resolveSnapshot, error => {throw new Error(error);});
+      const instance = await createEngine(() => resolveSnapshot(instance.debugSnapshot()), error => {throw new Error(error);});
       instance.load({template:{root:{id:'surface',type:'Card',children:[{id:'body',type:'View',style:{height:20}}]}},data:{}},200);
       const frame = await snapshot;
       instance.dispose();
@@ -91,7 +95,7 @@ async function verify(page, platform) {
       const url = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="2" height="1"/%3E';
       let resolveSnapshot;
       const snapshot = new Promise(resolve => {resolveSnapshot = resolve;});
-      const instance = await createEngine(resolveSnapshot, error => {throw new Error(error);});
+      const instance = await createEngine(() => resolveSnapshot(instance.debugSnapshot()), error => {throw new Error(error);});
       instance.load({template:{root:{id:'image',type:'Image',props:{url,description:'test image',fit:'contain'},style:{aspectRatio:2}}},data:{}},200);
       const frame = (await snapshot).nodes[0];
       const element = document.createElement('img');
