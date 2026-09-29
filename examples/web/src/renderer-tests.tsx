@@ -83,6 +83,20 @@ export async function runRendererTests() {
     check(list.children[0]===b && list.children[1]===a && list.textContent==='B2AC','list reorder and insertion preserve item DOM');
     instance.updateData({items:[{id:'c',title:'C'}]}); await settle();
     check(list.children.length===1 && !a.isConnected && !b.isConnected,'list removal releases old DOM');
+    instance.load({template:{root:{id:'sizing-root',type:'View',style:{width:200,aspectRatio:2},children:[
+      {id:'sized-text',type:'Text',props:{text:'Auto size'},style:{width:'${data.width}',height:'auto',aspectRatio:2}},
+      {id:'sized-image',type:'Image',props:{url:'asset://cover'},style:{width:'auto',height:20,aspectRatio:2}},
+      {id:'sized-view',type:'View',style:{width:80,aspectRatio:2}}
+    ]}},data:{width:80}},200); await settle();
+    const sizedText=find('sized-text'), sizedImage=find('sized-image'), sizedView=find('sized-view');
+    check(sizedText.style.width==='80px' && sizedText.style.height==='','numeric and auto dimensions reach DOM');
+    check(sizedImage.style.width==='' && sizedImage.style.height==='20px','Image shares dimension style');
+    check(find('sizing-root').style.aspectRatio==='2 / 1' && sizedText.style.aspectRatio==='2 / 1' &&
+      sizedImage.style.aspectRatio==='2 / 1' && sizedView.style.aspectRatio==='2 / 1','View Text and Image share aspect ratio style');
+    instance.updateData({width:'auto'}); await settle();
+    check(find('sized-text')===sizedText && sizedText.style.width==='','dynamic auto clears fixed width in place');
+    instance.updateData({width:60}); await settle();
+    check(sizedText.style.width==='60px','dynamic numeric width restores fixed size');
     let rejected=false;
     instance.dispose(); try {instance.updateData({title:'late'});} catch {rejected=true;}
     check(rejected,'closed runtime rejects operations');

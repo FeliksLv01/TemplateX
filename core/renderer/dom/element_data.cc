@@ -87,6 +87,11 @@ Status ElementData::ApplyProperty(PropertyDomain domain, std::string_view name, 
   else if (id == PropertyId::kColor) color = value ? std::get<std::string>(value->storage()) : defaults.color;
   else if (id == PropertyId::kTextAlign) text_align = value ? std::get<std::string>(value->storage()) : defaults.text_align;
   else if (id == PropertyId::kDisabled) disabled = value ? std::get<bool>(value->storage()) : defaults.disabled;
+  else if (property->type == PropertyValueType::kDimension) {
+    if (value) ApplyDimensionProperty(id, *value, &layout);
+    else if (id == PropertyId::kWidth) layout.width.reset();
+    else layout.height.reset();
+  }
   else {
     const float number = value ? static_cast<float>(std::get<double>(value->storage())) : 0;
     switch (id) {
@@ -95,8 +100,6 @@ Status ElementData::ApplyProperty(PropertyDomain domain, std::string_view name, 
       case PropertyId::kLetterSpacing: letter_spacing = value ? number : defaults.letter_spacing; break;
       case PropertyId::kFontWeight: font_weight = value ? static_cast<int>(number) : defaults.font_weight; break;
       case PropertyId::kMaxLines: max_lines = value ? static_cast<int>(number) : defaults.max_lines; break;
-      case PropertyId::kWidth: layout.width = value ? std::optional<float>(number) : std::nullopt; break;
-      case PropertyId::kHeight: layout.height = value ? std::optional<float>(number) : std::nullopt; break;
       case PropertyId::kMinWidth: layout.min_width = value ? std::optional<float>(number) : std::nullopt; break;
       case PropertyId::kMinHeight: layout.min_height = value ? std::optional<float>(number) : std::nullopt; break;
       case PropertyId::kMaxWidth: layout.max_width = value ? std::optional<float>(number) : std::nullopt; break;

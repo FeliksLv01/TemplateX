@@ -15,7 +15,7 @@ enum class PropertyId : uint8_t {
   kFontSize, kFontWeight, kMaxLines, kUrl, kDescription, kFit, kAspectRatio,
   kSrc, kMode, kPlaceholder, kBackgroundColor, kColor, kTextAlign, kLineHeight, kLetterSpacing
 };
-enum class PropertyValueType : uint8_t { kString, kBoolean, kArray, kLength, kFontSize, kFontWeight, kMaxLines, kImageFit, kAspectRatio, kImageMode, kColor, kTextAlign, kLineHeight, kLetterSpacing };
+enum class PropertyValueType : uint8_t { kString, kBoolean, kArray, kLength, kDimension, kFontSize, kFontWeight, kMaxLines, kImageFit, kAspectRatio, kImageMode, kColor, kTextAlign, kLineHeight, kLetterSpacing };
 enum class UpdateScope : uint8_t { kPaint = 1, kMeasure = 2, kLayout = 4, kStructure = 8, kEvent = 16 };
 struct PropertyDefinition {
   PropertyId id;
@@ -44,6 +44,7 @@ const PropertyDefinition* FindProperty(ComponentType component, PropertyDomain d
 const EventDefinition* FindEvent(ComponentType component, std::string_view name);
 bool ValidateProperty(const PropertyDefinition& property, const Value& value, std::string* error);
 void ApplyLayoutProperty(PropertyId property, float value, LayoutStyle* style);
+void ApplyDimensionProperty(PropertyId property, const Value& value, LayoutStyle* style);
 bool AffectsLayout(UpdateScope scope);
 
 }  // namespace templatex

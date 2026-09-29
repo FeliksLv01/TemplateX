@@ -37,8 +37,8 @@ constexpr std::array properties = {
   PropertyDefinition{PropertyId::kSrc, "src", PropertyDomain::kProps, PropertyValueType::kString, UpdateScope::kPaint},
   PropertyDefinition{PropertyId::kMode, "mode", PropertyDomain::kProps, PropertyValueType::kImageMode, UpdateScope::kPaint},
   PropertyDefinition{PropertyId::kPlaceholder, "placeholder", PropertyDomain::kProps, PropertyValueType::kString, UpdateScope::kPaint},
-  PropertyDefinition{PropertyId::kHeight, "height", PropertyDomain::kStyle, PropertyValueType::kLength, UpdateScope::kLayout},
-  PropertyDefinition{PropertyId::kWidth, "width", PropertyDomain::kStyle, PropertyValueType::kLength, UpdateScope::kLayout},
+  PropertyDefinition{PropertyId::kHeight, "height", PropertyDomain::kStyle, PropertyValueType::kDimension, UpdateScope::kLayout},
+  PropertyDefinition{PropertyId::kWidth, "width", PropertyDomain::kStyle, PropertyValueType::kDimension, UpdateScope::kLayout},
   PropertyDefinition{PropertyId::kMinHeight, "minHeight", PropertyDomain::kStyle, PropertyValueType::kLength, UpdateScope::kLayout},
   PropertyDefinition{PropertyId::kMinWidth, "minWidth", PropertyDomain::kStyle, PropertyValueType::kLength, UpdateScope::kLayout},
   PropertyDefinition{PropertyId::kMaxHeight, "maxHeight", PropertyDomain::kStyle, PropertyValueType::kLength, UpdateScope::kLayout},
@@ -69,7 +69,6 @@ bool Supports(ComponentType component, PropertyId property) {
       return component == ComponentType::kView || component == ComponentType::kRow || component == ComponentType::kColumn;
     case PropertyId::kColor: case PropertyId::kTextAlign: case PropertyId::kLineHeight: case PropertyId::kLetterSpacing:
       return component == ComponentType::kText;
-    case PropertyId::kAspectRatio: return component == ComponentType::kImage || component == ComponentType::kCustom;
     case PropertyId::kFontSize: case PropertyId::kFontWeight: case PropertyId::kMaxLines:
       return component == ComponentType::kText || component == ComponentType::kButton;
     default: return true;
@@ -131,6 +130,11 @@ bool ValidateProperty(const PropertyDefinition& property, const Value& value, st
     }
     case PropertyValueType::kBoolean: return std::get_if<bool>(&value.storage()) != nullptr || reject("must be boolean");
     case PropertyValueType::kArray: return std::get_if<Value::Array>(&value.storage()) != nullptr || reject("must be array");
+    case PropertyValueType::kDimension: {
+      if (auto keyword = std::get_if<std::string>(&value.storage()))
+        return *keyword == "auto" || reject("must be number in [0,10000] or auto");
+      break;
+    }
     default: break;
   }
   auto number = std::get_if<double>(&value.storage());
@@ -160,6 +164,12 @@ void ApplyLayoutProperty(PropertyId property, float value, LayoutStyle* style) {
     case PropertyId::kAspectRatio: style->aspect_ratio = value; break;
     default: break;
   }
+}
+void ApplyDimensionProperty(PropertyId property, const Value& value, LayoutStyle* style) {
+  const auto* number = std::get_if<double>(&value.storage());
+  const auto dimension = number ? std::optional<float>(static_cast<float>(*number)) : std::nullopt;
+  if (property == PropertyId::kWidth) style->width = dimension;
+  else if (property == PropertyId::kHeight) style->height = dimension;
 }
 bool AffectsLayout(UpdateScope scope) { return scope == UpdateScope::kLayout || scope == UpdateScope::kMeasure || scope == UpdateScope::kStructure; }
 }  // namespace templatex

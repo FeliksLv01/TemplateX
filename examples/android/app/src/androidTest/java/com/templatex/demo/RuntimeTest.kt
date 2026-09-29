@@ -193,6 +193,47 @@ class RuntimeTest {
         } finally { instrumentation.runOnMainSync { runtime?.close() } }
     }
 
+    @Test fun testSharedAspectRatioAndAutoDimensions() {
+        val initial = CountDownLatch(1)
+        val updated = CountDownLatch(1)
+        val failure = AtomicReference<String>()
+        var first: JSONObject? = null
+        var second: JSONObject? = null
+        var runtime: Runtime? = null
+        instrumentation.runOnMainSync {
+            runtime = Runtime(instrumentation.targetContext, debugSnapshots = true).apply {
+                onError = { failure.set(it); initial.countDown(); updated.countDown() }
+                onSnapshot = { snapshot ->
+                    when (snapshot.getLong("revision")) {
+                        1L -> { first = snapshot; initial.countDown() }
+                        2L -> { second = snapshot; updated.countDown() }
+                    }
+                }
+                load("""{"template":{"root":{"id":"root","type":"View","style":{"width":200,"height":300},"children":[
+                    {"id":"view","type":"View","style":{"width":"${'$'}{data.width}","height":"auto","aspectRatio":"${'$'}{data.ratio}"}},
+                    {"id":"text","type":"Text","props":{"text":"Ratio"},"style":{"width":60,"height":"auto","aspectRatio":2}},
+                    {"id":"image","type":"Image","props":{"url":"asset://cover"},"style":{"width":100,"height":"auto","aspectRatio":2}}
+                ]}},"data":{"width":80,"ratio":2}}""".toByteArray(), 200f)
+            }
+        }
+        fun node(snapshot: JSONObject, id: String): JSONObject {
+            val nodes = snapshot.getJSONArray("nodes")
+            return (0 until nodes.length()).map { nodes.getJSONObject(it) }.first { it.getString("id") == id }
+        }
+        try {
+            assertTrue(initial.await(5, TimeUnit.SECONDS))
+            assertNull(failure.get())
+            assertEquals(40.0, node(first!!, "view").getDouble("height"), 0.01)
+            assertEquals(30.0, node(first!!, "text").getDouble("height"), 0.01)
+            assertEquals(50.0, node(first!!, "image").getDouble("height"), 0.01)
+            instrumentation.runOnMainSync { runtime!!.updateData("""{"width":"auto","ratio":4}""") }
+            assertTrue(updated.await(5, TimeUnit.SECONDS))
+            assertNull(failure.get())
+            assertEquals(200.0, node(second!!, "view").getDouble("width"), 0.01)
+            assertEquals(50.0, node(second!!, "view").getDouble("height"), 0.01)
+        } finally { instrumentation.runOnMainSync { runtime?.close() } }
+    }
+
     @Test fun testAsyncOrderAndCloseFromCallback() {
         val first = CountDownLatch(1)
         val final = CountDownLatch(1)

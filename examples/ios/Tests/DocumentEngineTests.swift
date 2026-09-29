@@ -193,6 +193,28 @@ final class DocumentEngineTests: XCTestCase {
     }
 
     @MainActor
+    func testSharedAspectRatioAndAutoDimensions() throws {
+        let engine = TXDocumentEngine()
+        try engine.load(#"""
+        {"template":{"root":{"id":"root","type":"View","style":{"width":200,"height":300},"children":[
+          {"id":"view","type":"View","style":{"width":"${data.width}","height":"auto","aspectRatio":"${data.ratio}"}},
+          {"id":"text","type":"Text","props":{"text":"Ratio"},"style":{"width":60,"height":"auto","aspectRatio":2}},
+          {"id":"image","type":"Image","props":{"url":"asset://cover"},"style":{"width":100,"height":"auto","aspectRatio":2}}
+        ]}},"data":{"width":80,"ratio":2}}
+        """#)
+        let initial = try engine.render(width: 200)
+        XCTAssertEqual(initial.nodes.first { $0.id == "view" }?.height, 40)
+        XCTAssertEqual(initial.nodes.first { $0.id == "text" }?.height, 30)
+        XCTAssertEqual(initial.nodes.first { $0.id == "image" }?.height, 50)
+        try engine.updateData(#"{"width":"auto","ratio":4}"#)
+        let updated = try engine.render(width: 200)
+        XCTAssertEqual(updated.nodes.first { $0.id == "view" }?.width, 200)
+        XCTAssertEqual(updated.nodes.first { $0.id == "view" }?.height, 50)
+        XCTAssertThrowsError(try engine.updateData(#"{"ratio":0}"#))
+        XCTAssertEqual(try engine.render(width: 200).nodes.first { $0.id == "view" }?.height, 50)
+    }
+
+    @MainActor
     func testSwiftCxxLateEventAndRollback() throws {
         let engine = TXDocumentEngine()
         try engine.load(#"""

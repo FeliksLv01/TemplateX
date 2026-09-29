@@ -242,6 +242,7 @@ struct TemplateDocument::Impl {
           if (!ValidateProperty(*property, value, &error)) Fail("component root style." + key + " " + error);
           if (property->id == PropertyId::kBackgroundColor) { entry->background_color = std::get<std::string>(value.storage()); continue; }
           if (property->id == PropertyId::kColor) { entry->color = std::get<std::string>(value.storage()); continue; }
+          if (property->type == PropertyValueType::kDimension) { ApplyDimensionProperty(property->id, value, &node->layout); continue; }
           float number = static_cast<float>(std::get<double>(value.storage()));
           switch (property->id) {
             case PropertyId::kFontSize: entry->font_size = number; break;
@@ -321,6 +322,7 @@ struct TemplateDocument::Impl {
         if (property->id == PropertyId::kBackgroundColor) { entry.background_color = std::get<std::string>(value.storage()); continue; }
         if (property->id == PropertyId::kColor) { entry.color = std::get<std::string>(value.storage()); continue; }
         if (property->id == PropertyId::kTextAlign) { entry.text_align = std::get<std::string>(value.storage()); continue; }
+        if (property->type == PropertyValueType::kDimension) { ApplyDimensionProperty(property->id, value, &node.layout); continue; }
         float v = static_cast<float>(*n);
         switch (property->id) {
           case PropertyId::kFontSize: entry.font_size = v; break;
@@ -499,6 +501,8 @@ struct TemplateDocument::Impl {
       else if (property == PropertyId::kTextAlign) entry->text_align = std::get<std::string>(update.value.storage());
       else if (property == PropertyId::kDisabled) {
         entry->disabled = std::get<bool>(update.value.storage());
+      } else if (binding.property->type == PropertyValueType::kDimension) {
+        ApplyDimensionProperty(property, update.value, &entry->layout);
       } else {
         float v = static_cast<float>(std::get<double>(update.value.storage()));
         switch (property) {

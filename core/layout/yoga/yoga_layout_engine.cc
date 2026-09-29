@@ -13,9 +13,11 @@ namespace templatex {
 namespace {
 
 void ApplyStyle(TemplateXYGNodeRef node, const LayoutStyle& style) {
-  // Undefined explicitly clears an old value; omitted properties are not sticky.
-  TemplateXYGNodeStyleSetWidth(node, style.width.value_or(NAN));
-  TemplateXYGNodeStyleSetHeight(node, style.height.value_or(NAN));
+  // Omitted and explicit auto both use Yoga's default auto dimension.
+  if (style.width) TemplateXYGNodeStyleSetWidth(node, *style.width);
+  else TemplateXYGNodeStyleSetWidthAuto(node);
+  if (style.height) TemplateXYGNodeStyleSetHeight(node, *style.height);
+  else TemplateXYGNodeStyleSetHeightAuto(node);
   TemplateXYGNodeStyleSetMinWidth(node, style.min_width.value_or(NAN));
   TemplateXYGNodeStyleSetMinHeight(node, style.min_height.value_or(NAN));
   TemplateXYGNodeStyleSetMaxWidth(node, style.max_width.value_or(NAN));
