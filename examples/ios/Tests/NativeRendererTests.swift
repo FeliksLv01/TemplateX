@@ -281,6 +281,57 @@ final class NativeRendererTests: XCTestCase {
     }
 
     @MainActor
+    func testOverlappingSiblingHitTestUsesTopmostTarget() async throws {
+        let engine = TXAsyncDocumentEngine(), host = UIView(), loader = RendererImageLoader()
+        let renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: loader)
+        defer { engine.close(); renderer.close() }
+        engine.onError = { XCTFail($0) }
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "nested-events", withExtension: "json"))
+        let document = try String(contentsOf: url, encoding: .utf8)
+        func commit(_ action: () -> Void) async {
+            let done = expectation(description: "overlap event commit")
+            engine.onBatch = { operations in try renderer.apply(operations); done.fulfill() }
+            action()
+            await fulfillment(of: [done], timeout: 5)
+        }
+        func label(_ id: String) -> String? { renderer.view(for: id)?.accessibilityLabel }
+        await commit { engine.load(document, width: 300) }
+        let root = try XCTUnwrap(renderer.view(for: "root"))
+        let button = try XCTUnwrap(renderer.view(for: "inner-button") as? UIButton)
+        let sibling = try XCTUnwrap(renderer.view(for: "second"))
+        let buttonFrame = button.convert(button.bounds, to: root)
+        XCTAssertGreaterThan(buttonFrame.width, 40)
+        sibling.frame = CGRect(x: buttonFrame.midX, y: buttonFrame.minY,
+                               width: buttonFrame.width / 2, height: buttonFrame.height)
+        let covered = CGPoint(x: buttonFrame.maxX - 10, y: buttonFrame.midY)
+        let exposed = CGPoint(x: buttonFrame.minX + 10, y: buttonFrame.midY)
+        XCTAssertTrue(root.hitTest(covered, with: nil) === sibling)
+        XCTAssertTrue(root.hitTest(exposed, with: nil) === button)
+        let siblingTap = try XCTUnwrap(sibling.gestureRecognizers?.first)
+        await commit { _ = renderer.perform(NSSelectorFromString("handleTap:"), with: siblingTap) }
+        XCTAssertEqual(label("second-label"), "yes")
+        XCTAssertEqual(label("root-label"), "yes")
+        XCTAssertEqual(label("capture-label"), "yes")
+        for id in ["first-label", "middle-label", "button-label", "image-label"] {
+            XCTAssertEqual(label(id), "no", "\(id) received overlapping sibling click")
+        }
+        await commit { engine.load(document, width: 300) }
+        let currentRoot = try XCTUnwrap(renderer.view(for: "root"))
+        let currentButton = try XCTUnwrap(renderer.view(for: "inner-button") as? UIButton)
+        let currentSibling = try XCTUnwrap(renderer.view(for: "second"))
+        let currentFrame = currentButton.convert(currentButton.bounds, to: currentRoot)
+        currentSibling.frame = CGRect(x: currentFrame.midX, y: currentFrame.minY,
+                                      width: currentFrame.width / 2, height: currentFrame.height)
+        XCTAssertTrue(currentRoot.hitTest(CGPoint(x: currentFrame.minX + 10, y: currentFrame.midY), with: nil) === currentButton)
+        await commit { currentButton.sendActions(for: .touchUpInside) }
+        XCTAssertEqual(label("button-label"), "yes")
+        XCTAssertEqual(label("capture-label"), "yes")
+        for id in ["root-label", "first-label", "middle-label", "second-label"] {
+            XCTAssertEqual(label(id), "no", "\(id) received intercepted button click")
+        }
+    }
+
+    @MainActor
     func testImageLoadAndErrorEventsIgnoreStaleCompletions() async throws {
         let engine = TXAsyncDocumentEngine(), host = UIView(), loader = RendererImageLoader()
         let renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: loader)

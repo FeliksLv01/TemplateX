@@ -266,6 +266,28 @@ if(process.argv.includes('--electron')) {
     await page.waitForFunction(() => document.querySelector('[data-id="second-label"]')?.textContent === 'yes');
     for (const id of ['first-label','middle-label','button-label','image-label'])
       assert.equal(await page.locator(`[data-id="${id}"]`).textContent(),'no',`${id} received sibling click`);
+    await page.goto('http://127.0.0.1:4173/?events');
+    await page.locator('[data-id="inner-button"]').waitFor();
+    const overlap = await page.evaluate(() => {
+      const root = document.querySelector('[data-id="root"]');
+      const button = document.querySelector('[data-id="inner-button"]');
+      const sibling = document.querySelector('[data-id="second"]');
+      const parent = root.getBoundingClientRect(), target = button.getBoundingClientRect();
+      root.style.position='relative';
+      sibling.style.position='absolute'; sibling.style.zIndex='10';
+      sibling.style.left=(target.left-parent.left+target.width/2)+'px';
+      sibling.style.top=(target.top-parent.top)+'px';
+      sibling.style.width=target.width/2+'px'; sibling.style.height=target.height+'px';
+      return {covered:{x:target.right-10,y:target.top+target.height/2}, exposed:{x:target.left+10,y:target.top+target.height/2}};
+    });
+    assert.equal(await page.evaluate(({x,y}) => document.elementFromPoint(x,y)?.closest('[data-id]')?.dataset.id,overlap.covered),'second');
+    assert.equal(await page.evaluate(({x,y}) => document.elementFromPoint(x,y)?.closest('[data-id]')?.dataset.id,overlap.exposed),'inner-button');
+    await page.mouse.click(overlap.covered.x,overlap.covered.y);
+    await page.waitForFunction(() => document.querySelector('[data-id="second-label"]')?.textContent === 'yes');
+    for (const id of ['first-label','middle-label','button-label','image-label'])
+      assert.equal(await page.locator(`[data-id="${id}"]`).textContent(),'no',`${id} received overlapping sibling click`);
+    assert.equal(await page.locator('[data-id="root-label"]').textContent(),'yes');
+    assert.equal(await page.locator('[data-id="capture-label"]').textContent(),'yes');
     console.log('PASS web: nested click capture, target, bubble, interception, sibling isolation');
   } finally {await browser.close();}
 }

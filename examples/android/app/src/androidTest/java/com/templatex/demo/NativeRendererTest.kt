@@ -1,7 +1,11 @@
 package com.templatex.demo
 
+import android.content.Intent
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.ColorDrawable
+import android.graphics.Rect
+import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -68,6 +72,97 @@ class NativeRendererTest {
             for (id in listOf("first-label", "middle-label", "button-label", "image-label"))
                 assertEquals("$id received sibling click", "no", label(id))
         } finally { instrumentation.runOnMainSync { runtime.close(); renderer.close() } }
+    }
+
+    @Test fun overlappingSiblingReceivesOnlyItsOwnCoordinateTap() {
+        lateinit var runtime: Runtime
+        lateinit var renderer: NativeRenderer
+        lateinit var host: FrameLayout
+        val failure = AtomicReference<String>()
+        val document = instrumentation.targetContext.assets.open("nested-events.json").use { it.readBytes() }
+        val activity = instrumentation.startActivitySync(
+            Intent(instrumentation.targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
+        instrumentation.runOnMainSync {
+            host = FrameLayout(activity)
+            activity.setContentView(host)
+            runtime = Runtime(activity)
+            renderer = NativeRenderer(host, runtime, loader)
+            runtime.onError = { failure.set(it) }
+        }
+        fun submit(action: () -> Unit) {
+            val complete = CountDownLatch(1)
+            instrumentation.runOnMainSync {
+                runtime.onBatch = { batch ->
+                    try { renderer.apply(batch) } catch (error: Throwable) { failure.set(error.toString()) }
+                    complete.countDown()
+                }
+                action()
+            }
+            assertTrue("batch timeout: ${failure.get()}", complete.await(10, TimeUnit.SECONDS))
+            assertNull(failure.get())
+        }
+        fun label(id: String): String {
+            var value = ""
+            instrumentation.runOnMainSync { value = renderer.viewForId(id)!!.contentDescription.toString() }
+            return value
+        }
+        lateinit var buttonRect: Rect
+        fun tap(expected: String, x: Float, y: Float) {
+            var touched = ""
+            renderer.viewForId("inner-button")!!.setOnTouchListener { _, event ->
+                if (event.actionMasked == MotionEvent.ACTION_DOWN) touched = "inner-button"
+                false
+            }
+            renderer.viewForId("second")!!.setOnTouchListener { _, event ->
+                if (event.actionMasked == MotionEvent.ACTION_DOWN) touched = "second"
+                false
+            }
+            val time = SystemClock.uptimeMillis()
+            val down = MotionEvent.obtain(time, time, MotionEvent.ACTION_DOWN, x, y, 0)
+            val up = MotionEvent.obtain(time, time + 30, MotionEvent.ACTION_UP, x, y, 0)
+            try {
+                assertTrue(host.dispatchTouchEvent(down))
+                assertTrue(host.dispatchTouchEvent(up))
+            } finally { down.recycle(); up.recycle() }
+            assertEquals("Wrong touch target at ($x, $y); button=$buttonRect", expected, touched)
+        }
+        try {
+            submit { runtime.load(document, 300f) }
+            instrumentation.runOnMainSync {
+                val root = renderer.viewForId("root") as ViewGroup
+                val button = renderer.viewForId("inner-button")!!
+                host.measure(View.MeasureSpec.makeMeasureSpec(root.layoutParams.width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(root.layoutParams.height, View.MeasureSpec.EXACTLY))
+                host.layout(0, 0, host.measuredWidth, host.measuredHeight)
+                buttonRect = Rect(0, 0, button.width, button.height)
+                root.offsetDescendantRectToMyCoords(button, buttonRect)
+                assertTrue(buttonRect.width() > 40)
+                val sibling = renderer.viewForId("second")!!
+                sibling.layout(buttonRect.centerX(), buttonRect.top, buttonRect.right, buttonRect.bottom)
+            }
+            submit { tap("inner-button", buttonRect.left + 10f, buttonRect.exactCenterY()) }
+            assertEquals("yes", label("button-label"))
+            assertEquals("yes", label("capture-label"))
+            for (id in listOf("root-label", "first-label", "middle-label", "second-label"))
+                assertEquals("$id received exposed button click", "no", label(id))
+            submit { runtime.load(document, 300f) }
+            instrumentation.runOnMainSync {
+                val root = renderer.viewForId("root") as ViewGroup
+                val button = renderer.viewForId("inner-button")!!
+                host.measure(View.MeasureSpec.makeMeasureSpec(root.layoutParams.width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(root.layoutParams.height, View.MeasureSpec.EXACTLY))
+                host.layout(0, 0, host.measuredWidth, host.measuredHeight)
+                buttonRect = Rect(0, 0, button.width, button.height)
+                root.offsetDescendantRectToMyCoords(button, buttonRect)
+                renderer.viewForId("second")!!.layout(buttonRect.centerX(), buttonRect.top, buttonRect.right, buttonRect.bottom)
+            }
+            submit { tap("second", buttonRect.right - 10f, buttonRect.exactCenterY()) }
+            assertEquals("yes", label("second-label"))
+            assertEquals("yes", label("root-label"))
+            assertEquals("yes", label("capture-label"))
+            for (id in listOf("first-label", "middle-label", "button-label", "image-label"))
+                assertEquals("$id received overlapping sibling click", "no", label(id))
+        } finally { instrumentation.runOnMainSync { runtime.close(); renderer.close(); activity.finish() } }
     }
 
     @Test fun imageLoadAndErrorEventsIgnoreStaleCompletions() {
