@@ -12,7 +12,10 @@
 /examples/android/.kotlin/
 /examples/android/build/
 /examples/android/app/build/
-/examples/android/app/src/main/assets/
+!/examples/android/app/src/main/assets/
+/examples/android/app/src/main/assets/*
+!/examples/android/app/src/main/assets/view-text-image.json
+!/examples/android/app/src/main/assets/nested-events.json
 /examples/android/app/src/main/jniLibs/
 /platform/android/library/build/
 /platform/android/library/src/main/jniLibs/

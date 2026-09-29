@@ -1,6 +1,7 @@
 package com.templatex.demo
 
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.ColorDrawable
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -21,6 +22,100 @@ class NativeRendererTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val loader = object : ImageLoader {
         override fun load(url: String, completion: (Drawable?) -> Unit): ImageLoadTask? = null
+    }
+
+    @Test fun nestedPressDoesNotLeakToAncestorsOrSibling() {
+        lateinit var runtime: Runtime
+        lateinit var renderer: NativeRenderer
+        val failure = AtomicReference<String>()
+        val document = instrumentation.targetContext.assets.open("nested-events.json").use { it.readBytes() }
+        instrumentation.runOnMainSync {
+            runtime = Runtime(instrumentation.targetContext)
+            renderer = NativeRenderer(FrameLayout(instrumentation.targetContext), runtime, loader)
+            runtime.onError = { failure.set(it) }
+        }
+        fun submit(action: () -> Unit) {
+            val complete = CountDownLatch(1)
+            instrumentation.runOnMainSync {
+                runtime.onBatch = { batch ->
+                    try { renderer.apply(batch) } catch (error: Throwable) { failure.set(error.toString()) }
+                    complete.countDown()
+                }
+                action()
+            }
+            assertTrue("batch timeout: ${failure.get()}", complete.await(10, TimeUnit.SECONDS))
+            assertNull(failure.get())
+        }
+        fun label(id: String): String {
+            var value = ""
+            instrumentation.runOnMainSync { value = renderer.viewForId(id)!!.contentDescription.toString() }
+            return value
+        }
+        try {
+            submit { runtime.load(document, 300f) }
+            submit { assertTrue(renderer.viewForId("inner-button")!!.performClick()) }
+            assertEquals("yes", label("button-label")); assertEquals("yes", label("capture-label"))
+            for (id in listOf("root-label", "first-label", "middle-label", "image-label", "second-label"))
+                assertEquals("$id received intercepted click", "no", label(id))
+            submit { runtime.load(document, 300f) }
+            submit { assertTrue(renderer.viewForId("inner-image")!!.performClick()) }
+            for (id in listOf("root-label", "capture-label", "first-label", "middle-label", "image-label"))
+                assertEquals("$id missed image click", "yes", label(id))
+            assertEquals("no", label("button-label")); assertEquals("no", label("second-label"))
+            submit { runtime.load(document, 300f) }
+            submit { assertTrue(renderer.viewForId("second")!!.performClick()) }
+            assertEquals("yes", label("second-label")); assertEquals("yes", label("root-label"))
+            for (id in listOf("first-label", "middle-label", "button-label", "image-label"))
+                assertEquals("$id received sibling click", "no", label(id))
+        } finally { instrumentation.runOnMainSync { runtime.close(); renderer.close() } }
+    }
+
+    @Test fun imageLoadAndErrorEventsIgnoreStaleCompletions() {
+        lateinit var runtime: Runtime
+        lateinit var renderer: NativeRenderer
+        val failure = AtomicReference<String>()
+        val completions = mutableListOf<(Drawable?) -> Unit>()
+        val imageLoader = object : ImageLoader {
+            override fun load(url: String, completion: (Drawable?) -> Unit): ImageLoadTask {
+                completions.add(completion)
+                return ImageLoadTask {}
+            }
+        }
+        instrumentation.runOnMainSync {
+            runtime = Runtime(instrumentation.targetContext)
+            renderer = NativeRenderer(FrameLayout(instrumentation.targetContext), runtime, imageLoader)
+            runtime.onError = { failure.set(it) }
+        }
+        fun submit(action: () -> Unit) {
+            val complete = CountDownLatch(1)
+            instrumentation.runOnMainSync {
+                runtime.onBatch = { batch ->
+                    try { renderer.apply(batch) } catch (error: Throwable) { failure.set(error.toString()) }
+                    complete.countDown()
+                }
+                action()
+            }
+            assertTrue("batch timeout: ${failure.get()}", complete.await(10, TimeUnit.SECONDS))
+            assertNull(failure.get())
+        }
+        fun status(): String {
+            var value = ""
+            instrumentation.runOnMainSync { value = renderer.viewForId("status")!!.contentDescription.toString() }
+            return value
+        }
+        val document = """{"template":{"root":{"id":"root","type":"View","children":[{"id":"image","type":"Image","props":{"src":"${'$'}{data.url}"},"style":{"width":80,"height":60},"events":{"load":{"action":"set","params":{"status":"loaded"}},"error":{"action":"set","params":{"status":"failed"}}}},{"id":"status","type":"Text","props":{"text":"${'$'}{data.status}"}}]}},"data":{"url":"https://example.com/a.png","status":"pending"}}"""
+        try {
+            submit { runtime.load(document.toByteArray(), 300f) }
+            assertEquals(1, completions.size)
+            submit { completions[0](ColorDrawable(0xff123456.toInt())) }
+            assertEquals("loaded", status())
+            submit { runtime.updateData("""{"url":"https://example.com/b.png","status":"pending"}""") }
+            assertEquals(2, completions.size)
+            instrumentation.runOnMainSync { completions[0](null) }
+            assertEquals("pending", status())
+            submit { completions[1](null) }
+            assertEquals("failed", status())
+        } finally { instrumentation.runOnMainSync { runtime.close(); renderer.close() } }
     }
 
     @Test fun typedRuntimeRetainsHierarchyAndDispatchesCurrentEvent() {

@@ -42,10 +42,16 @@ void Element::UpdateResolvedData(ElementData data) {
   property_changed(url != data.url, PropertyDomain::kProps, "url");
   property_changed(description != data.description, PropertyDomain::kProps, "description");
   property_changed(fit != data.fit, PropertyDomain::kProps, "fit");
+  property_changed(placeholder != data.placeholder, PropertyDomain::kProps, "placeholder");
+  property_changed(background_color != data.background_color, PropertyDomain::kStyle, "backgroundColor");
+  property_changed(color != data.color, PropertyDomain::kStyle, "color");
+  property_changed(text_align != data.text_align, PropertyDomain::kStyle, "textAlign");
+  property_changed(line_height != data.line_height, PropertyDomain::kStyle, "lineHeight");
+  property_changed(letter_spacing != data.letter_spacing, PropertyDomain::kStyle, "letterSpacing");
   property_changed(font_size != data.font_size, PropertyDomain::kStyle, "fontSize");
   property_changed(font_weight != data.font_weight, PropertyDomain::kStyle, "fontWeight");
   property_changed(max_lines != data.max_lines, PropertyDomain::kStyle, "maxLines");
-  if (action != data.action) MarkDirty(UpdateScope::kEvent);
+  if (action != data.action || load_action != data.load_action || error_action != data.error_action) MarkDirty(UpdateScope::kEvent);
   // Custom props are paint-only today: custom components have explicit sizing
   // and no custom measurement contract. Their layout style is checked above.
   static_cast<ElementData&>(*this) = std::move(data);

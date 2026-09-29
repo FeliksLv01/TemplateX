@@ -1,9 +1,9 @@
 import Foundation
 
-public enum RenderOperation: Decodable {
+public enum TXRenderOperation: Decodable {
     public enum Domain: String, Decodable { case props, style }
     case create(String, String)
-    case property(String, Domain, String, JSONValue?)
+    case property(String, Domain, String, TXJSONValue?)
     case event(String, String)
     case insert(String, String, Int)
     case remove(String, String)
@@ -22,7 +22,7 @@ public enum RenderOperation: Decodable {
         case "create": self = .create(try string(.id), try string(.type))
         case "property":
             // decode(), not decodeIfPresent(): JSON null is a value, not removal.
-            let value: JSONValue? = try fields.decode(Bool.self, forKey: .remove) ? nil : fields.decode(JSONValue.self, forKey: .value)
+            let value: TXJSONValue? = try fields.decode(Bool.self, forKey: .remove) ? nil : fields.decode(TXJSONValue.self, forKey: .value)
             self = .property(try string(.id), try fields.decode(Domain.self, forKey: .domain), try string(.name), value)
         case "event": self = .event(try string(.id), try string(.handle))
         case "insert": self = .insert(try string(.parent), try string(.child), try fields.decode(Int.self, forKey: .index))

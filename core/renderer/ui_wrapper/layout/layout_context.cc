@@ -205,7 +205,10 @@ std::string LayoutContext::Render(float requested_width, TextMeasureCallback cal
           if (callback) {
             json::StringBuffer b; Writer w(b); w.StartObject(); w.Key("text"); w.String(data.text.data(), data.text.size());
             w.Key("fontSize"); w.Double(data.font_size); w.Key("fontWeight"); w.Int(data.font_weight);
-            w.Key("maxLines"); w.Int(data.max_lines); w.EndObject();
+            w.Key("maxLines"); w.Int(data.max_lines);
+            w.Key("textAlign"); w.String(data.text_align.data(), data.text_align.size());
+            w.Key("lineHeight"); w.Double(data.line_height);
+            w.Key("letterSpacing"); w.Double(data.letter_spacing); w.EndObject();
             std::string request(b.GetString(), b.GetSize()); node.measure_input = request;
             node.measure = [callback, context, request](float w, MeasureMode wm, float h, MeasureMode hm) {
               MeasuredSize size{NAN, NAN}; callback(context, request.c_str(), w, static_cast<int>(wm), h, static_cast<int>(hm), &size.width, &size.height); return size;
@@ -259,9 +262,14 @@ std::string LayoutContext::Render(float requested_width, TextMeasureCallback cal
       w.Key("text"); w.String(e.text.data(), e.text.size()); w.Key("action"); w.String(e.action.data(), e.action.size()); w.Key("disabled"); w.Bool(e.disabled);
       if (e.type == ComponentType::kImage) {
         w.Key("url"); w.String(e.url.data(), e.url.size()); w.Key("description"); w.String(e.description.data(), e.description.size()); w.Key("fit"); w.String(e.fit.data(), e.fit.size());
+        w.Key("placeholder"); w.String(e.placeholder.data(), e.placeholder.size());
       }
+      if (!e.background_color.empty()) { w.Key("backgroundColor"); w.String(e.background_color.data(), e.background_color.size()); }
+      if (!e.color.empty()) { w.Key("color"); w.String(e.color.data(), e.color.size()); }
       if (e.type == ComponentType::kCustom) { w.Key("props"); WriteValue(w, Value(e.custom_props)); }
       w.Key("fontSize"); w.Double(e.font_size); w.Key("fontWeight"); w.Int(e.font_weight); w.Key("maxLines"); w.Int(e.max_lines);
+      w.Key("textAlign"); w.String(e.text_align.data(), e.text_align.size());
+      w.Key("lineHeight"); w.Double(e.line_height); w.Key("letterSpacing"); w.Double(e.letter_spacing);
       w.Key("padding"); w.Double(e.layout.padding); w.Key("x"); w.Double(f.x); w.Key("y"); w.Double(f.y);
       w.Key("width"); w.Double(f.width); w.Key("height"); w.Double(f.height); w.EndObject();
     }

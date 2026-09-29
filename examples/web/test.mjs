@@ -226,5 +226,46 @@ if(process.argv.includes('--electron')) {
     const page=await browser.newPage({viewport:{width:1100,height:920}});
     await page.goto('http://127.0.0.1:4173');
     await verify(page,'web');
+    await page.goto('http://127.0.0.1:4173/?images');
+    await page.waitForFunction(() => ['image-one','image-two','image-three'].every(id => {
+      const image = document.querySelector(`[data-id="${id}"]`);
+      return image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0;
+    }), undefined, {timeout:30000});
+    await page.waitForFunction(() => document.querySelector('[data-id="image-status"]')?.textContent === 'loaded');
+    assert.equal(await page.locator('[data-id="gallery"]').evaluate(node => getComputedStyle(node).backgroundColor),'rgb(244, 248, 246)');
+    assert.equal(await page.locator('[data-id="title"]').evaluate(node => getComputedStyle(node).fontWeight),'600');
+    assert.equal(await page.locator('[data-id="title"]').evaluate(node => getComputedStyle(node).textAlign),'center');
+    assert.equal(await page.locator('[data-id="title"]').evaluate(node => getComputedStyle(node).lineHeight),'28px');
+    assert.equal(await page.locator('[data-id="title"]').evaluate(node => getComputedStyle(node).letterSpacing),'0.5px');
+    assert.equal(await page.locator('[data-id="image-one"]').evaluate(node => getComputedStyle(node).objectFit),'cover');
+    await page.locator('[data-id="switch"]').click();
+    await page.waitForFunction(() => document.querySelector('[data-id="image-one"]')?.getAttribute('src')?.includes('10400250324cb3mdhgm1qag4oeg'));
+    await page.waitForFunction(() => {
+      const image = document.querySelector('[data-id="image-one"]');
+      return image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0;
+    }, undefined, {timeout:30000});
+    assert.equal(await page.locator('[data-id="image-status"]').textContent(),'loaded');
+    await page.locator('[data-id="simulate-error"]').click();
+    await page.waitForFunction(() => document.querySelector('[data-id="image-status"]')?.textContent === 'failed', undefined, {timeout:30000});
+    console.log('PASS web: three remote images decoded, View/Text styles, Image mode, image replacement');
+    await page.goto('http://127.0.0.1:4173/?events');
+    await page.locator('[data-id="inner-button"]').click();
+    await page.waitForFunction(() => document.querySelector('[data-id="button-label"]')?.textContent === 'yes');
+    for (const id of ['root-label','first-label','middle-label','image-label','second-label'])
+      assert.equal(await page.locator(`[data-id="${id}"]`).textContent(),'no',`${id} received intercepted click`);
+    assert.equal(await page.locator('[data-id="capture-label"]').textContent(),'yes');
+    await page.goto('http://127.0.0.1:4173/?events');
+    await page.locator('[data-id="inner-image"]').click();
+    await page.waitForFunction(() => document.querySelector('[data-id="root-label"]')?.textContent === 'yes');
+    for (const id of ['capture-label','first-label','middle-label','image-label'])
+      assert.equal(await page.locator(`[data-id="${id}"]`).textContent(),'yes',`${id} missed image click`);
+    for (const id of ['button-label','second-label'])
+      assert.equal(await page.locator(`[data-id="${id}"]`).textContent(),'no',`${id} received unrelated image click`);
+    await page.goto('http://127.0.0.1:4173/?events');
+    await page.locator('[data-id="second"]').click();
+    await page.waitForFunction(() => document.querySelector('[data-id="second-label"]')?.textContent === 'yes');
+    for (const id of ['first-label','middle-label','button-label','image-label'])
+      assert.equal(await page.locator(`[data-id="${id}"]`).textContent(),'no',`${id} received sibling click`);
+    console.log('PASS web: nested click capture, target, bubble, interception, sibling isolation');
   } finally {await browser.close();}
 }

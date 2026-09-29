@@ -2,11 +2,14 @@ import {NodeStore, type Mutation} from './node_store';
 
 export type LogCallback = (level: 'warning' | 'error', message: string) => void;
 
-export interface NodeStyle {width?: number; height?: number; minWidth?: number; minHeight?: number; maxWidth?: number; maxHeight?: number; aspectRatio?: number; flexGrow: number; flexShrink: number; flexDirection: 'row'|'column'; padding: number; gap: number}
-export interface FrameNode {id: string; type: string; text: string; action: string; disabled: boolean; fontSize: number; fontWeight: number; maxLines: number; style: NodeStyle; children: FrameNode[]; url?: string; description?: string; fit?: string; props?: Record<string, unknown>}
+export interface NodeStyle {width?: number; height?: number; minWidth?: number; minHeight?: number; maxWidth?: number; maxHeight?: number; aspectRatio?: number; flexGrow: number; flexShrink: number; flexDirection: 'row'|'column'; padding: number; gap: number; textAlign?: 'left'|'center'|'right'; lineHeight?: number; letterSpacing?: number}
+export interface FrameNode {id: string; type: string; text: string; action: string; disabled: boolean; fontSize: number; fontWeight: number; maxLines: number; style: NodeStyle; children: FrameNode[]; url?: string; description?: string; fit?: string; placeholder?: string; props?: Record<string, unknown>}
 export interface Snapshot {revision: number; root: FrameNode; nodes: FrameNode[]}
-export function textStyle(spec: Pick<FrameNode, 'fontSize'|'fontWeight'|'maxLines'>) {
-  return {fontFamily:'system-ui, sans-serif', fontSize:spec.fontSize+'px', fontWeight:String(spec.fontWeight), lineHeight:'normal', letterSpacing:'normal', whiteSpace:'pre-wrap', overflowWrap:'anywhere', overflow:'hidden', display:spec.maxLines > 0 ? '-webkit-box' : 'block', WebkitBoxOrient:'vertical', WebkitLineClamp:spec.maxLines > 0 ? String(spec.maxLines) : 'unset'} as const;
+export function textStyle(spec: Pick<FrameNode, 'fontSize'|'fontWeight'|'maxLines'|'style'>) {
+  return {fontFamily:'system-ui, sans-serif', fontSize:spec.fontSize+'px', fontWeight:String(spec.fontWeight),
+    textAlign:spec.style.textAlign ?? 'left', lineHeight:spec.style.lineHeight ? spec.style.lineHeight+'px' : 'normal',
+    letterSpacing:spec.style.letterSpacing ? spec.style.letterSpacing+'px' : 'normal',
+    whiteSpace:'pre-wrap', overflowWrap:'anywhere', overflow:'hidden', display:spec.maxLines > 0 ? '-webkit-box' : 'block', WebkitBoxOrient:'vertical', WebkitLineClamp:spec.maxLines > 0 ? String(spec.maxLines) : 'unset'} as const;
 }
 export class ComponentRegistry<Renderer> {
   private readonly renderers = new Map<string, Renderer>();

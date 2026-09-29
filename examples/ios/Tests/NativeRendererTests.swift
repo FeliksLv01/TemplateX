@@ -3,14 +3,14 @@ import UIKit
 import TemplateXApple
 
 @MainActor
-private final class RendererImageLoader: ImageLoader {
-    final class Request: ImageLoadTask {
+private final class RendererImageLoader: TXImageLoader {
+    final class Request: TXImageLoadTask {
         var cancelled = false
         func cancel() { cancelled = true }
     }
     var requests: [Request] = []
     var completions: [@MainActor (UIImage?) -> Void] = []
-    func load(_ url: String, completion: @escaping @MainActor (UIImage?) -> Void) -> ImageLoadTask? {
+    func load(_ url: String, completion: @escaping @MainActor (UIImage?) -> Void) -> TXImageLoadTask? {
         let request = Request(); requests.append(request); completions.append(completion); return request
     }
 }
@@ -22,7 +22,7 @@ final class NativeRendererTests: XCTestCase {
     private let a2uiDelete = #"{"version":"v0.9.1","deleteSurface":{"surfaceId":"ios"}}"#
 
     @MainActor
-    private func mountA2UI(_ engine: A2UIDocumentEngine) throws {
+    private func mountA2UI(_ engine: TXA2UIDocumentEngine) throws {
         try engine.applyMessage(a2uiCreate, width: 300)
         try engine.applyMessage(a2uiData, width: 300)
         try engine.applyMessage(a2uiComponents, width: 300)
@@ -30,14 +30,14 @@ final class NativeRendererTests: XCTestCase {
 
     @MainActor
     func testA2UITypedUIKitReuseActionsAndRecreation() async throws {
-        let engine = A2UIDocumentEngine(), host = UIView(), loader = RendererImageLoader()
-        var renderer = NativeRenderer(host: host, engine: engine, imageLoader: loader)
+        let engine = TXA2UIDocumentEngine(), host = UIView(), loader = RendererImageLoader()
+        var renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: loader)
         defer { engine.close(); renderer.close() }
         engine.onSnapshot = { _ in XCTFail("A2UI emitted compatibility snapshot") }
         engine.onError = { XCTFail($0) }
         engine.onDeleted = { renderer.close() }
         var done = expectation(description: "initial mount")
-        var received: [RenderOperation] = []
+        var received: [TXRenderOperation] = []
         engine.onBatch = { operations in
             received.append(contentsOf: operations)
             try renderer.apply(operations)
@@ -75,7 +75,7 @@ final class NativeRendererTests: XCTestCase {
         try engine.applyMessage(a2uiDelete, width: 300)
         XCTAssertTrue(host.subviews.isEmpty)
         XCTAssertThrowsError(try engine.action(for: "button"))
-        renderer = NativeRenderer(host: host, engine: engine, imageLoader: loader)
+        renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: loader)
         done = expectation(description: "recreated surface")
         try mountA2UI(engine)
         await fulfillment(of: [done], timeout: 5)
@@ -88,8 +88,8 @@ final class NativeRendererTests: XCTestCase {
 
     @MainActor
     func testA2UIDeleteResetAndCloseDiscardInFlightWork() async throws {
-        let engine = A2UIDocumentEngine(), host = UIView(), loader = RendererImageLoader()
-        var renderer = NativeRenderer(host: host, engine: engine, imageLoader: loader)
+        let engine = TXA2UIDocumentEngine(), host = UIView(), loader = RendererImageLoader()
+        var renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: loader)
         defer { engine.close(); renderer.close() }
         engine.onError = { XCTFail($0) }
         var deleted = 0
@@ -100,7 +100,7 @@ final class NativeRendererTests: XCTestCase {
         try engine.applyMessage(a2uiDelete, width: 300)
         await fulfillment(of: [unexpected], timeout: 0.2)
         XCTAssertEqual(deleted, 1)
-        renderer = NativeRenderer(host: host, engine: engine, imageLoader: loader)
+        renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: loader)
         let resetUnexpected = expectation(description: "reset surface callback"); resetUnexpected.isInverted = true
         engine.onBatch = { _ in resetUnexpected.fulfill() }
         try mountA2UI(engine)
@@ -108,7 +108,7 @@ final class NativeRendererTests: XCTestCase {
         await fulfillment(of: [resetUnexpected], timeout: 0.2)
         XCTAssertEqual(deleted, 2)
         XCTAssertTrue(host.subviews.isEmpty)
-        renderer = NativeRenderer(host: host, engine: engine, imageLoader: loader)
+        renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: loader)
         let ready = expectation(description: "mount after reset")
         engine.onBatch = { operations in try renderer.apply(operations); ready.fulfill() }
         try mountA2UI(engine)
@@ -125,7 +125,7 @@ final class NativeRendererTests: XCTestCase {
 
     @MainActor
     func testA2UIConsumerFailureClosesEntryPoint() async throws {
-        let engine = A2UIDocumentEngine()
+        let engine = TXA2UIDocumentEngine()
         defer { engine.close() }
         let failed = expectation(description: "consumer failed")
         engine.onBatch = { _ in throw NSError(domain: "A2UIConsumer", code: 1) }
@@ -138,8 +138,8 @@ final class NativeRendererTests: XCTestCase {
 
     @MainActor
     func testTypedShellHierarchyReuseAndEvent() async throws {
-        let engine = AsyncDocumentEngine(), host = UIView(), loader = RendererImageLoader()
-        let renderer = NativeRenderer(host: host, engine: engine, imageLoader: loader)
+        let engine = TXAsyncDocumentEngine(), host = UIView(), loader = RendererImageLoader()
+        let renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: loader)
         defer { engine.close(); renderer.close() }
         engine.onError = { XCTFail($0) }
         engine.onSnapshot = { _ in XCTFail("Typed engine emitted snapshot") }
@@ -195,15 +195,15 @@ final class NativeRendererTests: XCTestCase {
 
     @MainActor
     func testNullClearCustomAndImageLifetime() throws {
-        let engine = AsyncDocumentEngine(), host = UIView(), loader = RendererImageLoader()
-        let registry = NativeComponentRegistry()
+        let engine = TXAsyncDocumentEngine(), host = UIView(), loader = RendererImageLoader()
+        let registry = TXNativeComponentRegistry()
         var initialLabel: String?
         try registry.register(#"{"name":"Badge","props":{"label":"string"}}"#, with: engine,
             factory: .init(create: { node in
                 if case let .string(value)? = node.props?["label"] { initialLabel = value }
                 return UIView()
             }, update: { _, _ in }))
-        let renderer = NativeRenderer(host: host, engine: engine, imageLoader: loader, components: registry)
+        let renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: loader, components: registry)
         defer { engine.close(); renderer.close() }
         try renderer.apply([
             .create("root", "View"), .create("image", "Image"), .property("image", .props, "url", .string("https://example.test/image")),
@@ -212,12 +212,12 @@ final class NativeRendererTests: XCTestCase {
             .layout("image", CGRect(x: 5, y: 5, width: 20, height: 20))
         ])
         XCTAssertEqual(initialLabel, "ready"); XCTAssertEqual(loader.requests.count, 1)
-        let image = try XCTUnwrap(renderer.view(for: "image") as? NativeImageView)
+        let image = try XCTUnwrap(renderer.view(for: "image") as? TXNativeImageView)
         try renderer.apply([.remove("root", "image"), .insert("root", "image", 1)])
         image.didMoveToWindow() // Detached renderer-owned images retain their request.
         XCTAssertFalse(loader.requests[0].cancelled)
         XCTAssertTrue(renderer.view(for: "image") === image)
-        let decoded = try JSONDecoder().decode([RenderOperation].self, from: Data(#"[{"op":"property","id":"badge","domain":"props","name":"label","remove":false,"value":null}]"#.utf8))
+        let decoded = try JSONDecoder().decode([TXRenderOperation].self, from: Data(#"[{"op":"property","id":"badge","domain":"props","name":"label","remove":false,"value":null}]"#.utf8))
         try renderer.apply(decoded)
         if case .null? = renderer.resolvedNode("badge")?.props?["label"] {} else { XCTFail("Null became removal") }
         try renderer.apply([.property("badge", .props, "label", nil), .remove("root", "image"), .delete("image")])
@@ -228,7 +228,7 @@ final class NativeRendererTests: XCTestCase {
 
     @MainActor
     func testConsumerFailureClosesStream() async {
-        let engine = AsyncDocumentEngine()
+        let engine = TXAsyncDocumentEngine()
         let failed = expectation(description: "consumer error")
         let unexpected = expectation(description: "callback after failure"); unexpected.isInverted = true
         engine.onBatch = { _ in throw NSError(domain: "test", code: 1) }
@@ -239,5 +239,69 @@ final class NativeRendererTests: XCTestCase {
         engine.resize(200)
         await fulfillment(of: [unexpected], timeout: 0.2)
         engine.close()
+    }
+
+    @MainActor
+    func testNestedPressTargetAndSiblingIsolation() async throws {
+        let engine = TXAsyncDocumentEngine(), host = UIView(), loader = RendererImageLoader()
+        let renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: loader)
+        defer { engine.close(); renderer.close() }
+        engine.onError = { XCTFail($0) }
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "nested-events", withExtension: "json"))
+        let document = try String(contentsOf: url, encoding: .utf8)
+        func commit(_ action: () -> Void) async {
+            let done = expectation(description: "nested event commit")
+            engine.onBatch = { operations in try renderer.apply(operations); done.fulfill() }
+            action()
+            await fulfillment(of: [done], timeout: 5)
+        }
+        func label(_ id: String) -> String? { renderer.view(for: id)?.accessibilityLabel }
+        func tap(_ id: String) {
+            guard let gesture = renderer.view(for: id)?.gestureRecognizers?.first else { XCTFail("Missing recognizer: \(id)"); return }
+            _ = renderer.perform(NSSelectorFromString("handleTap:"), with: gesture)
+        }
+        await commit { engine.load(document, width: 300) }
+        await commit { (renderer.view(for: "inner-button") as? UIButton)?.sendActions(for: .touchUpInside) }
+        XCTAssertEqual(label("button-label"), "yes"); XCTAssertEqual(label("capture-label"), "yes")
+        for id in ["root-label", "first-label", "middle-label", "image-label", "second-label"] {
+            XCTAssertEqual(label(id), "no", "\(id) received intercepted click")
+        }
+        await commit { engine.load(document, width: 300) }
+        await commit { tap("inner-image") }
+        for id in ["root-label", "capture-label", "first-label", "middle-label", "image-label"] {
+            XCTAssertEqual(label(id), "yes", "\(id) missed image click")
+        }
+        XCTAssertEqual(label("button-label"), "no"); XCTAssertEqual(label("second-label"), "no")
+        await commit { engine.load(document, width: 300) }
+        await commit { tap("second") }
+        XCTAssertEqual(label("second-label"), "yes"); XCTAssertEqual(label("root-label"), "yes")
+        for id in ["first-label", "middle-label", "button-label", "image-label"] {
+            XCTAssertEqual(label(id), "no", "\(id) received sibling click")
+        }
+    }
+
+    @MainActor
+    func testImageLoadAndErrorEventsIgnoreStaleCompletions() async throws {
+        let engine = TXAsyncDocumentEngine(), host = UIView(), loader = RendererImageLoader()
+        let renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: loader)
+        defer { engine.close(); renderer.close() }
+        engine.onError = { XCTFail($0) }
+        func commit(_ action: () -> Void) async {
+            let done = expectation(description: "image event commit")
+            engine.onBatch = { operations in try renderer.apply(operations); done.fulfill() }
+            action()
+            await fulfillment(of: [done], timeout: 5)
+        }
+        let document = #"{"template":{"root":{"id":"root","type":"View","children":[{"id":"image","type":"Image","props":{"src":"${data.url}"},"style":{"width":80,"height":60},"events":{"load":{"action":"set","params":{"status":"loaded"}},"error":{"action":"set","params":{"status":"failed"}}}},{"id":"status","type":"Text","props":{"text":"${data.status}"}}]}},"data":{"url":"https://example.com/a.png","status":"pending"}}"#
+        await commit { engine.load(document, width: 300) }
+        XCTAssertEqual(loader.completions.count, 1)
+        await commit { loader.completions[0](UIImage()) }
+        XCTAssertEqual(renderer.view(for: "status")?.accessibilityLabel, "loaded")
+        await commit { engine.updateData(#"{"url":"https://example.com/b.png","status":"pending"}"#) }
+        XCTAssertEqual(loader.completions.count, 2)
+        loader.completions[0](nil)
+        XCTAssertEqual(renderer.view(for: "status")?.accessibilityLabel, "pending")
+        await commit { loader.completions[1](nil) }
+        XCTAssertEqual(renderer.view(for: "status")?.accessibilityLabel, "failed")
     }
 }

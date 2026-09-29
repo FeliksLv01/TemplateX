@@ -1,6 +1,6 @@
 import UIKit
 
-public final class NativeCardView: UIView {
+public final class TXNativeCardView: UIView {
     public override init(frame: CGRect) {
         super.init(frame: frame)
         configure()

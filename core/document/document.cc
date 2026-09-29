@@ -113,7 +113,18 @@ bool ValidTypeName(const std::string& name) {
          std::all_of(name.begin(), name.end(), [](unsigned char c) { return std::isalnum(c) || c == '_'; });
 }
 struct CustomDefinition { std::map<std::string, std::string> props; };
-struct EventBinding { const J* params; Value item; size_t index; bool has_item; Value component_props; };
+struct EventBinding {
+  std::string name;
+  std::string target_id;
+  const J* params;
+  const J* capture_params;
+  bool stop_propagation;
+  bool capture_stops_propagation;
+  Value item;
+  size_t index;
+  bool has_item;
+  Value component_props;
+};
 struct Binding {
   std::string id; const PropertyDefinition* property; const J* source; Value item; size_t index; bool has_item;
   std::string custom_name = {}, custom_type = {};
@@ -128,6 +139,12 @@ std::set<std::string> DataReads(std::set<std::string> reads) {
   }
   reads.erase("/item");
   return reads;
+}
+std::string FitFromMode(const std::string& mode) {
+  if (mode == "aspectFit") return "contain";
+  if (mode == "aspectFill") return "cover";
+  if (mode == "center") return "none";
+  return "fill";
 }
 struct Snapshot {
   std::shared_ptr<Element> root; std::map<std::string, EventBinding> events;
@@ -223,6 +240,8 @@ struct TemplateDocument::Impl {
           auto value = Resolve({prefix + local, nullptr, &i->value, item ? *item : Value(), index, item != nullptr},
                                parent_context, expressions, out, component_props, affected); std::string error;
           if (!ValidateProperty(*property, value, &error)) Fail("component root style." + key + " " + error);
+          if (property->id == PropertyId::kBackgroundColor) { entry->background_color = std::get<std::string>(value.storage()); continue; }
+          if (property->id == PropertyId::kColor) { entry->color = std::get<std::string>(value.storage()); continue; }
           float number = static_cast<float>(std::get<double>(value.storage()));
           switch (property->id) {
             case PropertyId::kFontSize: entry->font_size = number; break;
@@ -277,12 +296,17 @@ struct TemplateDocument::Impl {
           case PropertyId::kUrl: entry.url = std::get<std::string>(value.storage()); break;
           case PropertyId::kDescription: entry.description = std::get<std::string>(value.storage()); break;
           case PropertyId::kFit: entry.fit = std::get<std::string>(value.storage()); break;
+          case PropertyId::kSrc: entry.url = std::get<std::string>(value.storage()); break;
+          case PropertyId::kMode: entry.fit = FitFromMode(std::get<std::string>(value.storage())); break;
+          case PropertyId::kPlaceholder: entry.placeholder = std::get<std::string>(value.storage()); break;
           default: Fail("invalid prop registration");
         }
       }
     }
     if ((text || button) && (!props || !Field(*props, "text"))) Fail(node.id + ".props.text is required");
-    if (image && (!props || !Field(*props, "url"))) Fail(node.id + ".props.url is required");
+    if (image && (!props || (!Field(*props, "url") && !Field(*props, "src")))) Fail(node.id + ".props.url or src is required");
+    if (image && props && ((Field(*props, "url") && Field(*props, "src")) || (Field(*props, "fit") && Field(*props, "mode"))))
+      Fail(node.id + ".props has duplicate image aliases");
     node.layout.flex_shrink = 0; node.layout.flex_direction = node.type == ComponentType::kRow ? FlexDirection::kRow : FlexDirection::kColumn;
     if (button) node.layout.height = 44;
     if (card) node.layout.padding = 16;
@@ -294,9 +318,14 @@ struct TemplateDocument::Impl {
         auto value = Resolve({node.id, property, &i->value, item ? *item : Value(), index, item != nullptr},
                              context, expressions, out, component_props, affected); auto n = std::get_if<double>(&value.storage());
         std::string error; if (!ValidateProperty(*property, value, &error)) Fail(node.id + ".style." + name + " " + error);
+        if (property->id == PropertyId::kBackgroundColor) { entry.background_color = std::get<std::string>(value.storage()); continue; }
+        if (property->id == PropertyId::kColor) { entry.color = std::get<std::string>(value.storage()); continue; }
+        if (property->id == PropertyId::kTextAlign) { entry.text_align = std::get<std::string>(value.storage()); continue; }
         float v = static_cast<float>(*n);
         switch (property->id) {
           case PropertyId::kFontSize: entry.font_size = v; break;
+          case PropertyId::kLineHeight: entry.line_height = v; break;
+          case PropertyId::kLetterSpacing: entry.letter_spacing = v; break;
           case PropertyId::kFontWeight: entry.font_weight = static_cast<int>(v); break;
           case PropertyId::kMaxLines: entry.max_lines = static_cast<int>(v); break;
           default: ApplyLayoutProperty(property->id, v, &node.layout); break;
@@ -305,16 +334,52 @@ struct TemplateDocument::Impl {
     }
     if (is_custom && !node.layout.height && !node.layout.aspect_ratio) Fail(node.id + " custom component requires style.height or style.aspectRatio");
     if (auto events = Field(def, "events")) {
-      if (!button) Fail("only Button supports press in demo"); Keys(*events, {"press"});
+      Keys(*events, {"press", "load", "error"});
       if (auto press = Field(*events, "press")) {
-        Keys(*press, {"action", "params"}); auto params = Field(*press, "params");
-        if (Text(*press, "action") != "set" || !params) Fail("demo press requires set action and params");
+        if (!FindEvent(node.type, "press") || is_custom) Fail(node.id + ".events.press is unsupported");
+        Keys(*press, {"action", "params", "capture", "stopPropagation"});
+        auto params = Field(*press, "params");
+        auto capture = Field(*press, "capture");
+        if ((params == nullptr) != (Field(*press, "action") == nullptr) ||
+            (params && Text(*press, "action") != "set")) Fail("press requires set action and params");
+        const J* capture_params = nullptr;
+        bool capture_stop = false;
+        if (capture) {
+          Keys(*capture, {"action", "params", "stopPropagation"});
+          capture_params = Field(*capture, "params");
+          if (Text(*capture, "action") != "set" || !capture_params) Fail("press.capture requires set action and params");
+          auto stop = Field(*capture, "stopPropagation");
+          if (stop && !stop->IsBool()) Fail("press.capture.stopPropagation must be boolean");
+          capture_stop = stop && stop->GetBool();
+        }
+        if (!params && !capture_params) Fail("press requires target or capture action");
+        auto stop = Field(*press, "stopPropagation");
+        if (stop && !stop->IsBool()) Fail("press.stopPropagation must be boolean");
         auto old = previous.find(node.id); entry.action = old == previous.end() ? std::to_string(instance) + ":" + std::to_string(++sequence) : old->second;
         out.handles.emplace(node.id, entry.action);
-        auto event = EventBinding{params, item ? *item : Value(), index, item != nullptr,
+        auto event = EventBinding{"press", node.id, params, capture_params, stop && stop->GetBool(), capture_stop,
+                                  item ? *item : Value(), index, item != nullptr,
                                   component_props ? *component_props : Value()};
         out.event_templates.emplace(entry.action, event);
         if (!entry.disabled) out.events.emplace(entry.action, event);
+      }
+      for (const char* name : {"load", "error"}) {
+        auto source = Field(*events, name);
+        if (!source) continue;
+        if (!FindEvent(node.type, name) || is_custom) Fail(node.id + ".events." + name + " is unsupported");
+        Keys(*source, {"action", "params"});
+        auto params = Field(*source, "params");
+        if (Text(*source, "action") != "set" || !params) Fail(std::string(name) + " requires set action and params");
+        const auto key = node.id + "#" + name;
+        auto old = previous.find(key);
+        auto& handle = std::string_view(name) == "load" ? entry.load_action : entry.error_action;
+        handle = old == previous.end() ? std::to_string(instance) + ":" + std::to_string(++sequence) : old->second;
+        out.handles.emplace(key, handle);
+        auto event = EventBinding{name, node.id, params, nullptr, false, false,
+                                  item ? *item : Value(), index, item != nullptr,
+                                  component_props ? *component_props : Value()};
+        out.event_templates.emplace(handle, event);
+        out.events.emplace(handle, event);
       }
     }
     if (list) {
@@ -426,6 +491,12 @@ struct TemplateDocument::Impl {
       else if (property == PropertyId::kUrl) entry->url = std::get<std::string>(update.value.storage());
       else if (property == PropertyId::kDescription) entry->description = std::get<std::string>(update.value.storage());
       else if (property == PropertyId::kFit) entry->fit = std::get<std::string>(update.value.storage());
+      else if (property == PropertyId::kSrc) entry->url = std::get<std::string>(update.value.storage());
+      else if (property == PropertyId::kMode) entry->fit = FitFromMode(std::get<std::string>(update.value.storage()));
+      else if (property == PropertyId::kPlaceholder) entry->placeholder = std::get<std::string>(update.value.storage());
+      else if (property == PropertyId::kBackgroundColor) entry->background_color = std::get<std::string>(update.value.storage());
+      else if (property == PropertyId::kColor) entry->color = std::get<std::string>(update.value.storage());
+      else if (property == PropertyId::kTextAlign) entry->text_align = std::get<std::string>(update.value.storage());
       else if (property == PropertyId::kDisabled) {
         entry->disabled = std::get<bool>(update.value.storage());
       } else {
@@ -433,6 +504,10 @@ struct TemplateDocument::Impl {
         switch (property) {
           case PropertyId::kFontSize:
             entry->font_size = v; break;
+          case PropertyId::kLineHeight:
+            entry->line_height = v; break;
+          case PropertyId::kLetterSpacing:
+            entry->letter_spacing = v; break;
           case PropertyId::kFontWeight:
             entry->font_weight = static_cast<int>(v); break;
           case PropertyId::kMaxLines:
@@ -510,13 +585,61 @@ std::string TemplateDocument::Dispatch(std::string_view handle, std::string_view
     if (!impl_->loaded) Fail("no template loaded"); auto i = impl_->current.events.find(std::string(handle));
     if (i == impl_->current.events.end()) Fail("stale, disabled or unknown event handle");
     auto event_payload = Parse(payload); if (!event_payload.IsObject()) Fail("event payload must be object");
-    Value event(Value::Object{{"type", Value(std::string("press"))}, {"payload", Convert(event_payload)}}); const auto& binding = i->second;
-    auto context = impl_->Context(impl_->state.root(), binding.has_item ? &binding.item : nullptr, binding.index,
-                                  &event, binding.component_props.is_null() ? nullptr : &binding.component_props);
-    // All params read one pre-action snapshot; commit only after complete evaluation and validation.
-    auto result = Evaluate(*binding.params, context, impl_->cache); json::Document patch;
-    auto value = ToJson(result, patch.GetAllocator()); patch.CopyFrom(value, patch.GetAllocator());
-    impl_->Patch(patch); return "{}";
+    const auto& target_binding = i->second;
+    auto* target = impl_->elements.Find(target_binding.target_id);
+    if (!target) Fail("event target missing");
+    std::vector<const Element*> path;
+    for (auto* node = target; node; node = node->parent) path.push_back(node);
+    Value::Object merged;
+    const auto payload_value = Convert(event_payload);
+    auto invoke = [&](const Element* node, bool capture, std::string_view phase) {
+      auto found = impl_->current.event_templates.find(node->action);
+      if (found == impl_->current.event_templates.end() || node->disabled) return false;
+      const auto& binding = found->second;
+      const J* params = capture ? binding.capture_params : binding.params;
+      if (params) {
+        Value event(Value::Object{{"type", Value(binding.name)}, {"payload", payload_value},
+                                  {"target", Value(target->id)}, {"currentTarget", Value(node->id)},
+                                  {"phase", Value(std::string(phase))}});
+        auto context = impl_->Context(impl_->state.root(), binding.has_item ? &binding.item : nullptr, binding.index,
+                                      &event, binding.component_props.is_null() ? nullptr : &binding.component_props);
+        auto value = Evaluate(*params, context, impl_->cache);
+        auto object = std::get_if<Value::Object>(&value.storage());
+        if (!object) Fail("event params must evaluate to object");
+        for (const auto& [key, entry] : *object) merged[key] = entry;
+      }
+      return capture ? binding.capture_stops_propagation : binding.stop_propagation;
+    };
+    // Evaluate every listener against one pre-action state. Any failure leaves state untouched.
+    bool stopped = false;
+    if (target_binding.name == "press") {
+      for (auto it = path.rbegin(); it != path.rend() && !stopped; ++it)
+        if (*it != target) stopped = invoke(*it, true, "capture");
+      if (!stopped) {
+        bool target_capture_stopped = invoke(target, true, "target");
+        stopped = invoke(target, false, "target") || target_capture_stopped;
+      }
+      for (size_t index = 1; index < path.size() && !stopped; ++index)
+        stopped = invoke(path[index], false, "bubble");
+    } else {
+      Value event(Value::Object{{"type", Value(target_binding.name)}, {"payload", payload_value},
+                                {"target", Value(target->id)}, {"currentTarget", Value(target->id)},
+                                {"phase", Value(std::string("target"))}});
+      auto context = impl_->Context(impl_->state.root(), target_binding.has_item ? &target_binding.item : nullptr,
+                                    target_binding.index, &event,
+                                    target_binding.component_props.is_null() ? nullptr : &target_binding.component_props);
+      auto value = Evaluate(*target_binding.params, context, impl_->cache);
+      auto object = std::get_if<Value::Object>(&value.storage());
+      if (!object) Fail("event params must evaluate to object");
+      merged = *object;
+    }
+    if (!merged.empty()) {
+      json::Document patch; patch.SetObject();
+      for (const auto& [key, value] : merged)
+        patch.AddMember(J(key.data(), static_cast<json::SizeType>(key.size()), patch.GetAllocator()), ToJson(value, patch.GetAllocator()), patch.GetAllocator());
+      impl_->Patch(patch);
+    }
+    return "{}";
   } catch (const Failure& f) { return Error(f.message); } catch (...) { return Error("internal dispatch failure"); }
 }
 std::string TemplateDocument::RenderTree() const {
@@ -539,11 +662,17 @@ std::string TemplateDocument::RenderTree() const {
       writer.Key("fontSize"); writer.Double(entry.font_size);
       writer.Key("fontWeight"); writer.Int(entry.font_weight);
       writer.Key("maxLines"); writer.Int(entry.max_lines);
+      writer.Key("textAlign"); writer.String(entry.text_align.data(), entry.text_align.size());
+      writer.Key("lineHeight"); writer.Double(entry.line_height);
+      writer.Key("letterSpacing"); writer.Double(entry.letter_spacing);
       if (entry.type == ComponentType::kImage) {
         writer.Key("url"); writer.String(entry.url.data(), entry.url.size());
         writer.Key("description"); writer.String(entry.description.data(), entry.description.size());
         writer.Key("fit"); writer.String(entry.fit.data(), entry.fit.size());
+        writer.Key("placeholder"); writer.String(entry.placeholder.data(), entry.placeholder.size());
       }
+      if (!entry.background_color.empty()) { writer.Key("backgroundColor"); writer.String(entry.background_color.data(), entry.background_color.size()); }
+      if (!entry.color.empty()) { writer.Key("color"); writer.String(entry.color.data(), entry.color.size()); }
       if (entry.type == ComponentType::kCustom) {
         json::Document props_document;
         auto props = ToJson(Value(entry.custom_props), props_document.GetAllocator());

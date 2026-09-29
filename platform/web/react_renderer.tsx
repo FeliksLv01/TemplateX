@@ -5,7 +5,7 @@ import {NodeStore, StoredNode, type NodeData} from './node_store';
 import {browserImageLoader} from './image';
 
 type Registry = ComponentRegistry<ComponentType<{node:FrameNode}>>;
-type RendererProps = {store:NodeStore; registry:Registry; onAction:(handle:string)=>void; a2ui?:boolean; onError:(error:Error)=>void};
+type RendererProps = {store:NodeStore; registry:Registry; onAction:(handle:string,payload?:unknown)=>void; a2ui?:boolean; onError:(error:Error)=>void};
 class RenderBoundary extends Component<{onError:(error:Error)=>void; children:ReactNode},{failed:boolean}> {
   state={failed:false};
   static getDerivedStateFromError() {return {failed:true};}
@@ -21,10 +21,11 @@ function resolved(data:NodeData):FrameNode {
     disabled:data.props.disabled === true,fontSize:Number(data.style.fontSize ?? 15),
     fontWeight:Number(data.style.fontWeight ?? 400),maxLines:Number(data.style.maxLines ?? 0),
     style:data.style as unknown as FrameNode['style'],children:[],url:data.props.url as string|undefined,
-    description:data.props.description as string|undefined,fit:data.props.fit as string|undefined};
+    description:data.props.description as string|undefined,fit:data.props.fit as string|undefined,
+    placeholder:data.props.placeholder as string|undefined};
 }
 const Paint=memo(function Paint({node, host, store, registry, onAction, a2ui}: {
-  node:StoredNode; host:HTMLElement; store:NodeStore; registry:Registry; onAction:(handle:string)=>void; a2ui:boolean;
+  node:StoredNode; host:HTMLElement; store:NodeStore; registry:Registry; onAction:(handle:string,payload?:unknown)=>void; a2ui:boolean;
 }) {
   const data=useSyncExternalStore(node.subscribe,node.snapshot), spec=resolved(data);
   const Custom=registry.get(data.type);
@@ -43,19 +44,39 @@ const Paint=memo(function Paint({node, host, store, registry, onAction, a2ui}: {
     }
     if(host instanceof HTMLButtonElement) {
       host.disabled=spec.disabled || (!data.event && !a2ui);
-      host.onclick=() => {if(store.get(data.id)===node) onAction(a2ui?data.id:node.value.event);};
     }
+    host.onclick=data.event || (a2ui && host instanceof HTMLButtonElement)
+      ? event => {event.stopPropagation(); if(store.get(data.id)===node && !spec.disabled) onAction(a2ui?data.id:node.value.event);}
+      : null;
     if(host instanceof HTMLImageElement) {
       host.alt=spec.description ?? '';
+      host.referrerPolicy='no-referrer';
       host.style.objectFit=spec.fit==='scaleDown'?'scale-down':spec.fit ?? '';
+      host.style.backgroundImage=spec.placeholder?`url(${JSON.stringify(spec.placeholder)})`:'';
+      host.style.backgroundPosition='center';
+      host.style.backgroundRepeat='no-repeat';
+      host.style.backgroundSize=spec.fit==='contain'?'contain':'cover';
     }
     return () => {host.onclick=null;};
   },[data,host,store,node,onAction,a2ui]);
   useLayoutEffect(() => {
     if(!(host instanceof HTMLImageElement)) return;
     host.removeAttribute('src');
-    if(spec.url) return browserImageLoader.load(spec.url,host);
-  },[host,spec.url]);
+    const url=spec.url;
+    if(!url) return;
+    host.onload=() => {
+      const handle=node.value.props.loadAction;
+      if(store.get(data.id)===node && host.getAttribute('src')===url && typeof handle==='string' && handle)
+        onAction(handle,{url,width:host.naturalWidth,height:host.naturalHeight});
+    };
+    host.onerror=() => {
+      const handle=node.value.props.errorAction;
+      if(store.get(data.id)===node && host.getAttribute('src')===url && typeof handle==='string' && handle)
+        onAction(handle,{url});
+    };
+    const cancel=browserImageLoader.load(url,host);
+    return () => {host.onload=null; host.onerror=null; cancel();};
+  },[host,spec.url,store,node,data.id,onAction]);
   if(data.type==='Image') return null;
   return createPortal(Custom?<Custom node={spec}/>:containers.has(data.type)?null:spec.text,host);
 });

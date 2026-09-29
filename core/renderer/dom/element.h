@@ -15,9 +15,11 @@ namespace templatex {
 struct ElementData {
   ComponentType type = ComponentType::kView;
   LayoutStyle layout;
-  std::string text, action, url, description, fit = "fill";
+  std::string text, action, load_action, error_action, url, description, fit = "fill", placeholder;
+  std::string background_color, color, text_align = "left";
   bool disabled = false;
   float font_size = 15;
+  float line_height = 0, letter_spacing = 0;
   int font_weight = 400;
   int max_lines = 0;
   std::string custom_type;

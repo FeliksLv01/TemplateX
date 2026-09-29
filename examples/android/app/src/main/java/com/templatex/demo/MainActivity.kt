@@ -3,8 +3,6 @@ package com.templatex.demo
 import android.app.Activity
 import android.graphics.Color
 import android.graphics.Typeface
-import android.graphics.BitmapFactory
-import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
@@ -17,37 +15,14 @@ import org.json.JSONObject
 import kotlin.math.roundToInt
 import com.templatex.android.Runtime
 import com.templatex.android.NativeRenderer
-import com.templatex.android.ImageLoader
-import com.templatex.android.ImageLoadTask
-import android.os.Handler
-import android.os.Looper
-import java.net.URL
-import java.util.concurrent.Executors
-
-private class DemoImageLoader(private val activity: Activity) : ImageLoader {
-    private val worker = Executors.newCachedThreadPool()
-    private val main = Handler(Looper.getMainLooper())
-
-    override fun load(url: String, completion: (android.graphics.drawable.Drawable?) -> Unit): ImageLoadTask? {
-        if (!url.startsWith("https://")) return null
-        val request = worker.submit {
-            val bitmap = runCatching {
-                URL(url).openConnection().apply { connectTimeout = 5000; readTimeout = 5000 }
-                    .getInputStream().use(BitmapFactory::decodeStream)
-            }.getOrNull()
-            main.post { completion(bitmap?.let { BitmapDrawable(activity.resources, it) }) }
-        }
-        return ImageLoadTask { request.cancel(true) }
-    }
-
-    fun close() { worker.shutdownNow() }
-}
+import com.templatex.android.HTTPSImageLoader
 
 class MainActivity : Activity() {
     private var engine: Runtime? = null
     private var template: ByteArray? = null
+    private var sampleName = "card.json"
     private var renderer: NativeRenderer? = null
-    private val imageLoader by lazy { DemoImageLoader(this) }
+    private val imageLoader by lazy { HTTPSImageLoader(this) }
     private val card by lazy { FrameLayout(this).apply { background = background(Color.WHITE, 20) } }
     private val status by lazy {
         TextView(this).apply {
@@ -80,8 +55,13 @@ class MainActivity : Activity() {
         engine = Runtime(this).apply {
             onBatch = { batch ->
                 renderer?.apply(batch)
-                status.text = "Engine/Layout → 增量 UI 操作 · 刷新使用本地模拟数据"
-                showExpressions()
+                if (sampleName == "card.json") {
+                    status.text = "Engine/Layout → 增量 UI 操作 · 刷新使用本地模拟数据"
+                    showExpressions()
+                } else {
+                    status.text = "远程图片 · HTTPS 加载与动态替换"
+                    expressions.text = ""
+                }
             }
             onError = { status.text = it }
         }
@@ -100,6 +80,15 @@ class MainActivity : Activity() {
             setTextColor(0xff173b36.toInt())
         }, LinearLayout.LayoutParams(0, dp(48), 1f))
         bar.addView(Button(this).apply {
+            text = "图片样例"
+            setOnClickListener {
+                sampleName = if (sampleName == "card.json") "view-text-image.json" else "card.json"
+                template = assets.open(sampleName).use { it.readBytes() }
+                text = if (sampleName == "card.json") "图片样例" else "卡片样例"
+                reset()
+            }
+        })
+        bar.addView(Button(this).apply {
             text = "重置"
             setOnClickListener { reset() }
         })
@@ -114,7 +103,8 @@ class MainActivity : Activity() {
         page.addView(ScrollView(this).apply { addView(body) }, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(page)
         try {
-            template = assets.open("card.json").use { it.readBytes() }
+            sampleName = if (intent.getBooleanExtra("imageDemo", false)) "view-text-image.json" else "card.json"
+            template = assets.open(sampleName).use { it.readBytes() }
             reset()
         } catch (error: Exception) { status.text = error.toString() }
         card.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->

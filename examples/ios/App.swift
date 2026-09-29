@@ -1,29 +1,6 @@
 import UIKit
 import TemplateXApple
 
-@MainActor
-private final class DemoImageTask: ImageLoadTask {
-    let request: URLSessionDataTask
-    init(_ request: URLSessionDataTask) { self.request = request }
-    func cancel() { request.cancel() }
-}
-
-@MainActor
-private final class DemoImageLoader: ImageLoader {
-    func load(_ url: String, completion: @escaping @MainActor (UIImage?) -> Void) -> ImageLoadTask? {
-        guard let remote = URL(string: url), remote.scheme == "https" else {
-            completion(UIImage(named: url))
-            return nil
-        }
-        let request = URLSession.shared.dataTask(with: remote) { data, _, _ in
-            let image = data.flatMap(UIImage.init(data:))
-            Task { @MainActor in completion(image) }
-        }
-        request.resume()
-        return DemoImageTask(request)
-    }
-}
-
 private func color(_ rgb: UInt32) -> UIColor {
     UIColor(red: CGFloat((rgb >> 16) & 255) / 255,
             green: CGFloat((rgb >> 8) & 255) / 255,
@@ -61,20 +38,23 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 }
 
 final class CardController: UIViewController {
-    private lazy var engine: AsyncDocumentEngine = {
-        let engine = AsyncDocumentEngine()
+    private lazy var engine: TXAsyncDocumentEngine = {
+        let engine = TXAsyncDocumentEngine()
         engine.onBatch = { [weak self] operations in
             guard let self else { return }
             try self.renderer.apply(operations)
             self.updateHostLayout()
+            self.status.text = self.sampleName == "card" ? "Swift ↔ C++ · 增量 UI 操作\n刷新使用本地模拟数据" :
+                "远程图片 · HTTPS 加载与动态替换"
         }
         engine.onError = { [weak self] message in self?.status.text = message }
         return engine
     }()
     private var template: String?
-    private let customComponents = NativeComponentRegistry()
-    private let imageLoader = DemoImageLoader()
-    private lazy var renderer = NativeRenderer(host: card, engine: engine, imageLoader: imageLoader, components: customComponents)
+    private var sampleName = "card"
+    private let customComponents = TXNativeComponentRegistry()
+    private let imageLoader = TXHTTPSImageLoader()
+    private lazy var renderer = TXNativeRenderer(host: card, engine: engine, imageLoader: imageLoader, components: customComponents)
     private lazy var scroll: UIScrollView = {
         let view = UIScrollView()
         view.alwaysBounceVertical = true
@@ -100,12 +80,15 @@ final class CardController: UIViewController {
         title = "TemplateX · iOS"
         view.backgroundColor = color(0xeef2ef)
         navigationItem.rightBarButtonItem = UIBarButtonItem(title: "重置", style: .plain, target: self, action: #selector(reset))
+        navigationItem.leftBarButtonItem = UIBarButtonItem(title: "图片样例", style: .plain, target: self, action: #selector(toggleSample))
         view.addSubview(scroll)
         scroll.addSubview(card)
         scroll.addSubview(status)
         do {
-            guard let url = Bundle.main.url(forResource: "card", withExtension: "json") else {
-                status.text = "缺少 card.json"
+            sampleName = ProcessInfo.processInfo.arguments.contains("--image-demo") ? "view-text-image" : "card"
+            navigationItem.leftBarButtonItem?.title = sampleName == "card" ? "图片样例" : "卡片样例"
+            guard let url = Bundle.main.url(forResource: sampleName, withExtension: "json") else {
+                status.text = "缺少 \(sampleName).json"
                 return
             }
             template = try String(contentsOf: url, encoding: .utf8)
@@ -121,6 +104,18 @@ final class CardController: UIViewController {
     }
 
     func shutdown() { engine.close(); renderer.close() }
+
+    @objc private func toggleSample() {
+        sampleName = sampleName == "card" ? "view-text-image" : "card"
+        guard let url = Bundle.main.url(forResource: sampleName, withExtension: "json"),
+              let content = try? String(contentsOf: url, encoding: .utf8) else {
+            status.text = "缺少 \(sampleName).json"
+            return
+        }
+        template = content
+        navigationItem.leftBarButtonItem?.title = sampleName == "card" ? "图片样例" : "卡片样例"
+        reset()
+    }
 
     @objc private func reset() {
         guard let template else { return }

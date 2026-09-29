@@ -4,8 +4,8 @@ import TemplateXCore
 import UIKit
 
 private final class Callbacks: NSObject {
-    var onSnapshot: ((DocumentSnapshot) -> Void)?
-    var onBatch: (([RenderOperation]) throws -> Void)?
+    var onSnapshot: ((TXDocumentSnapshot) -> Void)?
+    var onBatch: (([TXRenderOperation]) throws -> Void)?
     var onFailure: (() -> Void)?
     var onError: ((String) -> Void)?
     var closed = false
@@ -34,7 +34,7 @@ private final class Callbacks: NSObject {
         precondition(Thread.isMainThread)
         guard !closed else { return }
         if let data = snapshot.data(using: .utf8),
-           let value = try? JSONDecoder().decode(DocumentSnapshot.self, from: data) {
+           let value = try? JSONDecoder().decode(TXDocumentSnapshot.self, from: data) {
             onSnapshot?(value)
         } else if let data = snapshot.data(using: .utf8),
                   let failure = try? JSONSerialization.jsonObject(with: data) as? [String: String] {
@@ -49,7 +49,7 @@ private final class Callbacks: NSObject {
         precondition(Thread.isMainThread)
         guard !closed else { return false }
         do {
-            let batch = try JSONDecoder().decode([RenderOperation].self, from: Data(payload.utf8))
+            let batch = try JSONDecoder().decode([TXRenderOperation].self, from: Data(payload.utf8))
             try onBatch?(batch)
             return !closed
         } catch {
@@ -74,16 +74,16 @@ private final class Callbacks: NSObject {
 }
 
 @MainActor
-public final class AsyncDocumentEngine {
+public final class TXAsyncDocumentEngine {
     private let callbacks = Callbacks()
     private var runtime: UnsafeMutableRawPointer?
     public var isClosed: Bool { runtime == nil }
 
-    public var onSnapshot: ((DocumentSnapshot) -> Void)? {
+    public var onSnapshot: ((TXDocumentSnapshot) -> Void)? {
         get { callbacks.onSnapshot }
         set { callbacks.onSnapshot = newValue }
     }
-    public var onBatch: (([RenderOperation]) throws -> Void)? {
+    public var onBatch: (([TXRenderOperation]) throws -> Void)? {
         get { callbacks.onBatch }
         set { callbacks.onBatch = newValue }
     }

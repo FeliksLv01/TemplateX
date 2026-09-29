@@ -4,18 +4,18 @@ import UIKit
 import TemplateXApple
 
 @MainActor
-private final class TestImageTask: ImageLoadTask {
+private final class TestImageTask: TXImageLoadTask {
     var cancelled = false
     func cancel() { cancelled = true }
 }
 
 @MainActor
-private final class TestImageLoader: ImageLoader {
+private final class TestImageLoader: TXImageLoader {
     var urls: [String] = []
     var tasks: [TestImageTask] = []
     var completions: [@MainActor (UIImage?) -> Void] = []
 
-    func load(_ url: String, completion: @escaping @MainActor (UIImage?) -> Void) -> ImageLoadTask? {
+    func load(_ url: String, completion: @escaping @MainActor (UIImage?) -> Void) -> TXImageLoadTask? {
         urls.append(url)
         completions.append(completion)
         let task = TestImageTask()
@@ -28,7 +28,7 @@ final class DocumentEngineTests: XCTestCase {
     @MainActor
     func testA2UIDocumentEngineUpdatesAndClickTimeContext() async throws {
         let updated = expectation(description: "A2UI data update")
-        let engine = A2UIDocumentEngine(debugSnapshots: true)
+        let engine = TXA2UIDocumentEngine(debugSnapshots: true)
         engine.onError = { XCTFail($0) }
         engine.onSnapshot = { snapshot in
             if snapshot.nodes.first(where: { $0.id == "title" })?.text == "iOS A2UI" {
@@ -49,7 +49,7 @@ final class DocumentEngineTests: XCTestCase {
 
     @MainActor
     func testReusableCompositionScopeAndNestedInputs() throws {
-        let engine = DocumentEngine()
+        let engine = TXDocumentEngine()
         try engine.load(#"{"template":{"components":{"Label":{"props":{"value":"string"},"root":{"id":"root","type":"Text","props":{"text":"${props.value}"},"style":{"height":20}}}},"root":{"id":"page","type":"Column","children":[{"id":"left","type":"Component","component":"Label","props":{"value":"${data.left}"}},{"id":"right","type":"Component","component":"Label","props":{"value":"${data.right}"}}]}},"data":{"left":"One","right":"Two"}}"#)
         let first = try engine.render(width: 200)
         XCTAssertEqual(first.nodes.first { $0.id == "left/root" }?.text, "One")
@@ -62,7 +62,7 @@ final class DocumentEngineTests: XCTestCase {
 
     @MainActor
     func testBusinessComponentRegistrationAndTypedProps() throws {
-        let engine = DocumentEngine()
+        let engine = TXDocumentEngine()
         try engine.registerComponent(#"{"name":"BusinessBadge","props":{"label":"string","count":"number"}}"#)
         try engine.load(#"{"template":{"root":{"id":"badge","type":"BusinessBadge","props":{"label":"${data.label}","count":2},"style":{"height":24}}},"data":{"label":"Draft"}}"#)
         let first = try XCTUnwrap(engine.render(width: 200).nodes.first)
@@ -78,14 +78,14 @@ final class DocumentEngineTests: XCTestCase {
 
     @MainActor
     func testCardSingleChildLayout() throws {
-        let engine = DocumentEngine()
+        let engine = TXDocumentEngine()
         try engine.load(#"{"template":{"root":{"id":"surface","type":"Card","children":[{"id":"body","type":"View","style":{"height":20}}]}},"data":{}}"#)
         let snapshot = try engine.render(width: 200)
         XCTAssertEqual(snapshot.height, 52)
         XCTAssertEqual(snapshot.nodes.first?.type, "Card")
         XCTAssertEqual(snapshot.nodes.first?.padding, 16)
         XCTAssertEqual(snapshot.nodes.last?.x, 16)
-        let view = NativeCardView(frame: .zero)
+        let view = TXNativeCardView(frame: .zero)
         XCTAssertEqual(view.layer.cornerRadius, 12)
         XCTAssertEqual(view.layer.borderWidth, 1)
         XCTAssertThrowsError(try engine.load(#"{"template":{"root":{"id":"surface","type":"Card","children":[]}},"data":{}}"#))
@@ -93,10 +93,10 @@ final class DocumentEngineTests: XCTestCase {
 
     @MainActor
     func testImageAspectRatioAndPlatformLoaderCancellation() throws {
-        let engine = DocumentEngine()
+        let engine = TXDocumentEngine()
         try engine.load(#"{"template":{"root":{"id":"image","type":"Image","props":{"url":"${data.url}","description":"Cover","fit":"contain"},"style":{"aspectRatio":2}}},"data":{"url":"https://example.com/old.png"}}"#)
         let loader = TestImageLoader()
-        let view = NativeImageView(loader: loader)
+        let view = TXNativeImageView(loader: loader)
         let initial = try XCTUnwrap(engine.render(width: 200).nodes.first)
         XCTAssertEqual(initial.height, 100)
         view.configure(initial)
@@ -116,7 +116,7 @@ final class DocumentEngineTests: XCTestCase {
     func testAsyncShellEventOrderAndCallbackClose() async throws {
         let loaded = expectation(description: "initial snapshot")
         let updated = expectation(description: "updated snapshot")
-        let engine = AsyncDocumentEngine(debugSnapshots: true)
+        let engine = TXAsyncDocumentEngine(debugSnapshots: true)
         var handle = ""
         engine.onError = { XCTFail($0) }
         engine.onSnapshot = { snapshot in
@@ -148,7 +148,7 @@ final class DocumentEngineTests: XCTestCase {
         let unexpected = expectation(description: "callback after close")
         unexpected.isInverted = true
         for _ in 0..<30 {
-            let engine = AsyncDocumentEngine(debugSnapshots: true)
+            let engine = TXAsyncDocumentEngine(debugSnapshots: true)
             engine.onSnapshot = { _ in unexpected.fulfill() }
             engine.load(#"{"template":{"root":{"id":"text","type":"Text","props":{"text":"hello"}}},"data":{}}"#, width: 390)
             engine.close()
@@ -160,7 +160,7 @@ final class DocumentEngineTests: XCTestCase {
     func testAsyncOperationErrorSurvivesSnapshotCoalescing() async {
         let loaded = expectation(description: "initial snapshot")
         let failed = expectation(description: "operation error")
-        let engine = AsyncDocumentEngine(debugSnapshots: true)
+        let engine = TXAsyncDocumentEngine(debugSnapshots: true)
         var didLoad = false
         engine.onSnapshot = { snapshot in
             if snapshot.revision == 1 && !didLoad { didLoad = true; loaded.fulfill() }
@@ -179,7 +179,7 @@ final class DocumentEngineTests: XCTestCase {
 
     @MainActor
     func testNativeTextMeasurementRespondsToWidthAndMaxLines() throws {
-        let engine = DocumentEngine()
+        let engine = TXDocumentEngine()
         try engine.load(#"""
         {"template":{"root":{"id":"text","type":"Text","props":{"text":"这是一段用于验证原生文字排版的长文本，宽度变窄后应当增加行数，不能再使用固定的文本高度。"},"style":{"fontSize":20,"maxLines":"${data.lines}"}}},"data":{"lines":0}}
         """#)
@@ -194,7 +194,7 @@ final class DocumentEngineTests: XCTestCase {
 
     @MainActor
     func testSwiftCxxLateEventAndRollback() throws {
-        let engine = DocumentEngine()
+        let engine = TXDocumentEngine()
         try engine.load(#"""
         {"template":{"root":{"id":"root","type":"Column","children":[
           {"id":"label","type":"Text","props":{"text":"${data.title}"}},
@@ -224,7 +224,7 @@ final class DocumentEngineTests: XCTestCase {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "card", withExtension: "json"))
         let json = try String(contentsOf: url, encoding: .utf8)
         for _ in 0..<10 {
-            let engine = DocumentEngine()
+            let engine = TXDocumentEngine()
             try engine.load(json)
             let initial = try engine.render(width: 390)
             XCTAssertEqual(initial.nodes.count, 22)
@@ -242,7 +242,7 @@ final class DocumentEngineTests: XCTestCase {
             XCTAssertLessThan(refreshed.height, initial.height)
             try engine.load(json)
             XCTAssertThrowsError(try engine.dispatch(edit))
-            let other = DocumentEngine()
+            let other = TXDocumentEngine()
             try other.load(json)
             let newHandle = try XCTUnwrap(try engine.render(width: 390).nodes.first { $0.id == "edit" }?.action)
             XCTAssertThrowsError(try other.dispatch(newHandle))

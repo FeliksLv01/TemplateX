@@ -3,6 +3,7 @@ package com.templatex.android
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.os.Looper
 import android.view.Gravity
 import android.view.View
@@ -37,6 +38,9 @@ class NativeRenderer(private val host: FrameLayout, private val runtime: Runtime
         for (key in node.props.keys()) put(key, node.props.get(key))
         put("text", node.props.optString("text", "")); put("disabled", node.props.optBoolean("disabled", false))
         put("fontSize", node.style.optDouble("fontSize", 15.0)); put("fontWeight", node.style.optInt("fontWeight", 400))
+        put("textAlign", node.style.optString("textAlign", "left")); put("lineHeight", node.style.optDouble("lineHeight", 0.0))
+        put("letterSpacing", node.style.optDouble("letterSpacing", 0.0))
+        put("color", node.style.optString("color", "")); put("backgroundColor", node.style.optString("backgroundColor", ""))
         put("maxLines", node.style.optInt("maxLines", 0)); put("padding", node.style.optDouble("padding", 0.0))
         put("action", node.event); put("x", node.x); put("y", node.y); put("width", node.width); put("height", node.height)
     }
@@ -53,12 +57,6 @@ class NativeRenderer(private val host: FrameLayout, private val runtime: Runtime
                 isAllCaps = false; gravity = Gravity.CENTER; setPadding(0, 0, 0, 0)
                 setTextColor(Color.WHITE)
                 background = GradientDrawable().apply { setColor(0xff245d4c.toInt()); cornerRadius = dp(10.0).toFloat() }
-                setOnClickListener { clicked ->
-                    nodes[id]?.takeIf { !closed && it.view === clicked && (onAction != null || it.event.isNotEmpty()) }?.let { node ->
-                        runCatching { if (onAction != null) onAction.invoke(node.id) else runtime.dispatch(node.event) }
-                            .onFailure { runtime.onError?.invoke(it.toString()) }
-                    }
-                }
             }
             else -> error("Missing native component: $type")
         }
@@ -149,19 +147,51 @@ class NativeRenderer(private val host: FrameLayout, private val runtime: Runtime
         custom.keys.toList().forEach(::materialize)
         for (id in changed) nodes[id]?.let { node ->
             val value = resolved(node)
+            val clickable = node.event.isNotEmpty() || (node.type == "Button" && onAction != null)
+            node.view.setOnClickListener(if (clickable) View.OnClickListener { clicked ->
+                nodes[id]?.takeIf { !closed && it.view === clicked && clicked.isEnabled && clicked.isClickable }?.let { current ->
+                    runCatching { if (onAction != null) onAction.invoke(current.id) else runtime.dispatch(current.event) }
+                        .onFailure { runtime.onError?.invoke(it.toString()) }
+                }
+            } else null)
+            node.view.isClickable = clickable && !value.getBoolean("disabled")
             if (runtime.components.supports(node.type)) {
                 runtime.components.update(node.view, value)
                 return@let
             }
             when (val view = node.view) {
                 is NativeTextView -> view.configure(value)
-                is NativeImageView -> view.configure(value)
+                is NativeImageView -> {
+                    view.onLoad = { url, width, height ->
+                        nodes[id]?.takeIf { !closed && it.view === view }?.let { current ->
+                            current.props.optString("loadAction").takeIf(String::isNotEmpty)?.let { handle ->
+                                runCatching { runtime.dispatch(handle, JSONObject().put("url", url).put("width", width).put("height", height).toString()) }
+                                    .onFailure { runtime.onError?.invoke(it.toString()) }
+                            }
+                        }
+                    }
+                    view.onError = { url ->
+                        nodes[id]?.takeIf { !closed && it.view === view }?.let { current ->
+                            current.props.optString("errorAction").takeIf(String::isNotEmpty)?.let { handle ->
+                                runCatching { runtime.dispatch(handle, JSONObject().put("url", url).toString()) }
+                                    .onFailure { runtime.onError?.invoke(it.toString()) }
+                            }
+                        }
+                    }
+                    view.configure(value)
+                }
                 is Button -> {
                     view.text = value.getString("text"); view.textSize = value.getDouble("fontSize").toFloat()
-                    view.setTypeface(null, if (value.getInt("fontWeight") == 700) Typeface.BOLD else Typeface.NORMAL)
+                    val weight = value.getInt("fontWeight")
+                    view.typeface = if (Build.VERSION.SDK_INT >= 28) Typeface.create(Typeface.DEFAULT, weight, false)
+                                    else Typeface.create("sans-serif", if (weight >= 600) Typeface.BOLD else Typeface.NORMAL)
                     view.isEnabled = !value.getBoolean("disabled") && (onAction != null || node.event.isNotEmpty())
                 }
                 else -> Unit
+            }
+            if (node.type == "View" || node.type == "Row" || node.type == "Column" || node.type == "Text") {
+                val background = value.optString("backgroundColor", "")
+                node.view.setBackgroundColor(if (background.isEmpty()) Color.TRANSPARENT else Color.parseColor(background))
             }
         }
     }

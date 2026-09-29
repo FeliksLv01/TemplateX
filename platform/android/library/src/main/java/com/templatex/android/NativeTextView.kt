@@ -2,7 +2,9 @@ package com.templatex.android
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Typeface
+import android.os.Build
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
@@ -19,8 +21,11 @@ class NativeTextMeasurer(context: Context) {
     fun layout(spec: JSONObject, width: Float, undefined: Boolean = false): StaticLayout {
         val paint = TextPaint(TextPaint.ANTI_ALIAS_FLAG).apply {
             textSize = spec.getDouble("fontSize").toFloat() * scaledDensity
-            typeface = Typeface.create("sans-serif", if (spec.getInt("fontWeight") == 700) Typeface.BOLD else Typeface.NORMAL)
-            color = 0xff173b36.toInt()
+            val weight = spec.getInt("fontWeight")
+            typeface = if (Build.VERSION.SDK_INT >= 28) Typeface.create(Typeface.DEFAULT, weight, false)
+                       else Typeface.create("sans-serif", if (weight >= 600) Typeface.BOLD else Typeface.NORMAL)
+            color = spec.optString("color", "").takeIf { it.isNotEmpty() }?.let(Color::parseColor) ?: 0xff173b36.toInt()
+            letterSpacing = spec.optDouble("letterSpacing", 0.0).toFloat() / spec.getDouble("fontSize").toFloat()
         }
         val text = spec.getString("text")
         val pixels = if (undefined) ceil(Layout.getDesiredWidth(text, paint)).toInt()
@@ -28,6 +33,13 @@ class NativeTextMeasurer(context: Context) {
         val maxLines = spec.getInt("maxLines")
         return StaticLayout.Builder.obtain(text, 0, text.length, paint, max(1, pixels))
             .setIncludePad(false)
+            .setAlignment(when (spec.optString("textAlign", "left")) {
+                "center" -> Layout.Alignment.ALIGN_CENTER
+                "right" -> Layout.Alignment.ALIGN_OPPOSITE
+                else -> Layout.Alignment.ALIGN_NORMAL
+            })
+            .setLineSpacing(if (spec.optDouble("lineHeight", 0.0) > 0)
+                spec.getDouble("lineHeight").toFloat() * density - paint.fontSpacing else 0f, 1f)
             .setBreakStrategy(Layout.BREAK_STRATEGY_SIMPLE)
             .setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE)
             .setMaxLines(if (maxLines == 0) Int.MAX_VALUE else maxLines)

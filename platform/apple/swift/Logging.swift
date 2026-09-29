@@ -1,25 +1,25 @@
 import TemplateXCore
 
-public enum LogLevel: Sendable {
+public enum TXLogLevel: Sendable {
     case warning
     case error
 }
 
 private final class LogContext: Sendable {
-    let callback: @Sendable (LogLevel, String) -> Void
+    let callback: @Sendable (TXLogLevel, String) -> Void
 
-    init(_ callback: @escaping @Sendable (LogLevel, String) -> Void) {
+    init(_ callback: @escaping @Sendable (TXLogLevel, String) -> Void) {
         self.callback = callback
     }
 }
 
-public enum TemplateXLogging {
+public enum TXLogging {
     /// Replaces the process-wide host callback. Pass nil to disable; no default output.
     /// Called synchronously on emitting threads, possibly concurrently. Do not block
     /// or access UI. Replacement does not wait for in-flight callbacks to finish.
     /// Returns false on native registration failure; the previous callback stays active.
     @discardableResult
-    public static func setLogCallback(_ callback: (@Sendable (LogLevel, String) -> Void)?) -> Bool {
+    public static func setLogCallback(_ callback: (@Sendable (TXLogLevel, String) -> Void)?) -> Bool {
         guard let callback else { return TemplateXSetLogCallback(nil, nil, nil) != 0 }
         let context = Unmanaged.passRetained(LogContext(callback)).toOpaque()
         // The C boundary consumes this retain even when registration fails.

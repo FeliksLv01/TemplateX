@@ -4,16 +4,16 @@ import TemplateXCore
 import UIKit
 
 @MainActor
-public final class A2UIDocumentEngine {
+public final class TXA2UIDocumentEngine {
     public struct EngineError: LocalizedError {
         public let message: String
         public var errorDescription: String? { message }
     }
 
-    public var onSnapshot: ((DocumentSnapshot) -> Void)? {
+    public var onSnapshot: ((TXDocumentSnapshot) -> Void)? {
         didSet { renderer?.onSnapshot = onSnapshot }
     }
-    public var onBatch: (([RenderOperation]) throws -> Void)? {
+    public var onBatch: (([TXRenderOperation]) throws -> Void)? {
         didSet { renderer?.onBatch = onBatch }
     }
     public var onError: ((String) -> Void)?
@@ -21,13 +21,13 @@ public final class A2UIDocumentEngine {
     public var onDeleted: (() -> Void)?
 
     private var processor = templatex.A2UIProcessor()
-    private var renderer: AsyncDocumentEngine?
+    private var renderer: TXAsyncDocumentEngine?
     private let debugSnapshots: Bool
     private var closed = false
 
-    private func renderEngine() -> AsyncDocumentEngine {
+    private func renderEngine() -> TXAsyncDocumentEngine {
         if let renderer { return renderer }
-        let engine = AsyncDocumentEngine(debugSnapshots: debugSnapshots)
+        let engine = TXAsyncDocumentEngine(debugSnapshots: debugSnapshots)
         engine.onSnapshot = onSnapshot
         engine.onBatch = onBatch
         engine.onError = { [weak self, weak engine] message in

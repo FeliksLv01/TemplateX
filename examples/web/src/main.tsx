@@ -3,6 +3,8 @@ import {createRoot} from 'react-dom/client';
 import {createEngine, ComponentRegistry, type Engine, type FrameNode, type NodeStore} from './engine';
 import {DOMRenderer} from '../../../platform/web/react_renderer';
 import template from '../../shared/card.json';
+import imageTemplate from '../../shared/view-text-image.json';
+import nestedEventsTemplate from '../../shared/nested-events.json';
 import a2uiDemo from '../../shared/a2ui-demo.json';
 import {A2UIJsonlFramer} from './a2ui-jsonl';
 import '../style.css';
@@ -40,7 +42,8 @@ function App() {
     createEngine(value => {setStore(value); setNodeCount(value.size);}, setError).then(instance => {
       if(disposed) {instance.dispose();return;}
       engine.current = instance;
-      instance.load(template, widthRef.current);
+      const query = new URLSearchParams(location.search);
+      instance.load(query.has('events') ? nestedEventsTemplate : query.has('images') ? imageTemplate : template, widthRef.current);
       document.fonts.ready.then(() => {if (!disposed) refresh();});
     }).catch(e => setError(String(e)));
     return () => {disposed = true; engine.current?.dispose(); engine.current=null;};
@@ -119,7 +122,7 @@ function App() {
       a2uiStarted.current = false; setStore(null); setLiveText('');
     } else engine.current.load(template, widthRef.current);
   } catch(e) {setError(String(e));}};
-  const act = useCallback((id?:string) => {try {
+  const act = useCallback((id?:string,payload?:unknown) => {try {
     if (modeRef.current === 'live') {
       if (!id) {void runLive(livePrompt, true); return;}
       const event = engine.current?.a2uiEvent(id);
@@ -141,7 +144,7 @@ function App() {
         {version:'v0.9.1', updateDataModel:{surfaceId,path:'/clicks',value:next}},
         {version:'v0.9.1', updateDataModel:{surfaceId,path:'/items/1/title',value:`第 ${next} 次点击后的待办`}}
       ]);
-    } else if(id) engine.current?.dispatch(id);
+    } else if(id) engine.current?.dispatch(id,payload);
     else engine.current?.load(template,widthRef.current);
     setError('');
   }catch(e){setError(String(e));}}, []);

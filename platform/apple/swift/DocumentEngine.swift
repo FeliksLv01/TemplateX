@@ -2,8 +2,8 @@ import CxxStdlib
 import Foundation
 import TemplateXCore
 
-public enum JSONValue: Decodable {
-    case string(String), number(Double), boolean(Bool), object([String: JSONValue]), array([JSONValue]), null
+public enum TXJSONValue: Decodable {
+    case string(String), number(Double), boolean(Bool), object([String: TXJSONValue]), array([TXJSONValue]), null
 
     public init(from decoder: Decoder) throws {
         let value = try decoder.singleValueContainer()
@@ -11,12 +11,12 @@ public enum JSONValue: Decodable {
         else if let bool = try? value.decode(Bool.self) { self = .boolean(bool) }
         else if let number = try? value.decode(Double.self) { self = .number(number) }
         else if let string = try? value.decode(String.self) { self = .string(string) }
-        else if let object = try? value.decode([String: JSONValue].self) { self = .object(object) }
-        else { self = .array(try value.decode([JSONValue].self)) }
+        else if let object = try? value.decode([String: TXJSONValue].self) { self = .object(object) }
+        else { self = .array(try value.decode([TXJSONValue].self)) }
     }
 }
 
-public struct DocumentSnapshot: Decodable {
+public struct TXDocumentSnapshot: Decodable {
     public struct Node: Decodable {
         public let id: String
         public let type: String
@@ -26,11 +26,17 @@ public struct DocumentSnapshot: Decodable {
         public let fontSize: CGFloat
         public let fontWeight: Int
         public let maxLines: Int
+        public let textAlign: String?
+        public let lineHeight: CGFloat?
+        public let letterSpacing: CGFloat?
         public let padding: CGFloat
         public let url: String?
         public let description: String?
         public let fit: String?
-        public let props: [String: JSONValue]?
+        public let placeholder: String?
+        public let backgroundColor: String?
+        public let color: String?
+        public let props: [String: TXJSONValue]?
         public let x: CGFloat
         public let y: CGFloat
         public let width: CGFloat
@@ -42,7 +48,7 @@ public struct DocumentSnapshot: Decodable {
 }
 
 @MainActor
-public final class DocumentEngine {
+public final class TXDocumentEngine {
     public init() {}
     private var runtime = templatex.Runtime()
     private let decoder = JSONDecoder()
@@ -76,8 +82,8 @@ public final class DocumentEngine {
         _ = try checked(runtime.dispatch(std.string(handle), std.string(payload)))
     }
 
-    public func render(width: CGFloat) throws -> DocumentSnapshot {
-        try decoder.decode(DocumentSnapshot.self, from: checked(runtime.renderMeasured(Float(width), { _, json, width, mode, _, _, outWidth, outHeight in
+    public func render(width: CGFloat) throws -> TXDocumentSnapshot {
+        try decoder.decode(TXDocumentSnapshot.self, from: checked(runtime.renderMeasured(Float(width), { _, json, width, mode, _, _, outWidth, outHeight in
             guard let json, let outWidth, let outHeight,
                   let spec = try? JSONDecoder().decode(TextSpec.self, from: Data(String(cString: json).utf8)) else { return }
             let layout = NativeTextLayout(spec: spec, width: mode == 0 ? 1_000_000 : CGFloat(width))
