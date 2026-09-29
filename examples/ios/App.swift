@@ -44,8 +44,7 @@ final class CardController: UIViewController {
             guard let self else { return }
             try self.renderer.apply(operations)
             self.updateHostLayout()
-            self.status.text = self.sampleName == "card" ? "Swift ↔ C++ · 增量 UI 操作\n刷新使用本地模拟数据" :
-                "远程图片 · HTTPS 加载与动态替换"
+            self.status.text = self.statusText
         }
         engine.onError = { [weak self] message in self?.status.text = message }
         return engine
@@ -74,6 +73,13 @@ final class CardController: UIViewController {
         label.numberOfLines = 2
         return label
     }()
+    private var statusText: String {
+        switch sampleName {
+        case "view-text-image": "远程图片 · HTTPS 加载与动态替换"
+        case "nested-events": "重叠点击测试 · 按钮右半区由兄弟 View 覆盖"
+        default: "Swift ↔ C++ · 增量 UI 操作\n刷新使用本地模拟数据"
+        }
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -85,7 +91,8 @@ final class CardController: UIViewController {
         scroll.addSubview(card)
         scroll.addSubview(status)
         do {
-            sampleName = ProcessInfo.processInfo.arguments.contains("--image-demo") ? "view-text-image" : "card"
+            sampleName = ProcessInfo.processInfo.arguments.contains("--overlap-demo") ? "nested-events" :
+                ProcessInfo.processInfo.arguments.contains("--image-demo") ? "view-text-image" : "card"
             navigationItem.leftBarButtonItem?.title = sampleName == "card" ? "图片样例" : "卡片样例"
             guard let url = Bundle.main.url(forResource: sampleName, withExtension: "json") else {
                 status.text = "缺少 \(sampleName).json"
@@ -125,8 +132,13 @@ final class CardController: UIViewController {
     private func updateHostLayout() {
         let width = renderer.size.width, height = renderer.size.height
         card.frame = CGRect(x: (view.bounds.width - width) / 2, y: 20, width: width, height: height)
+        if sampleName == "nested-events", let root = renderer.view(for: "root"),
+           let button = renderer.view(for: "inner-button"), let sibling = renderer.view(for: "second") {
+            let frame = button.convert(button.bounds, to: root)
+            sibling.frame = CGRect(x: frame.midX, y: frame.minY, width: frame.width / 2, height: frame.height)
+        }
         status.frame = CGRect(x: 16, y: height + 36, width: view.bounds.width - 32, height: 44)
-        status.text = "Swift ↔ C++ · 增量 UI 操作\n刷新使用本地模拟数据"
+        status.text = statusText
         scroll.contentSize = CGSize(width: view.bounds.width, height: height + 100)
     }
 }
