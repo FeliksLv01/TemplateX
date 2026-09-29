@@ -11,34 +11,6 @@ public protocol TXImageLoader {
 }
 
 @MainActor
-private final class HTTPImageTask: TXImageLoadTask {
-    private let request: URLSessionDataTask
-    init(_ request: URLSessionDataTask) { self.request = request }
-    func cancel() { request.cancel() }
-}
-
-@MainActor
-public final class TXHTTPSImageLoader: TXImageLoader {
-    public init() {}
-
-    public func load(_ url: String, completion: @escaping @MainActor (UIImage?) -> Void) -> TXImageLoadTask? {
-        guard let remote = URL(string: url), remote.scheme?.lowercased() == "https" else {
-            completion(nil)
-            return nil
-        }
-        let request = URLSession.shared.dataTask(with: remote) { data, response, error in
-            let valid = error == nil && (response as? HTTPURLResponse)?.statusCode == 200 &&
-                response?.mimeType?.lowercased().hasPrefix("image/") == true &&
-                (data?.count ?? 0) <= 12 * 1024 * 1024
-            let decoded = valid ? data.flatMap(UIImage.init(data:)) : nil
-            Task { @MainActor in completion(decoded) }
-        }
-        request.resume()
-        return HTTPImageTask(request)
-    }
-}
-
-@MainActor
 public final class TXNativeImageView: UIImageView {
     var rendererOwned = false
     var onLoad: ((String, UIImage) -> Void)?

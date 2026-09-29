@@ -2,12 +2,17 @@ name: TemplateXDemo
 options:
   deploymentTarget:
     iOS: '15.0'
+packages:
+  SDWebImage:
+    url: https://github.com/SDWebImage/SDWebImage.git
+    exactVersion: 5.21.6
 targets:
   TemplateXDemo:
     type: application
     platform: iOS
     sources:
       - path: App.swift
+      - path: TXSDWebImageLoader.swift
       - path: ../shared/card.json
         buildPhase: resources
       - path: ../shared/view-text-image.json
@@ -32,6 +37,7 @@ targets:
         CODE_SIGNING_ALLOWED: NO
     dependencies:
       - target: TemplateXApple
+      - package: SDWebImage
   TemplateXApple:
     type: library.static
     platform: iOS

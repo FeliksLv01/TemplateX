@@ -53,7 +53,7 @@ final class CardController: UIViewController {
     private var template: String?
     private var sampleName = "card"
     private let customComponents = TXNativeComponentRegistry()
-    private let imageLoader = TXHTTPSImageLoader()
+    private let imageLoader = TXSDWebImageLoader()
     private lazy var renderer = TXNativeRenderer(host: card, engine: engine, imageLoader: imageLoader, components: customComponents)
     private lazy var scroll: UIScrollView = {
         let view = UIScrollView()

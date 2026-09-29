@@ -37,7 +37,7 @@ debug/compatibility snapshot models remain in `swift/DocumentEngine.swift`.
 
 `swift/A2UIDocumentEngine.swift` is the iOS A2UI entry point for hosts such as a chat cell. Its `applyMessage` method accepts one complete v0.9.1 message after the host has handled SSE/JSONL framing. It maps the generated document to `TXAsyncDocumentEngine`, using `updateData` when the template is unchanged, and exposes click-time action context for the host to authorize and deliver. It does not open a model connection or parse raw stream fragments. The standalone iOS demo screen still uses the DSL sample; the A2UI entry point is covered by XCTest.
 
-`TXImageLoader` is a Swift platform protocol in `swift/NativeImageView.swift`. A host supplies URL resolution, network/cache/decoding, and a cancellable load task. `TXNativeImageView` applies the resolved fit and accessibility description, cancels stale requests, and never asks C++ to fetch an image. The demo supplies `TXHTTPSImageLoader` for HTTPS images; it reports main-image load/error through the document event handles, checks the response size after download, and does not implement a disk cache.
+`TXImageLoader` is a Swift platform protocol in `swift/NativeImageView.swift`. A host supplies URL resolution, network/cache/decoding, and a cancellable load task. `TXNativeImageView` applies the resolved fit and accessibility description, cancels stale requests, and never asks C++ to fetch an image. The demo supplies `TXSDWebImageLoader` backed by SDWebImage for HTTPS images; it reports main-image load/error through the document event handles.
 
 `TXNativeCardView` owns Card's default rounded surface, outline, and shadow. Its
 content is now a real child UIView with a parent-relative Yoga frame.

@@ -15,14 +15,13 @@ import org.json.JSONObject
 import kotlin.math.roundToInt
 import com.templatex.android.Runtime
 import com.templatex.android.NativeRenderer
-import com.templatex.android.HTTPSImageLoader
 
 class MainActivity : Activity() {
     private var engine: Runtime? = null
     private var template: ByteArray? = null
     private var sampleName = "card.json"
     private var renderer: NativeRenderer? = null
-    private val imageLoader by lazy { HTTPSImageLoader(this) }
+    private val imageLoader by lazy { GlideImageLoader(this) }
     private val card by lazy { FrameLayout(this).apply { background = background(Color.WHITE, 20) } }
     private val status by lazy {
         TextView(this).apply {
