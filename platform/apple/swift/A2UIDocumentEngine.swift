@@ -64,8 +64,14 @@ public final class TXA2UIDocumentEngine {
     }
 
     public func resize(_ width: CGFloat) {
-        guard !closed else { onError?("A2UI engine is closed"); return }
-        guard width.isFinite, (160...4096).contains(width) else { onError?("Invalid width"); return }
+        guard !closed else {
+            onError?("A2UI engine is closed")
+            return
+        }
+        guard width.isFinite, (160...4096).contains(width) else {
+            onError?("Invalid width")
+            return
+        }
         self.width = width
         renderer?.resize(width)
     }
@@ -78,8 +84,14 @@ public final class TXA2UIDocumentEngine {
     }
 
     public func reset() {
-        guard !closed else { onError?("A2UI engine is closed"); return }
-        guard processor.reset() else { onError?("Unable to reset A2UI processor"); return }
+        guard !closed else {
+            onError?("A2UI engine is closed")
+            return
+        }
+        guard processor.reset() else {
+            onError?("Unable to reset A2UI processor")
+            return
+        }
         deleteSurface()
     }
 
@@ -101,7 +113,11 @@ public final class TXA2UIDocumentEngine {
         processor.close()
         lastTemplate = nil
         lastDataKeys.removeAll()
-        onSnapshot = nil; onBatch = nil; onError = nil; onAction = nil; onDeleted = nil
+        onSnapshot = nil
+        onBatch = nil
+        onError = nil
+        onAction = nil
+        onDeleted = nil
     }
 
     private func consume(_ response: std.string) throws {
@@ -112,8 +128,9 @@ public final class TXA2UIDocumentEngine {
             return
         }
         guard let document = result["document"] as? [String: Any],
-              let template = document["template"],
-              let data = document["data"] as? [String: Any] else { return }
+            let template = document["template"],
+            let data = document["data"] as? [String: Any]
+        else { return }
         let templateJSON = try encode(template)
         let dataJSON = try encode(data)
         let keys = Set(data.keys)
@@ -128,7 +145,8 @@ public final class TXA2UIDocumentEngine {
 
     private func object(_ value: std.string) throws -> [String: Any] {
         guard let data = String(value).data(using: .utf8),
-              let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+        else {
             throw EngineError(message: "Invalid A2UI processor response")
         }
         if let message = object["error"] as? String { throw EngineError(message: message) }

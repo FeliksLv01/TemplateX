@@ -6,6 +6,8 @@ import android.widget.ImageView
 import org.json.JSONObject
 
 class NativeImageView(context: Context, private val loader: ImageLoader) : ImageView(context) {
+    internal var borderDrawable: TXBorderDrawable? = null
+    internal var clipsContent = true
     internal var rendererOwned = false
     internal var onLoad: ((String, Int, Int) -> Unit)? = null
     internal var onError: ((String) -> Unit)? = null
@@ -16,12 +18,19 @@ class NativeImageView(context: Context, private val loader: ImageLoader) : Image
     private var generation = 0
     private var fit = "fill"
 
+    internal fun configure(parameters: TXGeneratedImageProperties) {
+        configure(parameters.url, parameters.placeholder, parameters.description, parameters.fit)
+    }
+
     fun configure(node: JSONObject) {
-        contentDescription = node.optString("description", "")
-        fit = node.optString("fit", "fill")
+        configure(node.optString("url", ""), node.optString("placeholder", ""),
+            node.optString("description", ""), node.optString("fit", "fill"))
+    }
+
+    private fun configure(url: String, placeholder: String, description: String, fit: String) {
+        contentDescription = description
+        this.fit = fit
         updateScaleType()
-        val url = node.optString("url", "")
-        val placeholder = node.optString("placeholder", "")
         if (url == currentUrl && placeholder == currentPlaceholder) return
         generation++
         val requestGeneration = generation
@@ -66,7 +75,7 @@ class NativeImageView(context: Context, private val loader: ImageLoader) : Image
 
     override fun onDraw(canvas: Canvas) {
         val save = canvas.save()
-        canvas.clipRect(0, 0, width, height)
+        if (clipsContent) borderDrawable?.let { canvas.clipPath(it.contentClipPath(width.toFloat(), height.toFloat())) }
         super.onDraw(canvas)
         canvas.restoreToCount(save)
     }

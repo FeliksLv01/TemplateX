@@ -12,7 +12,9 @@ public enum TXRenderOperation: Decodable {
     case layout(String, CGRect)
     case size(CGSize)
 
-    private enum Keys: String, CodingKey { case op, id, type, domain, name, value, remove, handle, parent, child, index, x, y, width, height }
+    private enum Keys: String, CodingKey {
+        case op, id, type, domain, name, value, remove, handle, parent, child, index, x, y, width, height
+    }
 
     public init(from decoder: Decoder) throws {
         let fields = try decoder.container(keyedBy: Keys.self)
@@ -22,16 +24,23 @@ public enum TXRenderOperation: Decodable {
         case "create": self = .create(try string(.id), try string(.type))
         case "property":
             // decode(), not decodeIfPresent(): JSON null is a value, not removal.
-            let value: TXJSONValue? = try fields.decode(Bool.self, forKey: .remove) ? nil : fields.decode(TXJSONValue.self, forKey: .value)
+            let value: TXJSONValue? =
+                try fields.decode(Bool.self, forKey: .remove) ? nil : fields.decode(TXJSONValue.self, forKey: .value)
             self = .property(try string(.id), try fields.decode(Domain.self, forKey: .domain), try string(.name), value)
         case "event": self = .event(try string(.id), try string(.handle))
-        case "insert": self = .insert(try string(.parent), try string(.child), try fields.decode(Int.self, forKey: .index))
+        case "insert":
+            self = .insert(try string(.parent), try string(.child), try fields.decode(Int.self, forKey: .index))
         case "remove": self = .remove(try string(.parent), try string(.child))
         case "delete": self = .delete(try string(.id))
         case "root": self = .root(try string(.id))
-        case "layout": self = .layout(try string(.id), CGRect(x: try number(.x), y: try number(.y), width: try number(.width), height: try number(.height)))
+        case "layout":
+            self = .layout(
+                try string(.id),
+                CGRect(x: try number(.x), y: try number(.y), width: try number(.width), height: try number(.height)))
         case "size": self = .size(CGSize(width: try number(.width), height: try number(.height)))
-        default: throw DecodingError.dataCorruptedError(forKey: .op, in: fields, debugDescription: "Unknown renderer operation")
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .op, in: fields, debugDescription: "Unknown renderer operation")
         }
     }
 }

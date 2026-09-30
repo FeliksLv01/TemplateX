@@ -10,6 +10,8 @@ import com.templatex.android.ImageLoader
 import com.templatex.android.ImageLoadTask
 import com.templatex.android.NativeImageView
 import com.templatex.android.NativeCardView
+import com.templatex.android.TXBorderDrawable
+import com.templatex.android.TXGeneratedNodeProperties
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import java.util.concurrent.CountDownLatch
@@ -23,6 +25,55 @@ class RuntimeTest {
         {"id":"text","type":"Text","props":{"text":"${'$'}{data.title}"}},
         {"id":"button","type":"Button","props":{"text":"edit"},"events":{"press":{"action":"set","params":{"title":"${'$'}{concat(data.title,event.payload.suffix)}"}}}}
         ]}},"data":{"title":"initial"}}"""
+
+    private fun typedStyle(json: String): TXGeneratedNodeProperties {
+        val source = JSONObject(json)
+        return TXGeneratedNodeProperties().also { properties ->
+            source.keys().forEach { name -> properties.apply("View", "style", name, source.get(name)) }
+        }
+    }
+
+    @Test fun testBorderSideColorsAndIndependentCornerRadius() {
+        instrumentation.runOnMainSync {
+            val border = TXBorderDrawable(1f)
+            border.configure(typedStyle("""{"borderWidth":[4,4,4,8],"borderColor":["#0000ff","#00ff00","#0000ff","#ff0000"],
+                "borderTopLeftRadius":["20%","20%"],"borderTopRightRadius":0,"borderBottomRightRadius":0,"borderBottomLeftRadius":0}"""))
+            border.setBounds(0, 0, 100, 100)
+            val bitmap = android.graphics.Bitmap.createBitmap(100, 100, android.graphics.Bitmap.Config.ARGB_8888)
+            border.draw(android.graphics.Canvas(bitmap))
+            assertEquals(0, android.graphics.Color.alpha(bitmap.getPixel(0, 0)))
+            assertEquals(android.graphics.Color.RED, bitmap.getPixel(2, 30))
+            assertEquals(android.graphics.Color.BLUE, bitmap.getPixel(30, 2))
+            assertEquals(0, android.graphics.Color.alpha(bitmap.getPixel(50, 50)))
+        }
+    }
+
+    @Test fun testMultipleOuterAndInsetShadowsOnView() {
+        instrumentation.runOnMainSync {
+            val context = instrumentation.targetContext
+            val density = context.resources.displayMetrics.density
+            val border = TXBorderDrawable(density)
+            val style = typedStyle("""{"borderRadius":10,"boxShadow":[[0,0,0,5,0,"#ff0000ff"],[0,0,0,4,1,"#0000ffff"]]}""")
+            border.configure(style)
+            val host = android.widget.FrameLayout(context).apply { clipChildren = false; clipToPadding = false }
+            val shadow = com.templatex.android.TXShadowFrameLayout(context)
+            shadow.setContent(android.view.View(context))
+            shadow.configure(style, border)
+            val px = (100 * density).toInt()
+            host.addView(shadow, android.widget.FrameLayout.LayoutParams(px, px).apply {
+                leftMargin = (30 * density).toInt(); topMargin = (30 * density).toInt()
+            })
+            val size = (170 * density).toInt()
+            val measure = android.view.View.MeasureSpec.makeMeasureSpec(size, android.view.View.MeasureSpec.EXACTLY)
+            host.measure(measure, measure); host.layout(0, 0, size, size)
+            val bitmap = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+            host.draw(android.graphics.Canvas(bitmap))
+            assertTrue(android.graphics.Color.alpha(bitmap.getPixel((27 * density).toInt(), (80 * density).toInt())) > 0)
+            val insetPixel = bitmap.getPixel((32 * density).toInt(), (80 * density).toInt())
+            assertTrue("inset shadow should paint inside the View", android.graphics.Color.blue(insetPixel) > 0)
+            bitmap.recycle()
+        }
+    }
 
     @Test fun testSharedDemoUsesReusableComposition() {
         val loaded = CountDownLatch(1)
@@ -130,7 +181,7 @@ class RuntimeTest {
         val failure = AtomicReference<String>()
         var runtime: Runtime? = null
         instrumentation.runOnMainSync {
-            assertNotNull(NativeCardView(instrumentation.targetContext).background)
+            assertNotNull(NativeCardView(instrumentation.targetContext).contentView.background)
             runtime = Runtime(instrumentation.targetContext, debugSnapshots = true).apply {
                 onError = { failure.set(it); committed.countDown() }
                 onSnapshot = { snapshot ->
@@ -147,6 +198,80 @@ class RuntimeTest {
             assertTrue(committed.await(5, TimeUnit.SECONDS))
             assertNull(failure.get())
         } finally { instrumentation.runOnMainSync { runtime?.close() } }
+    }
+
+    @Test fun testRoundedCardClipsContentWithoutClippingShadow() {
+        val mounted = CountDownLatch(1)
+        val updated = CountDownLatch(1)
+        val failure = AtomicReference<String>()
+        var runtime: Runtime? = null
+        var renderer: com.templatex.android.NativeRenderer? = null
+        instrumentation.runOnMainSync {
+            val host = android.widget.FrameLayout(instrumentation.targetContext)
+            runtime = Runtime(instrumentation.targetContext).apply {
+                onError = { failure.set(it); mounted.countDown(); updated.countDown() }
+            }
+            renderer = com.templatex.android.NativeRenderer(host, runtime!!, object : ImageLoader {
+                override fun load(url: String, completion: (Drawable?) -> Unit) = ImageLoadTask {}
+            })
+            runtime!!.onBatch = { batch ->
+                renderer!!.apply(batch)
+                if (mounted.count > 0) mounted.countDown() else updated.countDown()
+            }
+            runtime!!.load("""{"template":{"root":{"id":"card","type":"Card","style":{"width":120,"height":80,"borderRadius":"${'$'}{data.radius}","overflow":"${'$'}{data.overflow}"},"children":[
+                {"id":"body","type":"View","style":{"width":120,"height":80,"backgroundColor":"#ff0000","borderRadius":8},"children":[
+                    {"id":"image","type":"Image","props":{"url":"asset://cover"},"style":{"width":120,"height":80}}
+                ]}
+            ]}},"data":{"radius":20,"overflow":"hidden"}}""".toByteArray(), 200f)
+        }
+        try {
+            assertTrue(mounted.await(5, TimeUnit.SECONDS))
+            assertNull(failure.get())
+            instrumentation.runOnMainSync {
+                val card = renderer!!.viewForId("card") as NativeCardView
+                val body = renderer!!.viewForId("body") as android.widget.FrameLayout
+                assertSame(card.contentView, body.parent.parent)
+                assertTrue(card.contentView.clipsContent)
+                assertFalse(card.clipChildren)
+                assertEquals(0f, card.elevation)
+                assertEquals(android.view.View.LAYER_TYPE_NONE, card.getChildAt(0).layerType)
+                assertTrue((body as com.templatex.android.TXClipFrameLayout).clipsContent)
+            }
+            instrumentation.runOnMainSync { runtime!!.updateData("""{"radius":8,"overflow":"visible"}""") }
+            assertTrue(updated.await(5, TimeUnit.SECONDS))
+            assertNull(failure.get())
+            instrumentation.runOnMainSync {
+                val card = renderer!!.viewForId("card") as NativeCardView
+                assertFalse(card.contentView.clipsContent)
+                assertEquals(0f, card.elevation)
+            }
+        } finally { instrumentation.runOnMainSync { renderer?.close(); runtime?.close() } }
+    }
+
+    @Test fun testCardShadowPaintsOutsideItsFrame() {
+        instrumentation.runOnMainSync {
+            val context = instrumentation.targetContext
+            val density = context.resources.displayMetrics.density
+            fun px(value: Int) = (value * density).toInt()
+            val host = android.widget.FrameLayout(context).apply {
+                clipChildren = false
+                clipToPadding = false
+            }
+            host.addView(NativeCardView(context), android.widget.FrameLayout.LayoutParams(px(120), px(80)).apply {
+                leftMargin = px(30)
+                topMargin = px(30)
+            })
+            val size = px(200)
+            val measure = android.view.View.MeasureSpec.makeMeasureSpec(size, android.view.View.MeasureSpec.EXACTLY)
+            host.measure(measure, measure)
+            host.layout(0, 0, size, size)
+            val bitmap = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+            host.draw(android.graphics.Canvas(bitmap))
+            assertTrue("shadow should paint beyond the Card frame",
+                android.graphics.Color.alpha(bitmap.getPixel(px(27), px(70))) > 0)
+            assertEquals(android.graphics.Color.TRANSPARENT, bitmap.getPixel(px(5), px(70)))
+            bitmap.recycle()
+        }
     }
 
     @Test fun testImageRatioAndPlatformLoaderCancellation() {

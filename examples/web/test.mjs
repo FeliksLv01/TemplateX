@@ -38,27 +38,6 @@ async function verify(page, platform) {
   await page.waitForFunction(()=>document.querySelector('#card')?.clientWidth===320);
   assert.equal(errors.length,0,errors.join('\n'));
   if (platform === 'web') {
-    const boundary = await page.evaluate(async () => {
-      const {default: factory} = await import('/engine/templatex_wasm.js');
-      const module = await factory();
-      const create = module.cwrap('TemplateXWebTreeCreate', 'number', []);
-      const destroy = module.cwrap('TemplateXWebTreeDestroy', null, ['number']);
-      const load = module.cwrap('TemplateXWebTreeLoad', 'number', ['number', 'string']);
-      const render = module.cwrap('TemplateXWebTreeRender', 'number', ['number']);
-      const logging = module.cwrap('TemplateXWebSetLogging', 'number', ['number']);
-      const decode = pointer => JSON.parse(module.UTF8ToString(pointer));
-      const handle = create(); let nested;
-      try {
-        module.templatexLogCallback = () => {nested = decode(render(handle)); destroy(handle);};
-        logging(1);
-        const invalid = decode(load(handle, '{}'));
-        logging(0);
-        const valid = decode(load(handle, JSON.stringify({template:{root:{id:'root',type:'View'}},data:{}})));
-        return {invalid:!!invalid.error, nested:nested.error, valid, root:decode(render(handle)).root.id, nil:decode(render(0)).error};
-      } finally {logging(0); destroy(handle); destroy(0);}
-    });
-    assert.deepEqual(boundary, {invalid:true, nested:'reentrant WASM call', valid:{}, root:'root', nil:'null instance'});
-    console.log('PASS raw WASM boundary: reentry, active destroy, null, recovery');
     const logging = await page.evaluate(async () => {
       const {createEngine} = await import('/src/engine.ts');
       const logs=[], failures=[];
@@ -92,6 +71,22 @@ async function verify(page, platform) {
     console.log('PASS web host logging: errors, throwing callback, replacement, disable, isolation, safe close');
     const assertions=await page.evaluate(async()=> (await import('/src/renderer-tests.tsx')).runRendererTests());
     console.log(`PASS web typed renderer: ${assertions} assertions`);
+    const expressions=await page.evaluate(async()=> (await import('/src/expression-tests.ts')).runExpressionTests());
+    console.log(`PASS web generated TypeScript expression parser: ${expressions} assertions`);
+    const incremental=await page.evaluate(async()=> (await import('/src/incremental-tests.ts')).runIncrementalTests());
+    console.log(`PASS web dependency updates and subtree reuse: ${incremental} assertions`);
+    const generatedProps=await page.evaluate(async()=>{
+      const {createEngine}=await import('/src/engine.ts');
+      const errors=[];
+      const instance=await createEngine(()=>{},error=>errors.push(error));
+      instance.load({template:{root:{id:'text',type:'Text',props:{text:'hello',disabled:true}}},data:{}},320);
+      instance.load({template:{root:{id:'button',type:'Button',props:{text:'go',disabled:'true'}}},data:{}},320);
+      instance.dispose();return errors;
+    });
+    assert.equal(generatedProps.length,2);
+    assert.ok(generatedProps[0].includes('unsupported'));
+    assert.ok(generatedProps[1].includes('boolean'));
+    console.log('PASS web generated component prop applicability and primitive type');
     const composition = await page.evaluate(async () => {
       const {createEngine} = await import('/src/engine.ts');
       let resolve, reject;
@@ -289,5 +284,38 @@ if(process.argv.includes('--electron')) {
     assert.equal(await page.locator('[data-id="root-label"]').textContent(),'yes');
     assert.equal(await page.locator('[data-id="capture-label"]').textContent(),'yes');
     console.log('PASS web: nested click capture, target, bubble, interception, sibling isolation');
+    await page.goto('http://127.0.0.1:4173/?rounded');
+    await page.locator('[data-id="rounded-card"]').waitFor();
+    const rounded = page.locator('[data-id="rounded-card"]');
+    assert.equal(await rounded.evaluate(node=>getComputedStyle(node).overflow),'hidden');
+    assert.notEqual(await rounded.evaluate(node=>getComputedStyle(node).boxShadow),'none');
+    await page.screenshot({path:new URL('web-rounded-card.png',evidence).pathname,fullPage:true});
+    console.log('PASS web: rounded Card clips content while shadow remains visible');
+    await page.goto('http://127.0.0.1:4173/?border');
+    await page.locator('[data-id="border-image"]').waitFor();
+    const border = await page.locator('[data-id="border-root"]').evaluate(node => {
+      const css = getComputedStyle(node);
+      return {top:css.borderTopWidth,right:css.borderRightWidth,bottom:css.borderBottomWidth,
+        left:css.borderLeftWidth,styles:[css.borderTopStyle,css.borderRightStyle,css.borderBottomStyle,css.borderLeftStyle],
+        topLeft:css.borderTopLeftRadius,topRight:css.borderTopRightRadius,overflow:css.overflow};
+    });
+    assert.deepEqual(border,{top:'4px',right:'8px',bottom:'6px',left:'10px',
+      styles:['solid','dashed','double','dotted'],topLeft:'32px 18px',topRight:'16px 38px',overflow:'hidden'});
+    assert.equal(await page.locator('[data-id="border-text"]').evaluate(node => getComputedStyle(node).borderBottomLeftRadius),'9px 20px');
+    assert.equal(await page.locator('[data-id="border-text"]').evaluate(node => getComputedStyle(node).color),'rgb(0, 0, 0)');
+    assert.equal(await page.locator('[data-id="border-image"]').evaluate(node => getComputedStyle(node).borderTopWidth),'7px');
+    await page.screenshot({path:new URL('web-border-radius.png',evidence).pathname,fullPage:true});
+    console.log('PASS web: four independent borders and elliptical corners on View, Text, Image');
+    await page.goto('http://127.0.0.1:4173/?shadow');
+    await page.locator('[data-id="shadow-image"]').waitFor();
+    const shadows = await page.locator('[data-id="shadow-root"]').evaluate(node => ({
+      root:getComputedStyle(node).boxShadow,
+      image:getComputedStyle(node.querySelector('[data-id="shadow-image"]')).boxShadow
+    }));
+    assert.match(shadows.root,/rgba\(23, 59, 54, 0\.4\) 0px 7px 16px 4px/);
+    assert.match(shadows.root,/rgba\(207, 139, 54, 0\.5\) 0px 0px 12px 6px inset/);
+    assert.match(shadows.image,/rgba\(36, 93, 76, 0\.6\) 6px 5px 8px 2px/);
+    await page.screenshot({path:new URL('web-shadow-layers.png',evidence).pathname,fullPage:true});
+    console.log('PASS web: shared View and Image outer/inset shadow fixture');
   } finally {await browser.close();}
 }

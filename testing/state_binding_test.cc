@@ -1,9 +1,9 @@
-#include "core/state/state_store.h"
-#include "core/binding/dependency_index.h"
-#include "core/document/document.h"
-
 #include <cassert>
 #include <limits>
+
+#include "core/binding/dependency_index.h"
+#include "core/document/document.h"
+#include "core/state/state_store.h"
 
 using namespace templatex;
 
@@ -20,15 +20,40 @@ int main() {
   auto stable = store.root();
   revision = store.revision();
   assert(!store.Replace(Value(true)).ok());
-  assert(!store.Replace(Value(Value::Object{{"a", Value(std::numeric_limits<double>::infinity())}})).ok());
+  assert(!store.Replace(Value(Value::Object{{"a", Value(std::numeric_limits<double>::infinity())}}))
+              .ok());
   assert(store.root() == stable && store.revision() == revision);
   candidate = Value(std::string("unchanged"));
   assert(!store.PreparePatch(Value(), &candidate).ok());
   assert(candidate == Value(std::string("unchanged")));
   assert(!store.PreparePatch(Value(Value::Object{}), nullptr).ok());
   assert(store.Replace(Value(Value::Object{{"large", Value(Value::Array(6000))}})).ok());
-  assert(!store.PreparePatch(Value(Value::Object{{"other", Value(Value::Array(6000))}}), &candidate).ok());
+  assert(!store.PreparePatch(Value(Value::Object{{"other", Value(Value::Array(6000))}}), &candidate)
+              .ok());
   assert(!store.ReadTopLevel("other"));
+  Value nested(Value::Object{{"items", Value(Value::Array{Value(1.0), Value(2.0)})}});
+  Value shared = nested;
+  assert(&shared.storage() == &nested.storage());
+  Value shared_text(std::string("unchanged"));
+  Value copied_text = shared_text;
+  assert(&copied_text.storage() == &shared_text.storage());
+  assert(Value::Clone(shared_text) == shared_text);
+  Value shallow = Value::ShallowCopy(nested);
+  Value deep = Value::Clone(nested);
+  assert(shallow == nested && deep == nested && &shallow.storage() != &nested.storage());
+  assert(&std::get<Value::Object>(shallow.storage()).at("items").storage() ==
+         &std::get<Value::Object>(nested.storage()).at("items").storage());
+  assert(&std::get<Value::Object>(deep.storage()).at("items").storage() !=
+         &std::get<Value::Object>(nested.storage()).at("items").storage());
+  assert(store.Replace(Value(Value::Object{{"nested", nested}})).ok());
+  const auto* original_child = store.ReadTopLevel("nested");
+  assert(original_child && &original_child->storage() == &nested.storage());
+  assert(store.PreparePatch(Value(Value::Object{{"other", Value(true)}}), &candidate).ok());
+  const auto& patched = std::get<Value::Object>(candidate.storage());
+  assert(&patched.at("nested").storage() == &nested.storage());
+  assert(!store.ReadTopLevel("other"));
+  assert(store.Replace(std::move(candidate)).ok());
+  assert(*store.ReadTopLevel("nested") == nested && *store.ReadTopLevel("other") == Value(true));
 
   DependencyIndex index;
   index.Replace(0, {"/data/a/name"});
@@ -48,7 +73,10 @@ int main() {
   assert(index.ConsumersFor("/data/c").empty());
 
   TemplateDocument document;
-  assert(document.Load(R"({"template":{"root":{"id":"root","type":"Text","props":{"text":"${data.left ? data.a : data.b}"},"style":{"width":"${data.width}"}}},"data":{"left":true,"a":"A","b":"B","width":100}})") == "{}");
+  assert(
+      document.Load(
+          R"({"template":{"root":{"id":"root","type":"Text","props":{"text":"${data.left ? data.a : data.b}"},"style":{"width":"${data.width}"}}},"data":{"left":true,"a":"A","b":"B","width":100}})") ==
+      "{}");
   auto before = document.RenderTree();
   // Both bindings are candidates: a valid text update must not leak through
   // when a later property fails validation.

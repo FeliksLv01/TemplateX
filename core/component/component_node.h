@@ -1,22 +1,25 @@
 #ifndef TEMPLATEX_CORE_COMPONENT_COMPONENT_NODE_H_
 #define TEMPLATEX_CORE_COMPONENT_COMPONENT_NODE_H_
 
-#include <optional>
+#include <array>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
 namespace templatex {
 
 enum class ComponentType : uint8_t {
-  kView, kColumn, kRow, kText, kButton, kList,
-  kAudioPlayer, kCard, kCheckBox, kChoicePicker, kDateTimeInput,
-  kDivider, kIcon, kImage, kModal, kSlider, kTabs, kTextField, kVideo, kCustom,
+#include "core/component/generated_component_types.inc"
+  kCustom,
 };
 
 enum class MeasureMode { kUndefined = 0, kExactly = 1, kAtMost = 2 };
-struct MeasuredSize { float width; float height; };
+struct MeasuredSize {
+  float width;
+  float height;
+};
 using MeasureFunction = std::function<MeasuredSize(float, MeasureMode, float, MeasureMode)>;
 
 enum class FlexDirection {
@@ -36,6 +39,7 @@ struct LayoutStyle final {
   FlexDirection flex_direction = FlexDirection::kColumn;
   float padding = 0.0F;
   float gap = 0.0F;
+  std::array<float, 4> border = {0, 0, 0, 0};
   std::optional<float> aspect_ratio;
   bool operator==(const LayoutStyle&) const = default;
 };

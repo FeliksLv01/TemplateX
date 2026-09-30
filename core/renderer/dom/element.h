@@ -1,13 +1,14 @@
 #pragma once
 
+#include <array>
 #include <memory>
 #include <string>
 #include <vector>
 
+#include "core/base/status.h"
 #include "core/component/component_node.h"
 #include "core/component/property_catalog.h"
 #include "core/value/value.h"
-#include "core/base/status.h"
 
 namespace templatex {
 
@@ -17,6 +18,14 @@ struct ElementData {
   LayoutStyle layout;
   std::string text, action, load_action, error_action, url, description, fit = "fill", placeholder;
   std::string background_color, color, text_align = "left";
+  std::string overflow = "hidden";
+  std::optional<Value> border_radius;
+  std::optional<Value> box_shadow;
+  std::array<std::optional<Value>, 4> corner_radius;
+  std::optional<Value> border_width, border_color, border_style;
+  std::array<std::optional<Value>, 4> side_border_width, side_border_color, side_border_style;
+  std::optional<BorderShorthand> border_shorthand;
+  std::array<std::optional<BorderShorthand>, 4> side_border_shorthand;
   bool disabled = false;
   float font_size = 15;
   float line_height = 0, letter_spacing = 0;
@@ -27,7 +36,10 @@ struct ElementData {
   bool operator==(const ElementData&) const = default;
   Value::Object Props() const;
   Value::Object Style() const;
-  Status ApplyProperty(PropertyDomain domain, std::string_view name, const std::optional<Value>& value);
+  Value::Object BorderStyles() const;
+  Status ApplyProperty(PropertyDomain domain, std::string_view name,
+                       const std::optional<Value>& value);
+  void RecalculateBorder();
 };
 
 // Engine-thread object. Children retain their nodes; the parent is non-owning.

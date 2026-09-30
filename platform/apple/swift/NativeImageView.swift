@@ -11,7 +11,7 @@ public protocol TXImageLoader {
 }
 
 @MainActor
-public final class TXNativeImageView: UIImageView {
+public final class TXNativeImageView: UIView {
     var rendererOwned = false
     var onLoad: ((String, UIImage) -> Void)?
     var onError: ((String) -> Void)?
@@ -22,21 +22,48 @@ public final class TXNativeImageView: UIImageView {
     private var currentPlaceholder: String?
     private var generation = 0
     private var fit = "fill"
+    public private(set) var image: UIImage? {
+        didSet {
+            contentImageView.image = image
+            updateContentMode()
+        }
+    }
+    private lazy var contentImageView: UIImageView = {
+        let view = UIImageView(frame: .zero)
+        view.clipsToBounds = true
+        return view
+    }()
+    private let contentMask = CAShapeLayer()
+    private var borderInsets = UIEdgeInsets.zero
+    private var contentClipPath: CGPath?
 
     public init(loader: TXImageLoader) {
         self.loader = loader
         super.init(frame: .zero)
         clipsToBounds = true
+        addSubview(contentImageView)
     }
 
     required init?(coder: NSCoder) { nil }
 
+    func configure(_ parameters: TXGeneratedImageProperties) {
+        configure(
+            url: parameters.url,
+            placeholder: parameters.placeholder,
+            description: parameters.description,
+            fit: parameters.fit)
+    }
+
     public func configure(_ node: TXDocumentSnapshot.Node) {
-        isAccessibilityElement = !(node.description ?? "").isEmpty
-        accessibilityLabel = node.description
-        fit = node.fit ?? "fill"
+        configure(url: node.url, placeholder: node.placeholder, description: node.description, fit: node.fit)
+    }
+
+    private func configure(url: String?, placeholder: String?, description: String?, fit: String?) {
+        isAccessibilityElement = !(description ?? "").isEmpty
+        accessibilityLabel = description
+        self.fit = fit ?? "fill"
         updateContentMode()
-        guard currentURL != node.url || currentPlaceholder != node.placeholder else { return }
+        guard currentURL != url || currentPlaceholder != placeholder else { return }
         generation += 1
         let requestGeneration = generation
         task?.cancel()
@@ -44,15 +71,15 @@ public final class TXNativeImageView: UIImageView {
         task = nil
         placeholderTask = nil
         image = nil
-        currentURL = node.url
-        currentPlaceholder = node.placeholder
-        if let placeholder = node.placeholder, !placeholder.isEmpty {
+        currentURL = url
+        currentPlaceholder = placeholder
+        if let placeholder, !placeholder.isEmpty {
             placeholderTask = loader.load(placeholder) { [weak self] image in
                 guard let self, self.generation == requestGeneration, self.image == nil else { return }
                 self.image = image
             }
         }
-        guard let url = node.url, !url.isEmpty else { return }
+        guard let url, !url.isEmpty else { return }
         task = loader.load(url) { [weak self] image in
             guard let self, self.generation == requestGeneration else { return }
             if let image {
@@ -60,25 +87,40 @@ public final class TXNativeImageView: UIImageView {
                 self.placeholderTask?.cancel()
                 self.placeholderTask = nil
                 self.onLoad?(url, image)
-            } else { self.onError?(url) }
+            } else {
+                self.onError?(url)
+            }
             self.updateContentMode()
         }
     }
 
     private func updateContentMode() {
         switch fit {
-        case "contain": contentMode = .scaleAspectFit
-        case "cover": contentMode = .scaleAspectFill
-        case "none": contentMode = .center
+        case "contain": contentImageView.contentMode = .scaleAspectFit
+        case "cover": contentImageView.contentMode = .scaleAspectFill
+        case "none": contentImageView.contentMode = .center
         case "scaleDown":
-            contentMode = (image?.size.width ?? 0) <= bounds.width && (image?.size.height ?? 0) <= bounds.height
+            contentImageView.contentMode =
+                (image?.size.width ?? 0) <= contentImageView.bounds.width
+                    && (image?.size.height ?? 0) <= contentImageView.bounds.height
                 ? .center : .scaleAspectFit
-        default: contentMode = .scaleToFill
+        default: contentImageView.contentMode = .scaleToFill
         }
+    }
+
+    func configureBorder(insets: UIEdgeInsets, contentPath: CGPath) {
+        borderInsets = insets
+        var translation = CGAffineTransform(translationX: -insets.left, y: -insets.top)
+        contentClipPath = contentPath.copy(using: &translation)
+        setNeedsLayout()
     }
 
     public override func layoutSubviews() {
         super.layoutSubviews()
+        contentImageView.frame = bounds.inset(by: borderInsets)
+        contentMask.frame = contentImageView.bounds
+        contentMask.path = contentClipPath
+        contentImageView.layer.mask = contentMask
         if fit == "scaleDown" { updateContentMode() }
     }
 

@@ -19,6 +19,12 @@ targets:
         buildPhase: resources
       - path: ../shared/nested-events.json
         buildPhase: resources
+      - path: ../shared/rounded-card.json
+        buildPhase: resources
+      - path: ../shared/border-radius.json
+        buildPhase: resources
+      - path: ../shared/shadow-layers.json
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.templatex.demo
@@ -41,6 +47,10 @@ targets:
   TemplateXApple:
     type: library.static
     platform: iOS
+    preBuildScripts:
+      - name: Check generated component properties
+        script: PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" python3 "$SRCROOT/../../tools/generate_component_properties.py" --check --native-check
+        basedOnDependencyAnalysis: false
     sources:
       - path: ../../platform/apple/swift
     settings:

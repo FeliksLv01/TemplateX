@@ -4,6 +4,7 @@
 /third_party/antlr4/source/
 /third_party/antlr4/tool/
 /examples/web/node_modules/
+/platform/web/node_modules/
 /examples/web/dist/
 /examples/web/local-model.json
 /examples/web/public/engine/
@@ -16,6 +17,8 @@
 /examples/android/app/src/main/assets/*
 !/examples/android/app/src/main/assets/view-text-image.json
 !/examples/android/app/src/main/assets/nested-events.json
+!/examples/android/app/src/main/assets/rounded-card.json
+!/examples/android/app/src/main/assets/border-radius.json
 /examples/android/app/src/main/jniLibs/
 /platform/android/library/build/
 /platform/android/library/src/main/jniLibs/

@@ -1,0 +1,735 @@
+import { compileExpression, type Json } from './expression';
+import { generatedComponent, generatedPlatformManifest } from './generated_components';
+import { generatedNodePropertyType } from './generated_node_properties';
+import type { Mutation } from './node_store';
+
+type ObjectValue = Record<string, Json>;
+type Definition = Record<string, any>;
+type TreeNode = {
+  id: string;
+  type: string;
+  props: ObjectValue;
+  style: ObjectValue;
+  event: string;
+  children: TreeNode[];
+};
+type EventBinding = {
+  id: string;
+  name: string;
+  params?: Json;
+  capture?: Json;
+  stop: boolean;
+  captureStop: boolean;
+  item?: Json;
+  index: number;
+  props?: ObjectValue;
+};
+type PropertyBinding = {
+  kind: 'property';
+  id: string;
+  domain: 'props' | 'style';
+  name: string;
+  source: Json;
+  reads: Set<string>;
+  item?: Json;
+  index: number;
+  componentProps?: ObjectValue;
+  expected?: string;
+  alias?: 'mode';
+};
+type StructuralBinding = { kind: 'structure'; id: string; reads: Set<string> };
+type Binding = PropertyBinding | StructuralBinding;
+const compatibilityProps: Record<string, Set<string>> = { List: new Set(['items']), Image: new Set(['src', 'mode']) };
+const styleNames = new Set([
+  'width',
+  'height',
+  'minWidth',
+  'minHeight',
+  'maxWidth',
+  'maxHeight',
+  'gap',
+  'padding',
+  'flexGrow',
+  'flexShrink',
+  'fontSize',
+  'fontWeight',
+  'maxLines',
+  'aspectRatio',
+  'backgroundColor',
+  'color',
+  'textAlign',
+  'lineHeight',
+  'letterSpacing',
+  'borderRadius',
+  'borderTopLeftRadius',
+  'borderTopRightRadius',
+  'borderBottomRightRadius',
+  'borderBottomLeftRadius',
+  'borderWidth',
+  'borderTopWidth',
+  'borderRightWidth',
+  'borderBottomWidth',
+  'borderLeftWidth',
+  'borderColor',
+  'borderTopColor',
+  'borderRightColor',
+  'borderBottomColor',
+  'borderLeftColor',
+  'borderStyle',
+  'borderTopStyle',
+  'borderRightStyle',
+  'borderBottomStyle',
+  'borderLeft',
+  'borderRight',
+  'borderTop',
+  'borderBottom',
+  'border',
+  'boxShadow',
+  'overflow',
+]);
+const textStyles = new Set(['fontSize', 'fontWeight', 'maxLines', 'color', 'textAlign', 'lineHeight', 'letterSpacing']);
+const object = (v: unknown): v is Definition => v !== null && typeof v === 'object' && !Array.isArray(v);
+const allowed = (v: Definition, names: string[]) => {
+  for (const key of Object.keys(v)) if (!names.includes(key)) throw Error(`unsupported field: ${key}`);
+};
+const matches = (value: unknown, type: string) =>
+  type === 'array' ? Array.isArray(value) : type === 'object' ? object(value) : typeof value === type;
+const validName = (s: string) => /^[A-Za-z_][A-Za-z_0-9]{0,63}$/.test(s);
+const sourceOf = (v: Json) => {
+  if (typeof v !== 'string' || !v.startsWith('${')) return '';
+  if (!v.endsWith('}') || v.length <= 3) throw Error('expression must occupy the entire value');
+  return v.slice(2, -1);
+};
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const clone = <T>(v: T): T => structuredClone(v);
+const pointer = (value: string) => value.replaceAll('~', '~0').replaceAll('/', '~1');
+const dataReads = (reads: Set<string>) => {
+  const result = new Set(reads);
+  if ([...result].some((path) => path.startsWith('/data/'))) result.delete('/data');
+  result.delete('/item');
+  return result;
+};
+const intersects = (read: string, changed: string) =>
+  read === changed || read.startsWith(changed + '/') || changed.startsWith(read + '/');
+function validateJson(v: unknown, depth = 0, count = { value: 0 }): void {
+  if (++count.value > 10000 || depth > 32) throw Error('JSON budget exceeded');
+  if (typeof v === 'number' && (!Number.isFinite(v) || (Number.isInteger(v) && !Number.isSafeInteger(v))))
+    throw Error('invalid or unsafe number');
+  if (Array.isArray(v)) v.forEach((x) => validateJson(x, depth + 1, count));
+  else if (object(v)) Object.values(v).forEach((x) => validateJson(x, depth + 1, count));
+}
+function frame(node: TreeNode): any {
+  const s = node.style,
+    p = node.props;
+  return {
+    id: node.id,
+    type: node.type,
+    text: p.text ?? '',
+    action: node.event,
+    disabled: p.disabled ?? false,
+    fontSize: s.fontSize ?? 15,
+    fontWeight: s.fontWeight ?? 400,
+    maxLines: s.maxLines ?? 0,
+    style: {
+      flexGrow: s.flexGrow ?? 0,
+      flexShrink: s.flexShrink ?? 0,
+      flexDirection: node.type === 'Row' ? 'row' : 'column',
+      padding: s.padding ?? (node.type === 'Card' ? 16 : 0),
+      gap: s.gap ?? 0,
+      ...s,
+    },
+    children: node.children.map(frame),
+    url: p.url ?? p.src,
+    description: p.description,
+    fit:
+      p.fit ??
+      ({ aspectFit: 'contain', aspectFill: 'cover', center: 'none' } as Record<string, string>)[String(p.mode)] ??
+      'fill',
+    placeholder: p.placeholder,
+    props: p,
+  };
+}
+function flatten(root: TreeNode): TreeNode[] {
+  return [root, ...root.children.flatMap(flatten)];
+}
+function diff(old: TreeNode | null, next: TreeNode): Mutation[] {
+  const operations: Mutation[] = [],
+    before = new Map((old ? flatten(old) : []).map((n) => [n.id, n])),
+    after = new Map(flatten(next).map((n) => [n.id, n]));
+  // Detach only changed child lists. Property updates keep their DOM subtree mounted.
+  const changedParents = new Set<string>();
+  for (const parent of flatten(next)) {
+    const prior = before.get(parent.id);
+    if (
+      !prior ||
+      prior.type !== parent.type ||
+      !same(
+        prior.children.map((child) => [child.id, child.type]),
+        parent.children.map((child) => [child.id, child.type]),
+      )
+    )
+      changedParents.add(parent.id);
+  }
+  if (old)
+    for (const parent of flatten(old))
+      if (changedParents.has(parent.id) || !after.has(parent.id) || after.get(parent.id)!.type !== parent.type)
+        for (const child of parent.children) operations.push({ op: 'remove', parent: parent.id, child: child.id });
+  if (old && old.id !== next.id) operations.push({ op: 'root', id: '' });
+  const deleteTree = (node: TreeNode) => {
+    node.children.forEach(deleteTree);
+    if (!after.has(node.id) || after.get(node.id)!.type !== node.type) operations.push({ op: 'delete', id: node.id });
+  };
+  if (old) deleteTree(old);
+  for (const node of flatten(next)) {
+    const prior = before.get(node.id),
+      fresh = !prior || prior.type !== node.type;
+    if (fresh) operations.push({ op: 'create', id: node.id, type: node.type });
+    for (const domain of ['props', 'style'] as const) {
+      const oldValues = fresh ? {} : prior![domain],
+        newValues = node[domain];
+      for (const key of Object.keys(oldValues))
+        if (!Object.hasOwn(newValues, key))
+          operations.push({ op: 'property', id: node.id, domain, name: key, remove: true });
+      for (const [key, value] of Object.entries(newValues))
+        if (!Object.hasOwn(oldValues, key) || !same(oldValues[key], value))
+          operations.push({ op: 'property', id: node.id, domain, name: key, remove: false, value });
+    }
+    if (fresh || prior.event !== node.event) operations.push({ op: 'event', id: node.id, handle: node.event });
+  }
+  for (const parent of flatten(next))
+    if (changedParents.has(parent.id))
+      parent.children.forEach((child, index) =>
+        operations.push({ op: 'insert', parent: parent.id, child: child.id, index }),
+      );
+  if (!old || old.id !== next.id) operations.push({ op: 'root', id: next.id });
+  return operations;
+}
+export class DocumentRuntime {
+  private definition: Definition | null = null;
+  private state: ObjectValue = {};
+  private root: TreeNode | null = null;
+  private compiled = new Map<string, ReturnType<typeof compileExpression>>();
+  private customs = new Map<string, { props: Record<string, string>; children: boolean; catalog: boolean }>();
+  private events = new Map<string, EventBinding>();
+  private handles = new Map<string, string>();
+  private sequence = 0;
+  private revision = 0;
+  private bindings: Binding[] = [];
+  private nodes = new Map<string, TreeNode>();
+  private static nextInstance = 0;
+  private readonly instance = ++DocumentRuntime.nextInstance;
+  register(manifest: unknown) {
+    if (this.definition) throw Error('register components before load');
+    if (!object(manifest)) throw Error('expected object');
+    allowed(manifest, ['name', 'props', 'children']);
+    const name = manifest.name;
+    if (
+      typeof name !== 'string' ||
+      !validName(name) ||
+      name === 'Component' ||
+      (generatedComponent(name)?.support !== 'platform' && !!generatedComponent(name)) ||
+      this.customs.has(name)
+    )
+      throw Error('invalid custom component name');
+    if (!object(manifest.props) || Object.keys(manifest.props).length > 64)
+      throw Error('custom component props must be object (max 64)');
+    if (manifest.children !== undefined && typeof manifest.children !== 'boolean')
+      throw Error('custom component children must be boolean');
+    const catalog = generatedPlatformManifest(name);
+    const expected = catalog?.props;
+    if (catalog && (manifest.children ?? false) !== catalog.children)
+      throw Error(`catalog component children mismatch: ${name}`);
+    if (!catalog && manifest.children) throw Error('dynamic custom components cannot have children');
+    if (
+      expected &&
+      (Object.keys(expected).length !== Object.keys(manifest.props).length ||
+        Object.entries(manifest.props).some(([key, type]) => expected[key] !== type))
+    )
+      throw Error(`catalog component prop signature mismatch: ${name}`);
+    for (const [key, type] of Object.entries(manifest.props))
+      if (!validName(key) || !['string', 'number', 'boolean', 'object', 'array'].includes(type as string))
+        throw Error('invalid custom prop definition');
+    this.customs.set(name, {
+      props: manifest.props as Record<string, string>,
+      children: catalog?.children ?? false,
+      catalog: !!catalog,
+    });
+  }
+  load(input: unknown): Mutation[] {
+    validateJson(input);
+    if (!object(input)) throw Error('expected object');
+    allowed(input, ['template', 'data']);
+    if (!object(input.template) || !object(input.data)) throw Error('load requires separate template and data');
+    const compiled = new Map<string, ReturnType<typeof compileExpression>>();
+    const compile = (v: unknown, depth = 0): void => {
+      if (depth > 32) throw Error('binding depth exceeded');
+      if (typeof v === 'string') {
+        const source = sourceOf(v as Json);
+        if (source && !compiled.has(source)) {
+          if (compiled.size >= 256) throw Error('expression cache budget exceeded');
+          compiled.set(source, compileExpression(source));
+        }
+      } else if (Array.isArray(v)) v.forEach((x) => compile(x, depth + 1));
+      else if (object(v)) Object.values(v).forEach((x) => compile(x, depth + 1));
+    };
+    compile(input.template);
+    const previous = {
+      definition: this.definition,
+      state: this.state,
+      compiled: this.compiled,
+      root: this.root,
+      events: this.events,
+      handles: this.handles,
+      sequence: this.sequence,
+      bindings: this.bindings,
+      nodes: this.nodes,
+    };
+    this.definition = clone(input.template);
+    this.state = clone(input.data);
+    this.compiled = compiled;
+    try {
+      const next = this.buildDocument(false);
+      const operations = diff(this.root, next);
+      this.root = next;
+      this.nodes = new Map(flatten(next).map((node) => [node.id, node]));
+      this.revision++;
+      return operations;
+    } catch (e) {
+      Object.assign(this, previous);
+      throw e;
+    }
+  }
+  update(patch: unknown): Mutation[] {
+    if (!this.definition || !object(patch)) throw Error('data patch must be object on loaded document');
+    validateJson(patch);
+    const changed = Object.keys(patch)
+      .filter((key) => !same(this.state[key], patch[key]))
+      .map((key) => '/data/' + pointer(key));
+    const previousState = this.state;
+    const nextState = { ...this.state, ...clone(patch) };
+    const affected = this.bindings.filter((binding) =>
+      changed.some((path) => [...binding.reads].some((read) => intersects(read, path))),
+    );
+    if (affected.some((binding) => binding.kind === 'structure')) {
+      const previous = {
+        state: this.state,
+        events: this.events,
+        handles: this.handles,
+        sequence: this.sequence,
+        bindings: this.bindings,
+        nodes: this.nodes,
+      };
+      this.state = nextState;
+      try {
+        const structural = new Set(
+          affected.filter((binding) => binding.kind === 'structure').map((binding) => binding.id),
+        );
+        const direct = new Set(affected.filter((binding) => binding.kind === 'property').map((binding) => binding.id));
+        const rebuild = new Set<string>();
+        const mark = (node: TreeNode, parents: string[], inside = false): void => {
+          const structuralDescendant = inside || structural.has(node.id);
+          if (structuralDescendant || direct.has(node.id)) {
+            rebuild.add(node.id);
+            parents.forEach((id) => rebuild.add(id));
+          }
+          node.children.forEach((child) => mark(child, [...parents, node.id], structuralDescendant));
+        };
+        if (this.root) mark(this.root, []);
+        const next = this.buildDocument(true, rebuild),
+          operations = diff(this.root, next);
+        this.root = next;
+        this.nodes = new Map(flatten(next).map((node) => [node.id, node]));
+        this.revision++;
+        return operations;
+      } catch (error) {
+        Object.assign(this, previous);
+        throw error;
+      }
+    }
+    this.state = nextState;
+    try {
+      const updates: { binding: PropertyBinding; value: Json; reads: Set<string> }[] = [];
+      for (const binding of affected) {
+        if (binding.kind !== 'property') continue;
+        const reads = new Set<string>();
+        let value = this.evaluate(
+          binding.source,
+          this.context(binding.item, binding.index, binding.componentProps),
+          0,
+          reads,
+        );
+        if (binding.expected && !matches(value, binding.expected))
+          throw Error(`${binding.id}.${binding.domain}.${binding.name} must be ${binding.expected}`);
+        if (binding.domain === 'style' && typeof value === 'number' && !Number.isFinite(value))
+          throw Error(`${binding.id}.style.${binding.name} invalid number`);
+        if (binding.alias === 'mode')
+          value =
+            ({ aspectFit: 'contain', aspectFill: 'cover', center: 'none' } as Record<string, string>)[String(value)] ??
+            'fill';
+        updates.push({ binding, value, reads: dataReads(reads) });
+      }
+      const operations: Mutation[] = [];
+      for (const { binding, value, reads } of updates) {
+        const node = this.nodes.get(binding.id);
+        if (!node) throw Error(`missing bound node: ${binding.id}`);
+        if (!same(node[binding.domain][binding.name], value)) {
+          node[binding.domain][binding.name] = value;
+          operations.push({
+            op: 'property',
+            id: binding.id,
+            domain: binding.domain,
+            name: binding.name,
+            remove: false,
+            value,
+          });
+        }
+        binding.reads = reads;
+      }
+      this.revision++;
+      return operations;
+    } catch (error) {
+      this.state = previousState;
+      throw error;
+    }
+  }
+  dispatch(handle: string, payload: unknown = {}): Mutation[] {
+    if (!this.root) throw Error('no template loaded');
+    const binding = this.events.get(handle);
+    if (!binding) throw Error('stale, disabled or unknown event handle');
+    if (!object(payload)) throw Error('event payload must be object');
+    const path: TreeNode[] = [];
+    const find = (node: TreeNode): boolean => {
+      if (node.id === binding.id) {
+        path.push(node);
+        return true;
+      }
+      for (const child of node.children)
+        if (find(child)) {
+          path.push(node);
+          return true;
+        }
+      return false;
+    };
+    if (!find(this.root)) throw Error('event target missing');
+    const merged: ObjectValue = {};
+    let stopped = false;
+    const invoke = (node: TreeNode, capture: boolean, phase: string) => {
+      const listener = this.events.get(node.event);
+      if (!listener || node.props.disabled) return false;
+      const params = capture ? listener.capture : listener.params;
+      if (params) {
+        const event = {
+          type: listener.name,
+          payload: payload as Json,
+          target: binding.id,
+          currentTarget: node.id,
+          phase,
+        };
+        const context = this.context(listener.item, listener.index, listener.props, event as Json);
+        const value = this.evaluate(params, context);
+        if (!object(value)) throw Error('event params must evaluate to object');
+        Object.assign(merged, value);
+      }
+      return capture ? listener.captureStop : listener.stop;
+    };
+    if (binding.name === 'press') {
+      for (const node of [...path].reverse().slice(0, -1)) if (!stopped) stopped = invoke(node, true, 'capture');
+      if (!stopped) {
+        const captureStop = invoke(path[0], true, 'target');
+        stopped = invoke(path[0], false, 'target') || captureStop;
+      }
+      for (const node of path.slice(1)) if (!stopped) stopped = invoke(node, false, 'bubble');
+    } else {
+      const event = {
+        type: binding.name,
+        payload: payload as Json,
+        target: binding.id,
+        currentTarget: binding.id,
+        phase: 'target',
+      };
+      const value = this.evaluate(
+        binding.params!,
+        this.context(binding.item, binding.index, binding.props, event as Json),
+      );
+      if (!object(value)) throw Error('event params must evaluate to object');
+      Object.assign(merged, value);
+    }
+    return Object.keys(merged).length ? this.update(merged) : [];
+  }
+  snapshot() {
+    if (!this.root) throw Error('no template loaded');
+    return { revision: this.revision, root: frame(this.root), nodes: flatten(this.root).map(frame) };
+  }
+  private context(item?: Json, index = 0, props?: ObjectValue, event?: Json): Record<string, Json> {
+    const context: Record<string, Json> = props ? { props } : { data: this.state };
+    if (item !== undefined) {
+      context.item = item;
+      context.index = index;
+    }
+    if (event !== undefined) context.event = event;
+    return context;
+  }
+  private evaluate(value: Json, context: Record<string, Json>, depth = 0, reads?: Set<string>): Json {
+    if (depth > 32) throw Error('binding depth exceeded');
+    const source = sourceOf(value);
+    if (source) {
+      const compiled = this.compiled.get(source);
+      if (!compiled) throw Error('expression not compiled');
+      const result = compiled(context);
+      for (const path of result.reads) reads?.add(path);
+      return result.value;
+    }
+    if (typeof value === 'string') return value.startsWith('$${') && value.endsWith('}') ? value.slice(1) : value;
+    if (Array.isArray(value)) return value.map((v) => this.evaluate(v, context, depth + 1, reads));
+    if (object(value))
+      return Object.fromEntries(
+        Object.entries(value).map(([k, v]) => [k, this.evaluate(v, context, depth + 1, reads)]),
+      );
+    return value;
+  }
+  private buildDocument(preserve: boolean, rebuild?: Set<string>): TreeNode {
+    const definition = this.definition!;
+    allowed(definition, ['root', 'components']);
+    if (!object(definition.root)) throw Error('template.root and object data required');
+    const components = definition.components;
+    if (components !== undefined && !object(components)) throw Error('template.components must be object');
+    if (components)
+      for (const name of Object.keys(components))
+        if (generatedComponent(name) || this.customs.has(name))
+          throw Error(`invalid composite component name: ${name}`);
+    const previous = preserve ? this.handles : new Map<string, string>(),
+      priorEvents = this.events,
+      priorBindings = this.bindings;
+    this.events = new Map();
+    this.handles = new Map();
+    this.bindings = [];
+    const ids = new Set<string>();
+    const reuse = (id: string): TreeNode | null => {
+      const node = rebuild && !rebuild.has(id) ? this.nodes.get(id) : undefined;
+      if (!node) return null;
+      const reusedIds = new Set<string>();
+      const visit = (current: TreeNode) => {
+        if (ids.has(current.id)) throw Error('duplicate node id');
+        ids.add(current.id);
+        reusedIds.add(current.id);
+        for (const child of current.children) visit(child);
+      };
+      visit(node);
+      for (const binding of priorBindings) if (reusedIds.has(binding.id)) this.bindings.push(binding);
+      for (const [handle, binding] of priorEvents) if (reusedIds.has(binding.id)) this.events.set(handle, binding);
+      for (const [key, handle] of previous)
+        if ([...reusedIds].some((id) => key === id || key === id + '#load' || key === id + '#error'))
+          this.handles.set(key, handle);
+      return node;
+    };
+    const build = (
+      def: Definition,
+      prefix = '',
+      item?: Json,
+      index = 0,
+      componentProps?: ObjectValue,
+      stack: string[] = [],
+      depth = 0,
+    ): TreeNode => {
+      if (depth > 32 || ids.size >= 1000) throw Error('template node budget exceeded');
+      if (!object(def)) throw Error('expected object');
+      const type = def.type,
+        local = def.id;
+      if (typeof local !== 'string' || !local || local.includes('/'))
+        throw Error('node id must be nonempty and contain no slash');
+      if (type === 'Component') {
+        allowed(def, ['id', 'type', 'component', 'props', 'style']);
+        const name = def.component,
+          source = components?.[name];
+        if (!object(source)) throw Error(`unknown composite component: ${name}`);
+        if (stack.includes(name)) throw Error(`recursive composite component: ${name}`);
+        const compositeRootId = prefix + local + '/' + source.root?.id;
+        const cached = reuse(compositeRootId);
+        if (cached) return cached;
+        const values: ObjectValue = {},
+          parameters = source.props ?? {};
+        if (!object(parameters) || !object(def.props)) throw Error('component props must be object');
+        for (const [key, expected] of Object.entries(parameters)) {
+          if (!Object.hasOwn(def.props, key)) throw Error(`missing component prop: ${name}.${key}`);
+          const reads = new Set<string>();
+          const value = this.evaluate(def.props[key], this.context(item, index, componentProps), 0, reads);
+          if (dataReads(reads).size)
+            this.bindings.push({ kind: 'structure', id: compositeRootId, reads: dataReads(reads) });
+          if (!matches(value, String(expected))) throw Error(`component prop ${name}.${key} must be ${expected}`);
+          values[key] = value;
+        }
+        for (const key of Object.keys(def.props))
+          if (!Object.hasOwn(parameters, key)) throw Error(`unknown component prop: ${name}.${key}`);
+        const root = build(source.root, prefix + local + '/', item, index, values, [...stack, name], depth + 1);
+        if (def.style) {
+          for (const [key, raw] of Object.entries(def.style)) {
+            if (!styleNames.has(key)) throw Error(`component root style.${key} is unsupported`);
+            const reads = new Set<string>();
+            root.style[key] = this.evaluate(raw as Json, this.context(item, index, componentProps), 0, reads);
+            if (dataReads(reads).size) this.bindings.push({ kind: 'structure', id: root.id, reads: dataReads(reads) });
+          }
+        }
+        return root;
+      }
+      allowed(def, ['id', 'type', 'props', 'style', 'events', 'children', 'template']);
+      const id = prefix + local;
+      const cached = reuse(id);
+      if (cached) return cached;
+      if (ids.has(id)) throw Error('duplicate node id');
+      ids.add(id);
+      const component = generatedComponent(type);
+      if (component?.support === 'placeholder') throw Error(`component not implemented: ${type}`);
+      if ((!component || component.support === 'platform') && !this.customs.has(type))
+        throw Error(`unsupported component: ${type}`);
+      const props: ObjectValue = {},
+        style: ObjectValue = {},
+        context = this.context(item, index, componentProps);
+      let items: Json | undefined;
+      if (def.props !== undefined) {
+        if (!object(def.props)) throw Error(`${id}.props must be object`);
+        for (const [key, raw] of Object.entries(def.props)) {
+          const generated = generatedNodePropertyType(type, 'props', key),
+            expected =
+              this.customs.get(type)?.props[key] ??
+              generated ??
+              (key === 'src' || key === 'mode' ? 'string' : undefined);
+          if (this.customs.has(type)) {
+            if (!expected) throw Error(`${id}.props.${key} is unsupported`);
+          } else if (
+            key === 'loadAction' ||
+            key === 'errorAction' ||
+            (!generated && !compatibilityProps[type]?.has(key))
+          )
+            throw Error(`${id}.props.${key} is unsupported`);
+          const reads = new Set<string>();
+          const value = this.evaluate(raw as Json, context, 0, reads);
+          if (dataReads(reads).size)
+            this.bindings.push(
+              key === 'items' || key === 'disabled'
+                ? { kind: 'structure', id, reads: dataReads(reads) }
+                : {
+                    kind: 'property',
+                    id,
+                    domain: 'props',
+                    name: key === 'src' ? 'url' : key === 'mode' ? 'fit' : key,
+                    source: raw as Json,
+                    reads: dataReads(reads),
+                    item,
+                    index,
+                    componentProps,
+                    expected: expected ?? undefined,
+                    ...(key === 'mode' ? { alias: 'mode' as const } : {}),
+                  },
+            );
+          if (expected && !matches(value, expected)) throw Error(`${id}.props.${key} must be ${expected}`);
+          if (key === 'items') items = value;
+          else if (key === 'mode')
+            props.fit =
+              ({ aspectFit: 'contain', aspectFill: 'cover', center: 'none' } as Record<string, string>)[
+                String(value)
+              ] ?? 'fill';
+          else if (key === 'src') props.url = value;
+          else props[key] = value;
+        }
+      }
+      if ((type === 'Text' || type === 'Button') && typeof props.text !== 'string')
+        throw Error(`${id}.props.text is required`);
+      if (type === 'Image' && typeof props.url !== 'string') throw Error(`${id}.props.url or src is required`);
+      if (type === 'Image' && def.props?.url !== undefined && def.props?.src !== undefined)
+        throw Error(`${id}.props has duplicate image aliases`);
+      style.flexShrink = 0;
+      style.flexDirection = type === 'Row' ? 'row' : 'column';
+      if (type === 'Button') style.height = 44;
+      if (type === 'Card') style.padding = 16;
+      if (def.style !== undefined) {
+        if (!object(def.style)) throw Error(`${id}.style must be object`);
+        for (const [key, raw] of Object.entries(def.style)) {
+          if (!styleNames.has(key) || (!['Text', 'Button'].includes(type) && textStyles.has(key)))
+            throw Error(`${id}.style.${key} is unsupported`);
+          const reads = new Set<string>();
+          const value = this.evaluate(raw as Json, context, 0, reads);
+          if (dataReads(reads).size)
+            this.bindings.push({
+              kind: 'property',
+              id,
+              domain: 'style',
+              name: key,
+              source: raw as Json,
+              reads: dataReads(reads),
+              item,
+              index,
+              componentProps,
+            });
+          if (typeof value === 'number' && !Number.isFinite(value)) throw Error(`${id}.style.${key} invalid number`);
+          style[key] = value;
+        }
+      }
+      if (
+        this.customs.has(type) &&
+        !this.customs.get(type)?.children &&
+        style.height === undefined &&
+        style.aspectRatio === undefined
+      )
+        throw Error(`${id} custom component requires style.height or style.aspectRatio`);
+      let event = '';
+      if (def.events !== undefined) {
+        if (!object(def.events)) throw Error('expected object');
+        allowed(def.events, ['press', 'load', 'error']);
+        for (const name of ['press', 'load', 'error']) {
+          const action = def.events[name];
+          if (!action) continue;
+          if (name !== 'press' && type !== 'Image') throw Error(`${id}.events.${name} is unsupported`);
+          if (this.customs.has(type) && !this.customs.get(type)?.catalog)
+            throw Error(`${id}.events.${name} is unsupported`);
+          if (!object(action)) throw Error('expected object');
+          allowed(action, name === 'press' ? ['action', 'params', 'capture', 'stopPropagation'] : ['action', 'params']);
+          if (action.action !== undefined && action.action !== 'set')
+            throw Error(`${name} requires set action and params`);
+          if (!action.params && !action.capture) throw Error(`${name} requires set action and params`);
+          const key = id + (name === 'press' ? '' : '#' + name),
+            handle = previous.get(key) ?? `${this.instance}:${++this.sequence}`;
+          this.handles.set(key, handle);
+          const binding: EventBinding = {
+            id,
+            name,
+            params: action.params,
+            capture: action.capture?.params,
+            stop: !!action.stopPropagation,
+            captureStop: !!action.capture?.stopPropagation,
+            item,
+            index,
+            props: componentProps,
+          };
+          if (!props.disabled || name !== 'press') this.events.set(handle, binding);
+          if (name === 'press') event = handle;
+          else props[name === 'load' ? 'loadAction' : 'errorAction'] = handle;
+        }
+      }
+      const node: TreeNode = { id, type, props, style, event, children: [] };
+      if (type === 'List') {
+        if (!Array.isArray(items) || !def.template || def.children)
+          throw Error('List requires props.items and template, no children');
+        if (items.length > 100) throw Error('List items must evaluate to array (max 100)');
+        for (let i = 0; i < items.length; i++) {
+          const row = items[i];
+          if (!object(row)) throw Error('list item must be object');
+          const key = (row as Record<string, Json>).id;
+          if (typeof key !== 'string' || !key || key.includes('/'))
+            throw Error('item id must be nonempty string without slash');
+          node.children.push(build(def.template, id + '/' + key + '/', row, i, componentProps, stack, depth + 1));
+        }
+      } else {
+        if (def.template) throw Error('template is only supported on List');
+        if (def.children) {
+          if (!Array.isArray(def.children) || !(component?.children || this.customs.get(type)?.children))
+            throw Error('invalid children');
+          for (const child of def.children)
+            node.children.push(build(child, prefix, item, index, componentProps, stack, depth + 1));
+        }
+        if (type === 'Card' && node.children.length !== 1) throw Error(`${id} Card requires exactly one child`);
+      }
+      return node;
+    };
+    return build(definition.root);
+  }
+}

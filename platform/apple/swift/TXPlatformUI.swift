@@ -1,0 +1,129 @@
+import UIKit
+
+@MainActor
+class TXPlatformUI {
+    let node: TXRenderNode
+    var view: UIView?
+    let border = TXBorderPainter()
+    let shadow = TXShadowPainter()
+
+    init(_ node: TXRenderNode) { self.node = node }
+
+    func makeView(imageLoader: TXImageLoader, components: TXNativeComponentRegistry) throws -> UIView {
+        TXView()
+    }
+
+    func updateComponent(components: TXNativeComponentRegistry) {}
+
+    func update(
+        styler: TXViewStyler, interaction: TXNodeInteraction,
+        components: TXNativeComponentRegistry, requiresEventHandle: Bool
+    ) {
+        guard let view else { return }
+        updateEvent(interaction: interaction, requiresEventHandle: requiresEventHandle)
+        updateComponent(components: components)
+        styler.apply(self, to: view)
+    }
+
+    func updateEvent(interaction: TXNodeInteraction, requiresEventHandle: Bool) {
+        guard let view else { return }
+        interaction.update(view, node: node)
+        if let button = view as? UIButton {
+            button.isEnabled = !node.typed.buttonProperties.disabled && (!requiresEventHandle || !node.event.isEmpty)
+        }
+    }
+
+    func release() {
+        shadow.remove()
+        view?.removeFromSuperview()
+    }
+
+    static func create(_ node: TXRenderNode) -> TXPlatformUI {
+        switch node.type {
+        case "Text": return TXTextUI(node)
+        case "Image": return TXImageUI(node)
+        case "Button": return TXButtonUI(node)
+        case "Card": return TXCardUI(node)
+        case "View", "Row", "Column", "List": return TXPlatformUI(node)
+        default: return TXCustomUI(node)
+        }
+    }
+}
+
+@MainActor
+private final class TXTextUI: TXPlatformUI {
+    override func makeView(imageLoader: TXImageLoader, components: TXNativeComponentRegistry) throws -> UIView {
+        TXNativeTextView()
+    }
+
+    override func updateComponent(components: TXNativeComponentRegistry) {
+        (view as? TXNativeTextView)?.configure(
+            node.typed.textProperties, border: border.contentInsets(style: node.typed))
+    }
+}
+
+@MainActor
+final class TXImageUI: TXPlatformUI {
+    var onLoad: ((String, UIImage) -> Void)?
+    var onError: ((String) -> Void)?
+
+    override func makeView(imageLoader: TXImageLoader, components: TXNativeComponentRegistry) throws -> UIView {
+        let image = TXNativeImageView(loader: imageLoader)
+        image.rendererOwned = true
+        return image
+    }
+
+    override func updateComponent(components: TXNativeComponentRegistry) {
+        guard let image = view as? TXNativeImageView else { return }
+        image.onLoad = { [weak self] url, bitmap in self?.onLoad?(url, bitmap) }
+        image.onError = { [weak self] url in self?.onError?(url) }
+        image.configure(node.typed.imageProperties)
+    }
+
+    override func release() {
+        (view as? TXNativeImageView)?.releaseImage()
+        super.release()
+    }
+}
+
+@MainActor
+private final class TXButtonUI: TXPlatformUI {
+    override func makeView(imageLoader: TXImageLoader, components: TXNativeComponentRegistry) throws -> UIView {
+        let button = UIButton(type: .system)
+        button.backgroundColor = UIColor(red: 0x24 / 255, green: 0x5d / 255, blue: 0x4c / 255, alpha: 1)
+        button.setTitleColor(.white, for: .normal)
+        button.layer.cornerRadius = 10
+        return button
+    }
+
+    override func updateComponent(components: TXNativeComponentRegistry) {
+        guard let button = view as? UIButton else { return }
+        let parameters = node.typed.buttonProperties
+        button.setTitle(parameters.text, for: .normal)
+        button.titleLabel?.font = .systemFont(
+            ofSize: parameters.fontSize,
+            weight: .templateX(parameters.fontWeight))
+    }
+}
+
+@MainActor
+private final class TXCardUI: TXPlatformUI {
+    override func makeView(imageLoader: TXImageLoader, components: TXNativeComponentRegistry) throws -> UIView {
+        TXNativeCardView(frame: .zero)
+    }
+}
+
+@MainActor
+private final class TXCustomUI: TXPlatformUI {
+    override func makeView(imageLoader: TXImageLoader, components: TXNativeComponentRegistry) throws -> UIView {
+        guard let view = components.create(node.componentInput) else {
+            throw TXNativeRenderer.Failure(message: "Missing native component: \(node.type)")
+        }
+        return view
+    }
+
+    override func updateComponent(components: TXNativeComponentRegistry) {
+        guard let view else { return }
+        components.update(view, node: node.componentInput)
+    }
+}

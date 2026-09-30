@@ -1,0 +1,24 @@
+{
+  "template": {
+    "root": {
+      "id": "rounded-card",
+      "type": "Card",
+      "style": { "width": 320, "height": 180, "padding": 0, "borderRadius": 28, "overflow": "hidden" },
+      "children": [
+        {
+          "id": "rounded-content",
+          "type": "View",
+          "style": { "width": 400, "height": 220, "padding": 24, "backgroundColor": "#e46b53" },
+          "children": [
+            { "id": "rounded-title", "type": "Text", "props": { "text": "圆角裁剪 · 外侧阴影" },
+              "style": { "width": 270, "height": 42, "fontSize": 22, "fontWeight": 700, "color": "#ffffff" } },
+            { "id": "rounded-detail", "type": "Text", "props": { "text": "橙色内容超出卡片边界，但不会盖住圆角。" },
+              "style": { "width": 270, "height": 56, "fontSize": 14, "color": "#ffffff" } },
+            { "id": "rounded-block", "type": "View", "style": { "width": 270, "height": 72, "borderRadius": 16, "backgroundColor": "#fff0d9" } }
+          ]
+        }
+      ]
+    }
+  },
+  "data": {}
+}

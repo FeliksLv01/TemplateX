@@ -1,7 +1,8 @@
-import XCTest
-import UIKit
-@testable import TemplateXDemo
 import TemplateXApple
+import UIKit
+import XCTest
+
+@testable import TemplateXDemo
 
 @MainActor
 private final class TestImageTask: TXImageLoadTask {
@@ -35,11 +36,18 @@ final class DocumentEngineTests: XCTestCase {
                 updated.fulfill()
             }
         }
-        try engine.applyMessage(#"{"version":"v0.9.1","createSurface":{"surfaceId":"ios","catalogId":"https://a2ui.org/specification/v0_9_1/catalogs/basic/catalog.json"}}"#, width: 390)
-        try engine.applyMessage(#"{"version":"v0.9.1","updateComponents":{"surfaceId":"ios","components":[{"id":"root","component":"Column","children":["title","button"]},{"id":"title","component":"Text","text":{"path":"/title"}},{"id":"button","component":"Button","child":"label","action":{"event":{"name":"tap","context":{"clicks":{"path":"/clicks"}}}}},{"id":"label","component":"Text","text":"Tap"}]}}"#, width: 390)
-        try engine.applyMessage(#"{"version":"v0.9.1","updateDataModel":{"surfaceId":"ios","path":"/","value":{"title":"iOS A2UI","clicks":1}}}"#, width: 390)
+        try engine.applyMessage(
+            #"{"version":"v0.9.1","createSurface":{"surfaceId":"ios","catalogId":"https://a2ui.org/specification/v0_9_1/catalogs/basic/catalog.json"}}"#,
+            width: 390)
+        try engine.applyMessage(
+            #"{"version":"v0.9.1","updateComponents":{"surfaceId":"ios","components":[{"id":"root","component":"Column","children":["title","button"]},{"id":"title","component":"Text","text":{"path":"/title"}},{"id":"button","component":"Button","child":"label","action":{"event":{"name":"tap","context":{"clicks":{"path":"/clicks"}}}}},{"id":"label","component":"Text","text":"Tap"}]}}"#,
+            width: 390)
+        try engine.applyMessage(
+            #"{"version":"v0.9.1","updateDataModel":{"surfaceId":"ios","path":"/","value":{"title":"iOS A2UI","clicks":1}}}"#,
+            width: 390)
         await fulfillment(of: [updated], timeout: 5)
-        let action = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(engine.action(for: "button").utf8)) as? [String: Any])
+        let action = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: Data(engine.action(for: "button").utf8)) as? [String: Any])
         let body = try XCTUnwrap(action["action"] as? [String: Any])
         XCTAssertEqual(body["surfaceId"] as? String, "ios")
         XCTAssertEqual((body["context"] as? [String: Int])?["clicks"], 1)
@@ -50,7 +58,9 @@ final class DocumentEngineTests: XCTestCase {
     @MainActor
     func testReusableCompositionScopeAndNestedInputs() throws {
         let engine = TXDocumentEngine()
-        try engine.load(#"{"template":{"components":{"Label":{"props":{"value":"string"},"root":{"id":"root","type":"Text","props":{"text":"${props.value}"},"style":{"height":20}}}},"root":{"id":"page","type":"Column","children":[{"id":"left","type":"Component","component":"Label","props":{"value":"${data.left}"}},{"id":"right","type":"Component","component":"Label","props":{"value":"${data.right}"}}]}},"data":{"left":"One","right":"Two"}}"#)
+        try engine.load(
+            #"{"template":{"components":{"Label":{"props":{"value":"string"},"root":{"id":"root","type":"Text","props":{"text":"${props.value}"},"style":{"height":20}}}},"root":{"id":"page","type":"Column","children":[{"id":"left","type":"Component","component":"Label","props":{"value":"${data.left}"}},{"id":"right","type":"Component","component":"Label","props":{"value":"${data.right}"}}]}},"data":{"left":"One","right":"Two"}}"#
+        )
         let first = try engine.render(width: 200)
         XCTAssertEqual(first.nodes.first { $0.id == "left/root" }?.text, "One")
         XCTAssertEqual(first.nodes.first { $0.id == "right/root" }?.text, "Two")
@@ -64,22 +74,32 @@ final class DocumentEngineTests: XCTestCase {
     func testBusinessComponentRegistrationAndTypedProps() throws {
         let engine = TXDocumentEngine()
         try engine.registerComponent(#"{"name":"BusinessBadge","props":{"label":"string","count":"number"}}"#)
-        try engine.load(#"{"template":{"root":{"id":"badge","type":"BusinessBadge","props":{"label":"${data.label}","count":2},"style":{"height":24}}},"data":{"label":"Draft"}}"#)
+        try engine.load(
+            #"{"template":{"root":{"id":"badge","type":"BusinessBadge","props":{"label":"${data.label}","count":2},"style":{"height":24}}},"data":{"label":"Draft"}}"#
+        )
         let first = try XCTUnwrap(engine.render(width: 200).nodes.first)
         XCTAssertEqual(first.type, "BusinessBadge")
-        if case let .string(label)? = first.props?["label"] { XCTAssertEqual(label, "Draft") }
-        else { XCTFail("missing typed custom prop") }
+        if case .string(let label)? = first.props?["label"] {
+            XCTAssertEqual(label, "Draft")
+        } else {
+            XCTFail("missing typed custom prop")
+        }
         try engine.updateData(#"{"label":"Published"}"#)
         let updated = try XCTUnwrap(engine.render(width: 200).nodes.first)
-        if case let .string(label)? = updated.props?["label"] { XCTAssertEqual(label, "Published") }
-        else { XCTFail("missing updated custom prop") }
+        if case .string(let label)? = updated.props?["label"] {
+            XCTAssertEqual(label, "Published")
+        } else {
+            XCTFail("missing updated custom prop")
+        }
         XCTAssertThrowsError(try engine.updateData(#"{"label":5}"#))
     }
 
     @MainActor
     func testCardSingleChildLayout() throws {
         let engine = TXDocumentEngine()
-        try engine.load(#"{"template":{"root":{"id":"surface","type":"Card","children":[{"id":"body","type":"View","style":{"height":20}}]}},"data":{}}"#)
+        try engine.load(
+            #"{"template":{"root":{"id":"surface","type":"Card","children":[{"id":"body","type":"View","style":{"height":20}}]}},"data":{}}"#
+        )
         let snapshot = try engine.render(width: 200)
         XCTAssertEqual(snapshot.height, 52)
         XCTAssertEqual(snapshot.nodes.first?.type, "Card")
@@ -87,14 +107,17 @@ final class DocumentEngineTests: XCTestCase {
         XCTAssertEqual(snapshot.nodes.last?.x, 16)
         let view = TXNativeCardView(frame: .zero)
         XCTAssertEqual(view.layer.cornerRadius, 12)
-        XCTAssertEqual(view.layer.borderWidth, 1)
-        XCTAssertThrowsError(try engine.load(#"{"template":{"root":{"id":"surface","type":"Card","children":[]}},"data":{}}"#))
+        XCTAssertEqual(view.layer.borderWidth, 0, "Border painting belongs to the generic renderer")
+        XCTAssertThrowsError(
+            try engine.load(#"{"template":{"root":{"id":"surface","type":"Card","children":[]}},"data":{}}"#))
     }
 
     @MainActor
     func testImageAspectRatioAndPlatformLoaderCancellation() throws {
         let engine = TXDocumentEngine()
-        try engine.load(#"{"template":{"root":{"id":"image","type":"Image","props":{"url":"${data.url}","description":"Cover","fit":"contain"},"style":{"aspectRatio":2}}},"data":{"url":"https://example.com/old.png"}}"#)
+        try engine.load(
+            #"{"template":{"root":{"id":"image","type":"Image","props":{"url":"${data.url}","description":"Cover","fit":"contain"},"style":{"aspectRatio":2}}},"data":{"url":"https://example.com/old.png"}}"#
+        )
         let loader = TestImageLoader()
         let view = TXNativeImageView(loader: loader)
         let initial = try XCTUnwrap(engine.render(width: 200).nodes.first)
@@ -129,13 +152,14 @@ final class DocumentEngineTests: XCTestCase {
                 updated.fulfill()
             }
         }
-        engine.load(#"""
-        {"template":{"root":{"id":"root","type":"Column","children":[
-          {"id":"label","type":"Text","props":{"text":"${data.title}"}},
-          {"id":"button","type":"Button","props":{"text":"修改"},
-           "events":{"press":{"action":"set","params":{"title":"${concat(data.title,event.payload.suffix)}"}}}}
-        ]}},"data":{"title":"initial"}}
-        """#, width: 390)
+        engine.load(
+            #"""
+            {"template":{"root":{"id":"root","type":"Column","children":[
+              {"id":"label","type":"Text","props":{"text":"${data.title}"}},
+              {"id":"button","type":"Button","props":{"text":"修改"},
+               "events":{"press":{"action":"set","params":{"title":"${concat(data.title,event.payload.suffix)}"}}}}
+            ]}},"data":{"title":"initial"}}
+            """#, width: 390)
         await fulfillment(of: [loaded], timeout: 5)
         XCTAssertFalse(handle.isEmpty)
         engine.updateData(#"{"title":"latest"}"#)
@@ -150,7 +174,8 @@ final class DocumentEngineTests: XCTestCase {
         for _ in 0..<30 {
             let engine = TXAsyncDocumentEngine(debugSnapshots: true)
             engine.onSnapshot = { _ in unexpected.fulfill() }
-            engine.load(#"{"template":{"root":{"id":"text","type":"Text","props":{"text":"hello"}}},"data":{}}"#, width: 390)
+            engine.load(
+                #"{"template":{"root":{"id":"text","type":"Text","props":{"text":"hello"}}},"data":{}}"#, width: 390)
             engine.close()
         }
         await fulfillment(of: [unexpected], timeout: 0.5)
@@ -163,13 +188,17 @@ final class DocumentEngineTests: XCTestCase {
         let engine = TXAsyncDocumentEngine(debugSnapshots: true)
         var didLoad = false
         engine.onSnapshot = { snapshot in
-            if snapshot.revision == 1 && !didLoad { didLoad = true; loaded.fulfill() }
+            if snapshot.revision == 1 && !didLoad {
+                didLoad = true
+                loaded.fulfill()
+            }
         }
         engine.onError = { message in
             XCTAssertTrue(message.contains("event handle"))
             failed.fulfill()
         }
-        engine.load(#"{"template":{"root":{"id":"text","type":"Text","props":{"text":"hello"}}},"data":{}}"#, width: 390)
+        engine.load(
+            #"{"template":{"root":{"id":"text","type":"Text","props":{"text":"hello"}}},"data":{}}"#, width: 390)
         await fulfillment(of: [loaded], timeout: 5)
         engine.dispatch("invalid")
         engine.resize(320)
@@ -180,9 +209,10 @@ final class DocumentEngineTests: XCTestCase {
     @MainActor
     func testNativeTextMeasurementRespondsToWidthAndMaxLines() throws {
         let engine = TXDocumentEngine()
-        try engine.load(#"""
-        {"template":{"root":{"id":"text","type":"Text","props":{"text":"这是一段用于验证原生文字排版的长文本，宽度变窄后应当增加行数，不能再使用固定的文本高度。"},"style":{"fontSize":20,"maxLines":"${data.lines}"}}},"data":{"lines":0}}
-        """#)
+        try engine.load(
+            #"""
+            {"template":{"root":{"id":"text","type":"Text","props":{"text":"这是一段用于验证原生文字排版的长文本，宽度变窄后应当增加行数，不能再使用固定的文本高度。"},"style":{"fontSize":20,"maxLines":"${data.lines}"}}},"data":{"lines":0}}
+            """#)
         let wide = try engine.render(width: 390)
         let narrow = try engine.render(width: 160)
         XCTAssertGreaterThan(narrow.height, wide.height)
@@ -195,14 +225,16 @@ final class DocumentEngineTests: XCTestCase {
     @MainActor
     func testSharedAspectRatioAndAutoDimensions() throws {
         let engine = TXDocumentEngine()
-        try engine.load(#"""
-        {"template":{"root":{"id":"root","type":"View","style":{"width":200,"height":300},"children":[
-          {"id":"view","type":"View","style":{"width":"${data.width}","height":"auto","aspectRatio":"${data.ratio}"}},
-          {"id":"text","type":"Text","props":{"text":"Ratio"},"style":{"width":60,"height":"auto","aspectRatio":2}},
-          {"id":"image","type":"Image","props":{"url":"asset://cover"},"style":{"width":100,"height":"auto","aspectRatio":2}}
-        ]}},"data":{"width":80,"ratio":2}}
-        """#)
+        try engine.load(
+            #"""
+            {"template":{"root":{"id":"root","type":"View","style":{"width":200,"height":300},"children":[
+              {"id":"view","type":"View","style":{"width":"${data.width}","height":"auto","aspectRatio":"${data.ratio}"}},
+              {"id":"text","type":"Text","props":{"text":"Ratio"},"style":{"width":60,"height":"auto","aspectRatio":2}},
+              {"id":"image","type":"Image","props":{"url":"asset://cover"},"style":{"width":100,"height":"auto","aspectRatio":2}}
+            ]}},"data":{"width":80,"ratio":2}}
+            """#)
         let initial = try engine.render(width: 200)
+        XCTAssertEqual(initial.nodes.first { $0.id == "root" }?.width, 200)
         XCTAssertEqual(initial.nodes.first { $0.id == "view" }?.height, 40)
         XCTAssertEqual(initial.nodes.first { $0.id == "text" }?.height, 30)
         XCTAssertEqual(initial.nodes.first { $0.id == "image" }?.height, 50)
@@ -212,18 +244,20 @@ final class DocumentEngineTests: XCTestCase {
         XCTAssertEqual(updated.nodes.first { $0.id == "view" }?.height, 50)
         XCTAssertThrowsError(try engine.updateData(#"{"ratio":0}"#))
         XCTAssertEqual(try engine.render(width: 200).nodes.first { $0.id == "view" }?.height, 50)
+        XCTAssertEqual(try engine.render(width: 390).nodes.first { $0.id == "root" }?.width, 200)
     }
 
     @MainActor
     func testSwiftCxxLateEventAndRollback() throws {
         let engine = TXDocumentEngine()
-        try engine.load(#"""
-        {"template":{"root":{"id":"root","type":"Column","children":[
-          {"id":"label","type":"Text","props":{"text":"${data.title}"}},
-          {"id":"button","type":"Button","props":{"text":"修改","disabled":"${data.locked}"},
-           "events":{"press":{"action":"set","params":{"title":"${concat(data.title, event.payload.suffix)}"}}}}
-        ]}},"data":{"title":"原始","locked":false}}
-        """#)
+        try engine.load(
+            #"""
+            {"template":{"root":{"id":"root","type":"Column","children":[
+              {"id":"label","type":"Text","props":{"text":"${data.title}"}},
+              {"id":"button","type":"Button","props":{"text":"修改","disabled":"${data.locked}"},
+               "events":{"press":{"action":"set","params":{"title":"${concat(data.title, event.payload.suffix)}"}}}}
+            ]}},"data":{"title":"原始","locked":false}}
+            """#)
         let initial = try engine.render(width: 390)
         let handle = try XCTUnwrap(initial.nodes.first { $0.id == "button" }?.action)
         XCTAssertFalse(handle.isEmpty)
@@ -255,7 +289,8 @@ final class DocumentEngineTests: XCTestCase {
             let edit = try XCTUnwrap(initial.nodes.first { $0.id == "edit" }?.action)
             try engine.dispatch(edit)
             XCTAssertEqual(try engine.render(width: 390).nodes.first { $0.id == "headline" }?.text, "文本已更新，四端同一份逻辑")
-            XCTAssertEqual(try engine.render(width: 390).nodes.first { $0.id == "compositionClicks/value" }?.text, "已触发")
+            XCTAssertEqual(
+                try engine.render(width: 390).nodes.first { $0.id == "compositionClicks/value" }?.text, "已触发")
             let refresh = try XCTUnwrap(initial.nodes.first { $0.id == "refresh" }?.action)
             try engine.dispatch(refresh)
             let refreshed = try engine.render(width: 390)

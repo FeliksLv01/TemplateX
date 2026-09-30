@@ -1,6 +1,13 @@
 import UIKit
 
 public final class TXNativeCardView: UIView {
+    public private(set) lazy var contentView: UIView = {
+        let view = UIView(frame: .zero)
+        view.backgroundColor = .white
+        return view
+    }()
+    var shadowShape: CGPath?
+
     public override init(frame: CGRect) {
         super.init(frame: frame)
         configure()
@@ -12,13 +19,28 @@ public final class TXNativeCardView: UIView {
     }
 
     private func configure() {
-        backgroundColor = .white
-        layer.cornerRadius = 12
-        layer.borderWidth = 1
-        layer.borderColor = UIColor(red: CGFloat(225) / 255, green: CGFloat(233) / 255, blue: CGFloat(227) / 255, alpha: 1).cgColor
-        layer.shadowColor = UIColor(red: CGFloat(23) / 255, green: CGFloat(59) / 255, blue: CGFloat(54) / 255, alpha: 1).cgColor
-        layer.shadowOpacity = 0.08
+        backgroundColor = .clear
+        layer.cornerRadius = 0
+        layer.masksToBounds = false
+        layer.shadowColor =
+            UIColor(red: CGFloat(23) / 255, green: CGFloat(59) / 255, blue: CGFloat(54) / 255, alpha: 1).cgColor
+        layer.shadowOpacity = Float(0x14) / 255
         layer.shadowRadius = 8
         layer.shadowOffset = CGSize(width: 0, height: 3)
+        addSubview(contentView)
+        configure(radius: 12, clipsContent: true)
+    }
+
+    public func configure(radius: CGFloat, clipsContent: Bool) {
+        layer.cornerRadius = radius
+        contentView.layer.cornerRadius = radius
+        contentView.clipsToBounds = clipsContent
+        setNeedsLayout()
+    }
+
+    public override func layoutSubviews() {
+        super.layoutSubviews()
+        contentView.frame = bounds
+        layer.shadowPath = shadowShape ?? UIBezierPath(roundedRect: bounds, cornerRadius: 12).cgPath
     }
 }

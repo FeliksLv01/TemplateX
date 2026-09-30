@@ -23,6 +23,10 @@ if(EMSCRIPTEN)
 endif()
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
+add_custom_target(check_component_properties
+  COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/generate_component_properties.py --check --native-check
+  WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
+  COMMENT "Checking generated platform component properties")
 find_package(Threads REQUIRED)
 include(cmake/TemplateXCompilerOptions.cmake)
 add_subdirectory(third_party/rapidjson)
@@ -35,6 +39,7 @@ add_subdirectory(platform)
 
 get_property(core_objects GLOBAL PROPERTY TEMPLATEX_OBJECT_TARGETS)
 add_library(templatex_static STATIC)
+add_dependencies(templatex_static check_component_properties)
 foreach(module IN LISTS core_objects)
   target_sources(templatex_static PRIVATE $<TARGET_OBJECTS:${module}>)
 endforeach()
@@ -83,6 +88,8 @@ install(TARGETS templatex_static templatex_expression_static EXPORT TemplateXTar
   ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
 install(DIRECTORY core/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/core
   FILES_MATCHING PATTERN "*.h" PATTERN "yoga" EXCLUDE)
+install(FILES core/component/generated_component_types.inc
+  DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/core/component)
 install(FILES platform/common/templatex_c_api.h platform/common/templatex_export.h platform/common/templatex_logging.h
   DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/platform/common)
 install(EXPORT TemplateXTargets NAMESPACE TemplateX:: DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/TemplateX)

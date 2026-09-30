@@ -1,0 +1,469 @@
+#!/usr/bin/env python3
+"""Generate the three platform property projections from one versioned catalog."""
+
+import argparse
+import json
+import re
+import subprocess
+import tomllib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+PRETTIER = ROOT / "examples/web/node_modules/.bin/prettier"
+SOURCE = ROOT / "catalog/component-properties.toml"
+OUTPUTS = {
+    "core": ROOT / "core/component/generated_property_support.inc",
+    "core_components": ROOT / "core/component/generated_components.inc",
+    "core_platform_components": ROOT / "core/component/generated_platform_components.inc",
+    "core_types": ROOT / "core/component/generated_component_types.inc",
+    "swift": ROOT / "platform/apple/swift/TXGeneratedNodeProperties.swift",
+    "kotlin": ROOT / "platform/android/library/src/main/java/com/templatex/android/TXGeneratedNodeProperties.kt",
+    "typescript": ROOT / "platform/web/generated_node_properties.ts",
+    "typescript_components": ROOT / "platform/web/generated_components.ts",
+}
+SPECIAL_TYPES = {
+    "cornerRadius": ("TXCornerRadius?", "TXCornerRadius?", "CornerRadius|null", "parseCornerRadius"),
+    "cornerRadii": ("[TXCornerRadius]?", "List<TXCornerRadius>?", "CornerRadius[]|null", "parseCornerRadii"),
+    "edgeNumbers": ("[CGFloat]?", "List<Double>?", "number[]|null", "parseEdgeNumbers"),
+    "edgeStrings": ("[String]?", "List<String>?", "string[]|null", "parseEdgeStrings"),
+    "optionalNumber": ("CGFloat?", "Double?", "number|null", "parseOptionalNumber"),
+    "optionalString": ("String?", "String?", "string|null", "parseOptionalString"),
+    "shadowLayers": ("[TXShadowLayer]?", "List<TXShadowLayer>?", "ShadowLayer[]|null", "parseShadowLayers"),
+}
+KINDS = {"string", "boolean", "number", "integer", *SPECIAL_TYPES}
+UPDATES = {"none", "component", "appearance", "interaction", "componentAndAppearance"}
+
+
+def catalog():
+    with SOURCE.open("rb") as stream:
+        data = tomllib.load(stream)
+    if (data.get("version") != 1 or set(data) != {"version", "components", "groups"}
+        or not isinstance(data.get("components"), dict) or not isinstance(data.get("groups"), dict)):
+        raise ValueError("unsupported component property catalog")
+    properties_by_key = {}
+    for component, entry in data["components"].items():
+        if (not re.fullmatch(r"[A-Z][A-Za-z0-9]*", component)
+            or set(entry) - {"groups", "children", "support"}
+            or "groups" not in entry or not isinstance(entry["groups"], list)
+            or len(set(entry["groups"])) != len(entry["groups"])
+            or not isinstance(entry.get("children", False), bool)
+            or entry.get("support", "implemented") not in {"implemented", "placeholder", "platform"}
+            or (entry.get("support") == "placeholder" and entry["groups"])):
+            raise ValueError(f"invalid component: {component}")
+        for group in entry["groups"]:
+            if group not in data["groups"]:
+                raise ValueError(f"unknown property group: {group}")
+            core_custom = data["groups"][group].get("coreCustom", False)
+            if not isinstance(core_custom, bool):
+                raise ValueError(f"invalid coreCustom in property group: {group}")
+            for domain, definitions in data["groups"][group].items():
+                if domain == "coreCustom":
+                    continue
+                if domain not in {"props", "style"} or not isinstance(definitions, dict):
+                    raise ValueError(f"invalid property domain in group: {group}")
+                for name, definition in definitions.items():
+                    key = (domain, name)
+                    if key not in properties_by_key:
+                        properties_by_key[key] = {"domain": domain, "name": name, **definition,
+                                                  "coreCustom": core_custom, "components": []}
+                    prop = properties_by_key[key]
+                    if (any(prop.get(field) != definition.get(field) for field in ("type", "default", "update", "core"))
+                        or prop["coreCustom"] != core_custom):
+                        raise ValueError(f"conflicting property definition: {key}")
+                    if component not in prop["components"]:
+                        prop["components"].append(component)
+    properties = list(properties_by_key.values())
+    seen = set()
+    for prop in properties:
+        key = (prop["domain"], prop["name"])
+        if key in seen or prop["domain"] not in {"props", "style"}:
+            raise ValueError(f"duplicate/invalid property: {key}")
+        seen.add(key)
+        expected = {"domain", "name", "type", "components", "update", "coreCustom"}
+        if "core" in prop:
+            expected.add("core")
+        if (set(prop) != (expected if prop["type"] in SPECIAL_TYPES else expected | {"default"})
+            or not re.fullmatch(r"[a-z][A-Za-z0-9]*", prop["name"])
+            or prop["type"] not in KINDS or prop["update"] not in UPDATES
+            or ("core" in prop and not isinstance(prop["core"], bool))
+            or not isinstance(prop["coreCustom"], bool)
+            or not isinstance(prop["components"], list) or not prop["components"]
+            or len(set(prop["components"])) != len(prop["components"])):
+            raise ValueError(f"invalid type, update or components: {key}")
+        kind = prop["type"]
+        if kind in SPECIAL_TYPES:
+            continue
+        default = prop["default"]
+        if ((kind == "string" and not isinstance(default, str)) or
+            (kind == "boolean" and not isinstance(default, bool)) or
+            (kind in {"number", "integer"} and (isinstance(default, bool) or not isinstance(default, (int, float)))) or
+            (kind == "integer" and not isinstance(default, int))):
+            raise ValueError(f"invalid default: {key}")
+    for component, entry in data["components"].items():
+        if entry.get("support") != "platform":
+            continue
+        for prop in (p for p in properties if component in p["components"]):
+            if prop["domain"] == "props" and prop["type"] not in {"string", "number", "boolean", "integer"}:
+                raise ValueError(f"unsupported platform component prop type: {component}.{prop['name']}")
+            if prop.get("core", True) and not prop["coreCustom"]:
+                raise ValueError(f"platform style needs generic Core support: {component}.{prop['name']}")
+    return data["components"], properties
+
+
+def core_components(components):
+    lines = ["// Generated by tools/generate_component_properties.py. Do not edit.",
+             "constexpr std::array components = {"]
+    for name, entry in components.items():
+        if entry.get("support") == "platform":
+            continue
+        children = str(entry.get("children", False)).lower()
+        support = "kPlaceholder" if entry.get("support") == "placeholder" else "kImplemented"
+        line = f'    ComponentDefinition{{ComponentType::k{name}, "{name}", {children}, ComponentSupport::{support}}},'
+        if len(line) > 100:
+            first, last = line.split(" ComponentSupport::")
+            lines += [first + "", "                        ComponentSupport::" + last]
+        else:
+            lines.append(line)
+    lines += ["};", ""]
+    return "\n".join(lines)
+
+
+def core_types(components):
+    lines = ["// Generated by tools/generate_component_properties.py. Do not edit."]
+    line = ""
+    for name in components:
+        if components[name].get("support") == "platform":
+            continue
+        part = f"k{name},"
+        if line and len(line + " " + part) > 100:
+            lines.append(line)
+            line = "    " + part
+        else:
+            line += (" " if line else "") + part
+    lines.append(line)
+    lines.append("")
+    return "\n".join(lines)
+
+
+def core_platform_components(components, properties):
+    lines = ["// Generated by tools/generate_component_properties.py. Do not edit.",
+             "bool GeneratedIsPlatformComponent(std::string_view component) {"]
+    names = [name for name, entry in components.items() if entry.get("support") == "platform"]
+    lines.append("  return " + (" || ".join(f'component == "{name}"' for name in names) if names else "false") + ";")
+    lines += ["}", "std::optional<std::string_view> GeneratedPlatformPropType(std::string_view component,",
+              "                                                          std::string_view name) {"]
+    for name in names:
+        lines.append(f'  if (component == "{name}") {{')
+        for prop in properties:
+            if name in prop["components"] and prop["domain"] == "props":
+                kind = "number" if prop["type"] == "integer" else prop["type"]
+                lines.append(f'    if (name == "{prop["name"]}") return "{kind}";')
+        lines.append("  }")
+    lines += ["  return std::nullopt;", "}", "size_t GeneratedPlatformPropCount(std::string_view component) {"]
+    for name in names:
+        count = sum(name in prop["components"] and prop["domain"] == "props" for prop in properties)
+        lines.append(f'  if (component == "{name}") return {count};')
+    lines += ["  return 0;", "}", "bool GeneratedPlatformChildren(std::string_view component) {"]
+    for name in names:
+        value = str(components[name].get("children", False)).lower()
+        lines.append(f'  if (component == "{name}") return {value};')
+    lines += ["  return false;", "}", ""]
+    return "\n".join(lines)
+
+
+def typescript_components(components, properties):
+    lines = ["// Generated by tools/generate_component_properties.py. Do not edit.",
+             "export const generatedComponents = {"]
+    for name, entry in components.items():
+        children = str(entry.get("children", False)).lower()
+        support = entry.get("support", "implemented")
+        lines.append(f'  {name}: {{children: {children}, support: "{support}"}},')
+    lines += ["} as const;", "", "export const generatedPlatformManifests = {"]
+    for name, entry in components.items():
+        if entry.get("support") != "platform":
+            continue
+        lines.append(f'  {name}: {platform_manifest(name, properties, components)},')
+    lines += ["} as const;", "",
+              "export function generatedComponent(type: string): {children: boolean; support: string}|undefined {",
+              "  return generatedComponents[type as keyof typeof generatedComponents];",
+              "}", "export function generatedPlatformManifest(type: string): {name: string; props: Record<string, string>; children: boolean}|undefined {",
+              "  return generatedPlatformManifests[type as keyof typeof generatedPlatformManifests];",
+              "}", ""]
+    return "\n".join(lines)
+
+
+def literal(value, language):
+    if isinstance(value, bool):
+        return str(value).lower()
+    if isinstance(value, str):
+        return json.dumps(value, ensure_ascii=False)
+    if language == "kotlin" and isinstance(value, (int, float)):
+        return str(float(value))
+    return str(value)
+
+
+def default_literal(prop, language):
+    if prop["type"] in SPECIAL_TYPES:
+        return "nil" if language == "swift" else "null"
+    if language == "kotlin" and prop["type"] == "integer":
+        return str(prop["default"])
+    return literal(prop["default"], language)
+
+
+def component_fields(properties):
+    return {
+        component: [prop for prop in properties if component in prop["components"]]
+        for component in dict.fromkeys(component for prop in properties for component in prop["components"])
+    }
+
+
+def platform_manifest(name, properties, catalog_components):
+    props = {prop["name"]: "number" if prop["type"] == "integer" else prop["type"]
+             for prop in properties if name in prop["components"] and prop["domain"] == "props"}
+    return json.dumps({"name": name, "props": props, "children": bool(catalog_components[name].get("children", False))}, separators=(",", ":"))
+
+
+def platform_fields(name, properties):
+    return [prop for prop in properties if name in prop["components"] and prop["domain"] == "props"]
+
+
+def core(properties, components):
+    header = (ROOT / "core/component/property_catalog.h").read_text()
+    ids = set(re.findall(r"\bk([A-Z][A-Za-z0-9]*)\b", header.split("enum class PropertyId", 1)[1].split("};", 1)[0]))
+    lines = ["// Generated by tools/generate_component_properties.py. Do not edit.",
+             "std::optional<bool> GeneratedSupports(ComponentType component, PropertyId property) {",
+             "  switch (property) {"]
+    for prop in properties:
+        if prop.get("core", True) is False:
+            continue
+        property_id = prop["name"][0].upper() + prop["name"][1:]
+        if property_id not in ids:
+            raise ValueError(f"Core property ID missing: {prop['name']}")
+        conditions = [f"component == ComponentType::k{value}" for value in prop["components"]
+                      if components[value].get("support") != "platform"]
+        if prop["coreCustom"]:
+            conditions.append("component == ComponentType::kCustom")
+        lines.append(f"    case PropertyId::k{property_id}:")
+        line = "      return "
+        for condition in conditions:
+            separator = "" if line.endswith("return ") else " || "
+            if len(line + separator + condition + ";") > 100 and separator:
+                lines.append(line + " ||")
+                line = "             " + condition
+            else:
+                line += separator + condition
+        lines.append(line + ";")
+    lines += ["    default:", "      return std::nullopt;", "  }", "}", ""]
+    return "\n".join(lines)
+
+
+def swift(properties, catalog_components):
+    lines = ["import CoreGraphics", "", "enum TXGeneratedUpdate {", "    case none, component, appearance, interaction, componentAndAppearance", "}", ""]
+    types = {"string": "String", "boolean": "Bool", "number": "CGFloat", "integer": "Int"}
+    types.update({kind: values[0] for kind, values in SPECIAL_TYPES.items()})
+    for component, fields in component_fields(properties).items():
+        lines.append(f"struct TXGenerated{component}Properties {{")
+        for prop in fields:
+            lines.append(f'    let {prop["name"]}: {types[prop["type"]]}')
+        lines += ["}", ""]
+    lines.append("struct TXGeneratedNodeProperties {")
+    for prop in properties:
+        lines.append(f'    private(set) var {prop["name"]}: {types[prop["type"]]} = {default_literal(prop, "swift")}')
+    for component, fields in component_fields(properties).items():
+        lines += ["", f"    var {component[0].lower() + component[1:]}Properties: TXGenerated{component}Properties {{", f"        TXGenerated{component}Properties("]
+        for index, prop in enumerate(fields):
+            suffix = "," if index < len(fields) - 1 else ""
+            lines.append(f'            {prop["name"]}: {prop["name"]}{suffix}')
+        lines += ["        )", "    }"]
+    lines += ["", "    mutating func apply(_ component: String, domain: TXRenderOperation.Domain, name: String, value: TXJSONValue?)", "        -> TXGeneratedUpdate?", "    {", "        switch (domain, name) {"]
+    for prop in properties:
+        name, kind = prop["name"], prop["type"]
+        lines.append(f'        case (.{prop["domain"]}, "{name}"):')
+        components = ", ".join(literal(value, "swift") for value in prop["components"])
+        if len(f'            guard [{components}].contains(component) else {{') > 120:
+            lines += ['            guard', '                [']
+            line = '                    '
+            for value in prop["components"]:
+                part = literal(value, "swift") + ','
+                if len(line) + len(part) + 1 > 110:
+                    lines.append(line)
+                    line = '                    ' + part
+                else:
+                    line += (" " if line.strip() else "") + part
+            lines += [line, '                ].contains(component)', '            else {',
+                      '                return nil', '            }']
+        elif len(components) > 65:
+            lines += [f'            guard [{components}].contains(component) else {{', '                return nil', '            }']
+        else:
+            lines.append(f'            guard [{components}].contains(component) else {{ return nil }}')
+        if kind in SPECIAL_TYPES:
+            lines.append(f'            {name} = tx{SPECIAL_TYPES[kind][3][0].upper() + SPECIAL_TYPES[kind][3][1:]}(value)')
+        else:
+            pattern = {"string": ".string", "boolean": ".boolean", "number": ".number", "integer": ".number"}[kind]
+            converted = "CGFloat(typed)" if kind == "number" else "Int(typed)" if kind == "integer" else "typed"
+            lines.append(f'            if case {pattern}(let typed)? = value {{ {name} = {converted} }} else {{ {name} = {default_literal(prop, "swift")} }}')
+        lines.append(f'            return TXGeneratedUpdate.{prop["update"]}')
+    lines += ["        default: return nil", "        }", "    }", "}", ""]
+    lines += ["enum TXGeneratedCatalogManifest {", "    static func value(for name: String) -> String? {", "        switch name {"]
+    for name, entry in catalog_components.items():
+        if entry.get("support") == "platform":
+            lines.append(f'        case "{name}": return {json.dumps(platform_manifest(name, properties, catalog_components))}')
+    lines += ["        default: return nil", "        }", "    }", "}", ""]
+    names = [name for name, entry in catalog_components.items() if entry.get("support") == "platform"]
+    for name in names:
+        lines.append(f"public struct TX{name}Props {{")
+        for prop in platform_fields(name, properties):
+            lines.append(f'    public let {prop["name"]}: {types[prop["type"]]}')
+        lines += ["", "    init(_ source: TXGeneratedNodeProperties) {"]
+        for prop in platform_fields(name, properties):
+            lines.append(f'        {prop["name"]} = source.{prop["name"]}')
+        lines += ["    }", "}", ""]
+    lines.append("public enum TXCatalogProps {")
+    for name in names:
+        lines.append(f"    case {name[0].lower() + name[1:]}(TX{name}Props)")
+    lines += ["}", "", "func txCatalogProps(_ name: String, _ source: TXGeneratedNodeProperties) -> TXCatalogProps? {",
+              "    switch name {"]
+    for name in names:
+        lines.append(f'    case "{name}": return .{name[0].lower() + name[1:]}(TX{name}Props(source))')
+    lines += ["    default: return nil", "    }", "}", ""]
+    return "\n".join(lines)
+
+
+def kotlin(properties, catalog_components):
+    lines = ["package com.templatex.android", "", "enum class TXGeneratedUpdate { NONE, COMPONENT, APPEARANCE, INTERACTION, COMPONENT_AND_APPEARANCE }", ""]
+    types = {"string": "String", "boolean": "Boolean", "number": "Double", "integer": "Int"}
+    types.update({kind: values[1] for kind, values in SPECIAL_TYPES.items()})
+    for component, fields in component_fields(properties).items():
+        lines.append(f"data class TXGenerated{component}Properties(")
+        for index, prop in enumerate(fields):
+            suffix = "," if index < len(fields) - 1 else ""
+            lines.append(f'    val {prop["name"]}: {types[prop["type"]]}{suffix}')
+        lines += [")", ""]
+    lines.append("class TXGeneratedNodeProperties {")
+    for prop in properties:
+        lines += [f'    var {prop["name"]}: {types[prop["type"]]} = {default_literal(prop, "kotlin")}', "        private set"]
+    for component, fields in component_fields(properties).items():
+        name = component[0].lower() + component[1:]
+        lines += ["", f"    val {name}Properties: TXGenerated{component}Properties", f"        get() = TXGenerated{component}Properties("]
+        for index, prop in enumerate(fields):
+            suffix = "," if index < len(fields) - 1 else ""
+            lines.append(f'            {prop["name"]} = {prop["name"]}{suffix}')
+        lines.append("        )")
+    lines += ["", "    fun apply(component: String, domain: String, name: String, value: Any?): TXGeneratedUpdate? = when (\"$domain:$name\") {"]
+    for prop in properties:
+        name, kind = prop["name"], prop["type"]
+        conversion = {
+            "string": f'(value as? String) ?: {default_literal(prop, "kotlin")}',
+            "boolean": f'(value as? Boolean) ?: {default_literal(prop, "kotlin")}',
+            "number": f'(value as? Number)?.toDouble() ?: {default_literal(prop, "kotlin")}',
+            "integer": f'(value as? Number)?.toInt() ?: {default_literal(prop, "kotlin")}',
+        }.get(kind, f'{SPECIAL_TYPES[kind][3]}(value)' if kind in SPECIAL_TYPES else '')
+        components = ", ".join(literal(value, "kotlin") for value in prop["components"])
+        update = "COMPONENT_AND_APPEARANCE" if prop["update"] == "componentAndAppearance" else prop["update"].upper()
+        lines.append(f'        "{prop["domain"]}:{name}" -> if (component in setOf({components})) {{ {name} = {conversion}; TXGeneratedUpdate.{update} }} else null')
+    lines += ["        else -> null", "    }", "}", ""]
+    lines += ["internal object TXGeneratedCatalogManifest {", "    fun value(name: String): String? = when (name) {"]
+    for name, entry in catalog_components.items():
+        if entry.get("support") == "platform":
+            lines.append(f'        "{name}" -> {json.dumps(platform_manifest(name, properties, catalog_components))}')
+    lines += ["        else -> null", "    }", "}", ""]
+    names = [name for name, entry in catalog_components.items() if entry.get("support") == "platform"]
+    lines += ["sealed interface TXCatalogProps", ""]
+    for name in names:
+        fields = platform_fields(name, properties)
+        if not fields:
+            lines += [f"class TX{name}Props : TXCatalogProps", ""]
+        else:
+            lines.append(f"data class TX{name}Props(")
+            for index, prop in enumerate(fields):
+                suffix = "," if index < len(fields) - 1 else ""
+                lines.append(f'    val {prop["name"]}: {types[prop["type"]]}{suffix}')
+            lines += [") : TXCatalogProps", ""]
+    lines += ["internal fun txCatalogProps(name: String, source: TXGeneratedNodeProperties): TXCatalogProps? = when (name) {"]
+    for name in names:
+        args = ", ".join(f'{prop["name"]} = source.{prop["name"]}' for prop in platform_fields(name, properties))
+        lines.append(f'    "{name}" -> TX{name}Props({args})')
+    lines += ["    else -> null", "}", ""]
+    return "\n".join(lines)
+
+
+def typescript(properties):
+    lines = ["import {parseCornerRadius,parseCornerRadii,parseEdgeNumbers,parseEdgeStrings,parseOptionalNumber,parseOptionalString,parseShadowLayers,type CornerRadius,type ShadowLayer} from './appearance_values';", "", "export type GeneratedUpdate = 'none'|'component'|'appearance'|'interaction'|'componentAndAppearance';"]
+    types = {"string": "string", "boolean": "boolean", "number": "number", "integer": "number"}
+    types.update({kind: values[2] for kind, values in SPECIAL_TYPES.items()})
+    for component, fields in component_fields(properties).items():
+        lines.append(f"export interface Generated{component}Properties {{")
+        for prop in fields:
+            lines.append(f'  {prop["name"]}: {types[prop["type"]]};')
+        lines.append("}")
+    lines.append("export interface GeneratedNodeProperties {")
+    for prop in properties:
+        lines.append(f'  {prop["name"]}: {types[prop["type"]]};')
+    lines.append("}")
+    for component, fields in component_fields(properties).items():
+        lines.append(f"export function select{component}Properties(current: GeneratedNodeProperties): Generated{component}Properties {{")
+        lines.append("  return {")
+        for prop in fields:
+            lines.append(f'    {prop["name"]}: current.{prop["name"]},')
+        lines += ["  };", "}"]
+    lines += ["export function createGeneratedNodeProperties(): GeneratedNodeProperties {", "  return {"]
+    for prop in properties:
+        lines.append(f'    {prop["name"]}: {default_literal(prop, "typescript")},')
+    lines += ["  };", "}", "export function supportsGeneratedNodeProperty(component: string, domain: 'props'|'style', name: string): boolean {", "  switch (`${domain}:${name}`) {"]
+    for prop in properties:
+        components = ", ".join(literal(value, "typescript") for value in prop["components"])
+        lines.append(f'    case "{prop["domain"]}:{prop["name"]}": return [{components}].includes(component);')
+    lines += ["    default: return false;", "  }", "}", "export function generatedNodePropertyType(component: string, domain: 'props'|'style', name: string): string|null {", "  if (!supportsGeneratedNodeProperty(component, domain, name)) return null;", "  switch (`${domain}:${name}`) {"]
+    for prop in properties:
+        lines.append(f'    case "{prop["domain"]}:{prop["name"]}": return "{prop["type"]}";')
+    lines += ["    default: return null;", "  }", "}", "export function applyGeneratedNodeProperty(", "  current: GeneratedNodeProperties, component: string, domain: 'props'|'style', name: string, value: unknown", "): {properties: GeneratedNodeProperties; update: GeneratedUpdate}|null {", "  switch (`${domain}:${name}`) {"]
+    for prop in properties:
+        name, kind = prop["name"], prop["type"]
+        check = {"string": "typeof value === 'string'", "boolean": "typeof value === 'boolean'", "number": "typeof value === 'number' && Number.isFinite(value)", "integer": "typeof value === 'number' && Number.isInteger(value)"}.get(kind)
+        lines.append(f'    case "{prop["domain"]}:{name}":')
+        components = ", ".join(literal(value, "typescript") for value in prop["components"])
+        lines.append(f'      if (![{components}].includes(component)) return null;')
+        conversion = f'{SPECIAL_TYPES[kind][3]}(value)' if kind in SPECIAL_TYPES else f'{check} ? value as {types[kind]} : {literal(prop["default"], "typescript")}'
+        lines.append(f'      return {{properties: {{...current, {name}: {conversion}}}, update: "{prop["update"]}"}};')
+    lines += ["    default: return null;", "  }", "}", ""]
+    return "\n".join(lines)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--check", action="store_true", help="fail when generated files are stale")
+    parser.add_argument("--native-check", action="store_true", help="check Core, Swift and Kotlin without Web dependencies")
+    args = parser.parse_args()
+    if args.native_check and not args.check:
+        parser.error("--native-check requires --check")
+    components, properties = catalog()
+    generated = {"core": core(properties, components), "core_components": core_components(components),
+                 "core_platform_components": core_platform_components(components, properties),
+                 "core_types": core_types(components), "swift": swift(properties, components),
+                 "kotlin": kotlin(properties, components), "typescript": typescript(properties),
+                 "typescript_components": typescript_components(components, properties)}
+    stale = []
+    for language, path in OUTPUTS.items():
+        if args.native_check and language.startswith("typescript"):
+            continue
+        content = generated[language]
+        if language.startswith("typescript"):
+            if not PRETTIER.exists():
+                raise SystemExit("TypeScript generation requires npm ci in examples/web (Prettier)")
+            result = subprocess.run(
+                [str(PRETTIER), "--stdin-filepath", str(path), "--config", str(ROOT / ".prettierrc.json")],
+                input=content, text=True, capture_output=True, check=True,
+            )
+            content = result.stdout
+        if args.check:
+            if not path.exists() or path.read_text() != content:
+                stale.append(str(path.relative_to(ROOT)))
+        else:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content)
+    if stale:
+        raise SystemExit("stale generated files: " + ", ".join(stale))
+
+
+if __name__ == "__main__":
+    main()

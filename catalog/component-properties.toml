@@ -1,0 +1,278 @@
+# Component capabilities are composed from reusable property groups.
+version = 1
+
+[components.View]
+groups = ["box", "containerAppearance", "border", "shadow"]
+children = true
+
+[components.Row]
+groups = ["box", "containerAppearance", "border", "shadow"]
+children = true
+
+[components.Column]
+groups = ["box", "containerAppearance", "border", "shadow"]
+children = true
+
+[components.Text]
+groups = ["textContent", "textBase", "textDetail", "box", "containerAppearance", "border", "shadow"]
+
+[components.Button]
+groups = ["textContent", "buttonInput", "textBase", "box", "containerAppearance", "border", "shadow"]
+
+[components.Image]
+groups = ["imageInput", "box", "containerAppearance", "border", "shadow"]
+
+[components.Card]
+groups = ["box", "containerAppearance", "border", "shadow"]
+children = true
+
+[components.List]
+groups = ["box", "containerAppearance", "border", "shadow"]
+
+# A plain platform component proves the catalog-only extension path.
+[components.CatalogBadge]
+groups = ["badgeInput", "box", "containerAppearance", "border", "shadow"]
+support = "platform"
+
+[components.CatalogContainer]
+groups = ["box", "containerAppearance", "border", "shadow"]
+support = "platform"
+children = true
+
+[components.AudioPlayer]
+groups = []
+support = "placeholder"
+
+[components.CheckBox]
+groups = []
+support = "placeholder"
+
+[components.ChoicePicker]
+groups = []
+support = "placeholder"
+
+[components.DateTimeInput]
+groups = []
+support = "placeholder"
+
+[components.Divider]
+groups = []
+support = "placeholder"
+
+[components.Icon]
+groups = []
+support = "placeholder"
+
+[components.Modal]
+groups = []
+support = "placeholder"
+
+[components.Slider]
+groups = []
+support = "placeholder"
+
+[components.Tabs]
+groups = []
+support = "placeholder"
+
+[components.TextField]
+groups = []
+support = "placeholder"
+
+[components.Video]
+groups = []
+support = "placeholder"
+
+[groups.box]
+coreCustom = true
+
+[groups.border]
+coreCustom = true
+
+[groups.shadow]
+coreCustom = true
+
+[groups.containerAppearance]
+coreCustom = true
+
+[groups.badgeInput.props.label]
+type = "string"
+default = ""
+update = "component"
+core = false
+
+[groups.textContent.props.text]
+type = "string"
+default = ""
+update = "component"
+
+[groups.buttonInput.props.disabled]
+type = "boolean"
+default = false
+update = "interaction"
+
+[groups.imageInput.props.url]
+type = "string"
+default = ""
+update = "component"
+
+[groups.imageInput.props.placeholder]
+type = "string"
+default = ""
+update = "component"
+
+[groups.imageInput.props.description]
+type = "string"
+default = ""
+update = "component"
+
+[groups.imageInput.props.fit]
+type = "string"
+default = "fill"
+update = "component"
+
+[groups.imageInput.props.loadAction]
+type = "string"
+default = ""
+update = "none"
+core = false
+
+[groups.imageInput.props.errorAction]
+type = "string"
+default = ""
+update = "none"
+core = false
+
+[groups.textBase.style.fontSize]
+type = "number"
+default = 15
+update = "component"
+
+[groups.textBase.style.fontWeight]
+type = "integer"
+default = 400
+update = "component"
+
+[groups.textBase.style.maxLines]
+type = "integer"
+default = 0
+update = "component"
+
+[groups.textDetail.style.textAlign]
+type = "string"
+default = "left"
+update = "component"
+
+[groups.textDetail.style.lineHeight]
+type = "number"
+default = 0
+update = "component"
+
+[groups.textDetail.style.letterSpacing]
+type = "number"
+default = 0
+update = "component"
+
+[groups.textDetail.style.color]
+type = "string"
+default = ""
+update = "component"
+
+[groups.box.style.padding]
+type = "number"
+default = 0
+update = "component"
+
+[groups.box.style.overflow]
+type = "string"
+default = "hidden"
+update = "appearance"
+
+[groups.containerAppearance.style.backgroundColor]
+type = "string"
+default = ""
+update = "appearance"
+
+[groups.border.style.borderRadius]
+type = "cornerRadii"
+update = "appearance"
+
+[groups.border.style.borderTopLeftRadius]
+type = "cornerRadius"
+update = "appearance"
+
+[groups.border.style.borderTopRightRadius]
+type = "cornerRadius"
+update = "appearance"
+
+[groups.border.style.borderBottomRightRadius]
+type = "cornerRadius"
+update = "appearance"
+
+[groups.border.style.borderBottomLeftRadius]
+type = "cornerRadius"
+update = "appearance"
+
+[groups.border.style.borderWidth]
+type = "edgeNumbers"
+update = "componentAndAppearance"
+
+[groups.border.style.borderTopWidth]
+type = "optionalNumber"
+update = "componentAndAppearance"
+
+[groups.border.style.borderRightWidth]
+type = "optionalNumber"
+update = "componentAndAppearance"
+
+[groups.border.style.borderBottomWidth]
+type = "optionalNumber"
+update = "componentAndAppearance"
+
+[groups.border.style.borderLeftWidth]
+type = "optionalNumber"
+update = "componentAndAppearance"
+
+[groups.border.style.borderColor]
+type = "edgeStrings"
+update = "appearance"
+
+[groups.border.style.borderTopColor]
+type = "optionalString"
+update = "appearance"
+
+[groups.border.style.borderRightColor]
+type = "optionalString"
+update = "appearance"
+
+[groups.border.style.borderBottomColor]
+type = "optionalString"
+update = "appearance"
+
+[groups.border.style.borderLeftColor]
+type = "optionalString"
+update = "appearance"
+
+[groups.border.style.borderStyle]
+type = "edgeStrings"
+update = "componentAndAppearance"
+
+[groups.border.style.borderTopStyle]
+type = "optionalString"
+update = "componentAndAppearance"
+
+[groups.border.style.borderRightStyle]
+type = "optionalString"
+update = "componentAndAppearance"
+
+[groups.border.style.borderBottomStyle]
+type = "optionalString"
+update = "componentAndAppearance"
+
+[groups.border.style.borderLeftStyle]
+type = "optionalString"
+update = "componentAndAppearance"
+
+[groups.shadow.style.boxShadow]
+type = "shadowLayers"
+update = "appearance"

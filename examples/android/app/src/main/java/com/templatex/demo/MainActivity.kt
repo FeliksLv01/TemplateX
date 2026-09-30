@@ -49,6 +49,12 @@ class MainActivity : Activity() {
         cornerRadius = dp(radius).toFloat()
     }
 
+    private fun updatePreviewHostAppearance() {
+        card.background = if (sampleName == "rounded-card.json" || sampleName == "border-radius.json" || sampleName == "shadow-layers.json") null else background(Color.WHITE, 20)
+        card.clipChildren = false
+        card.clipToPadding = false
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         engine = Runtime(this).apply {
@@ -57,6 +63,15 @@ class MainActivity : Activity() {
                 if (sampleName == "card.json") {
                     status.text = "Engine/Layout → 增量 UI 操作 · 刷新使用本地模拟数据"
                     showExpressions()
+                } else if (sampleName == "rounded-card.json") {
+                    status.text = "圆角裁剪内容 · 阴影保留在卡片外侧"
+                    expressions.text = ""
+                } else if (sampleName == "border-radius.json") {
+                    status.text = "View / Text / Image · 四边与四角"
+                    expressions.text = ""
+                } else if (sampleName == "shadow-layers.json") {
+                    status.text = "View / Image · 多层外阴影与内阴影"
+                    expressions.text = ""
                 } else {
                     status.text = "远程图片 · HTTPS 加载与动态替换"
                     expressions.text = ""
@@ -82,6 +97,7 @@ class MainActivity : Activity() {
             text = "图片样例"
             setOnClickListener {
                 sampleName = if (sampleName == "card.json") "view-text-image.json" else "card.json"
+                updatePreviewHostAppearance()
                 template = assets.open(sampleName).use { it.readBytes() }
                 text = if (sampleName == "card.json") "图片样例" else "卡片样例"
                 reset()
@@ -94,15 +110,25 @@ class MainActivity : Activity() {
         page.addView(bar)
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            clipChildren = false
+            clipToPadding = false
             setPadding(dp(16), dp(16), dp(16), dp(24))
             addView(card, LinearLayout.LayoutParams(-1, 1))
             addView(status)
             addView(expressions, LinearLayout.LayoutParams(-1, -2))
         }
-        page.addView(ScrollView(this).apply { addView(body) }, LinearLayout.LayoutParams(-1, 0, 1f))
+        page.addView(ScrollView(this).apply {
+            clipChildren = false
+            clipToPadding = false
+            addView(body)
+        }, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(page)
         try {
-            sampleName = if (intent.getBooleanExtra("imageDemo", false)) "view-text-image.json" else "card.json"
+            sampleName = if (intent.getBooleanExtra("shadowDemo", false)) "shadow-layers.json"
+                         else if (intent.getBooleanExtra("borderDemo", false)) "border-radius.json"
+                         else if (intent.getBooleanExtra("roundingDemo", false)) "rounded-card.json"
+                         else if (intent.getBooleanExtra("imageDemo", false)) "view-text-image.json" else "card.json"
+            updatePreviewHostAppearance()
             template = assets.open(sampleName).use { it.readBytes() }
             reset()
         } catch (error: Exception) { status.text = error.toString() }

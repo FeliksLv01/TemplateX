@@ -45,7 +45,7 @@ JNI with retained callback lifetime and UTF-8 byte-array transfer (see
 `android/README.md`). Swift exposes `TemplateXLogging.setLogCallback` with a
 nonthrowing `@Sendable` host closure (see `apple/README.md`). These are registration
 bridges for the integrator's logger, not SDK-owned logging systems. Web exposes
-`engine.setLogCallback` per independently instantiated WASM module, with no
+`engine.setLogCallback` per TypeScript engine instance, with no
 default console output (see `web/README.md`). Mobile Yoga configs forward warning
 and error diagnostics through this same sink, with a `[Yoga]` prefix. Fatal
 diagnostics map to error without changing Yoga's termination behavior. No host
@@ -58,7 +58,7 @@ Platform code belongs in the SDK, not the business demos:
 
 - Apple: `apple/swift` contains DocumentEngine, NativeTextLayout, and NativeTextView. The Xcode TemplateXApple static-library module is consumed by the demo; Swift calls the C++ Runtime directly.
 - Android: `android/library` is an independent Android library with a Kotlin Runtime, NativeTextMeasurer, and NativeTextView. JNI names target `com.templatex.android.Runtime`, not MainActivity.
-- Web/Electron: `web/dom_runtime.ts` manages the no-Yoga WASM document instance and typed mutation commits. The demo's `engine.ts` re-exports it; per-node stores drive DOM/CSS Flexbox. The unused Yoga-backed Web path has been removed.
+- Web/Electron: `web/dom_runtime.ts` manages the TypeScript document instance and typed mutation commits. The demo's `engine.ts` re-exports it; per-node stores drive DOM/CSS Flexbox. The unused Yoga-backed Web path has been removed.
 
 Mobile Text returns native typography measurements through Yoga's measure callback: Apple uses TextKit (`NSTextStorage`, `NSLayoutManager`, `NSTextContainer`) and Android uses StaticLayout. The current Web/Electron path lets browser DOM/CSS measure and draw text directly. The platforms do not share a cached layout artifact across phases.
 
@@ -68,12 +68,12 @@ The implementation refers to Lynx's `platform/darwin/ios/lynx/shadow_node/text/L
 
 Android Runtime and its demo use Shell: load/updateData/dispatch/resize are queued, while onSnapshot/onError return through the UI Handler. Engine and layout share one background queue. NativeTextMeasurer stores only density/scaledDensity captured at creation, creates independent typography objects for each measurement, and does not retain Context or View. JNI obtains a thread-local JNIEnv through JavaVM; a global reference keeps the bridge alive until queue teardown. Close clears host callbacks but does not remove native teardown tasks already posted to Handler. Hosts must close on the main thread and recreate Runtime after configuration changes to refresh font metrics.
 
-Image loading is platform-owned: iOS exposes `TXImageLoader`/`TXNativeImageView`, Android exposes `ImageLoader`/`NativeImageView`, and Web uses the browser's native image loading. The host implements authorization and URL policy; the iOS demo uses SDWebImage, and the Android demo uses Glide for caching, decoding and cancellation. C++ owns validated URL/fit/description and typed aspect ratio; mobile maps sizing to Yoga and Web maps it to CSS. Image bytes never cross the engine bridge.
+Image loading is platform-owned: iOS exposes `TXImageLoader`/`TXNativeImageView`, Android exposes `ImageLoader`/`NativeImageView`, and Web uses the browser's native image loading. The host implements authorization and URL policy; the iOS demo uses SDWebImage, and the Android demo uses Glide for caching, decoding and cancellation. The mobile C++ runtime and Web TypeScript runtime resolve URL/fit/description and aspect ratio for their respective consumers; mobile maps sizing to Yoga and Web maps it to CSS. Image bytes never cross the engine bridge.
 
-Card painting is also platform-owned (`NativeCardView` on iOS and Android, `card.css` on Web/Electron). C++ supplies its single-child structure and padding. Mobile receives Yoga frames; Web renders the Card as a DOM parent with nested content and CSS layout.
+Card painting is also platform-owned (`NativeCardView` on iOS and Android, `card.css` on Web/Electron). Each runtime supplies the Card's single-child structure and padding. Mobile receives Yoga frames; Web renders the Card as a DOM parent with nested content and CSS layout.
 
 Business components follow the same host boundary as Lynx native UI registration: Swift exposes `NativeComponentRegistry.register(_:with:factory:)`, Kotlin exposes `runtime.components.register(manifest, factory)`, and Web/Electron exposes `ComponentRegistry.register(engine, manifest, renderer)`. The host registers the same component name and typed-prop manifest before `load`, then creates and updates its platform view from resolved snapshot `props`. Each registration belongs to one engine instance; it does not mutate a process-global catalog. The current demo renderers report an error when a non-structural node lacks a matching platform factory. This first slice has fixed/ratio sizing only; a custom view cannot yet send intrinsic size to Yoga or define custom actions.
 
-The Apple demo's AsyncDocumentEngine uses C++ Shell with a main-queue adapter; UIKit applies node-level deltas on display frames. The synchronous DocumentEngine remains for direct Swift/C++ calls and existing unit tests. C++ Actor lifetimes jointly retain the Swift bridge context to prevent a dangling measurement pointer after close. The current Web/Electron adapter invokes TemplateDocument synchronously inside WASM and coalesces resolved-tree callbacks into a microtask. Destruction cancels pending callbacks and releases the document handle.
+The Apple demo's AsyncDocumentEngine uses C++ Shell with a main-queue adapter; UIKit applies node-level deltas on display frames. The synchronous DocumentEngine remains for direct Swift/C++ calls and existing unit tests. C++ Actor lifetimes jointly retain the Swift bridge context to prevent a dangling measurement pointer after close. The current Web/Electron adapter evaluates the document in TypeScript and coalesces mutation delivery into a microtask. Destruction cancels pending callbacks and releases the runtime state.
 
 Mobile Shell reports each processed operation through a UI-queue callback separate from coalescible visual updates; inputs not processed before close are cancelled. Mobile UI commits coalesce on the platform display frame. The current Web adapter reports operation errors directly and coalesces visual tree commits in a microtask; browser font loading triggers native reflow. Font scaling, caching, and complex-text cross-platform visual regression remain open.

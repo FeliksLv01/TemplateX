@@ -37,13 +37,20 @@ export class A2UIJsonlFramer {
       while (true) {
         const end = this.pending.indexOf('\n');
         if (end < 0 && !final) return;
-        if (end < 0 && !this.pending.trim()) {this.pending = ''; return;}
+        if (end < 0 && !this.pending.trim()) {
+          this.pending = '';
+          return;
+        }
         const line = end < 0 ? this.pending : this.pending.slice(0, end);
         this.pending = end < 0 ? '' : this.pending.slice(end + 1);
-        if (!line.trim()) {if (end < 0) return; continue;}
+        if (!line.trim()) {
+          if (end < 0) return;
+          continue;
+        }
         if (line.length > 1024 * 1024 || ++this.lines > 1000) throw new Error('A2UI line budget exceeded');
         const message: unknown = JSON.parse(line);
-        if (!message || typeof message !== 'object' || Array.isArray(message)) throw new Error('A2UI line must be an object');
+        if (!message || typeof message !== 'object' || Array.isArray(message))
+          throw new Error('A2UI line must be an object');
         onMessage(message as Record<string, unknown>);
         if (end < 0) return;
       }

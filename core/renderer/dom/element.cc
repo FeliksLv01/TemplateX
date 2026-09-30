@@ -30,11 +30,14 @@ void Element::ClearDirty() {
 
 void Element::UpdateResolvedData(ElementData data) {
   if (static_cast<const ElementData&>(*this) == data) return;
-  MarkDirty(UpdateScope::kPaint);
-  if (type != data.type || custom_type != data.custom_type) MarkDirty(UpdateScope::kStructure);
+  if (type != data.type || custom_type != data.custom_type) {
+    MarkDirty(UpdateScope::kStructure);
+    MarkDirty(UpdateScope::kPaint);
+  }
   if (layout != data.layout) MarkDirty(UpdateScope::kLayout);
   auto property_changed = [&](bool changed, PropertyDomain domain, std::string_view name) {
     if (!changed) return;
+    MarkDirty(UpdateScope::kPaint);
     if (const auto* property = FindProperty(data.type, domain, name)) MarkDirty(property->scope);
   };
   property_changed(text != data.text, PropertyDomain::kProps, "text");
@@ -43,7 +46,8 @@ void Element::UpdateResolvedData(ElementData data) {
   property_changed(description != data.description, PropertyDomain::kProps, "description");
   property_changed(fit != data.fit, PropertyDomain::kProps, "fit");
   property_changed(placeholder != data.placeholder, PropertyDomain::kProps, "placeholder");
-  property_changed(background_color != data.background_color, PropertyDomain::kStyle, "backgroundColor");
+  property_changed(background_color != data.background_color, PropertyDomain::kStyle,
+                   "backgroundColor");
   property_changed(color != data.color, PropertyDomain::kStyle, "color");
   property_changed(text_align != data.text_align, PropertyDomain::kStyle, "textAlign");
   property_changed(line_height != data.line_height, PropertyDomain::kStyle, "lineHeight");
@@ -51,7 +55,12 @@ void Element::UpdateResolvedData(ElementData data) {
   property_changed(font_size != data.font_size, PropertyDomain::kStyle, "fontSize");
   property_changed(font_weight != data.font_weight, PropertyDomain::kStyle, "fontWeight");
   property_changed(max_lines != data.max_lines, PropertyDomain::kStyle, "maxLines");
-  if (action != data.action || load_action != data.load_action || error_action != data.error_action) MarkDirty(UpdateScope::kEvent);
+  if (action != data.action || load_action != data.load_action || error_action != data.error_action)
+    MarkDirty(UpdateScope::kEvent);
+  if (overflow != data.overflow || border_radius != data.border_radius ||
+      corner_radius != data.corner_radius || box_shadow != data.box_shadow ||
+      BorderStyles() != data.BorderStyles() || custom_props != data.custom_props)
+    MarkDirty(UpdateScope::kPaint);
   // Custom props are paint-only today: custom components have explicit sizing
   // and no custom measurement contract. Their layout style is checked above.
   static_cast<ElementData&>(*this) = std::move(data);

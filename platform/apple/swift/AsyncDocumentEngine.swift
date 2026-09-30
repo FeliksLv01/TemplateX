@@ -27,17 +27,21 @@ private final class Callbacks: NSObject {
         displayLink = nil
         let tasks = frameTasks
         frameTasks.removeAll()
-        tasks.forEach { $0() }
+        for task in tasks {
+            task()
+        }
     }
 
     func commit(_ snapshot: String, error: String) {
         precondition(Thread.isMainThread)
         guard !closed else { return }
         if let data = snapshot.data(using: .utf8),
-           let value = try? JSONDecoder().decode(TXDocumentSnapshot.self, from: data) {
+            let value = try? JSONDecoder().decode(TXDocumentSnapshot.self, from: data)
+        {
             onSnapshot?(value)
         } else if let data = snapshot.data(using: .utf8),
-                  let failure = try? JSONSerialization.jsonObject(with: data) as? [String: String] {
+            let failure = try? JSONSerialization.jsonObject(with: data) as? [String: String]
+        {
             onError?(failure["error"] ?? "布局失败")
         } else {
             onError?("布局结果无法解析")
@@ -66,9 +70,12 @@ private final class Callbacks: NSObject {
             let report = onError
             if terminal { onFailure?() }
             if let data = error.data(using: .utf8),
-               let failure = try? JSONSerialization.jsonObject(with: data) as? [String: String] {
+                let failure = try? JSONSerialization.jsonObject(with: data) as? [String: String]
+            {
                 report?(failure["error"] ?? error)
-            } else { report?(error) }
+            } else {
+                report?(error)
+            }
         }
     }
 }
@@ -94,48 +101,72 @@ public final class TXAsyncDocumentEngine {
 
     public init(debugSnapshots: Bool = false) {
         let retained = Unmanaged.passRetained(callbacks).toOpaque()
-        runtime = TemplateXAppleAsyncCreate(retained, { _, json, width, mode, _, _, outWidth, outHeight in
-            guard let json, let outWidth, let outHeight,
-                  let spec = try? JSONDecoder().decode(TextSpec.self, from: Data(String(cString: json).utf8)) else { return }
-            let layout = NativeTextLayout(spec: spec, width: mode == 0 ? 1_000_000 : CGFloat(width))
-            outWidth.pointee = Float(layout.size.width)
-            outHeight.pointee = Float(layout.size.height)
-        }, { context, snapshot, error in
-            guard let context, let snapshot, let error else { return }
-            Unmanaged<Callbacks>.fromOpaque(context).takeUnretainedValue()
-                .commit(String(cString: snapshot), error: String(cString: error))
-        }, { context, sequence, error in
-            guard let context, let error else { return }
-            Unmanaged<Callbacks>.fromOpaque(context).takeUnretainedValue().operation(String(cString: error), terminal: sequence == 0)
-        }, { context in
-            if let context { Unmanaged<Callbacks>.fromOpaque(context).release() }
-        }, { context, run, task in
-            guard let context, let run, let task else { return }
-            Unmanaged<Callbacks>.fromOpaque(context).takeUnretainedValue().scheduleFrame { run(task) }
-        }, debugSnapshots, { context, payload in
-            guard let context, let payload else { return false }
-            return Unmanaged<Callbacks>.fromOpaque(context).takeUnretainedValue().applyBatch(String(cString: payload))
-        })
+        runtime = TemplateXAppleAsyncCreate(
+            retained,
+            { _, json, width, mode, _, _, outWidth, outHeight in
+                guard let json, let outWidth, let outHeight,
+                    let spec = try? JSONDecoder().decode(TextSpec.self, from: Data(String(cString: json).utf8))
+                else { return }
+                let layout = NativeTextLayout(spec: spec, width: mode == 0 ? 1_000_000 : CGFloat(width))
+                outWidth.pointee = Float(layout.size.width)
+                outHeight.pointee = Float(layout.size.height)
+            },
+            { context, snapshot, error in
+                guard let context, let snapshot, let error else { return }
+                Unmanaged<Callbacks>.fromOpaque(context).takeUnretainedValue()
+                    .commit(String(cString: snapshot), error: String(cString: error))
+            },
+            { context, sequence, error in
+                guard let context, let error else { return }
+                Unmanaged<Callbacks>.fromOpaque(context).takeUnretainedValue().operation(
+                    String(cString: error), terminal: sequence == 0)
+            },
+            { context in
+                if let context { Unmanaged<Callbacks>.fromOpaque(context).release() }
+            },
+            { context, run, task in
+                guard let context, let run, let task else { return }
+                Unmanaged<Callbacks>.fromOpaque(context).takeUnretainedValue().scheduleFrame { run(task) }
+            }, debugSnapshots,
+            { context, payload in
+                guard let context, let payload else { return false }
+                return Unmanaged<Callbacks>.fromOpaque(context).takeUnretainedValue().applyBatch(
+                    String(cString: payload))
+            })
         callbacks.onFailure = { [weak self] in self?.close() }
     }
 
     public func load(_ json: String, width: CGFloat) {
-        guard let runtime else { callbacks.onError?("Engine is closed or unavailable"); return }
+        guard let runtime else {
+            callbacks.onError?("Engine is closed or unavailable")
+            return
+        }
         json.withCString { TemplateXAppleAsyncLoad(runtime, $0, Float(width)) }
     }
     public func registerComponent(_ manifest: String) {
-        guard let runtime else { callbacks.onError?("Engine is closed or unavailable"); return }
+        guard let runtime else {
+            callbacks.onError?("Engine is closed or unavailable")
+            return
+        }
         manifest.withCString { TemplateXAppleAsyncRegisterComponent(runtime, $0) }
     }
     public func updateData(_ patch: String) {
-        guard let runtime else { callbacks.onError?("Engine is closed or unavailable"); return }
+        guard let runtime else {
+            callbacks.onError?("Engine is closed or unavailable")
+            return
+        }
         patch.withCString { TemplateXAppleAsyncUpdate(runtime, $0) }
     }
     public func dispatch(_ handle: String, payload: String = "{}") {
-        guard let runtime else { callbacks.onError?("Engine is closed or unavailable"); return }
-        handle.withCString { event in payload.withCString { data in
-            TemplateXAppleAsyncDispatch(runtime, event, data)
-        } }
+        guard let runtime else {
+            callbacks.onError?("Engine is closed or unavailable")
+            return
+        }
+        handle.withCString { event in
+            payload.withCString { data in
+                TemplateXAppleAsyncDispatch(runtime, event, data)
+            }
+        }
     }
     public func resize(_ width: CGFloat) { if let runtime { TemplateXAppleAsyncResize(runtime, Float(width)) } }
     public func close() {

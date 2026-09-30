@@ -1,5 +1,5 @@
-import XCTest
 import TemplateXApple
+import XCTest
 
 private final class LogLifetime: Sendable {
     let onRelease: @Sendable () -> Void
@@ -19,12 +19,13 @@ final class LoggingTests: XCTestCase {
         let logged = expectation(description: "worker log")
         let failed = expectation(description: "operation error")
         let rendered = expectation(description: "render after error")
-        XCTAssertTrue(TXLogging.setLogCallback { level, message in
-            XCTAssertFalse(Thread.isMainThread)
-            XCTAssertEqual(level, .error)
-            XCTAssertTrue(message.contains("invalid JSON"))
-            logged.fulfill()
-        })
+        XCTAssertTrue(
+            TXLogging.setLogCallback { level, message in
+                XCTAssertFalse(Thread.isMainThread)
+                XCTAssertEqual(level, .error)
+                XCTAssertTrue(message.contains("invalid JSON"))
+                logged.fulfill()
+            })
         let engine = TXAsyncDocumentEngine()
         defer { engine.close() }
         engine.onError = { _ in failed.fulfill() }
@@ -59,11 +60,12 @@ final class LoggingTests: XCTestCase {
         let released = expectation(description: "captured object released")
         var owner: LogLifetime? = LogLifetime { released.fulfill() }
         weak let retained = owner
-        XCTAssertTrue(TXLogging.setLogCallback { [owner = owner!] _, _ in
-            XCTAssertTrue(TXLogging.setLogCallback(nil))
-            owner.retainThroughCallback()
-            finished.fulfill()
-        })
+        XCTAssertTrue(
+            TXLogging.setLogCallback { [owner = owner!] _, _ in
+                XCTAssertTrue(TXLogging.setLogCallback(nil))
+                owner.retainThroughCallback()
+                finished.fulfill()
+            })
         owner = nil
         let runtime = TXDocumentEngine()
         XCTAssertThrowsError(try runtime.registerComponent("{"))

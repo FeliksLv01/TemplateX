@@ -138,7 +138,7 @@ class NativeRendererTest {
                 root.offsetDescendantRectToMyCoords(button, buttonRect)
                 assertTrue(buttonRect.width() > 40)
                 val sibling = renderer.viewForId("second")!!
-                sibling.layout(buttonRect.centerX(), buttonRect.top, buttonRect.right, buttonRect.bottom)
+                (sibling.parent as View).layout(buttonRect.centerX(), buttonRect.top, buttonRect.right, buttonRect.bottom)
             }
             submit { tap("inner-button", buttonRect.left + 10f, buttonRect.exactCenterY()) }
             assertEquals("yes", label("button-label"))
@@ -154,7 +154,7 @@ class NativeRendererTest {
                 host.layout(0, 0, host.measuredWidth, host.measuredHeight)
                 buttonRect = Rect(0, 0, button.width, button.height)
                 root.offsetDescendantRectToMyCoords(button, buttonRect)
-                renderer.viewForId("second")!!.layout(buttonRect.centerX(), buttonRect.top, buttonRect.right, buttonRect.bottom)
+                (renderer.viewForId("second")!!.parent as View).layout(buttonRect.centerX(), buttonRect.top, buttonRect.right, buttonRect.bottom)
             }
             submit { tap("second", buttonRect.right - 10f, buttonRect.exactCenterY()) }
             assertEquals("yes", label("second-label"))
@@ -251,13 +251,13 @@ class NativeRendererTest {
                 first = renderer.viewForId("list/a/label")!!; second = renderer.viewForId("list/b/label")!!
                 oldButton = renderer.viewForId("button")!!
                 val list = renderer.viewForId("list") as ViewGroup
-                assertSame(list, first.parent); assertSame(first, list.getChildAt(0))
-                assertSame(renderer.viewForId("root"), list.parent); assertSame(host, list.parent.parent)
+                assertSame(list, first.parent.parent); assertSame(first, (list.getChildAt(0) as ViewGroup).getChildAt(0))
+                assertSame(renderer.viewForId("root"), list.parent.parent); assertSame(host, list.parent.parent.parent.parent)
             }
             submit { runtime.updateData("""{"items":[{"id":"b","text":"B"},{"id":"a","text":"A2"}]}""") }
             instrumentation.runOnMainSync {
                 assertSame(first, renderer.viewForId("list/a/label")); assertSame(second, renderer.viewForId("list/b/label"))
-                assertSame(second, (renderer.viewForId("list") as ViewGroup).getChildAt(0))
+                assertSame(second, ((renderer.viewForId("list") as ViewGroup).getChildAt(0) as ViewGroup).getChildAt(0))
                 assertEquals("A2", first.contentDescription.toString())
             }
             submit { renderer.viewForId("button")!!.performClick() }
@@ -268,7 +268,7 @@ class NativeRendererTest {
             instrumentation.runOnMainSync { assertNotSame(first, renderer.viewForId("list/a/label")); assertSame(second, renderer.viewForId("list/b/label")) }
             submit { runtime.load("""{"template":{"root":{"id":"root","type":"Text","props":{"text":"replacement"}}},"data":{}}""".toByteArray(), 300f) }
             instrumentation.runOnMainSync {
-                assertEquals(1, host.childCount); assertSame(renderer.viewForId("root"), host.getChildAt(0))
+                assertEquals(1, host.childCount); assertSame(renderer.viewForId("root"), (host.getChildAt(0) as ViewGroup).getChildAt(0))
                 assertNull(renderer.viewForId("list")); assertNull(second.parent)
             }
             submit { runtime.load(document.toByteArray(), 300f) }
@@ -286,30 +286,39 @@ class NativeRendererTest {
         instrumentation.runOnMainSync {
             val runtime = Runtime(instrumentation.targetContext)
             val host = FrameLayout(instrumentation.targetContext)
-            var loads = 0; var cancellations = 0; var initialLabel = ""
+            var loads = 0; var cancellations = 0; var initialLabel = ""; var updatedLabel = ""
             val renderer = NativeRenderer(host, runtime, object : ImageLoader {
                 override fun load(url: String, completion: (Drawable?) -> Unit): ImageLoadTask {
                     loads++; return ImageLoadTask { cancellations++ }
                 }
             })
-            runtime.components.register("""{"name":"Badge","props":{"label":"string"}}""", object : NativeComponentRegistry.Factory {
-                override fun create(context: android.content.Context, node: org.json.JSONObject): View {
-                    initialLabel = node.getJSONObject("props").getString("label"); return View(context)
+            runtime.components.registerCatalog("CatalogBadge", object : NativeComponentRegistry.CatalogFactory {
+                override fun create(context: android.content.Context, props: com.templatex.android.TXCatalogProps): View {
+                    initialLabel = (props as com.templatex.android.TXCatalogBadgeProps).label; return View(context)
                 }
-                override fun update(view: View, node: org.json.JSONObject) {}
+                override fun update(view: View, props: com.templatex.android.TXCatalogProps) {
+                    updatedLabel = (props as com.templatex.android.TXCatalogBadgeProps).label
+                }
+            })
+            runtime.components.registerCatalog("CatalogContainer", object : NativeComponentRegistry.CatalogFactory {
+                override fun create(context: android.content.Context, props: com.templatex.android.TXCatalogProps): View = FrameLayout(context)
+                override fun update(view: View, props: com.templatex.android.TXCatalogProps) {}
             })
             try {
                 renderer.apply(JSONArray("""[
-                  {"op":"create","id":"root","type":"View"},
+                  {"op":"create","id":"root","type":"CatalogContainer"},
                   {"op":"create","id":"image","type":"Image"},
                   {"op":"property","id":"image","domain":"props","name":"url","remove":false,"value":"https://example.test/image"},
-                  {"op":"create","id":"badge","type":"Badge"},
+                  {"op":"create","id":"badge","type":"CatalogBadge"},
                   {"op":"property","id":"badge","domain":"props","name":"label","remove":false,"value":"ready"},
                   {"op":"insert","parent":"root","child":"image","index":0},
                   {"op":"insert","parent":"root","child":"badge","index":1},
                   {"op":"root","id":"root"}
                 ]"""))
                 assertEquals("ready", initialLabel); assertEquals(1, loads)
+                assertEquals(2, (renderer.viewForId("root") as FrameLayout).childCount)
+                renderer.apply(JSONArray("""[{"op":"property","id":"badge","domain":"props","name":"label","remove":false,"value":"updated"}]"""))
+                assertEquals("updated", updatedLabel)
                 val image = renderer.viewForId("image")
                 renderer.apply(JSONArray("""[
                   {"op":"remove","parent":"root","child":"image"},

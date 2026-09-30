@@ -13,11 +13,14 @@ struct TextSpec: Decodable {
 
 extension UIColor {
     convenience init?(templateXHex: String) {
-        guard templateXHex.count == 7, templateXHex.first == "#",
-              let rgb = UInt32(templateXHex.dropFirst(), radix: 16) else { return nil }
-        self.init(red: CGFloat((rgb >> 16) & 0xff) / 255,
-                  green: CGFloat((rgb >> 8) & 0xff) / 255,
-                  blue: CGFloat(rgb & 0xff) / 255, alpha: 1)
+        guard templateXHex.count == 7 || templateXHex.count == 9, templateXHex.first == "#",
+            let rgb = UInt32(templateXHex.dropFirst(), radix: 16)
+        else { return nil }
+        let rgba = templateXHex.count == 9 ? rgb : (rgb << 8) | 0xff
+        self.init(
+            red: CGFloat((rgba >> 24) & 0xff) / 255,
+            green: CGFloat((rgba >> 16) & 0xff) / 255,
+            blue: CGFloat((rgba >> 8) & 0xff) / 255, alpha: CGFloat(rgba & 0xff) / 255)
     }
 }
 
@@ -51,13 +54,14 @@ final class NativeTextLayout {
             paragraph.minimumLineHeight = lineHeight
             paragraph.maximumLineHeight = lineHeight
         }
-        storage = NSTextStorage(string: spec.text, attributes: [
-            .font: UIFont.systemFont(ofSize: spec.fontSize, weight: .templateX(spec.fontWeight)),
-            .paragraphStyle: paragraph,
-            .kern: spec.letterSpacing ?? 0,
-            .foregroundColor: spec.color.flatMap(UIColor.init(templateXHex:)) ??
-                UIColor(red: 0x17 / 255, green: 0x3b / 255, blue: 0x36 / 255, alpha: 1)
-        ])
+        storage = NSTextStorage(
+            string: spec.text,
+            attributes: [
+                .font: UIFont.systemFont(ofSize: spec.fontSize, weight: .templateX(spec.fontWeight)),
+                .paragraphStyle: paragraph,
+                .kern: spec.letterSpacing ?? 0,
+                .foregroundColor: spec.color.flatMap(UIColor.init(templateXHex:)) ?? .black,
+            ])
         container = NSTextContainer(size: CGSize(width: max(0, width), height: .greatestFiniteMagnitude))
         container.lineFragmentPadding = 0
         container.maximumNumberOfLines = spec.maxLines
@@ -81,25 +85,47 @@ final class NativeTextLayout {
 public final class TXNativeTextView: UIView {
     private var textLayout: NativeTextLayout?
 
-    public func configure(_ node: TXDocumentSnapshot.Node) {
+    func configure(_ parameters: TXGeneratedTextProperties, border: UIEdgeInsets) {
+        let text = parameters.text
+        let padding = parameters.padding
+        isAccessibilityElement = true
+        accessibilityLabel = text
+        textLayout = NativeTextLayout(
+            spec: TextSpec(
+                text: text,
+                fontSize: parameters.fontSize,
+                fontWeight: parameters.fontWeight,
+                maxLines: parameters.maxLines,
+                textAlign: parameters.textAlign,
+                lineHeight: parameters.lineHeight,
+                letterSpacing: parameters.letterSpacing,
+                color: parameters.color),
+            width: bounds.width - 2 * padding - border.left - border.right)
+        textInset = CGPoint(x: padding + border.left, y: padding + border.top)
+        setNeedsDisplay()
+    }
+
+    public func configure(_ node: TXDocumentSnapshot.Node, border: UIEdgeInsets = .zero) {
         isAccessibilityElement = true
         accessibilityLabel = node.text
         backgroundColor = .clear
         clipsToBounds = true
-        textLayout = NativeTextLayout(spec: TextSpec(text: node.text, fontSize: node.fontSize,
-                                                    fontWeight: node.fontWeight, maxLines: node.maxLines,
-                                                    textAlign: node.textAlign, lineHeight: node.lineHeight,
-                                                    letterSpacing: node.letterSpacing, color: node.color),
-                                      width: bounds.width - 2 * node.padding)
-        textPadding = node.padding
+        textLayout = NativeTextLayout(
+            spec: TextSpec(
+                text: node.text, fontSize: node.fontSize,
+                fontWeight: node.fontWeight, maxLines: node.maxLines,
+                textAlign: node.textAlign, lineHeight: node.lineHeight,
+                letterSpacing: node.letterSpacing, color: node.color),
+            width: bounds.width - 2 * node.padding - border.left - border.right)
+        textInset = CGPoint(x: node.padding + border.left, y: node.padding + border.top)
         setNeedsDisplay()
     }
 
-    private var textPadding: CGFloat = 0
+    private var textInset = CGPoint.zero
     public override func draw(_ rect: CGRect) {
         guard let context = UIGraphicsGetCurrentContext() else { return }
         context.saveGState()
-        context.translateBy(x: textPadding, y: textPadding)
+        context.translateBy(x: textInset.x, y: textInset.y)
         textLayout?.draw()
         context.restoreGState()
     }
