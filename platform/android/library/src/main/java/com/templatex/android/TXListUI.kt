@@ -14,7 +14,6 @@ internal class TXListUI(node: TXRenderNode, border: TXBorderDrawable, private va
     var cellView: ((String) -> View?)? = null
     var cellHeight: ((String) -> Double)? = null
     var cellWidth: ((String) -> Double)? = null
-    var recycle: ((String) -> Unit)? = null
     var requestWindow: ((String, Int, Int) -> Unit)? = null
     private val items: List<TXListItem> get() = node.listItems
     private var previousItems: List<TXListItem> = emptyList()
@@ -37,7 +36,11 @@ internal class TXListUI(node: TXRenderNode, border: TXBorderDrawable, private va
                     val manager = recyclerView.layoutManager as? LinearLayoutManager ?: return
                     val first = manager.findFirstVisibleItemPosition()
                     val last = manager.findLastVisibleItemPosition()
-                    recyclerView.post { this@TXListUI.adapter.requestVisibleWindow(first, last) }
+                    val direction = if (isHorizontal) dx else dy
+                    recyclerView.post {
+                        if (recyclerView.adapter === this@TXListUI.adapter && !runtime.isClosed)
+                            this@TXListUI.adapter.requestVisibleWindow(first, last, direction)
+                    }
                 }
             })
         } else super.makeView(context, runtime, imageLoader)
@@ -88,12 +91,20 @@ internal class TXListUI(node: TXRenderNode, border: TXBorderDrawable, private va
                 requestWindow?.invoke(node.id, 0, 16)
             }
         }
-        fun requestVisibleWindow(first: Int, last: Int) {
+        fun requestVisibleWindow(first: Int, last: Int, direction: Int) {
             if (first < 0 || last < 0 || items.isEmpty()) return
+            val movement = when {
+                direction != 0 -> direction
+                first >= requestedFirst + 8 -> 1
+                last < requestedFirst + 8 -> -1
+                else -> 0
+            }
             val next = when {
                 requestedFirst < 0 -> (first / 8) * 8
-                first < requestedFirst + 3 && requestedFirst > 0 -> (first / 8) * 8
-                last >= requestedFirst + 12 && requestedFirst + 16 < items.size -> (first / 8) * 8
+                movement < 0 && first < requestedFirst + 3 && requestedFirst > 0 ->
+                    maxOf(last - 15, minOf((first / 8) * 8, requestedFirst - 8))
+                movement > 0 && last >= requestedFirst + 12 && requestedFirst + 16 < items.size ->
+                    minOf(first, maxOf((first / 8) * 8, requestedFirst + 8))
                 else -> return
             }
             if (next == requestedFirst) return
@@ -114,7 +125,6 @@ internal class TXListUI(node: TXRenderNode, border: TXBorderDrawable, private va
         override fun onBindViewHolder(holder: CellHolder, position: Int) {
             val id = itemId(position)
             if (holder.boundId == id && holder.container.childCount > 0) return
-            if (holder.boundId != null && holder.boundId != id) holder.boundId?.let { recycle?.invoke(it) }
             holder.container.removeAllViews()
             holder.boundId = id
             val height = ((cellHeight?.invoke(id)?.takeIf { it > 0 } ?: items[position].estimatedHeight) * density).roundToInt().coerceAtLeast(1)
@@ -128,7 +138,6 @@ internal class TXListUI(node: TXRenderNode, border: TXBorderDrawable, private va
         }
         override fun onViewRecycled(holder: CellHolder) {
             holder.container.removeAllViews()
-            holder.boundId?.let { recycle?.invoke(it) }
             holder.boundId = null
         }
     }

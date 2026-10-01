@@ -25,3 +25,9 @@ constexpr std::array components = {
                         ComponentSupport::kPlaceholder},
     ComponentDefinition{ComponentType::kVideo, "Video", false, ComponentSupport::kPlaceholder},
 };
+
+bool GeneratedSupportsNodeField(std::string_view component, std::string_view field) {
+  if (component == "List" && field == "template") return true;
+  if (component == "List" && field == "cells") return true;
+  return false;
+}

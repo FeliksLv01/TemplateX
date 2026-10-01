@@ -77,6 +77,27 @@ int main() {
   assert(!large.FindElement("feed/240/title/cell/root"));
   assert(large.FindElement("feed/300/title/cell/root"));
   assert(large.NodeStatistics().created - large.NodeStatistics().removed <= 18);
+  const auto* anchored = large.FindElement("feed/300/title/cell/root");
+  assert(
+      large.UpdateData("{\"rows\":[{\"key\":\"new\",\"type\":\"title\",\"title\":\"Inserted\"}," +
+                       rows + "]}") == "{}");
+  assert(large.FindElement("feed/300/title/cell/root") == anchored);
+  assert(large.FindElement("feed")->list_items.size() == 501);
+  assert(!large.FindElement("feed/new/title/cell/root"));
+
+  templatex::TemplateDocument variable_height;
+  assert(
+      variable_height.Load(
+          R"({"template":{"components":{"Dynamic":{"props":{"height":"number"},"root":{"id":"root","type":"View","style":{"height":"${props.height}"}}}},"root":{"id":"feed","type":"List","props":{"items":"${data.rows}"},"style":{"height":120},"cells":{"dynamic":{"component":"Dynamic","props":{"height":"${item.height}"}}}}},"data":{"rows":[{"key":"a","type":"dynamic","height":120}]}})") ==
+      "{}");
+  assert(variable_height.SetListWindow("feed", 0, 1) == "{}");
+  const auto* dynamic_list = variable_height.FindElement("feed");
+  const auto* dynamic_cell = variable_height.FindElement("feed/a/dynamic/cell/root");
+  assert(dynamic_list && dynamic_cell && dynamic_cell->layout.height == 120);
+  const auto* metadata =
+      std::get_if<templatex::Value::Object>(&dynamic_list->list_items[0].storage());
+  assert(metadata);
+  assert(std::get<double>(metadata->at("estimatedHeight").storage()) == 44);
 
   auto load_fixture = [](const char* name) {
     const auto path =

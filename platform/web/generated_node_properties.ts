@@ -1029,6 +1029,8 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
       return ['Image'].includes(component);
     case 'props:orientation':
       return ['List'].includes(component);
+    case 'props:items':
+      return ['List'].includes(component);
     case 'props:label':
       return ['CatalogBadge'].includes(component);
     default:
@@ -1118,6 +1120,8 @@ export function generatedNodePropertyType(component: string, domain: 'props' | '
       return 'string';
     case 'props:orientation':
       return 'string';
+    case 'props:items':
+      return 'array';
     case 'props:label':
       return 'string';
     default:

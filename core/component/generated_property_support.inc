@@ -173,6 +173,8 @@ std::optional<bool> GeneratedSupports(ComponentType component, PropertyId proper
       return component == ComponentType::kImage;
     case PropertyId::kOrientation:
       return component == ComponentType::kList;
+    case PropertyId::kItems:
+      return component == ComponentType::kList;
     default:
       return std::nullopt;
   }

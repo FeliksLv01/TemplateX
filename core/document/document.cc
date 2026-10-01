@@ -396,6 +396,9 @@ struct TemplateDocument::Impl {
       Fail("unsupported component: " + type_name);
     if (component && component->support == ComponentSupport::kPlaceholder)
       Fail("component not implemented: " + type_name);
+    for (const auto* field : {"template", "cells"})
+      if (Field(def, field) && !CatalogSupportsNodeField(type_name, field))
+        Fail(std::string(field) + " is only supported on List");
     node.type = component ? component->type : ComponentType::kCustom;
     bool text = node.type == ComponentType::kText, button = node.type == ComponentType::kButton,
          list = node.type == ComponentType::kList, image = node.type == ComponentType::kImage,

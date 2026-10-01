@@ -20,6 +20,59 @@ private final class RendererImageLoader: TXImageLoader {
 
 final class NativeRendererTests: XCTestCase {
     @MainActor
+    func testListImageCompletionAfterWindowRecycleIsIgnored() async throws {
+        let engine = TXAsyncDocumentEngine()
+        let host = UIView(frame: CGRect(x: 0, y: 0, width: 390, height: 600))
+        let loader = RendererImageLoader()
+        let renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: loader)
+        defer {
+            renderer.close()
+            engine.close()
+        }
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "rich-list", withExtension: "json"))
+        let source = try String(contentsOf: url, encoding: .utf8)
+        let ready = expectation(description: "first image cell is indexed")
+        var readySeen = false
+        engine.onError = { XCTFail($0) }
+        engine.onBatch = { operations in
+            try renderer.apply(operations)
+            if !readySeen, renderer.resolvedNode("feed/0/photo/cell/image") != nil {
+                readySeen = true
+                ready.fulfill()
+            }
+        }
+        engine.load(source, width: 390)
+        await fulfillment(of: [ready], timeout: 5)
+
+        let collection = try XCTUnwrap(renderer.view(for: "feed") as? UICollectionView)
+        let firstCell = try XCTUnwrap(
+            collection.dataSource?.collectionView(collection, cellForItemAt: IndexPath(item: 0, section: 0)))
+        let image = try XCTUnwrap(renderer.view(for: "feed/0/photo/cell/image") as? TXNativeImageView)
+        XCTAssertEqual(loader.requests.count, 1)
+        collection.delegate?.collectionView?(
+            collection, didEndDisplaying: firstCell, forItemAt: IndexPath(item: 0, section: 0))
+        _ = try XCTUnwrap(
+            collection.dataSource?.collectionView(collection, cellForItemAt: IndexPath(item: 0, section: 0)))
+        XCTAssertTrue(renderer.view(for: "feed/0/photo/cell/image") === image)
+        XCTAssertEqual(loader.requests.count, 1)
+        let recycled = expectation(description: "first image cell leaves Core window")
+        var recycledSeen = false
+        engine.onBatch = { operations in
+            try renderer.apply(operations)
+            if !recycledSeen, renderer.resolvedNode("feed/0/photo/cell/image") == nil {
+                recycledSeen = true
+                recycled.fulfill()
+            }
+        }
+        engine.setListWindow("feed", first: 16, count: 8)
+        await fulfillment(of: [recycled], timeout: 5)
+        XCTAssertTrue(loader.requests[0].cancelled)
+        loader.completions[0](UIImage(systemName: "photo"))
+        XCTAssertNil(image.image)
+        XCTAssertNil(renderer.view(for: "feed/0/photo/cell/image"))
+    }
+
+    @MainActor
     func testRichListImageNestedViewsAndCellButton() async throws {
         let engine = TXAsyncDocumentEngine()
         let host = UIView(frame: CGRect(x: 0, y: 0, width: 390, height: 600))
@@ -199,7 +252,7 @@ final class NativeRendererTests: XCTestCase {
         await fulfillment(of: [preloaded], timeout: 5)
         XCTAssertNotNil(renderer.view(for: "list/10/title/cell/root"))
         prefetch.collectionView?(collection, cancelPrefetchingForItemsAt: [IndexPath(item: 10, section: 0)])
-        XCTAssertNil(renderer.view(for: "list/10/title/cell/root"))
+        XCTAssertNotNil(renderer.view(for: "list/10/title/cell/root"))
     }
 
     private let a2uiCreate =

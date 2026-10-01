@@ -132,8 +132,6 @@ constexpr std::array properties = {
 bool Supports(ComponentType component, PropertyId property) {
   if (auto generated = GeneratedSupports(component, property)) return *generated;
   switch (property) {
-    case PropertyId::kItems:
-      return component == ComponentType::kList;
     case PropertyId::kSrc:
     case PropertyId::kMode:
       return component == ComponentType::kImage;
@@ -190,6 +188,9 @@ size_t CatalogPlatformPropCount(std::string_view component) {
 }
 bool CatalogPlatformChildren(std::string_view component) {
   return GeneratedPlatformChildren(component);
+}
+bool CatalogSupportsNodeField(std::string_view component, std::string_view field) {
+  return GeneratedSupportsNodeField(component, field);
 }
 std::string_view ComponentName(ComponentType type) {
   for (const auto& definition : components)

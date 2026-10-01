@@ -28,6 +28,7 @@ children = true
 
 [components.List]
 groups = ["listInput", "box", "containerAppearance", "border", "shadow"]
+nodeFields = ["template", "cells"]
 
 # A plain platform component proves the catalog-only extension path.
 [components.CatalogBadge]
@@ -115,6 +116,12 @@ update = "interaction"
 type = "string"
 default = "vertical"
 update = "component"
+
+# Document input: Core/Web consume the array before creating platform cells.
+[groups.listInput.props.items]
+type = "array"
+projection = "document"
+update = "none"
 
 [groups.imageInput.props.url]
 type = "string"

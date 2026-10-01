@@ -39,7 +39,7 @@ type PropertyBinding = {
 };
 type StructuralBinding = { kind: 'structure'; id: string; reads: Set<string> };
 type Binding = PropertyBinding | StructuralBinding;
-const compatibilityProps: Record<string, Set<string>> = { List: new Set(['items']), Image: new Set(['src', 'mode']) };
+const compatibilityProps: Record<string, Set<string>> = { Image: new Set(['src', 'mode']) };
 const styleNames = new Set([
   'width',
   'height',
@@ -631,6 +631,9 @@ export class DocumentRuntime {
       if (component?.support === 'placeholder') throw Error(`component not implemented: ${type}`);
       if ((!component || component.support === 'platform') && !this.customs.has(type))
         throw Error(`unsupported component: ${type}`);
+      for (const field of ['template', 'cells'])
+        if (def[field] !== undefined && !component?.nodeFields.includes(field))
+          throw Error(`${field} is only supported on List`);
       const props: ObjectValue = {},
         style: ObjectValue = {},
         context = this.context(item, index, componentProps);

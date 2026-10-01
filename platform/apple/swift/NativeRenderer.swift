@@ -65,7 +65,6 @@ public final class TXNativeRenderer: NSObject {
                 return try self.materializeSubtree(id)
             }
             list.cellSize = { [weak self] id in self?.uis[id]?.node.frame.size ?? .zero }
-            list.recycle = { [weak self] id in self?.releaseSubtree(id) }
             list.requestWindow = { [weak self] id, first, count in self?.setListWindow(id, first, count) }
         }
         interaction.attach(view, to: ui.node)
@@ -112,14 +111,6 @@ public final class TXNativeRenderer: NSObject {
             styler: styler, interaction: interaction, components: components,
             requiresEventHandle: requiresEventHandle)
         return view
-    }
-
-    private func releaseSubtree(_ id: String) {
-        guard let target = uis[id] else { return }
-        for child in target.node.children { releaseSubtree(child) }
-        if let view = target.view { interaction.detach(view) }
-        target.release()
-        target.view = nil
     }
 
     private func isDeferred(_ node: TXRenderNode) -> Bool {

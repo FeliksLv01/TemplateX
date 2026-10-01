@@ -136,6 +136,7 @@ std::optional<std::string_view> CatalogPlatformPropType(std::string_view compone
                                                         std::string_view name);
 size_t CatalogPlatformPropCount(std::string_view component);
 bool CatalogPlatformChildren(std::string_view component);
+bool CatalogSupportsNodeField(std::string_view component, std::string_view field);
 std::string_view ComponentName(ComponentType type);
 const PropertyDefinition* FindProperty(ComponentType component, PropertyDomain domain,
                                        std::string_view name);

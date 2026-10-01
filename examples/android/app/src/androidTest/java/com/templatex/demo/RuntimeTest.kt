@@ -18,9 +18,68 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import org.json.JSONObject
+import kotlin.math.roundToInt
 
 class RuntimeTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    @Test fun testListImageCompletionAfterWindowRecycleIsIgnored() {
+        val ready = CountDownLatch(1)
+        val recycled = CountDownLatch(1)
+        val failure = AtomicReference<String>()
+        val completions = mutableListOf<(Drawable?) -> Unit>()
+        var cancelled = false
+        var runtime: Runtime? = null
+        var renderer: com.templatex.android.NativeRenderer? = null
+        val source = instrumentation.targetContext.assets.open("rich-list.json").use { it.readBytes() }
+        instrumentation.runOnMainSync {
+            val host = android.widget.FrameLayout(instrumentation.targetContext)
+            runtime = Runtime(instrumentation.targetContext).apply {
+                onError = { failure.set(it); ready.countDown(); recycled.countDown() }
+            }
+            val loader = object : ImageLoader {
+                override fun load(url: String, completion: (Drawable?) -> Unit): ImageLoadTask {
+                    completions.add(completion)
+                    return ImageLoadTask { cancelled = true }
+                }
+            }
+            renderer = com.templatex.android.NativeRenderer(host, runtime!!, loader)
+            runtime!!.onBatch = { batch ->
+                renderer!!.apply(batch)
+                if (renderer!!.resolvedNode("feed/0/photo/cell/image") != null) ready.countDown()
+                if (ready.count == 0L && renderer!!.resolvedNode("feed/0/photo/cell/image") == null) recycled.countDown()
+            }
+            runtime!!.load(source, 390f)
+        }
+        try {
+            assertTrue(ready.await(5, TimeUnit.SECONDS))
+            assertNull(failure.get())
+            lateinit var image: NativeImageView
+            instrumentation.runOnMainSync {
+                val recycler = renderer!!.viewForId("feed") as androidx.recyclerview.widget.RecyclerView
+                @Suppress("UNCHECKED_CAST")
+                val adapter = recycler.adapter as androidx.recyclerview.widget.RecyclerView.Adapter<androidx.recyclerview.widget.RecyclerView.ViewHolder>
+                val holder = adapter.createViewHolder(recycler, adapter.getItemViewType(0))
+                adapter.bindViewHolder(holder, 0)
+                image = renderer!!.viewForId("feed/0/photo/cell/image") as NativeImageView
+                assertEquals(1, completions.size)
+                adapter.onViewRecycled(holder)
+                assertSame(image, renderer!!.viewForId("feed/0/photo/cell/image"))
+                adapter.bindViewHolder(holder, 0)
+                assertSame(image, renderer!!.viewForId("feed/0/photo/cell/image"))
+                assertEquals(1, completions.size)
+                runtime!!.setListWindow("feed", 16, 8)
+            }
+            assertTrue(recycled.await(5, TimeUnit.SECONDS))
+            assertNull(failure.get())
+            instrumentation.runOnMainSync {
+                assertTrue(cancelled)
+                completions[0](ColorDrawable(0xff0000ff.toInt()))
+                assertNull(image.drawable)
+                assertNull(renderer!!.viewForId("feed/0/photo/cell/image"))
+            }
+        } finally { instrumentation.runOnMainSync { renderer?.close(); runtime?.close() } }
+    }
+
     @Test fun testVirtualListCreatesOnlyVisibleNativeCells() {
         val mounted = CountDownLatch(1)
         val visible = CountDownLatch(1)
@@ -57,6 +116,9 @@ class RuntimeTest {
                 val adapter = recycler.adapter as androidx.recyclerview.widget.RecyclerView.Adapter<androidx.recyclerview.widget.RecyclerView.ViewHolder>
                 val holder = adapter.createViewHolder(recycler, adapter.getItemViewType(0))
                 adapter.bindViewHolder(holder, 0)
+                val offscreen = adapter.createViewHolder(recycler, adapter.getItemViewType(49))
+                adapter.bindViewHolder(offscreen, 49)
+                assertEquals((44 * recycler.resources.displayMetrics.density).roundToInt(), offscreen.itemView.layoutParams.height)
             }
             assertTrue(failure.get() ?: "window not delivered", visible.await(5, TimeUnit.SECONDS))
             instrumentation.runOnMainSync {

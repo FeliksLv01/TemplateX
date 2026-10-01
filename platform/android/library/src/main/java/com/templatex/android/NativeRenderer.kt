@@ -33,10 +33,11 @@ class NativeRenderer(private val host: FrameLayout, private val runtime: Runtime
         ui.mountView = TXShadowFrameLayout(host.context).apply { setContent(view) }
         if (ui is TXListUI) {
             ui.cellView = { id -> uis[id]?.let { materializeSubtree(id) } }
-            ui.cellHeight = { id -> uis[id]?.node?.height ?: 1.0 }
-            ui.cellWidth = { id -> uis[id]?.node?.width ?: 1.0 }
-            ui.recycle = { id -> releaseSubtree(id) }
-            ui.requestWindow = { id, first, count -> runtime.setListWindow(id, first, count) }
+            ui.cellHeight = { id -> uis[id]?.node?.height ?: 0.0 }
+            ui.cellWidth = { id -> uis[id]?.node?.width ?: 0.0 }
+            ui.requestWindow = { id, first, count ->
+                if (!closed && !runtime.isClosed) runtime.setListWindow(id, first, count)
+            }
         }
         if (ui is TXImageUI) {
             val id = ui.node.id
@@ -91,15 +92,6 @@ class NativeRenderer(private val host: FrameLayout, private val runtime: Runtime
         }
         target.update(runtime, styler, interaction, onAction)
         return target.mountView ?: view
-    }
-
-    private fun releaseSubtree(id: String) {
-        val target = uis[id] ?: return
-        target.node.children.forEach(::releaseSubtree)
-        target.view?.setOnClickListener(null)
-        target.release()
-        target.view = null
-        target.mountView = null
     }
 
     fun apply(operations: JSONArray) {
