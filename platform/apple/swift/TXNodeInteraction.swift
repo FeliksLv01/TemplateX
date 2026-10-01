@@ -8,6 +8,7 @@ final class TXNodeInteraction: NSObject, UIGestureRecognizerDelegate {
     private let active: () -> Bool
     private let requiresEventHandle: Bool
     private var owners: [ObjectIdentifier: String] = [:]
+    private var taps: [ObjectIdentifier: UITapGestureRecognizer] = [:]
 
     init(
         requiresEventHandle: Bool, lookup: @escaping (String) -> TXRenderNode?,
@@ -38,19 +39,23 @@ final class TXNodeInteraction: NSObject, UIGestureRecognizerDelegate {
             tap.cancelsTouchesInView = false
             tap.delegate = self
             view.addGestureRecognizer(tap)
+            taps[ObjectIdentifier(view)] = tap
         }
     }
 
     func update(_ view: UIView, node: TXRenderNode) {
-        if !(view is UIButton) {
-            for recognizer in view.gestureRecognizers ?? [] {
-                recognizer.isEnabled = !node.event.isEmpty
-            }
-        }
+        taps[ObjectIdentifier(view)]?.isEnabled = !node.event.isEmpty
     }
 
-    func detach(_ view: UIView) { owners.removeValue(forKey: ObjectIdentifier(view)) }
-    func clear() { owners.removeAll() }
+    func detach(_ view: UIView) {
+        let key = ObjectIdentifier(view)
+        owners.removeValue(forKey: key)
+        if let tap = taps.removeValue(forKey: key) { view.removeGestureRecognizer(tap) }
+    }
+    func clear() {
+        owners.removeAll()
+        taps.removeAll()
+    }
 
     @objc private func handleTap(_ recognizer: UITapGestureRecognizer) {
         guard active(), let view = recognizer.view,

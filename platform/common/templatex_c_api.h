@@ -1,6 +1,8 @@
 #ifndef TEMPLATEX_PLATFORM_COMMON_TEMPLATEX_C_API_H_
 #define TEMPLATEX_PLATFORM_COMMON_TEMPLATEX_C_API_H_
 
+#include <stddef.h>
+
 #include "platform/common/templatex_export.h"
 #include "platform/common/templatex_logging.h"
 
@@ -24,10 +26,14 @@ TEMPLATEX_API void TemplateXEngineDestroy(TemplateXEngine* engine);
 // Reentry on the same handle (including from a logger/measurer) returns an error
 // without modifying the outer operation. This is not cross-thread synchronization.
 TEMPLATEX_API const char* TemplateXLoad(TemplateXEngine* engine, const char* json);
-TEMPLATEX_API const char* TemplateXRegisterComponent(TemplateXEngine* engine, const char* manifest_json);
+TEMPLATEX_API const char* TemplateXRegisterComponent(TemplateXEngine* engine,
+                                                     const char* manifest_json);
 TEMPLATEX_API const char* TemplateXDispatch(TemplateXEngine* engine, const char* id);
-TEMPLATEX_API const char* TemplateXDispatchEvent(TemplateXEngine* engine, const char* handle, const char* payload_json);
+TEMPLATEX_API const char* TemplateXDispatchEvent(TemplateXEngine* engine, const char* handle,
+                                                 const char* payload_json);
 TEMPLATEX_API const char* TemplateXUpdateData(TemplateXEngine* engine, const char* patch_json);
+TEMPLATEX_API const char* TemplateXSetListWindow(TemplateXEngine* engine, const char* list_id,
+                                                 size_t first, size_t count);
 TEMPLATEX_API const char* TemplateXRender(TemplateXEngine* engine, float width);
 // Callback is synchronous and retained only for this call. No engine re-entry.
 // Must not throw. A defensive C++ exception guard reports measurement failure;
@@ -35,14 +41,17 @@ TEMPLATEX_API const char* TemplateXRender(TemplateXEngine* engine, float width);
 // Modes: 0 undefined, 1 exactly, 2 at most. NaN output reports measurement failure.
 typedef void (*TemplateXTextMeasurer)(void*, const char*, float, int, float, int, float*, float*);
 TEMPLATEX_API const char* TemplateXRenderWithTextMeasurer(TemplateXEngine* engine, float width,
-                                                       TemplateXTextMeasurer measure, void* context);
+                                                          TemplateXTextMeasurer measure,
+                                                          void* context);
 
 // Complete A2UI messages only. Returned UTF-8 is owned by processor until its next call.
 // The same serialization, reentry and active-call destruction rules apply here.
 TEMPLATEX_API TemplateXA2UIProcessor* TemplateXA2UICreate(void);
 TEMPLATEX_API void TemplateXA2UIDestroy(TemplateXA2UIProcessor* processor);
-TEMPLATEX_API const char* TemplateXA2UIApply(TemplateXA2UIProcessor* processor, const char* message);
-TEMPLATEX_API const char* TemplateXA2UIEvent(TemplateXA2UIProcessor* processor, const char* component_id);
+TEMPLATEX_API const char* TemplateXA2UIApply(TemplateXA2UIProcessor* processor,
+                                             const char* message);
+TEMPLATEX_API const char* TemplateXA2UIEvent(TemplateXA2UIProcessor* processor,
+                                             const char* component_id);
 
 #ifdef __cplusplus
 }

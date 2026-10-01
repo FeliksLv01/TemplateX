@@ -21,6 +21,7 @@ type RendererProps = {
   store: NodeStore;
   registry: Registry;
   onAction: (handle: string, payload?: unknown) => void;
+  onListWindow?: (id: string, first: number, count: number) => void;
   a2ui?: boolean;
   onError: (error: Error) => void;
 };
@@ -98,6 +99,7 @@ const Paint = memo(function Paint({
   store,
   registry,
   onAction,
+  onListWindow,
   a2ui,
 }: {
   node: StoredNode;
@@ -105,6 +107,7 @@ const Paint = memo(function Paint({
   store: NodeStore;
   registry: Registry;
   onAction: (handle: string, payload?: unknown) => void;
+  onListWindow?: (id: string, first: number, count: number) => void;
   a2ui: boolean;
 }) {
   const data = useSyncExternalStore(node.subscribe, node.snapshot),
@@ -117,6 +120,32 @@ const Paint = memo(function Paint({
     host.appendChild(customMount);
     return () => customMount.remove();
   }, [Custom, data.type, host, customMount]);
+  useLayoutEffect(() => {
+    if (data.type !== 'List' || data.props.virtualList !== true || !onListWindow) return;
+    const items = Array.isArray(data.props.listItems) ? data.props.listItems : [];
+    const horizontal = data.props.orientation === 'horizontal';
+    const lengths = items.map((item) =>
+      typeof item === 'object' &&
+      item !== null &&
+      !Array.isArray(item) &&
+      typeof item[horizontal ? 'estimatedWidth' : 'estimatedHeight'] === 'number'
+        ? Number(item[horizontal ? 'estimatedWidth' : 'estimatedHeight'])
+        : 44,
+    );
+    let requested = -1;
+    const request = () => {
+      let offset = horizontal ? host.scrollLeft : host.scrollTop;
+      let index = 0;
+      while (index < lengths.length - 1 && offset >= lengths[index]) offset -= lengths[index++];
+      const first = Math.floor(index / 8) * 8;
+      if (first !== requested) {
+        requested = first;
+        onListWindow(data.id, first, 16);
+      }
+    };
+    host.addEventListener('scroll', request, { passive: true });
+    return () => host.removeEventListener('scroll', request);
+  }, [data.id, data.type, data.props.virtualList, data.props.listItems, host, onListWindow]);
   useLayoutEffect(() => {
     host.dataset.id = data.id;
     host.className =
@@ -140,6 +169,11 @@ const Paint = memo(function Paint({
       ...data.style,
       minWidth: data.style.minWidth ?? 0,
       ...(isContainer(data.type) ? { display: 'flex' } : {}),
+      ...(data.type === 'List' && data.props.virtualList
+        ? data.props.orientation === 'horizontal'
+          ? { overflowX: 'auto', overflowY: 'hidden' }
+          : { overflowY: 'auto' }
+        : {}),
       ...(data.type === 'Text' || data.type === 'Button' ? textStyle(spec) : {}),
       ...(data.type === 'Text' && data.style.color === undefined ? { color: '#000000' } : {}),
     };
@@ -236,10 +270,11 @@ const Paint = memo(function Paint({
 
 // React owns each node's contents, not the engine hierarchy. Keeping portals in
 // one flat list preserves both React state and DOM identity when parents change.
-function NodeRenderer({ store, registry, onAction, a2ui = false }: RendererProps) {
+function NodeRenderer({ store, registry, onAction, onListWindow, a2ui = false }: RendererProps) {
   const nodes = useSyncExternalStore(store.subscribe, store.snapshot);
   const mount = useRef<HTMLDivElement>(null);
   const hosts = useMemo(() => new Map<StoredNode, HTMLElement>(), [store]);
+  const spacers = useMemo(() => new Map<StoredNode, [HTMLElement, HTMLElement]>(), [store]);
   const entries = nodes.map((node) => {
     let host = hosts.get(node);
     if (!host) {
@@ -257,6 +292,8 @@ function NodeRenderer({ store, registry, onAction, a2ui = false }: RendererProps
       if (!active.has(node)) {
         host.remove();
         hosts.delete(node);
+        spacers.get(node)?.forEach((spacer) => spacer.remove());
+        spacers.delete(node);
       }
     const attach = (parent: HTMLElement, ids: readonly string[]) => {
       ids.forEach((id, index) => {
@@ -265,9 +302,55 @@ function NodeRenderer({ store, registry, onAction, a2ui = false }: RendererProps
         if (current !== host) parent.insertBefore(host, current);
       });
     };
-    for (const { node, host } of entries) if (isContainer(node.value.type)) attach(host, node.value.children);
+    for (const { node, host } of entries)
+      if (isContainer(node.value.type)) {
+        const data = node.value;
+        if (data.type === 'List' && data.props.virtualList === true && Array.isArray(data.props.listItems)) {
+          let pair = spacers.get(node);
+          if (!pair) {
+            pair = [document.createElement('div'), document.createElement('div')];
+            pair.forEach((spacer) => {
+              spacer.setAttribute('aria-hidden', 'true');
+              spacer.style.flexShrink = '0';
+            });
+            spacers.set(node, pair);
+          }
+          const items = data.props.listItems as Array<{
+            id: string;
+            estimatedHeight?: number;
+            estimatedWidth?: number;
+          }>;
+          const horizontal = data.props.orientation === 'horizontal';
+          const first = Math.max(
+            0,
+            items.findIndex((item) => data.children.includes(item.id)),
+          );
+          const end = first + data.children.length;
+          const length = (start: number, stop: number) =>
+            items
+              .slice(start, stop)
+              .reduce(
+                (sum, item) =>
+                  sum +
+                  (typeof item[horizontal ? 'estimatedWidth' : 'estimatedHeight'] === 'number'
+                    ? Number(item[horizontal ? 'estimatedWidth' : 'estimatedHeight'])
+                    : 44),
+                0,
+              );
+          for (const spacer of pair) {
+            spacer.style.width = horizontal ? '0px' : '100%';
+            spacer.style.height = horizontal ? '100%' : '0px';
+          }
+          pair[0].style[horizontal ? 'width' : 'height'] = `${length(0, first)}px`;
+          pair[1].style[horizontal ? 'width' : 'height'] = `${length(end, items.length)}px`;
+          const children = [pair[0], ...data.children.map((id) => hosts.get(store.get(id)!)!), pair[1]];
+          children.forEach((child, index) => {
+            if (host.children.item(index) !== child) host.insertBefore(child, host.children.item(index));
+          });
+        } else attach(host, data.children);
+      }
     if (mount.current) attach(mount.current, store.rootId ? [store.rootId] : []);
-  }, [nodes, store, hosts]);
+  }, [nodes, store, hosts, spacers]);
   useLayoutEffect(
     () => () => {
       for (const host of hosts.values()) host.remove();
@@ -285,6 +368,7 @@ function NodeRenderer({ store, registry, onAction, a2ui = false }: RendererProps
           store={store}
           registry={registry}
           onAction={onAction}
+          onListWindow={onListWindow}
           a2ui={a2ui}
         />
       ))}

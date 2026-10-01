@@ -31,6 +31,13 @@ class NativeRenderer(private val host: FrameLayout, private val runtime: Runtime
         if (view is NativeCardView) view.contentView.foreground = ui.border else view.foreground = ui.border
         ui.view = view
         ui.mountView = TXShadowFrameLayout(host.context).apply { setContent(view) }
+        if (ui is TXListUI) {
+            ui.cellView = { id -> uis[id]?.let { materializeSubtree(id) } }
+            ui.cellHeight = { id -> uis[id]?.node?.height ?: 1.0 }
+            ui.cellWidth = { id -> uis[id]?.node?.width ?: 1.0 }
+            ui.recycle = { id -> releaseSubtree(id) }
+            ui.requestWindow = { id, first, count -> runtime.setListWindow(id, first, count) }
+        }
         if (ui is TXImageUI) {
             val id = ui.node.id
             ui.onLoad = { url, width, height ->
@@ -51,6 +58,48 @@ class NativeRenderer(private val host: FrameLayout, private val runtime: Runtime
             }
         }
         return view
+    }
+
+    private fun isDeferred(node: TXRenderNode): Boolean {
+        var ancestor = node.parent
+        while (ancestor != null) {
+            val parent = uis[ancestor] ?: break
+            if (parent is TXListUI && parent.isVirtual) return true
+            ancestor = parent.node.parent
+        }
+        return false
+    }
+
+    private fun materializeSubtree(id: String): View {
+        val target = platformUI(id)
+        val view = materialize(target)
+        val group = (view as? NativeCardView)?.contentView ?: view as? ViewGroup
+        target.node.children.forEachIndexed { index, childID ->
+            val child = materializeSubtree(childID)
+            val mount = platformUI(childID).mountView ?: error("Missing child mount: $childID")
+            if (group == null) error("Cell parent is not a container: $id")
+            if (mount.parent !== group) {
+                (mount.parent as? ViewGroup)?.removeView(mount)
+                group.addView(mount, index)
+            }
+        }
+        val node = target.node
+        target.mountView?.layoutParams = FrameLayout.LayoutParams(dp(node.width), dp(node.height)).apply {
+            if (node.parent?.let { uis[it] as? TXListUI }?.isVirtual != true) {
+                leftMargin = dp(node.x); topMargin = dp(node.y)
+            }
+        }
+        target.update(runtime, styler, interaction, onAction)
+        return target.mountView ?: view
+    }
+
+    private fun releaseSubtree(id: String) {
+        val target = uis[id] ?: return
+        target.node.children.forEach(::releaseSubtree)
+        target.view?.setOnClickListener(null)
+        target.release()
+        target.view = null
+        target.mountView = null
     }
 
     fun apply(operations: JSONArray) {
@@ -97,13 +146,16 @@ class NativeRenderer(private val host: FrameLayout, private val runtime: Runtime
                     val parentID = op.getString("parent"); val childID = op.getString("child")
                     val parentUI = platformUI(parentID); val childUI = platformUI(childID)
                     val parent = parentUI.node; val child = childUI.node
-                    val parentView = materialize(parentUI); materialize(childUI)
-                    val group = (parentView as? NativeCardView)?.contentView ?: parentView as? ViewGroup
-                        ?: error("Parent is not a container: $parentID")
                     check(child.parent == null)
-                    (childUI.mountView?.parent as? ViewGroup)?.removeView(childUI.mountView)
                     val index = op.getInt("index"); parent.children.add(index, childID); child.parent = parentID
-                    group.addView(childUI.mountView, index)
+                    if ((parentUI as? TXListUI)?.isVirtual == true) contentChanged.add(parentID)
+                    if ((parentUI as? TXListUI)?.isVirtual != true && !isDeferred(parent)) {
+                        val parentView = materialize(parentUI); materialize(childUI)
+                        val group = (parentView as? NativeCardView)?.contentView ?: parentView as? ViewGroup
+                            ?: error("Parent is not a container: $parentID")
+                        (childUI.mountView?.parent as? ViewGroup)?.removeView(childUI.mountView)
+                        group.addView(childUI.mountView, index)
+                    }
                 }
                 "remove" -> {
                     val parent = platformUI(op.getString("parent")).node
@@ -111,6 +163,7 @@ class NativeRenderer(private val host: FrameLayout, private val runtime: Runtime
                     check(child.parent == parent.id && parent.children.remove(child.id))
                     childUI.mountView?.let { (it.parent as? ViewGroup)?.removeView(it) }
                     child.parent = null
+                    if ((uis[parent.id] as? TXListUI)?.isVirtual == true) contentChanged.add(parent.id)
                 }
                 "delete" -> {
                     val ui = platformUI(id); val node = ui.node
@@ -128,12 +181,18 @@ class NativeRenderer(private val host: FrameLayout, private val runtime: Runtime
                     val previousWidth = node.width; val previousHeight = node.height
                     node.x = op.getDouble("x"); node.y = op.getDouble("y")
                     node.width = op.getDouble("width"); node.height = op.getDouble("height")
-                    materialize(ui)
-                    ui.mountView?.layoutParams = FrameLayout.LayoutParams(dp(node.width), dp(node.height)).apply {
-                        leftMargin = dp(node.x); topMargin = dp(node.y)
+                    if (ui.view != null || !isDeferred(node)) {
+                        materialize(ui)
+                        ui.mountView?.layoutParams = FrameLayout.LayoutParams(dp(node.width), dp(node.height)).apply {
+                            if (node.parent?.let { uis[it] as? TXListUI }?.isVirtual != true) {
+                                leftMargin = dp(node.x); topMargin = dp(node.y)
+                            }
+                        }
                     }
                     if (previousWidth != node.width || previousHeight != node.height || runtime.components.supports(node.type))
                         changed.add(id)
+                    if ((node.parent?.let { uis[it] } as? TXListUI)?.isVirtual == true &&
+                        (previousWidth != node.width || previousHeight != node.height)) node.parent?.let(contentChanged::add)
                 }
                 "size" -> host.layoutParams?.let { it.height = dp(op.getDouble("height")); host.layoutParams = it }
                 else -> error("Unknown renderer operation")
@@ -141,6 +200,7 @@ class NativeRenderer(private val host: FrameLayout, private val runtime: Runtime
         }
         for (id in changed) {
             val ui = uis[id] ?: continue
+            if (ui.view == null && isDeferred(ui.node)) continue
             materialize(ui)
             ui.update(runtime, styler, interaction, onAction)
         }

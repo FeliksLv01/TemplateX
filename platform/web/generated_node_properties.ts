@@ -237,6 +237,7 @@ export interface GeneratedListProperties {
   borderBottomStyle: string | null;
   borderLeftStyle: string | null;
   boxShadow: ShadowLayer[] | null;
+  orientation: string;
 }
 export interface GeneratedCatalogBadgeProperties {
   padding: number;
@@ -331,6 +332,7 @@ export interface GeneratedNodeProperties {
   fit: string;
   loadAction: string;
   errorAction: string;
+  orientation: string;
   label: string;
 }
 export function selectViewProperties(current: GeneratedNodeProperties): GeneratedViewProperties {
@@ -574,6 +576,7 @@ export function selectListProperties(current: GeneratedNodeProperties): Generate
     borderBottomStyle: current.borderBottomStyle,
     borderLeftStyle: current.borderLeftStyle,
     boxShadow: current.boxShadow,
+    orientation: current.orientation,
   };
 }
 export function selectCatalogBadgeProperties(current: GeneratedNodeProperties): GeneratedCatalogBadgeProperties {
@@ -676,6 +679,7 @@ export function createGeneratedNodeProperties(): GeneratedNodeProperties {
     fit: 'fill',
     loadAction: '',
     errorAction: '',
+    orientation: 'vertical',
     label: '',
   };
 }
@@ -1023,6 +1027,8 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
       return ['Image'].includes(component);
     case 'props:errorAction':
       return ['Image'].includes(component);
+    case 'props:orientation':
+      return ['List'].includes(component);
     case 'props:label':
       return ['CatalogBadge'].includes(component);
     default:
@@ -1109,6 +1115,8 @@ export function generatedNodePropertyType(component: string, domain: 'props' | '
     case 'props:loadAction':
       return 'string';
     case 'props:errorAction':
+      return 'string';
+    case 'props:orientation':
       return 'string';
     case 'props:label':
       return 'string';
@@ -1672,6 +1680,12 @@ export function applyGeneratedNodeProperty(
       return {
         properties: { ...current, errorAction: typeof value === 'string' ? (value as string) : '' },
         update: 'none',
+      };
+    case 'props:orientation':
+      if (!['List'].includes(component)) return null;
+      return {
+        properties: { ...current, orientation: typeof value === 'string' ? (value as string) : 'vertical' },
+        update: 'component',
       };
     case 'props:label':
       if (!['CatalogBadge'].includes(component)) return null;

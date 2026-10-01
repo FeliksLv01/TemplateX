@@ -1,0 +1,41 @@
+{
+  "template": {
+    "components": {
+      "TitleCell": {
+        "props": { "title": "string" },
+        "root": {
+          "id": "root",
+          "type": "Text",
+          "props": { "text": "${props.title}" },
+          "style": { "height": 44, "fontSize": 16, "backgroundColor": "#e9f5f1" }
+        }
+      },
+      "NoteCell": {
+        "props": { "note": "string" },
+        "root": {
+          "id": "root",
+          "type": "Text",
+          "props": { "text": "${props.note}" },
+          "style": { "height": 56, "fontSize": 14, "backgroundColor": "#f5eee9" }
+        }
+      }
+    },
+    "root": {
+      "id": "feed",
+      "type": "List",
+      "props": { "items": "${data.rows}" },
+      "style": { "height": 120, "gap": 8, "padding": 12 },
+      "cells": {
+        "title": { "component": "TitleCell", "props": { "title": "${item.title}" } },
+        "note": { "component": "NoteCell", "props": { "note": "${item.note}" } }
+      }
+    }
+  },
+  "data": {
+    "rows": [
+      { "key": "a", "type": "title", "title": "First title" },
+      { "key": "b", "type": "note", "note": "A reusable note" },
+      { "key": "c", "type": "title", "title": "Second title" }
+    ]
+  }
+}

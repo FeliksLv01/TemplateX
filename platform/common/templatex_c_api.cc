@@ -2,8 +2,8 @@
 
 #include <memory>
 
-#include "core/document/document.h"
 #include "core/a2ui/demo_surface.h"
+#include "core/document/document.h"
 
 struct TemplateXEngine {
   templatex::TemplateDocument document;
@@ -36,10 +36,14 @@ const char* Call(Handle* handle, Operation operation) {
     return "{\"error\":\"internal C API failure; destroy this instance\"}";
   }
 }
-}
+}  // namespace
 
 TemplateXA2UIProcessor* TemplateXA2UICreate(void) {
-  try { return new TemplateXA2UIProcessor(); } catch (...) { return nullptr; }
+  try {
+    return new TemplateXA2UIProcessor();
+  } catch (...) {
+    return nullptr;
+  }
 }
 void TemplateXA2UIDestroy(TemplateXA2UIProcessor* processor) {
   if (processor && processor->active) return;
@@ -57,7 +61,11 @@ const char* TemplateXA2UIEvent(TemplateXA2UIProcessor* processor, const char* co
 const char* TemplateXGetVersion(void) { return "0.1.0"; }
 
 TemplateXEngine* TemplateXEngineCreate(void) {
-  try { return new TemplateXEngine(); } catch (...) { return nullptr; }
+  try {
+    return new TemplateXEngine();
+  } catch (...) {
+    return nullptr;
+  }
 }
 
 void TemplateXEngineDestroy(TemplateXEngine* engine) {
@@ -83,7 +91,7 @@ const char* TemplateXRender(TemplateXEngine* engine, float width) {
 }
 
 const char* TemplateXRenderWithTextMeasurer(TemplateXEngine* engine, float width,
-                                          TemplateXTextMeasurer measure, void* context) {
+                                            TemplateXTextMeasurer measure, void* context) {
   if (!engine || !measure) return "{\"error\":\"null engine or text measurer\"}";
   return Call(engine, [&] { return engine->document.Render(width, measure, context); });
 }
@@ -91,6 +99,11 @@ const char* TemplateXRenderWithTextMeasurer(TemplateXEngine* engine, float width
 const char* TemplateXUpdateData(TemplateXEngine* engine, const char* json) {
   if (!engine || !json) return "{\"error\":\"null argument\"}";
   return Call(engine, [&] { return engine->document.UpdateData(json); });
+}
+const char* TemplateXSetListWindow(TemplateXEngine* engine, const char* list_id, size_t first,
+                                   size_t count) {
+  if (!engine || !list_id) return "{\"error\":\"null argument\"}";
+  return Call(engine, [&] { return engine->document.SetListWindow(list_id, first, count); });
 }
 const char* TemplateXDispatchEvent(TemplateXEngine* engine, const char* handle, const char* json) {
   if (!engine || !handle || !json) return "{\"error\":\"null argument\"}";

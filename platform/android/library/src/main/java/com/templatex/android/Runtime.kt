@@ -26,6 +26,7 @@ class Runtime(context: Context, private val debugSnapshots: Boolean = false) : A
         @JvmStatic private external fun registerComponent(handle: Long, manifest: ByteArray)
         @JvmStatic private external fun dispatch(handle: Long, event: ByteArray, payload: ByteArray)
         @JvmStatic private external fun update(handle: Long, json: ByteArray)
+        @JvmStatic private external fun setListWindow(handle: Long, id: ByteArray, first: Int, count: Int)
         @JvmStatic private external fun resize(handle: Long, width: Float)
         @JvmStatic private external fun a2uiCreate(): Long
         @JvmStatic private external fun a2uiDestroy(handle: Long)
@@ -115,6 +116,7 @@ class Runtime(context: Context, private val debugSnapshots: Boolean = false) : A
     fun registerComponent(manifest: String) { alive(); nativeCall { registerComponent(handle, manifest.toByteArray()) } }
     fun dispatch(event: String, payload: String = "{}") { alive(); nativeCall { dispatch(handle, event.toByteArray(), payload.toByteArray()) } }
     fun updateData(json: String) { alive(); nativeCall { update(handle, json.toByteArray()) } }
+    fun setListWindow(id: String, first: Int, count: Int) { alive(); nativeCall { setListWindow(handle, id.toByteArray(), first, count) } }
     fun resize(width: Float) { alive(); nativeCall { resize(handle, width) } }
     override fun close() {
         ui()

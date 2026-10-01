@@ -17,6 +17,8 @@ constexpr std::array properties = {
                        PropertyValueType::kBoolean, UpdateScope::kEvent},
     PropertyDefinition{PropertyId::kItems, "items", PropertyDomain::kProps,
                        PropertyValueType::kArray, UpdateScope::kStructure},
+    PropertyDefinition{PropertyId::kOrientation, "orientation", PropertyDomain::kProps,
+                       PropertyValueType::kString, UpdateScope::kLayout},
     PropertyDefinition{PropertyId::kUrl, "url", PropertyDomain::kProps, PropertyValueType::kString,
                        UpdateScope::kPaint},
     PropertyDefinition{PropertyId::kDescription, "description", PropertyDomain::kProps,

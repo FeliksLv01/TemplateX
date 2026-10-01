@@ -1,10 +1,11 @@
 #pragma once
 
+#include <cstdint>
+#include <memory>
+#include <string>
+
 #include "core/document/text_measure.h"
 #include "platform/common/templatex_c_api.h"
-#include <memory>
-#include <cstdint>
-#include <string>
 
 namespace templatex {
 // Swift imports this small value facade; copies retain the same document instance.
@@ -15,6 +16,7 @@ class Runtime final {
   std::string registerComponent(const std::string& manifest) noexcept;
   std::string load(const std::string& json) noexcept;
   std::string updateData(const std::string& patch) noexcept;
+  std::string setListWindow(const std::string& list_id, size_t first, size_t count) noexcept;
   std::string dispatch(const std::string& handle, const std::string& payload) noexcept;
   std::string render(float width) noexcept;
   std::string renderMeasured(float width, TextMeasureCallback measure) noexcept;
@@ -56,5 +58,7 @@ void TemplateXAppleAsyncRegisterComponent(void* handle, const char* manifest);
 void TemplateXAppleAsyncUpdate(void* handle, const char* patch);
 void TemplateXAppleAsyncDispatch(void* handle, const char* event, const char* payload);
 void TemplateXAppleAsyncResize(void* handle, float width);
+void TemplateXAppleAsyncSetListWindow(void* handle, const char* list_id, size_t first,
+                                      size_t count);
 void TemplateXAppleAsyncDestroy(void* handle);
 }

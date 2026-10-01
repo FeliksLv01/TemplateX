@@ -169,6 +169,10 @@ public final class TXAsyncDocumentEngine {
         }
     }
     public func resize(_ width: CGFloat) { if let runtime { TemplateXAppleAsyncResize(runtime, Float(width)) } }
+    public func setListWindow(_ id: String, first: Int, count: Int) {
+        guard let runtime, first >= 0, count >= 0 else { return }
+        id.withCString { TemplateXAppleAsyncSetListWindow(runtime, $0, first, count) }
+    }
     public func close() {
         guard runtime != nil else { return }
         callbacks.closed = true

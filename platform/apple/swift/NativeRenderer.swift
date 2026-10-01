@@ -8,6 +8,7 @@ public final class TXNativeRenderer: NSObject {
     }
     private let host: UIView
     private let dispatch: (String, String, String) -> Void
+    private let setListWindow: (String, Int, Int) -> Void
     private let requiresEventHandle: Bool
     private let components: TXNativeComponentRegistry
     private let imageLoader: TXImageLoader
@@ -31,6 +32,7 @@ public final class TXNativeRenderer: NSObject {
         self.components = components ?? TXNativeComponentRegistry()
         self.requiresEventHandle = true
         self.dispatch = { _, handle, payload in engine.dispatch(handle, payload: payload) }
+        self.setListWindow = { id, first, count in engine.setListWindow(id, first: first, count: count) }
         super.init()
     }
     public init(
@@ -42,6 +44,7 @@ public final class TXNativeRenderer: NSObject {
         self.components = components ?? TXNativeComponentRegistry()
         self.requiresEventHandle = false
         self.dispatch = { id, _, _ in engine.dispatch(id) }
+        self.setListWindow = { _, _, _ in }
         super.init()
     }
     public func view(for id: String) -> UIView? { uis[id]?.view }
@@ -56,6 +59,15 @@ public final class TXNativeRenderer: NSObject {
         let view = try ui.makeView(imageLoader: imageLoader, components: components)
         view.accessibilityIdentifier = ui.node.id
         ui.view = view
+        if let list = ui as? TXListUI {
+            list.cellView = { [weak self] id in
+                guard let self else { throw Failure(message: "Renderer is closed") }
+                return try self.materializeSubtree(id)
+            }
+            list.cellSize = { [weak self] id in self?.uis[id]?.node.frame.size ?? .zero }
+            list.recycle = { [weak self] id in self?.releaseSubtree(id) }
+            list.requestWindow = { [weak self] id, first, count in self?.setListWindow(id, first, count) }
+        }
         interaction.attach(view, to: ui.node)
         if let imageUI = ui as? TXImageUI {
             let id = ui.node.id
@@ -81,6 +93,42 @@ public final class TXNativeRenderer: NSObject {
             }
         }
         return view
+    }
+
+    private func materializeSubtree(_ id: String) throws -> UIView {
+        let target = try ui(id)
+        let view = try materialize(target)
+        for (index, childID) in target.node.children.enumerated() {
+            let childView = try materializeSubtree(childID)
+            let container = (view as? TXNativeCardView)?.contentView ?? view
+            if childView.superview !== container { container.insertSubview(childView, at: index) }
+        }
+        if target.node.parent.flatMap({ uis[$0] as? TXListUI })?.isVirtual == true {
+            view.frame = CGRect(origin: .zero, size: target.node.frame.size)
+        } else {
+            view.frame = target.node.frame
+        }
+        target.update(
+            styler: styler, interaction: interaction, components: components,
+            requiresEventHandle: requiresEventHandle)
+        return view
+    }
+
+    private func releaseSubtree(_ id: String) {
+        guard let target = uis[id] else { return }
+        for child in target.node.children { releaseSubtree(child) }
+        if let view = target.view { interaction.detach(view) }
+        target.release()
+        target.view = nil
+    }
+
+    private func isDeferred(_ node: TXRenderNode) -> Bool {
+        var ancestorID = node.parent
+        while let id = ancestorID, let ancestor = uis[id] {
+            if (ancestor as? TXListUI)?.isVirtual == true { return true }
+            ancestorID = ancestor.node.parent
+        }
+        return false
     }
 
     public func apply(_ operations: [TXRenderOperation]) throws {
@@ -130,14 +178,18 @@ public final class TXNativeRenderer: NSObject {
                 guard child.parent == nil, index >= 0, index <= parent.children.count else {
                     throw Failure(message: "Invalid insert")
                 }
-                let parentView = try materialize(parentUI)
-                let childView = try materialize(childUI)
                 parent.children.insert(childID, at: index)
                 child.parent = parentID
                 changed.insert(parentID)
                 changed.insert(childID)
-                let container = (parentView as? TXNativeCardView)?.contentView ?? parentView
-                container.insertSubview(childView, at: index)
+                if (parentUI as? TXListUI)?.isVirtual != true
+                    && (parentUI.view != nil || !isDeferred(parent))
+                {
+                    let parentView = try materialize(parentUI)
+                    let childView = try materialize(childUI)
+                    let container = (parentView as? TXNativeCardView)?.contentView ?? parentView
+                    container.insertSubview(childView, at: index)
+                }
             case .remove(let parentID, let childID):
                 let parent = try ui(parentID).node
                 let child = try ui(childID).node
@@ -173,7 +225,13 @@ public final class TXNativeRenderer: NSObject {
                 let node = ui.node
                 let oldFrame = node.frame
                 node.frame = frame
-                try materialize(ui).frame = frame
+                if let view = ui.view {
+                    view.frame =
+                        node.parent.flatMap({ uis[$0] as? TXListUI })?.isVirtual == true
+                        ? CGRect(origin: .zero, size: frame.size) : frame
+                } else if !isDeferred(node) {
+                    try materialize(ui).frame = frame
+                }
                 if oldFrame.size != frame.size || components.supports(node.type)
                     || (oldFrame.origin != frame.origin && node.typed.boxShadow != nil)
                 {
@@ -184,6 +242,7 @@ public final class TXNativeRenderer: NSObject {
         }
         for id in changed {
             guard let ui = uis[id] else { continue }
+            if ui.view == nil && ui.node.parent != nil { continue }
             _ = try materialize(ui)
             ui.update(
                 styler: styler, interaction: interaction, components: components,

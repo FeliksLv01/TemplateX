@@ -87,6 +87,11 @@ Value::Object ElementData::BorderStyles() const {
 Value::Object ElementData::Props() const {
   if (type == ComponentType::kCustom) return custom_props;
   Value::Object values;
+  if (type == ComponentType::kList && virtual_list) {
+    values.emplace("virtualList", Value(true));
+    values.emplace("listItems", Value(list_items));
+  }
+  if (type == ComponentType::kList) values.emplace("orientation", Value(list_orientation));
   if (type == ComponentType::kText || type == ComponentType::kButton)
     values.emplace("text", Value(text));
   if (type == ComponentType::kButton) values.emplace("disabled", Value(disabled));
@@ -140,6 +145,28 @@ Value::Object ElementData::Style() const {
 
 Status ElementData::ApplyProperty(PropertyDomain domain, std::string_view name,
                                   const std::optional<Value>& value) {
+  if (domain == PropertyDomain::kProps && type == ComponentType::kList && name == "listItems") {
+    if (value && !std::get_if<Value::Array>(&value->storage()))
+      return Status::InvalidArgument("invalid virtual list items");
+    list_items = value ? std::get<Value::Array>(value->storage()) : Value::Array{};
+    return Status::Ok();
+  }
+  if (domain == PropertyDomain::kProps && type == ComponentType::kList && name == "virtualList") {
+    if (value && !std::get_if<bool>(&value->storage()))
+      return Status::InvalidArgument("invalid virtual list marker");
+    virtual_list = value && std::get<bool>(value->storage());
+    return Status::Ok();
+  }
+  if (domain == PropertyDomain::kProps && type == ComponentType::kList && name == "orientation") {
+    if (value && (!std::get_if<std::string>(&value->storage()) ||
+                  (std::get<std::string>(value->storage()) != "vertical" &&
+                   std::get<std::string>(value->storage()) != "horizontal")))
+      return Status::InvalidArgument("invalid list orientation");
+    list_orientation = value ? std::get<std::string>(value->storage()) : "vertical";
+    layout.flex_direction =
+        list_orientation == "horizontal" ? FlexDirection::kRow : FlexDirection::kColumn;
+    return Status::Ok();
+  }
   // Opaque event handles are emitted by the document runtime, never accepted
   // from template props. They travel through the existing property mutation.
   if (domain == PropertyDomain::kProps && type == ComponentType::kImage &&

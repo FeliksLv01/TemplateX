@@ -3,6 +3,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+
 #include "core/base/threading/task_runner.h"
 #include "core/document/text_measure.h"
 #include "core/shell/ui_operation_queue.h"
@@ -24,11 +25,13 @@ class Shell final {
   void Load(std::string json, float width);
   void RegisterComponent(std::string manifest);
   void UpdateData(std::string patch);
+  void SetListWindow(std::string list_id, size_t first, size_t count);
   void Dispatch(std::string event_handle, std::string payload = "{}");
   void Resize(float width);
   void Close();
+
  private:
   struct Impl;
   std::unique_ptr<Impl> impl_;
 };
-}
+}  // namespace templatex

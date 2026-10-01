@@ -237,6 +237,7 @@ struct TXGeneratedListProperties {
     let borderBottomStyle: String?
     let borderLeftStyle: String?
     let boxShadow: [TXShadowLayer]?
+    let orientation: String
 }
 
 struct TXGeneratedCatalogBadgeProperties {
@@ -334,6 +335,7 @@ struct TXGeneratedNodeProperties {
     private(set) var fit: String = "fill"
     private(set) var loadAction: String = ""
     private(set) var errorAction: String = ""
+    private(set) var orientation: String = "vertical"
     private(set) var label: String = ""
 
     var viewProperties: TXGeneratedViewProperties {
@@ -583,7 +585,8 @@ struct TXGeneratedNodeProperties {
             borderRightStyle: borderRightStyle,
             borderBottomStyle: borderBottomStyle,
             borderLeftStyle: borderLeftStyle,
-            boxShadow: boxShadow
+            boxShadow: boxShadow,
+            orientation: orientation
         )
     }
 
@@ -974,6 +977,10 @@ struct TXGeneratedNodeProperties {
             guard ["Image"].contains(component) else { return nil }
             if case .string(let typed)? = value { errorAction = typed } else { errorAction = "" }
             return TXGeneratedUpdate.none
+        case (.props, "orientation"):
+            guard ["List"].contains(component) else { return nil }
+            if case .string(let typed)? = value { orientation = typed } else { orientation = "vertical" }
+            return TXGeneratedUpdate.component
         case (.props, "label"):
             guard ["CatalogBadge"].contains(component) else { return nil }
             if case .string(let typed)? = value { label = typed } else { label = "" }

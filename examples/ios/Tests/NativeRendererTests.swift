@@ -19,6 +19,189 @@ private final class RendererImageLoader: TXImageLoader {
 }
 
 final class NativeRendererTests: XCTestCase {
+    @MainActor
+    func testRichListImageNestedViewsAndCellButton() async throws {
+        let engine = TXAsyncDocumentEngine()
+        let host = UIView(frame: CGRect(x: 0, y: 0, width: 390, height: 600))
+        let loader = RendererImageLoader()
+        let renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: loader)
+        defer {
+            renderer.close()
+            engine.close()
+        }
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "rich-list", withExtension: "json"))
+        let source = try String(contentsOf: url, encoding: .utf8)
+        let ready = expectation(description: "rich cell window")
+        var readySeen = false
+        engine.onError = { XCTFail($0) }
+        engine.onBatch = { operations in
+            try renderer.apply(operations)
+            if !readySeen, renderer.resolvedNode("feed/0/photo/cell/image") != nil {
+                readySeen = true
+                ready.fulfill()
+            }
+        }
+        engine.load(source, width: 390)
+        await fulfillment(of: [ready], timeout: 5)
+        let collection = try XCTUnwrap(renderer.view(for: "feed") as? UICollectionView)
+        XCTAssertEqual(collection.numberOfItems(inSection: 0), 24)
+        _ = try XCTUnwrap(
+            collection.dataSource?.collectionView(collection, cellForItemAt: IndexPath(item: 0, section: 0)))
+        XCTAssertNotNil(renderer.view(for: "feed/0/photo/cell/header"))
+        XCTAssertNotNil(renderer.view(for: "feed/0/photo/cell/image-frame"))
+        let image = try XCTUnwrap(renderer.view(for: "feed/0/photo/cell/image") as? TXNativeImageView)
+        XCTAssertEqual(loader.requests.count, 1)
+        loader.completions[0](UIImage(systemName: "photo"))
+        XCTAssertNotNil(image.image)
+        let selected = expectation(description: "cell press reaches document state")
+        engine.onBatch = { operations in
+            try renderer.apply(operations)
+            if renderer.resolvedNode("selection")?.text == "已选行：0" { selected.fulfill() }
+        }
+        let button = try XCTUnwrap(renderer.view(for: "feed/0/photo/cell/tap") as? UIButton)
+        button.sendActions(for: .touchUpInside)
+        await fulfillment(of: [selected], timeout: 5)
+    }
+
+    @MainActor
+    func testHorizontalListUsesHorizontalCollectionAndFarWindow() async throws {
+        let engine = TXAsyncDocumentEngine()
+        let host = UIView(frame: CGRect(x: 0, y: 0, width: 390, height: 240))
+        let renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: RendererImageLoader())
+        defer {
+            renderer.close()
+            engine.close()
+        }
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "horizontal-list", withExtension: "json"))
+        let source = try String(contentsOf: url, encoding: .utf8)
+        let initial = expectation(description: "horizontal initial window")
+        var initialSeen = false
+        engine.onError = { XCTFail($0) }
+        engine.onBatch = { operations in
+            try renderer.apply(operations)
+            if !initialSeen, renderer.resolvedNode("feed/0/photo/cell/root") != nil {
+                initialSeen = true
+                initial.fulfill()
+            }
+        }
+        engine.load(source, width: 390)
+        await fulfillment(of: [initial], timeout: 5)
+        let collection = try XCTUnwrap(renderer.view(for: "feed") as? UICollectionView)
+        XCTAssertTrue(collection.panGestureRecognizer.isEnabled)
+        XCTAssertNil(collection.layer.mask)
+        let layout = try XCTUnwrap(collection.collectionViewLayout as? UICollectionViewFlowLayout)
+        XCTAssertEqual(layout.scrollDirection, .horizontal)
+        XCTAssertEqual(collection.numberOfItems(inSection: 0), 24)
+        collection.layoutIfNeeded()
+        XCTAssertGreaterThan(collection.contentSize.width, collection.bounds.width)
+        let far = expectation(description: "horizontal far window")
+        engine.onBatch = { operations in
+            try renderer.apply(operations)
+            if renderer.resolvedNode("feed/23/photo/cell/root") != nil { far.fulfill() }
+        }
+        collection.setContentOffset(
+            CGPoint(x: collection.contentSize.width - collection.bounds.width, y: 0), animated: false)
+        collection.layoutIfNeeded()
+        collection.delegate?.scrollViewDidScroll?(collection)
+        await fulfillment(of: [far], timeout: 5)
+        XCTAssertNil(renderer.resolvedNode("feed/0/photo/cell/root"))
+    }
+
+    @MainActor
+    func testVirtualListMovesCoreWindowAndResetsOnReload() async throws {
+        let engine = TXAsyncDocumentEngine()
+        let host = UIView(frame: CGRect(x: 0, y: 0, width: 200, height: 120))
+        let renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: RendererImageLoader())
+        defer {
+            renderer.close()
+            engine.close()
+        }
+        let rows = (0..<50).map { "{\"key\":\"\($0)\",\"type\":\"title\",\"title\":\"Item \($0)\"}" }
+            .joined(separator: ",")
+        let source =
+            """
+            {"template":{"components":{"Cell":{"props":{"title":"string"},"root":{"id":"root","type":"Text","props":{"text":"${props.title}"},"style":{"height":44}}}},"root":{"id":"feed","type":"List","props":{"items":"${data.rows}"},"style":{"height":120},"cells":{"title":{"component":"Cell","props":{"title":"${item.title}"}}}}},"data":{"rows":[\(rows)]}}
+            """
+        let initial = expectation(description: "initial cell window")
+        var initialSeen = false
+        engine.onError = { XCTFail($0) }
+        engine.onBatch = { operations in
+            try renderer.apply(operations)
+            if !initialSeen, renderer.resolvedNode("feed/0/title/cell/root") != nil {
+                initialSeen = true
+                initial.fulfill()
+            }
+        }
+        engine.load(source, width: 200)
+        await fulfillment(of: [initial], timeout: 5)
+        let collection = try XCTUnwrap(renderer.view(for: "feed") as? UICollectionView)
+        XCTAssertTrue(collection.panGestureRecognizer.isEnabled)
+        XCTAssertNil(collection.layer.mask)
+        XCTAssertEqual(collection.numberOfItems(inSection: 0), 50)
+        collection.layoutIfNeeded()
+        XCTAssertGreaterThan(collection.contentSize.height, collection.bounds.height)
+        XCTAssertNil(renderer.resolvedNode("feed/49/title/cell/root"))
+        let first = IndexPath(item: 0, section: 0)
+        _ = try XCTUnwrap(collection.dataSource?.collectionView(collection, cellForItemAt: first))
+        XCTAssertNotNil(renderer.view(for: "feed/0/title/cell/root"))
+        let moved = expectation(description: "far cell window")
+        engine.onBatch = { operations in
+            try renderer.apply(operations)
+            if renderer.resolvedNode("feed/40/title/cell/root") != nil { moved.fulfill() }
+        }
+        engine.setListWindow("feed", first: 40, count: 16)
+        await fulfillment(of: [moved], timeout: 5)
+        XCTAssertNil(renderer.resolvedNode("feed/0/title/cell/root"))
+        _ = try XCTUnwrap(
+            collection.dataSource?.collectionView(collection, cellForItemAt: IndexPath(item: 40, section: 0)))
+        XCTAssertNotNil(renderer.view(for: "feed/40/title/cell/root"))
+        let reloaded = expectation(description: "reload resets visible window")
+        engine.onBatch = { operations in
+            try renderer.apply(operations)
+            if renderer.resolvedNode("feed/0/title/cell/root") != nil { reloaded.fulfill() }
+        }
+        engine.load(source, width: 200)
+        await fulfillment(of: [reloaded], timeout: 5)
+        XCTAssertNil(renderer.resolvedNode("feed/40/title/cell/root"))
+    }
+
+    @MainActor
+    func testVirtualListCreatesVisibleCellsAndPrefetchesNearbyCells() async throws {
+        let engine = TXAsyncDocumentEngine()
+        let host = UIView(frame: CGRect(x: 0, y: 0, width: 200, height: 120))
+        let renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: RendererImageLoader())
+        defer {
+            renderer.close()
+            engine.close()
+        }
+        var operations: [TXRenderOperation] = [
+            .create("list", "List"),
+            .property("list", .props, "virtualList", .boolean(true)),
+            .root("list"),
+            .layout("list", CGRect(x: 0, y: 0, width: 200, height: 120)),
+        ]
+        for index in 0..<50 {
+            let id = "list/\(index)/title/cell/root"
+            operations.append(.create(id, "Text"))
+            operations.append(.property(id, .props, "text", .string("Item \(index)")))
+            operations.append(.insert("list", id, index))
+            operations.append(.layout(id, CGRect(x: 0, y: index * 44, width: 200, height: 44)))
+        }
+        try renderer.apply(operations)
+        let collection = try XCTUnwrap(renderer.view(for: "list") as? UICollectionView)
+        collection.layoutIfNeeded()
+        XCTAssertNil(renderer.view(for: "list/49/title/cell/root"))
+        XCTAssertLessThan(collection.visibleCells.count, 8)
+        let prefetch = try XCTUnwrap(collection.prefetchDataSource)
+        prefetch.collectionView(collection, prefetchItemsAt: [IndexPath(item: 10, section: 0)])
+        let preloaded = expectation(description: "next main frame preloads cell")
+        DispatchQueue.main.async { preloaded.fulfill() }
+        await fulfillment(of: [preloaded], timeout: 5)
+        XCTAssertNotNil(renderer.view(for: "list/10/title/cell/root"))
+        prefetch.collectionView?(collection, cancelPrefetchingForItemsAt: [IndexPath(item: 10, section: 0)])
+        XCTAssertNil(renderer.view(for: "list/10/title/cell/root"))
+    }
+
     private let a2uiCreate =
         #"{"version":"v0.9.1","createSurface":{"surfaceId":"ios","catalogId":"https://a2ui.org/specification/v0_9_1/catalogs/basic/catalog.json"}}"#
     private let a2uiComponents =
@@ -393,7 +576,8 @@ final class NativeRendererTests: XCTestCase {
                 create: { node in
                     if case .catalogBadge(let props)? = node.catalogProps { initialLabel = props.label }
                     return UIView()
-                }, update: { _, node in
+                },
+                update: { _, node in
                     if case .catalogBadge(let props)? = node.catalogProps { updatedLabel = props.label }
                 }))
         try registry.registerCatalog(

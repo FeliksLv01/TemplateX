@@ -21,6 +21,98 @@ import org.json.JSONObject
 
 class RuntimeTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    @Test fun testVirtualListCreatesOnlyVisibleNativeCells() {
+        val mounted = CountDownLatch(1)
+        val visible = CountDownLatch(1)
+        val farVisible = CountDownLatch(1)
+        val failure = AtomicReference<String>()
+        var runtime: Runtime? = null
+        var renderer: com.templatex.android.NativeRenderer? = null
+        val rows = (0 until 50).joinToString(",") { """{"key":"$it","type":"title","title":"Item $it"}""" }
+        val json = """{"template":{"components":{"Cell":{"props":{"title":"string"},"root":{"id":"root","type":"Text","props":{"text":"${'$'}{props.title}"},"style":{"height":44}}}},"root":{"id":"feed","type":"List","props":{"items":"${'$'}{data.rows}"},"style":{"height":120},"cells":{"title":{"component":"Cell","props":{"title":"${'$'}{item.title}"}}}}},"data":{"rows":[$rows]}}"""
+        instrumentation.runOnMainSync {
+            val host = android.widget.FrameLayout(instrumentation.targetContext)
+            runtime = Runtime(instrumentation.targetContext).apply {
+                onError = { failure.set(it); mounted.countDown() }
+            }
+            renderer = com.templatex.android.NativeRenderer(host, runtime!!, object : ImageLoader {
+                override fun load(url: String, completion: (Drawable?) -> Unit) = ImageLoadTask {}
+            })
+            runtime!!.onBatch = { batch ->
+                renderer!!.apply(batch)
+                mounted.countDown()
+                if (renderer!!.resolvedNode("feed/0/title/cell/root") != null) visible.countDown()
+                if (renderer!!.resolvedNode("feed/40/title/cell/root") != null) farVisible.countDown()
+            }
+            runtime!!.load(json.toByteArray(), 200f)
+        }
+        try {
+            assertTrue(mounted.await(5, TimeUnit.SECONDS))
+            assertNull(failure.get())
+            instrumentation.runOnMainSync {
+                val recycler = renderer!!.viewForId("feed") as androidx.recyclerview.widget.RecyclerView
+                assertEquals(50, recycler.adapter!!.itemCount)
+                assertNull(renderer!!.viewForId("feed/49/title/cell/root"))
+                @Suppress("UNCHECKED_CAST")
+                val adapter = recycler.adapter as androidx.recyclerview.widget.RecyclerView.Adapter<androidx.recyclerview.widget.RecyclerView.ViewHolder>
+                val holder = adapter.createViewHolder(recycler, adapter.getItemViewType(0))
+                adapter.bindViewHolder(holder, 0)
+            }
+            assertTrue(failure.get() ?: "window not delivered", visible.await(5, TimeUnit.SECONDS))
+            instrumentation.runOnMainSync {
+                val recycler = renderer!!.viewForId("feed") as androidx.recyclerview.widget.RecyclerView
+                @Suppress("UNCHECKED_CAST")
+                val adapter = recycler.adapter as androidx.recyclerview.widget.RecyclerView.Adapter<androidx.recyclerview.widget.RecyclerView.ViewHolder>
+                val holder = adapter.createViewHolder(recycler, adapter.getItemViewType(0))
+                adapter.bindViewHolder(holder, 0)
+                assertNotNull(renderer!!.viewForId("feed/0/title/cell/root"))
+                assertNull(renderer!!.viewForId("feed/49/title/cell/root"))
+                runtime!!.setListWindow("feed", 40, 16)
+            }
+            assertTrue(failure.get() ?: "far window not delivered", farVisible.await(5, TimeUnit.SECONDS))
+            instrumentation.runOnMainSync {
+                val recycler = renderer!!.viewForId("feed") as androidx.recyclerview.widget.RecyclerView
+                @Suppress("UNCHECKED_CAST")
+                val adapter = recycler.adapter as androidx.recyclerview.widget.RecyclerView.Adapter<androidx.recyclerview.widget.RecyclerView.ViewHolder>
+                val holder = adapter.createViewHolder(recycler, adapter.getItemViewType(40))
+                adapter.bindViewHolder(holder, 40)
+                assertNull(renderer!!.resolvedNode("feed/0/title/cell/root"))
+                assertNotNull(renderer!!.viewForId("feed/40/title/cell/root"))
+            }
+        } finally { instrumentation.runOnMainSync { renderer?.close(); runtime?.close() } }
+    }
+
+    @Test fun testTypedListSelectsReusableCellComponents() {
+        val loaded = CountDownLatch(1)
+        val failure = AtomicReference<String>()
+        var runtime: Runtime? = null
+        var requested = false
+        val json = instrumentation.targetContext.assets.open("typed-list.json").use { it.readBytes() }
+        instrumentation.runOnMainSync {
+            runtime = Runtime(instrumentation.targetContext, debugSnapshots = true).apply {
+                onError = { failure.set(it); loaded.countDown() }
+                onSnapshot = { snapshot ->
+                    val nodes = snapshot.getJSONArray("nodes")
+                    val byId = (0 until nodes.length()).associate {
+                        val node = nodes.getJSONObject(it)
+                        node.getString("id") to node.getString("text")
+                    }
+                    if (!requested) {
+                        requested = true
+                        setListWindow("feed", 0, 3)
+                    } else if (byId["feed/a/title/cell/root"] != "First title" ||
+                        byId["feed/b/note/cell/root"] != "A reusable note") failure.set("wrong typed list cells")
+                    if (requested && byId.containsKey("feed/a/title/cell/root")) loaded.countDown()
+                }
+                load(json, 390f)
+            }
+        }
+        try {
+            assertTrue(loaded.await(5, TimeUnit.SECONDS))
+            assertNull(failure.get())
+        } finally { instrumentation.runOnMainSync { runtime?.close() } }
+    }
+
     private val document = """{"template":{"root":{"id":"root","type":"Column","children":[
         {"id":"text","type":"Text","props":{"text":"${'$'}{data.title}"}},
         {"id":"button","type":"Button","props":{"text":"edit"},"events":{"press":{"action":"set","params":{"title":"${'$'}{concat(data.title,event.payload.suffix)}"}}}}
@@ -424,6 +516,140 @@ class RuntimeTest {
             instrumentation.runOnMainSync { activity.finish() }
             instrumentation.waitForIdleSync()
         }
+    }
+
+    @Test fun testExampleLongListRouteLoads120Rows() {
+        val intent = Intent(instrumentation.targetContext, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            .putExtra("sample", "virtual-list.json")
+        val activity = instrumentation.startActivitySync(intent)
+        try {
+            fun findList(view: android.view.View): androidx.recyclerview.widget.RecyclerView? {
+                if (view is androidx.recyclerview.widget.RecyclerView) return view
+                if (view is android.view.ViewGroup) {
+                    for (index in 0 until view.childCount) {
+                        findList(view.getChildAt(index))?.let { return it }
+                    }
+                }
+                return null
+            }
+            val loaded = CountDownLatch(1)
+            val handler = android.os.Handler(Looper.getMainLooper())
+            val deadline = android.os.SystemClock.uptimeMillis() + 5000
+            val check = object : Runnable {
+                override fun run() {
+                    if (findList(activity.window.decorView)?.adapter?.itemCount == 120) loaded.countDown()
+                    else if (android.os.SystemClock.uptimeMillis() < deadline) handler.postDelayed(this, 50)
+                }
+            }
+            instrumentation.runOnMainSync { check.run() }
+            assertTrue(loaded.await(5, TimeUnit.SECONDS))
+            val reachedEnd = CountDownLatch(1)
+            instrumentation.runOnMainSync {
+                val list = findList(activity.window.decorView)!!
+                var ancestor = list.parent
+                while (ancestor is android.view.View) {
+                    assertFalse(ancestor is android.widget.ScrollView)
+                    ancestor = ancestor.parent
+                }
+                list.scrollToPosition(119)
+                val endCheck = object : Runnable {
+                    override fun run() {
+                        val manager = list.layoutManager as androidx.recyclerview.widget.LinearLayoutManager
+                        if (manager.findLastVisibleItemPosition() == 119) reachedEnd.countDown()
+                        else if (android.os.SystemClock.uptimeMillis() < deadline + 5000) handler.postDelayed(this, 50)
+                    }
+                }
+                handler.post(endCheck)
+            }
+            assertTrue("120th row did not become visible", reachedEnd.await(5, TimeUnit.SECONDS))
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    @Test fun testRichListRouteRendersNestedImageAndHandlesCellClick() {
+        val intent = Intent(instrumentation.targetContext, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("sample", "rich-list.json")
+        val activity = instrumentation.startActivitySync(intent)
+        try {
+            fun find(view: android.view.View, predicate: (android.view.View) -> Boolean): android.view.View? {
+                if (predicate(view)) return view
+                if (view is android.view.ViewGroup) for (index in 0 until view.childCount)
+                    find(view.getChildAt(index), predicate)?.let { return it }
+                return null
+            }
+            val buttonReady = CountDownLatch(1)
+            val selected = CountDownLatch(1)
+            val handler = android.os.Handler(Looper.getMainLooper())
+            val deadline = android.os.SystemClock.uptimeMillis() + 5000
+            val locate = object : Runnable {
+                override fun run() {
+                    val root = activity.window.decorView
+                    val list = find(root) { it is androidx.recyclerview.widget.RecyclerView } as? androidx.recyclerview.widget.RecyclerView
+                    val image = find(root) { it is NativeImageView }
+                    val button = find(root) { it is android.widget.Button && it.text == "点击 cell" }
+                    if (list?.adapter?.itemCount == 24 && image != null && button != null) buttonReady.countDown()
+                    else if (android.os.SystemClock.uptimeMillis() < deadline) handler.postDelayed(this, 50)
+                }
+            }
+            instrumentation.runOnMainSync { locate.run() }
+            assertTrue("rich cell was not mounted", buttonReady.await(5, TimeUnit.SECONDS))
+            instrumentation.runOnMainSync {
+                val button = find(activity.window.decorView) { it is android.widget.Button && it.text == "点击 cell" }!!
+                button.performClick()
+                val check = object : Runnable {
+                    override fun run() {
+                        val text = find(activity.window.decorView) { it.contentDescription == "已选行：0" }
+                        if (text != null) selected.countDown()
+                        else if (android.os.SystemClock.uptimeMillis() < deadline + 5000) handler.postDelayed(this, 50)
+                    }
+                }
+                handler.post(check)
+            }
+            assertTrue("cell click did not update document state", selected.await(5, TimeUnit.SECONDS))
+        } finally { instrumentation.runOnMainSync { activity.finish() } }
+    }
+
+    @Test fun testHorizontalListRouteScrollsToLastCell() {
+        val intent = Intent(instrumentation.targetContext, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("sample", "horizontal-list.json")
+        val activity = instrumentation.startActivitySync(intent)
+        try {
+            fun findList(view: android.view.View): androidx.recyclerview.widget.RecyclerView? {
+                if (view is androidx.recyclerview.widget.RecyclerView) return view
+                if (view is android.view.ViewGroup) for (index in 0 until view.childCount)
+                    findList(view.getChildAt(index))?.let { return it }
+                return null
+            }
+            val loaded = CountDownLatch(1)
+            val end = CountDownLatch(1)
+            val handler = android.os.Handler(Looper.getMainLooper())
+            val deadline = android.os.SystemClock.uptimeMillis() + 5000
+            val check = object : Runnable {
+                override fun run() {
+                    val list = findList(activity.window.decorView)
+                    if (list?.adapter?.itemCount == 24) loaded.countDown()
+                    else if (android.os.SystemClock.uptimeMillis() < deadline) handler.postDelayed(this, 50)
+                }
+            }
+            instrumentation.runOnMainSync { check.run() }
+            assertTrue(loaded.await(5, TimeUnit.SECONDS))
+            instrumentation.runOnMainSync {
+                val list = findList(activity.window.decorView)!!
+                val manager = list.layoutManager as androidx.recyclerview.widget.LinearLayoutManager
+                assertEquals(androidx.recyclerview.widget.RecyclerView.HORIZONTAL, manager.orientation)
+                list.scrollToPosition(23)
+                val endCheck = object : Runnable {
+                    override fun run() {
+                        if (manager.findLastVisibleItemPosition() == 23) end.countDown()
+                        else if (android.os.SystemClock.uptimeMillis() < deadline + 5000) handler.postDelayed(this, 50)
+                    }
+                }
+                handler.post(endCheck)
+            }
+            assertTrue("last horizontal cell was not visible", end.await(5, TimeUnit.SECONDS))
+        } finally { instrumentation.runOnMainSync { activity.finish() } }
     }
 
     @Test fun testOperationErrorIsNotCoalescedWithVisualSnapshot() {

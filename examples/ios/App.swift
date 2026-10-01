@@ -30,7 +30,14 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     ) {
         guard let windowScene = scene as? UIWindowScene else { return }
         let window = UIWindow(windowScene: windowScene)
-        window.rootViewController = UINavigationController(rootViewController: CardController())
+        let launchSamples = [
+            ("--overlap-demo", "nested-events"), ("--border-demo", "border-radius"),
+            ("--shadow-demo", "shadow-layers"), ("--rounded-demo", "rounded-card"),
+            ("--image-demo", "view-text-image"),
+        ]
+        let direct = launchSamples.first { ProcessInfo.processInfo.arguments.contains($0.0) }
+        window.rootViewController = UINavigationController(
+            rootViewController: direct.map { CardController(sampleName: $0.1) } ?? DemoListController())
         window.makeKeyAndVisible()
         self.window = window
     }
@@ -58,7 +65,15 @@ final class CardController: UIViewController {
         return engine
     }()
     private var template: String?
-    private var sampleName = "card"
+    private let sampleName: String
+    private var isListSample: Bool {
+        ["typed-list", "virtual-list", "rich-list", "horizontal-list"].contains(sampleName)
+    }
+    init(sampleName: String) {
+        self.sampleName = sampleName
+        super.init(nibName: nil, bundle: nil)
+    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) is unavailable") }
     private let customComponents = TXNativeComponentRegistry()
     private let imageLoader = TXSDWebImageLoader()
     private lazy var renderer = TXNativeRenderer(
@@ -89,6 +104,10 @@ final class CardController: UIViewController {
         case "rounded-card": "圆角裁剪内容 · 阴影保留在卡片外侧"
         case "border-radius": "View / Text / Image · 四边与四角"
         case "shadow-layers": "View / Image · 多层外阴影与内阴影"
+        case "typed-list": "按 type 复用子组件 · 按需创建与相邻预载"
+        case "virtual-list": "120 行长列表 · Core 窗口创建与滚动预载"
+        case "rich-list": "复杂 cell · 远端图片、点击、嵌套、边框与阴影"
+        case "horizontal-list": "横向列表 · 图片、点击与复用"
         default: "Swift ↔ C++ · 增量 UI 操作\n刷新使用本地模拟数据"
         }
     }
@@ -102,28 +121,20 @@ final class CardController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        title = "TemplateX · iOS"
+        title = DemoListController.samples.first { $0.name == sampleName }?.title ?? "TemplateX"
         view.backgroundColor = color(0xeef2ef)
         navigationItem.rightBarButtonItem = UIBarButtonItem(
             title: "重置", style: .plain, target: self, action: #selector(reset))
-        navigationItem.leftBarButtonItem = UIBarButtonItem(
-            title: "图片样例", style: .plain, target: self, action: #selector(toggleSample))
-        view.addSubview(scroll)
-        scroll.addSubview(card)
-        scroll.addSubview(status)
+        if isListSample {
+            view.addSubview(card)
+            view.addSubview(status)
+        } else {
+            view.addSubview(scroll)
+            scroll.addSubview(card)
+            scroll.addSubview(status)
+        }
         do {
-            sampleName =
-                ProcessInfo.processInfo.arguments.contains("--overlap-demo")
-                ? "nested-events"
-                : ProcessInfo.processInfo.arguments.contains("--border-demo")
-                    ? "border-radius"
-                    : ProcessInfo.processInfo.arguments.contains("--shadow-demo")
-                        ? "shadow-layers"
-                        : ProcessInfo.processInfo.arguments.contains("--rounded-demo")
-                            ? "rounded-card"
-                            : ProcessInfo.processInfo.arguments.contains("--image-demo") ? "view-text-image" : "card"
             updatePreviewHostAppearance()
-            navigationItem.leftBarButtonItem?.title = sampleName == "card" ? "图片样例" : "卡片样例"
             guard let url = Bundle.main.url(forResource: sampleName, withExtension: "json") else {
                 status.text = "缺少 \(sampleName).json"
                 return
@@ -135,28 +146,19 @@ final class CardController: UIViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        scroll.frame = view.bounds
+        if !isListSample { scroll.frame = view.bounds }
         guard template != nil, view.bounds.width >= 192 else { return }
         engine.resize(min(520, view.bounds.width - 32))
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        if isMovingFromParent { shutdown() }
     }
 
     func shutdown() {
         engine.close()
         renderer.close()
-    }
-
-    @objc private func toggleSample() {
-        sampleName = sampleName == "card" ? "view-text-image" : "card"
-        guard let url = Bundle.main.url(forResource: sampleName, withExtension: "json"),
-            let content = try? String(contentsOf: url, encoding: .utf8)
-        else {
-            status.text = "缺少 \(sampleName).json"
-            return
-        }
-        template = content
-        updatePreviewHostAppearance()
-        navigationItem.leftBarButtonItem?.title = sampleName == "card" ? "图片样例" : "卡片样例"
-        reset()
     }
 
     @objc private func reset() {
@@ -167,17 +169,18 @@ final class CardController: UIViewController {
     private func updateHostLayout() {
         let width = renderer.size.width
         let height = renderer.size.height
+        let top = isListSample ? view.safeAreaInsets.top + 16 : 20
         card.frame = CGRect(
             x: sampleName == "border-radius" ? 16 : (view.bounds.width - width) / 2,
-            y: 20, width: width, height: height)
+            y: top, width: width, height: height)
         if sampleName == "nested-events", let root = renderer.view(for: "root"),
             let button = renderer.view(for: "inner-button"), let sibling = renderer.view(for: "second")
         {
             let frame = button.convert(button.bounds, to: root)
             sibling.frame = CGRect(x: frame.midX, y: frame.minY, width: frame.width / 2, height: frame.height)
         }
-        status.frame = CGRect(x: 16, y: height + 36, width: view.bounds.width - 32, height: 44)
+        status.frame = CGRect(x: 16, y: top + height + 16, width: view.bounds.width - 32, height: 44)
         status.text = statusText
-        scroll.contentSize = CGSize(width: view.bounds.width, height: height + 100)
+        if !isListSample { scroll.contentSize = CGSize(width: view.bounds.width, height: height + 100) }
     }
 }

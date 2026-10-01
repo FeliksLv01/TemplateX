@@ -12,8 +12,17 @@ targets:
     platform: iOS
     sources:
       - path: App.swift
+      - path: DemoListController.swift
       - path: TXSDWebImageLoader.swift
       - path: ../shared/card.json
+        buildPhase: resources
+      - path: ../shared/typed-list.json
+        buildPhase: resources
+      - path: ../shared/virtual-list.json
+        buildPhase: resources
+      - path: ../shared/rich-list.json
+        buildPhase: resources
+      - path: ../shared/horizontal-list.json
         buildPhase: resources
       - path: ../shared/view-text-image.json
         buildPhase: resources

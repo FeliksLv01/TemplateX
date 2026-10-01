@@ -272,6 +272,7 @@ struct TemplateDocument::Impl {
   Snapshot current;
   ElementManager elements;
   std::map<std::string, CustomDefinition> custom_components;
+  std::map<std::string, std::pair<size_t, size_t>> list_windows;
 #ifndef TEMPLATEX_NO_YOGA
   std::unique_ptr<RenderCache> synchronous_layout;
 #endif
@@ -326,7 +327,7 @@ struct TemplateDocument::Impl {
     if (type_name == "Component")
       Keys(def, {"id", "type", "component", "props", "style"});
     else
-      Keys(def, {"id", "type", "props", "style", "events", "children", "template"});
+      Keys(def, {"id", "type", "props", "style", "events", "children", "template", "cells"});
     auto local = Text(def, "id");
     if (local.empty() || local.find('/') != std::string::npos)
       Fail("node id must be nonempty and contain no slash");
@@ -441,6 +442,12 @@ struct TemplateDocument::Impl {
             items_value = std::move(value);
             has_items = true;
             break;
+          case PropertyId::kOrientation:
+            if (std::get<std::string>(value.storage()) != "vertical" &&
+                std::get<std::string>(value.storage()) != "horizontal")
+              Fail(node.id + ".props.orientation must be vertical or horizontal");
+            entry.list_orientation = std::get<std::string>(value.storage());
+            break;
           case PropertyId::kUrl:
             entry.url = std::get<std::string>(value.storage());
             break;
@@ -474,7 +481,9 @@ struct TemplateDocument::Impl {
       Fail(node.id + ".props has duplicate image aliases");
     node.layout.flex_shrink = 0;
     node.layout.flex_direction =
-        node.type == ComponentType::kRow ? FlexDirection::kRow : FlexDirection::kColumn;
+        node.type == ComponentType::kRow || (list && entry.list_orientation == "horizontal")
+            ? FlexDirection::kRow
+            : FlexDirection::kColumn;
     if (button) node.layout.height = 44;
     if (card) node.layout.padding = 16;
     if (auto style = Field(def, "style")) {
@@ -570,24 +579,93 @@ struct TemplateDocument::Impl {
     }
     if (list) {
       auto model = Field(def, "template");
-      if (!has_items || !model || Field(def, "children"))
-        Fail("List requires props.items and template, no children");
+      auto cells = Field(def, "cells");
+      node.virtual_list = cells != nullptr;
+      if (!has_items || (model == nullptr) == (cells == nullptr) || Field(def, "children"))
+        Fail("List requires props.items and exactly one of template or cells, no children");
+      if (cells && (!cells->IsObject() || cells->MemberCount() == 0 || cells->MemberCount() > 64))
+        Fail("List cells must be a nonempty object (max 64)");
       auto array = std::get_if<Value::Array>(&items_value.storage());
-      if (!array || array->size() > 100) Fail("List items must evaluate to array (max 100)");
+      if (!array || (model && array->size() > 100) || array->size() > 10000)
+        Fail("List items must evaluate to array (max 100 legacy, 10000 virtual)");
+      std::set<std::string> keys;
       for (size_t i = 0; i < array->size(); ++i) {
         auto& row = (*array)[i];
         auto obj = std::get_if<Value::Object>(&row.storage());
         if (!obj) Fail("list item must be object");
-        auto key = obj->find("id");
+        auto key = obj->find(cells ? "key" : "id");
         auto id = key == obj->end() ? nullptr : std::get_if<std::string>(&key->second.storage());
         if (!id || id->empty() || id->find('/') != std::string::npos)
-          Fail("item id must be nonempty string without slash");
-        node.children.push_back(Build(*model, composites, state, expressions, out, previous, &row,
-                                      i, node.id + "/" + *id + "/", depth + 1, component_props,
-                                      stack, affected));
+          Fail("item key must be nonempty string without slash");
+        if (!keys.insert(*id).second) Fail("duplicate list item key: " + *id);
+        auto prefix = node.id + "/" + *id + "/";
+        if (model) {
+          node.children.push_back(Build(*model, composites, state, expressions, out, previous, &row,
+                                        i, prefix, depth + 1, component_props, stack, affected));
+          continue;
+        }
+        auto type = obj->find("type");
+        auto type_name =
+            type == obj->end() ? nullptr : std::get_if<std::string>(&type->second.storage());
+        if (!type_name || type_name->empty() || type_name->find('/') != std::string::npos)
+          Fail("list item type must be nonempty string without slash");
+        auto cell = Field(*cells, type_name->c_str());
+        if (!cell) Fail("unknown list cell type: " + *type_name);
+        prefix += *type_name + "/";
+        Keys(*cell, {"component", "props"});
+        auto component_name = Text(*cell, "component");
+        auto definition = composites ? Field(*composites, component_name.c_str()) : nullptr;
+        if (!definition) Fail("unknown composite component: " + component_name);
+        auto component_root = Field(*definition, "root");
+        auto root_id = Text(*component_root, "id");
+        auto root_style = Field(*component_root, "style");
+        auto estimated_dimension = [&](const char* name) {
+          auto value = root_style && root_style->IsObject() ? Field(*root_style, name) : nullptr;
+          return value && value->IsNumber() && value->GetDouble() > 0 ? value->GetDouble() : 44.0;
+        };
+        node.list_items.emplace_back(
+            Value::Object{{"id", Value(prefix + "cell/" + root_id)},
+                          {"key", Value(*id)},
+                          {"type", Value(*type_name)},
+                          {"estimatedHeight", Value(estimated_dimension("height"))},
+                          {"estimatedWidth", Value(estimated_dimension("width"))}});
+        auto window = list_windows.find(node.id);
+        if (window == list_windows.end() || i < window->second.first ||
+            i - window->second.first >= window->second.second)
+          continue;
+        if (std::find(stack.begin(), stack.end(), component_name) != stack.end())
+          Fail("recursive composite component: " + component_name);
+        auto parameters = Field(*definition, "props");
+        auto supplied = Field(*cell, "props");
+        if (supplied && !supplied->IsObject()) Fail("component props must be object");
+        Value::Object values;
+        const auto parent_context = Context(state, &row, i, nullptr, component_props);
+        if (parameters)
+          for (auto p = parameters->MemberBegin(); p != parameters->MemberEnd(); ++p) {
+            auto name = String(p->name);
+            auto source = supplied ? Field(*supplied, name.c_str()) : nullptr;
+            if (!source) Fail("missing component prop: " + component_name + "." + name);
+            auto value = Resolve({prefix + "cell", nullptr, source, row, i, true}, parent_context,
+                                 expressions, out, component_props, affected);
+            auto expected = String(p->value);
+            if (!MatchesType(value, expected))
+              Fail("component prop " + component_name + "." + name + " must be " + expected);
+            values.emplace(std::move(name), std::move(value));
+          }
+        if (supplied)
+          for (auto p = supplied->MemberBegin(); p != supplied->MemberEnd(); ++p)
+            if (!parameters || !Field(*parameters, p->name.GetString()))
+              Fail("unknown component prop: " + component_name + "." + String(p->name));
+        auto next_stack = stack;
+        next_stack.push_back(component_name);
+        Value scope(std::move(values));
+        node.children.push_back(Build(*Field(*definition, "root"), composites, state, expressions,
+                                      out, previous, &row, i, prefix + "cell/", depth + 1, &scope,
+                                      std::move(next_stack), affected));
       }
     } else {
       if (Field(def, "template")) Fail("template is only supported on List");
+      if (Field(def, "cells")) Fail("cells is only supported on List");
       if (auto children = Field(def, "children")) {
         if (!children->IsArray() ||
             !(component ? component->can_have_children : custom->second.can_have_children))
@@ -822,8 +900,16 @@ std::string TemplateDocument::Load(std::string_view input) {
     Cache cache;
     CompileValues(next, cache);
     auto state = Convert(*data);
-    auto snapshot = impl_->BuildDocument(next, state, cache, false);
-    impl_->Publish(std::move(snapshot), true);
+    auto old_windows = std::move(impl_->list_windows);
+    impl_->list_windows.clear();
+    Snapshot snapshot;
+    try {
+      snapshot = impl_->BuildDocument(next, state, cache, false);
+      impl_->Publish(std::move(snapshot), true);
+    } catch (...) {
+      impl_->list_windows = std::move(old_windows);
+      throw;
+    }
     auto status = impl_->state.Replace(std::move(state));
     if (!status.ok()) Fail(status.message());
     impl_->definition.Swap(next);
@@ -834,6 +920,37 @@ std::string TemplateDocument::Load(std::string_view input) {
     return Error(f.message);
   } catch (...) {
     return Error("internal load failure");
+  }
+}
+std::string TemplateDocument::SetListWindow(std::string_view list_id, size_t first, size_t count) {
+  try {
+    if (!impl_->loaded) Fail("no template loaded");
+    auto* list = impl_->elements.Find(list_id);
+    if (!list || list->type != ComponentType::kList || !list->virtual_list)
+      Fail("unknown virtual list: " + std::string(list_id));
+    if (count > 32) Fail("virtual list window exceeds 32 cells");
+    auto name = std::string(list_id);
+    auto old = impl_->list_windows.find(name);
+    if (old != impl_->list_windows.end() && old->second == std::pair(first, count)) return "{}";
+    auto previous = old == impl_->list_windows.end() ? std::optional<std::pair<size_t, size_t>>()
+                                                     : std::optional(old->second);
+    impl_->list_windows[name] = {first, count};
+    try {
+      auto candidate =
+          impl_->BuildDocument(impl_->definition, impl_->state.root(), impl_->cache, true);
+      impl_->Publish(std::move(candidate), true);
+    } catch (...) {
+      if (previous)
+        impl_->list_windows[name] = *previous;
+      else
+        impl_->list_windows.erase(name);
+      throw;
+    }
+    return "{}";
+  } catch (const Failure& f) {
+    return Error(f.message);
+  } catch (...) {
+    return Error("internal virtual list failure");
   }
 }
 std::string TemplateDocument::UpdateData(std::string_view input) {
@@ -983,6 +1100,12 @@ std::string TemplateDocument::RenderTree() const {
       if (entry.type == ComponentType::kCustom) {
         json::Document props_document;
         auto props = ToJson(Value(entry.custom_props), props_document.GetAllocator());
+        writer.Key("props");
+        props.Accept(writer);
+      }
+      if (entry.type == ComponentType::kList && entry.virtual_list) {
+        json::Document props_document;
+        auto props = ToJson(Value(entry.Props()), props_document.GetAllocator());
         writer.Key("props");
         props.Accept(writer);
       }

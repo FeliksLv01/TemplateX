@@ -89,6 +89,10 @@ public final class TXDocumentEngine {
     public func updateData(_ patch: String) throws {
         _ = try checked(runtime.updateData(std.string(patch)))
     }
+    public func setListWindow(_ id: String, first: Int, count: Int) throws {
+        guard first >= 0, count >= 0 else { throw EngineError(error: "invalid list window") }
+        _ = try checked(runtime.setListWindow(std.string(id), first, count))
+    }
 
     public func dispatch(_ handle: String, payload: String = "{}") throws {
         _ = try checked(runtime.dispatch(std.string(handle), std.string(payload)))

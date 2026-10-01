@@ -48,7 +48,8 @@ internal open class TXPlatformUI(val node: TXRenderNode, val border: TXBorderDra
                 "Image" -> TXImageUI(node, border)
                 "Button" -> TXButtonUI(node, border, density)
                 "Card" -> TXCardUI(node, border)
-                "View", "Row", "Column", "List" -> TXPlatformUI(node, border)
+                "List" -> TXListUI(node, border, density)
+                "View", "Row", "Column" -> TXPlatformUI(node, border)
                 else -> TXCustomUI(node, border)
             }
         }

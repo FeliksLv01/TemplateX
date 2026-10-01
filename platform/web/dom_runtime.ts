@@ -184,6 +184,7 @@ export async function createEngine(onCommit: (store: NodeStore) => void, onError
     load: (template: unknown, _width: number) => operate(() => runtime.load(template)),
     dispatch: (eventHandle: string, payload: unknown = {}) => operate(() => runtime.dispatch(eventHandle, payload)),
     updateData: (patch: unknown) => operate(() => runtime.update(patch)),
+    setListWindow: (id: string, first: number, count: number) => operate(() => runtime.setListWindow(id, first, count)),
     resize: (_width: number) => {
       alive();
     },

@@ -27,6 +27,23 @@ private final class TestImageLoader: TXImageLoader {
 
 final class DocumentEngineTests: XCTestCase {
     @MainActor
+    func testTypedListSelectsReusableCellComponents() throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "typed-list", withExtension: "json"))
+        let engine = TXDocumentEngine()
+        try engine.load(String(contentsOf: url, encoding: .utf8))
+        let initial = try engine.render(width: 390)
+        XCTAssertNil(initial.nodes.first { $0.id == "feed/a/title/cell/root" })
+        try engine.setListWindow("feed", first: 0, count: 3)
+        let visible = try engine.render(width: 390)
+        XCTAssertEqual(visible.nodes.first { $0.id == "feed/a/title/cell/root" }?.text, "First title")
+        XCTAssertEqual(visible.nodes.first { $0.id == "feed/b/note/cell/root" }?.text, "A reusable note")
+        try engine.updateData(#"{"rows":[{"key":"a","type":"note","note":"Changed shape"}]}"#)
+        let updated = try engine.render(width: 390)
+        XCTAssertNil(updated.nodes.first { $0.id == "feed/a/title/cell/root" })
+        XCTAssertEqual(updated.nodes.first { $0.id == "feed/a/note/cell/root" }?.text, "Changed shape")
+    }
+
+    @MainActor
     func testA2UIDocumentEngineUpdatesAndClickTimeContext() async throws {
         let updated = expectation(description: "A2UI data update")
         let engine = TXA2UIDocumentEngine(debugSnapshots: true)

@@ -1,6 +1,10 @@
 package com.templatex.android
 
 import org.json.JSONObject
+import org.json.JSONArray
+
+internal data class TXListItem(val id: String, val key: String, val type: String,
+                               val estimatedHeight: Double, val estimatedWidth: Double)
 
 internal class TXRenderNode(val id: String, val type: String) {
     val props = JSONObject()
@@ -13,6 +17,8 @@ internal class TXRenderNode(val id: String, val type: String) {
     var width = 0.0
     var height = 0.0
     val typed = TXGeneratedNodeProperties()
+    var virtualList = false
+    var listItems: List<TXListItem> = emptyList()
 
     fun applyProperty(domain: String, name: String, remove: Boolean, value: Any?): TXGeneratedUpdate? {
         val values = when (domain) {
@@ -21,6 +27,18 @@ internal class TXRenderNode(val id: String, val type: String) {
             else -> error("Unknown property domain")
         }
         if (remove) values.remove(name) else values.put(name, value)
+        if (type == "List" && domain == "props") {
+            when (name) {
+                "virtualList" -> virtualList = !remove && value == true
+                "listItems" -> listItems = (value as? JSONArray)?.let { rows ->
+                    (0 until rows.length()).map { index ->
+                        val row = rows.getJSONObject(index)
+                        TXListItem(row.getString("id"), row.getString("key"), row.getString("type"),
+                            row.optDouble("estimatedHeight", 44.0), row.optDouble("estimatedWidth", 44.0))
+                    }
+                } ?: emptyList()
+            }
+        }
         return typed.apply(type, domain, name, if (remove) null else value)
     }
 

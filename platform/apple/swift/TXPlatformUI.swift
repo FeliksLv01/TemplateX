@@ -44,7 +44,8 @@ class TXPlatformUI {
         case "Image": return TXImageUI(node)
         case "Button": return TXButtonUI(node)
         case "Card": return TXCardUI(node)
-        case "View", "Row", "Column", "List": return TXPlatformUI(node)
+        case "List": return TXListUI(node)
+        case "View", "Row", "Column": return TXPlatformUI(node)
         default: return TXCustomUI(node)
         }
     }

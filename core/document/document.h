@@ -1,9 +1,10 @@
 #pragma once
 
+#include <functional>
 #include <memory>
 #include <string>
 #include <string_view>
-#include <functional>
+
 #include "core/document/text_measure.h"
 #include "core/renderer/dom/element_manager.h"
 #ifndef TEMPLATEX_NO_YOGA
@@ -24,6 +25,8 @@ class TemplateDocument final {
   std::string RegisterComponent(std::string_view manifest);
   std::string Load(std::string_view json);
   std::string UpdateData(std::string_view patch);
+  // Materialize a bounded visible window plus a small adjacent preload range.
+  std::string SetListWindow(std::string_view list_id, size_t first, size_t count);
   std::string Dispatch(std::string_view handle, std::string_view payload = "{}");
   // Resolved, typed component tree for a host layout engine (e.g. browser Flexbox).
   std::string RenderTree() const;
@@ -46,4 +49,4 @@ class TemplateDocument final {
   struct Impl;
   std::unique_ptr<Impl> impl_;
 };
-}
+}  // namespace templatex

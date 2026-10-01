@@ -234,7 +234,8 @@ data class TXGeneratedListProperties(
     val borderRightStyle: String?,
     val borderBottomStyle: String?,
     val borderLeftStyle: String?,
-    val boxShadow: List<TXShadowLayer>?
+    val boxShadow: List<TXShadowLayer>?,
+    val orientation: String
 )
 
 data class TXGeneratedCatalogBadgeProperties(
@@ -370,6 +371,8 @@ class TXGeneratedNodeProperties {
     var loadAction: String = ""
         private set
     var errorAction: String = ""
+        private set
+    var orientation: String = "vertical"
         private set
     var label: String = ""
         private set
@@ -614,7 +617,8 @@ class TXGeneratedNodeProperties {
             borderRightStyle = borderRightStyle,
             borderBottomStyle = borderBottomStyle,
             borderLeftStyle = borderLeftStyle,
-            boxShadow = boxShadow
+            boxShadow = boxShadow,
+            orientation = orientation
         )
 
     val catalogBadgeProperties: TXGeneratedCatalogBadgeProperties
@@ -714,6 +718,7 @@ class TXGeneratedNodeProperties {
         "props:fit" -> if (component in setOf("Image")) { fit = (value as? String) ?: "fill"; TXGeneratedUpdate.COMPONENT } else null
         "props:loadAction" -> if (component in setOf("Image")) { loadAction = (value as? String) ?: ""; TXGeneratedUpdate.NONE } else null
         "props:errorAction" -> if (component in setOf("Image")) { errorAction = (value as? String) ?: ""; TXGeneratedUpdate.NONE } else null
+        "props:orientation" -> if (component in setOf("List")) { orientation = (value as? String) ?: "vertical"; TXGeneratedUpdate.COMPONENT } else null
         "props:label" -> if (component in setOf("CatalogBadge")) { label = (value as? String) ?: ""; TXGeneratedUpdate.COMPONENT } else null
         else -> null
     }

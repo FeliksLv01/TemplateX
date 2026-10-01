@@ -1,5 +1,6 @@
 import { DocumentRuntime } from '../../../platform/web/document_runtime';
 import card from '../../shared/card.json';
+import typedList from '../../shared/typed-list.json';
 
 export function runIncrementalTests() {
   let assertions = 0;
@@ -73,5 +74,45 @@ export function runIncrementalTests() {
   check(conditional.update({ flag: true }).length === 1, 'condition change replaces value and dependencies');
   check(conditional.update({ b: 'B2' }).length === 0, 'old branch is unsubscribed');
   check(conditional.update({ a: 'A3' }).length === 1, 'new branch is subscribed');
+  const cells = new DocumentRuntime();
+  cells.load(typedList);
+  check(
+    cells.snapshot().nodes.some((node) => node.id === 'feed/a/title/cell/root' && node.text === 'First title'),
+    'row type selects a reusable component',
+  );
+  const reordered = cells.update({
+    rows: [
+      { key: 'c', type: 'title', title: 'Second title' },
+      { key: 'a', type: 'title', title: 'Updated title' },
+      { key: 'b', type: 'note', note: 'A reusable note' },
+    ],
+  });
+  check(
+    reordered.some((change) => change.op === 'insert'),
+    'reorder emits structural mutations',
+  );
+  check(
+    cells.snapshot().nodes.some((node) => node.id === 'feed/a/title/cell/root' && node.text === 'Updated title'),
+    'retained key receives new component inputs',
+  );
+  const stableCells = JSON.stringify(cells.snapshot());
+  let duplicateRejected = false;
+  try {
+    cells.update({
+      rows: [
+        { key: 'a', type: 'title', title: 'One' },
+        { key: 'a', type: 'note', note: 'Two' },
+      ],
+    });
+  } catch {
+    duplicateRejected = true;
+  }
+  check(duplicateRejected && JSON.stringify(cells.snapshot()) === stableCells, 'duplicate key rolls back');
+  cells.update({ rows: [{ key: 'a', type: 'note', note: 'Changed shape' }] });
+  check(
+    cells.snapshot().nodes.some((node) => node.id === 'feed/a/note/cell/root' && node.text === 'Changed shape') &&
+      !cells.snapshot().nodes.some((node) => node.id === 'feed/a/title/cell/root'),
+    'same key changing type replaces cell shape',
+  );
   return assertions;
 }

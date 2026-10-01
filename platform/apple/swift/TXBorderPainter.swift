@@ -343,7 +343,7 @@ final class TXBorderPainter {
             let hex = sideColors[i] ?? colorValues[i]
             colors.append(UIColor(templateXHex: hex) ?? .black)
         }
-        if clipsContent {
+        if clipsContent, !(view is UIScrollView) {
             clipLayer.frame = bounds
             clipLayer.path = path(bounds, radius).cgPath
             view.layer.mask = clipLayer

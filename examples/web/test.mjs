@@ -221,6 +221,41 @@ if(process.argv.includes('--electron')) {
     const page=await browser.newPage({viewport:{width:1100,height:920}});
     await page.goto('http://127.0.0.1:4173');
     await verify(page,'web');
+    await page.goto('http://127.0.0.1:4173/?typed-list');
+    await page.locator('[data-id="feed/a/title/cell/root"]').waitFor();
+    assert.equal(await page.locator('[data-id="feed/a/title/cell/root"]').textContent(),'First title');
+    assert.equal(await page.locator('[data-id="feed/b/note/cell/root"]').textContent(),'A reusable note');
+    await page.screenshot({path:new URL('web-typed-list.png',evidence).pathname,fullPage:true});
+    console.log('PASS web: typed list cells select reusable components');
+    await page.goto('http://127.0.0.1:4173/?virtual-list');
+    await page.locator('[data-id="feed/0/note/cell/root"]').waitFor();
+    assert.equal(await page.locator('[data-id="feed"] [data-id$="/cell/root"]').count(),16);
+    await page.locator('[data-id="feed"]').evaluate(node => { node.scrollTop = 44 * 75; node.dispatchEvent(new Event('scroll')); });
+    await page.waitForFunction(() => [...document.querySelectorAll('[data-id="feed"] [data-id$="/cell/root"]')]
+      .some(node => Number(node.getAttribute('data-id').split('/')[1]) >= 60));
+    assert.equal(await page.locator('[data-id="feed/0/note/cell/root"]').count(),0);
+    assert.ok(await page.locator('[data-id="feed"] [data-id$="/cell/root"]').count() <= 16);
+    console.log('PASS web: virtual list creates bounded visible window');
+    await page.goto('http://127.0.0.1:4173/?rich-list');
+    await page.locator('[data-id="feed/0/photo/cell/image"]').waitFor();
+    await page.waitForFunction(() => {
+      const image = document.querySelector('[data-id="feed/0/photo/cell/image"]');
+      return image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0;
+    }, undefined, {timeout:30000});
+    assert.equal(await page.locator('[data-id="feed/0/photo/cell/root"]').evaluate(node => getComputedStyle(node).borderTopWidth),'2px');
+    assert.notEqual(await page.locator('[data-id="feed/0/photo/cell/root"]').evaluate(node => getComputedStyle(node).boxShadow),'none');
+    assert.equal(await page.locator('[data-id="feed/0/photo/cell/image-frame"]').count(),1);
+    await page.locator('[data-id="feed/0/photo/cell/tap"]').click();
+    await page.waitForFunction(() => document.querySelector('[data-id="selection"]')?.textContent === '已选行：0');
+    console.log('PASS web: rich list image, nested views, border, shadow, cell action');
+    await page.goto('http://127.0.0.1:4173/?horizontal-list');
+    await page.locator('[data-id="feed/0/photo/cell/root"]').waitFor();
+    assert.equal(await page.locator('[data-id="feed"]').evaluate(node => getComputedStyle(node).flexDirection),'row');
+    assert.ok(await page.locator('[data-id="feed"]').evaluate(node => node.scrollWidth > node.clientWidth));
+    await page.locator('[data-id="feed"]').evaluate(node => { node.scrollLeft = 170 * 20; node.dispatchEvent(new Event('scroll')); });
+    await page.locator('[data-id="feed/23/photo/cell/root"]').waitFor();
+    assert.ok(await page.locator('[data-id="feed"] [data-id$="/cell/root"]').count() <= 16);
+    console.log('PASS web: horizontal list scrolls to last cell with bounded window');
     await page.goto('http://127.0.0.1:4173/?images');
     await page.waitForFunction(() => ['image-one','image-two','image-three'].every(id => {
       const image = document.querySelector(`[data-id="${id}"]`);

@@ -27,7 +27,7 @@ groups = ["box", "containerAppearance", "border", "shadow"]
 children = true
 
 [components.List]
-groups = ["box", "containerAppearance", "border", "shadow"]
+groups = ["listInput", "box", "containerAppearance", "border", "shadow"]
 
 # A plain platform component proves the catalog-only extension path.
 [components.CatalogBadge]
@@ -110,6 +110,11 @@ update = "component"
 type = "boolean"
 default = false
 update = "interaction"
+
+[groups.listInput.props.orientation]
+type = "string"
+default = "vertical"
+update = "component"
 
 [groups.imageInput.props.url]
 type = "string"

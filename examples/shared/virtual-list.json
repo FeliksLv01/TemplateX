@@ -1,0 +1,669 @@
+{
+  "template": {
+    "components": {
+      "TitleCell": {
+        "props": {
+          "title": "string"
+        },
+        "root": {
+          "id": "root",
+          "type": "Text",
+          "props": {
+            "text": "${props.title}"
+          },
+          "style": {
+            "height": 44,
+            "fontSize": 16,
+            "backgroundColor": "#e9f5f1"
+          }
+        }
+      },
+      "NoteCell": {
+        "props": {
+          "note": "string"
+        },
+        "root": {
+          "id": "root",
+          "type": "Text",
+          "props": {
+            "text": "${props.note}"
+          },
+          "style": {
+            "height": 56,
+            "fontSize": 14,
+            "backgroundColor": "#f5eee9"
+          }
+        }
+      }
+    },
+    "root": {
+      "id": "feed",
+      "type": "List",
+      "props": {
+        "items": "${data.rows}"
+      },
+      "style": {
+        "height": 420,
+        "padding": 8
+      },
+      "cells": {
+        "title": {
+          "component": "TitleCell",
+          "props": {
+            "title": "${item.title}"
+          }
+        },
+        "note": {
+          "component": "NoteCell",
+          "props": {
+            "note": "${item.note}"
+          }
+        }
+      }
+    }
+  },
+  "data": {
+    "rows": [
+      {
+        "key": "0",
+        "type": "note",
+        "note": "第 1 行 · 预载与复用观察"
+      },
+      {
+        "key": "1",
+        "type": "title",
+        "title": "第 2 行 · 可复用标题"
+      },
+      {
+        "key": "2",
+        "type": "title",
+        "title": "第 3 行 · 可复用标题"
+      },
+      {
+        "key": "3",
+        "type": "note",
+        "note": "第 4 行 · 预载与复用观察"
+      },
+      {
+        "key": "4",
+        "type": "title",
+        "title": "第 5 行 · 可复用标题"
+      },
+      {
+        "key": "5",
+        "type": "title",
+        "title": "第 6 行 · 可复用标题"
+      },
+      {
+        "key": "6",
+        "type": "note",
+        "note": "第 7 行 · 预载与复用观察"
+      },
+      {
+        "key": "7",
+        "type": "title",
+        "title": "第 8 行 · 可复用标题"
+      },
+      {
+        "key": "8",
+        "type": "title",
+        "title": "第 9 行 · 可复用标题"
+      },
+      {
+        "key": "9",
+        "type": "note",
+        "note": "第 10 行 · 预载与复用观察"
+      },
+      {
+        "key": "10",
+        "type": "title",
+        "title": "第 11 行 · 可复用标题"
+      },
+      {
+        "key": "11",
+        "type": "title",
+        "title": "第 12 行 · 可复用标题"
+      },
+      {
+        "key": "12",
+        "type": "note",
+        "note": "第 13 行 · 预载与复用观察"
+      },
+      {
+        "key": "13",
+        "type": "title",
+        "title": "第 14 行 · 可复用标题"
+      },
+      {
+        "key": "14",
+        "type": "title",
+        "title": "第 15 行 · 可复用标题"
+      },
+      {
+        "key": "15",
+        "type": "note",
+        "note": "第 16 行 · 预载与复用观察"
+      },
+      {
+        "key": "16",
+        "type": "title",
+        "title": "第 17 行 · 可复用标题"
+      },
+      {
+        "key": "17",
+        "type": "title",
+        "title": "第 18 行 · 可复用标题"
+      },
+      {
+        "key": "18",
+        "type": "note",
+        "note": "第 19 行 · 预载与复用观察"
+      },
+      {
+        "key": "19",
+        "type": "title",
+        "title": "第 20 行 · 可复用标题"
+      },
+      {
+        "key": "20",
+        "type": "title",
+        "title": "第 21 行 · 可复用标题"
+      },
+      {
+        "key": "21",
+        "type": "note",
+        "note": "第 22 行 · 预载与复用观察"
+      },
+      {
+        "key": "22",
+        "type": "title",
+        "title": "第 23 行 · 可复用标题"
+      },
+      {
+        "key": "23",
+        "type": "title",
+        "title": "第 24 行 · 可复用标题"
+      },
+      {
+        "key": "24",
+        "type": "note",
+        "note": "第 25 行 · 预载与复用观察"
+      },
+      {
+        "key": "25",
+        "type": "title",
+        "title": "第 26 行 · 可复用标题"
+      },
+      {
+        "key": "26",
+        "type": "title",
+        "title": "第 27 行 · 可复用标题"
+      },
+      {
+        "key": "27",
+        "type": "note",
+        "note": "第 28 行 · 预载与复用观察"
+      },
+      {
+        "key": "28",
+        "type": "title",
+        "title": "第 29 行 · 可复用标题"
+      },
+      {
+        "key": "29",
+        "type": "title",
+        "title": "第 30 行 · 可复用标题"
+      },
+      {
+        "key": "30",
+        "type": "note",
+        "note": "第 31 行 · 预载与复用观察"
+      },
+      {
+        "key": "31",
+        "type": "title",
+        "title": "第 32 行 · 可复用标题"
+      },
+      {
+        "key": "32",
+        "type": "title",
+        "title": "第 33 行 · 可复用标题"
+      },
+      {
+        "key": "33",
+        "type": "note",
+        "note": "第 34 行 · 预载与复用观察"
+      },
+      {
+        "key": "34",
+        "type": "title",
+        "title": "第 35 行 · 可复用标题"
+      },
+      {
+        "key": "35",
+        "type": "title",
+        "title": "第 36 行 · 可复用标题"
+      },
+      {
+        "key": "36",
+        "type": "note",
+        "note": "第 37 行 · 预载与复用观察"
+      },
+      {
+        "key": "37",
+        "type": "title",
+        "title": "第 38 行 · 可复用标题"
+      },
+      {
+        "key": "38",
+        "type": "title",
+        "title": "第 39 行 · 可复用标题"
+      },
+      {
+        "key": "39",
+        "type": "note",
+        "note": "第 40 行 · 预载与复用观察"
+      },
+      {
+        "key": "40",
+        "type": "title",
+        "title": "第 41 行 · 可复用标题"
+      },
+      {
+        "key": "41",
+        "type": "title",
+        "title": "第 42 行 · 可复用标题"
+      },
+      {
+        "key": "42",
+        "type": "note",
+        "note": "第 43 行 · 预载与复用观察"
+      },
+      {
+        "key": "43",
+        "type": "title",
+        "title": "第 44 行 · 可复用标题"
+      },
+      {
+        "key": "44",
+        "type": "title",
+        "title": "第 45 行 · 可复用标题"
+      },
+      {
+        "key": "45",
+        "type": "note",
+        "note": "第 46 行 · 预载与复用观察"
+      },
+      {
+        "key": "46",
+        "type": "title",
+        "title": "第 47 行 · 可复用标题"
+      },
+      {
+        "key": "47",
+        "type": "title",
+        "title": "第 48 行 · 可复用标题"
+      },
+      {
+        "key": "48",
+        "type": "note",
+        "note": "第 49 行 · 预载与复用观察"
+      },
+      {
+        "key": "49",
+        "type": "title",
+        "title": "第 50 行 · 可复用标题"
+      },
+      {
+        "key": "50",
+        "type": "title",
+        "title": "第 51 行 · 可复用标题"
+      },
+      {
+        "key": "51",
+        "type": "note",
+        "note": "第 52 行 · 预载与复用观察"
+      },
+      {
+        "key": "52",
+        "type": "title",
+        "title": "第 53 行 · 可复用标题"
+      },
+      {
+        "key": "53",
+        "type": "title",
+        "title": "第 54 行 · 可复用标题"
+      },
+      {
+        "key": "54",
+        "type": "note",
+        "note": "第 55 行 · 预载与复用观察"
+      },
+      {
+        "key": "55",
+        "type": "title",
+        "title": "第 56 行 · 可复用标题"
+      },
+      {
+        "key": "56",
+        "type": "title",
+        "title": "第 57 行 · 可复用标题"
+      },
+      {
+        "key": "57",
+        "type": "note",
+        "note": "第 58 行 · 预载与复用观察"
+      },
+      {
+        "key": "58",
+        "type": "title",
+        "title": "第 59 行 · 可复用标题"
+      },
+      {
+        "key": "59",
+        "type": "title",
+        "title": "第 60 行 · 可复用标题"
+      },
+      {
+        "key": "60",
+        "type": "note",
+        "note": "第 61 行 · 预载与复用观察"
+      },
+      {
+        "key": "61",
+        "type": "title",
+        "title": "第 62 行 · 可复用标题"
+      },
+      {
+        "key": "62",
+        "type": "title",
+        "title": "第 63 行 · 可复用标题"
+      },
+      {
+        "key": "63",
+        "type": "note",
+        "note": "第 64 行 · 预载与复用观察"
+      },
+      {
+        "key": "64",
+        "type": "title",
+        "title": "第 65 行 · 可复用标题"
+      },
+      {
+        "key": "65",
+        "type": "title",
+        "title": "第 66 行 · 可复用标题"
+      },
+      {
+        "key": "66",
+        "type": "note",
+        "note": "第 67 行 · 预载与复用观察"
+      },
+      {
+        "key": "67",
+        "type": "title",
+        "title": "第 68 行 · 可复用标题"
+      },
+      {
+        "key": "68",
+        "type": "title",
+        "title": "第 69 行 · 可复用标题"
+      },
+      {
+        "key": "69",
+        "type": "note",
+        "note": "第 70 行 · 预载与复用观察"
+      },
+      {
+        "key": "70",
+        "type": "title",
+        "title": "第 71 行 · 可复用标题"
+      },
+      {
+        "key": "71",
+        "type": "title",
+        "title": "第 72 行 · 可复用标题"
+      },
+      {
+        "key": "72",
+        "type": "note",
+        "note": "第 73 行 · 预载与复用观察"
+      },
+      {
+        "key": "73",
+        "type": "title",
+        "title": "第 74 行 · 可复用标题"
+      },
+      {
+        "key": "74",
+        "type": "title",
+        "title": "第 75 行 · 可复用标题"
+      },
+      {
+        "key": "75",
+        "type": "note",
+        "note": "第 76 行 · 预载与复用观察"
+      },
+      {
+        "key": "76",
+        "type": "title",
+        "title": "第 77 行 · 可复用标题"
+      },
+      {
+        "key": "77",
+        "type": "title",
+        "title": "第 78 行 · 可复用标题"
+      },
+      {
+        "key": "78",
+        "type": "note",
+        "note": "第 79 行 · 预载与复用观察"
+      },
+      {
+        "key": "79",
+        "type": "title",
+        "title": "第 80 行 · 可复用标题"
+      },
+      {
+        "key": "80",
+        "type": "title",
+        "title": "第 81 行 · 可复用标题"
+      },
+      {
+        "key": "81",
+        "type": "note",
+        "note": "第 82 行 · 预载与复用观察"
+      },
+      {
+        "key": "82",
+        "type": "title",
+        "title": "第 83 行 · 可复用标题"
+      },
+      {
+        "key": "83",
+        "type": "title",
+        "title": "第 84 行 · 可复用标题"
+      },
+      {
+        "key": "84",
+        "type": "note",
+        "note": "第 85 行 · 预载与复用观察"
+      },
+      {
+        "key": "85",
+        "type": "title",
+        "title": "第 86 行 · 可复用标题"
+      },
+      {
+        "key": "86",
+        "type": "title",
+        "title": "第 87 行 · 可复用标题"
+      },
+      {
+        "key": "87",
+        "type": "note",
+        "note": "第 88 行 · 预载与复用观察"
+      },
+      {
+        "key": "88",
+        "type": "title",
+        "title": "第 89 行 · 可复用标题"
+      },
+      {
+        "key": "89",
+        "type": "title",
+        "title": "第 90 行 · 可复用标题"
+      },
+      {
+        "key": "90",
+        "type": "note",
+        "note": "第 91 行 · 预载与复用观察"
+      },
+      {
+        "key": "91",
+        "type": "title",
+        "title": "第 92 行 · 可复用标题"
+      },
+      {
+        "key": "92",
+        "type": "title",
+        "title": "第 93 行 · 可复用标题"
+      },
+      {
+        "key": "93",
+        "type": "note",
+        "note": "第 94 行 · 预载与复用观察"
+      },
+      {
+        "key": "94",
+        "type": "title",
+        "title": "第 95 行 · 可复用标题"
+      },
+      {
+        "key": "95",
+        "type": "title",
+        "title": "第 96 行 · 可复用标题"
+      },
+      {
+        "key": "96",
+        "type": "note",
+        "note": "第 97 行 · 预载与复用观察"
+      },
+      {
+        "key": "97",
+        "type": "title",
+        "title": "第 98 行 · 可复用标题"
+      },
+      {
+        "key": "98",
+        "type": "title",
+        "title": "第 99 行 · 可复用标题"
+      },
+      {
+        "key": "99",
+        "type": "note",
+        "note": "第 100 行 · 预载与复用观察"
+      },
+      {
+        "key": "100",
+        "type": "title",
+        "title": "第 101 行 · 可复用标题"
+      },
+      {
+        "key": "101",
+        "type": "title",
+        "title": "第 102 行 · 可复用标题"
+      },
+      {
+        "key": "102",
+        "type": "note",
+        "note": "第 103 行 · 预载与复用观察"
+      },
+      {
+        "key": "103",
+        "type": "title",
+        "title": "第 104 行 · 可复用标题"
+      },
+      {
+        "key": "104",
+        "type": "title",
+        "title": "第 105 行 · 可复用标题"
+      },
+      {
+        "key": "105",
+        "type": "note",
+        "note": "第 106 行 · 预载与复用观察"
+      },
+      {
+        "key": "106",
+        "type": "title",
+        "title": "第 107 行 · 可复用标题"
+      },
+      {
+        "key": "107",
+        "type": "title",
+        "title": "第 108 行 · 可复用标题"
+      },
+      {
+        "key": "108",
+        "type": "note",
+        "note": "第 109 行 · 预载与复用观察"
+      },
+      {
+        "key": "109",
+        "type": "title",
+        "title": "第 110 行 · 可复用标题"
+      },
+      {
+        "key": "110",
+        "type": "title",
+        "title": "第 111 行 · 可复用标题"
+      },
+      {
+        "key": "111",
+        "type": "note",
+        "note": "第 112 行 · 预载与复用观察"
+      },
+      {
+        "key": "112",
+        "type": "title",
+        "title": "第 113 行 · 可复用标题"
+      },
+      {
+        "key": "113",
+        "type": "title",
+        "title": "第 114 行 · 可复用标题"
+      },
+      {
+        "key": "114",
+        "type": "note",
+        "note": "第 115 行 · 预载与复用观察"
+      },
+      {
+        "key": "115",
+        "type": "title",
+        "title": "第 116 行 · 可复用标题"
+      },
+      {
+        "key": "116",
+        "type": "title",
+        "title": "第 117 行 · 可复用标题"
+      },
+      {
+        "key": "117",
+        "type": "note",
+        "note": "第 118 行 · 预载与复用观察"
+      },
+      {
+        "key": "118",
+        "type": "title",
+        "title": "第 119 行 · 可复用标题"
+      },
+      {
+        "key": "119",
+        "type": "title",
+        "title": "第 120 行 · 可复用标题"
+      }
+    ]
+  }
+}

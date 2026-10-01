@@ -27,6 +27,9 @@ struct ElementData {
   std::optional<BorderShorthand> border_shorthand;
   std::array<std::optional<BorderShorthand>, 4> side_border_shorthand;
   bool disabled = false;
+  bool virtual_list = false;
+  std::string list_orientation = "vertical";
+  Value::Array list_items;
   float font_size = 15;
   float line_height = 0, letter_spacing = 0;
   int font_weight = 400;

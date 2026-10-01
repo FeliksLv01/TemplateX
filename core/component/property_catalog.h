@@ -16,6 +16,7 @@ enum class PropertyId : uint8_t {
   kText,
   kDisabled,
   kItems,
+  kOrientation,
   kHeight,
   kWidth,
   kMinHeight,

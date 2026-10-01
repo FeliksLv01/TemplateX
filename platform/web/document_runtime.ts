@@ -216,6 +216,7 @@ export class DocumentRuntime {
   private revision = 0;
   private bindings: Binding[] = [];
   private nodes = new Map<string, TreeNode>();
+  private listWindows = new Map<string, { first: number; count: number }>();
   private static nextInstance = 0;
   private readonly instance = ++DocumentRuntime.nextInstance;
   register(manifest: unknown) {
@@ -283,10 +284,12 @@ export class DocumentRuntime {
       sequence: this.sequence,
       bindings: this.bindings,
       nodes: this.nodes,
+      listWindows: this.listWindows,
     };
     this.definition = clone(input.template);
     this.state = clone(input.data);
     this.compiled = compiled;
+    this.listWindows = new Map();
     try {
       const next = this.buildDocument(false);
       const operations = diff(this.root, next);
@@ -297,6 +300,53 @@ export class DocumentRuntime {
     } catch (e) {
       Object.assign(this, previous);
       throw e;
+    }
+  }
+  setListWindow(id: string, first: number, count: number): Mutation[] {
+    if (
+      !this.root ||
+      !Number.isSafeInteger(first) ||
+      first < 0 ||
+      !Number.isSafeInteger(count) ||
+      count < 0 ||
+      count > 32
+    )
+      throw Error('invalid virtual list window');
+    const target = this.nodes.get(id);
+    if (!target || target.type !== 'List' || target.props.virtualList !== true)
+      throw Error(`unknown virtual list: ${id}`);
+    const prior = this.listWindows.get(id);
+    if (prior?.first === first && prior.count === count) return [];
+    const previous = {
+      listWindows: this.listWindows,
+      events: this.events,
+      handles: this.handles,
+      sequence: this.sequence,
+      bindings: this.bindings,
+      nodes: this.nodes,
+    };
+    this.listWindows = new Map(this.listWindows);
+    this.listWindows.set(id, { first, count });
+    const rebuild = new Set<string>();
+    const mark = (node: TreeNode, parents: string[]): boolean => {
+      if (node.id === id) {
+        rebuild.add(id);
+        parents.forEach((parent) => rebuild.add(parent));
+        return true;
+      }
+      return node.children.some((child) => mark(child, [...parents, node.id]));
+    };
+    mark(this.root, []);
+    try {
+      const next = this.buildDocument(true, rebuild);
+      const operations = diff(this.root, next);
+      this.root = next;
+      this.nodes = new Map(flatten(next).map((node) => [node.id, node]));
+      this.revision++;
+      return operations;
+    } catch (error) {
+      Object.assign(this, previous);
+      throw error;
     }
   }
   update(patch: unknown): Mutation[] {
@@ -571,7 +621,7 @@ export class DocumentRuntime {
         }
         return root;
       }
-      allowed(def, ['id', 'type', 'props', 'style', 'events', 'children', 'template']);
+      allowed(def, ['id', 'type', 'props', 'style', 'events', 'children', 'template', 'cells']);
       const id = prefix + local;
       const cached = reuse(id);
       if (cached) return cached;
@@ -707,19 +757,73 @@ export class DocumentRuntime {
       }
       const node: TreeNode = { id, type, props, style, event, children: [] };
       if (type === 'List') {
-        if (!Array.isArray(items) || !def.template || def.children)
-          throw Error('List requires props.items and template, no children');
-        if (items.length > 100) throw Error('List items must evaluate to array (max 100)');
+        if (props.orientation !== undefined && !['vertical', 'horizontal'].includes(String(props.orientation)))
+          throw Error(`${id}.props.orientation must be vertical or horizontal`);
+        style.flexDirection = props.orientation === 'horizontal' ? 'row' : 'column';
+        const hasTemplate = def.template !== undefined;
+        const hasCells = def.cells !== undefined;
+        if (hasCells) node.props.virtualList = true;
+        if (!Array.isArray(items) || hasTemplate === hasCells || def.children)
+          throw Error('List requires props.items and exactly one of template or cells, no children');
+        if (hasCells && (!object(def.cells) || !Object.keys(def.cells).length || Object.keys(def.cells).length > 64))
+          throw Error('List cells must be a nonempty object (max 64)');
+        if (items.length > (hasCells ? 10000 : 100)) throw Error('List items exceed budget');
+        const keys = new Set<string>();
         for (let i = 0; i < items.length; i++) {
           const row = items[i];
           if (!object(row)) throw Error('list item must be object');
-          const key = (row as Record<string, Json>).id;
+          const key = (row as Record<string, Json>)[hasCells ? 'key' : 'id'];
           if (typeof key !== 'string' || !key || key.includes('/'))
-            throw Error('item id must be nonempty string without slash');
-          node.children.push(build(def.template, id + '/' + key + '/', row, i, componentProps, stack, depth + 1));
+            throw Error('item key must be nonempty string without slash');
+          if (keys.has(key)) throw Error(`duplicate list item key: ${key}`);
+          keys.add(key);
+          if (hasTemplate) {
+            node.children.push(build(def.template, id + '/' + key + '/', row, i, componentProps, stack, depth + 1));
+            continue;
+          }
+          const cellType = (row as ObjectValue).type;
+          if (typeof cellType !== 'string' || !cellType || cellType.includes('/'))
+            throw Error('list item type must be nonempty string without slash');
+          const cell = def.cells[cellType];
+          if (!object(cell)) throw Error(`unknown list cell type: ${cellType}`);
+          allowed(cell, ['component', 'props']);
+          const componentName = cell.component;
+          const source = components?.[componentName];
+          if (!object(source)) throw Error(`unknown composite component: ${componentName}`);
+          const cellPrefix = id + '/' + key + '/' + cellType + '/cell/';
+          const listItems = (node.props.listItems ??= []) as Json[];
+          listItems.push({
+            id: cellPrefix + source.root?.id,
+            key,
+            type: cellType,
+            estimatedHeight: typeof source.root?.style?.height === 'number' ? source.root.style.height : 44,
+            estimatedWidth: typeof source.root?.style?.width === 'number' ? source.root.style.width : 44,
+          });
+          const window = this.listWindows.get(id) ?? { first: 0, count: 16 };
+          if (i < window.first || i - window.first >= window.count) continue;
+          if (stack.includes(componentName)) throw Error(`recursive composite component: ${componentName}`);
+          const supplied = cell.props ?? {};
+          if (!object(supplied)) throw Error('component props must be object');
+          const parameters = source.props ?? {};
+          if (!object(parameters)) throw Error('component props must be object');
+          const values: ObjectValue = {};
+          for (const [name, expected] of Object.entries(parameters)) {
+            if (!Object.hasOwn(supplied, name)) throw Error(`missing component prop: ${componentName}.${name}`);
+            const reads = new Set<string>();
+            const value = this.evaluate(supplied[name], this.context(row, i, componentProps), 0, reads);
+            if (dataReads(reads).size)
+              this.bindings.push({ kind: 'structure', id: cellPrefix + source.root?.id, reads: dataReads(reads) });
+            if (!matches(value, String(expected)))
+              throw Error(`component prop ${componentName}.${name} must be ${expected}`);
+            values[name] = value;
+          }
+          for (const name of Object.keys(supplied))
+            if (!Object.hasOwn(parameters, name)) throw Error(`unknown component prop: ${componentName}.${name}`);
+          node.children.push(build(source.root, cellPrefix, row, i, values, [...stack, componentName], depth + 1));
         }
       } else {
         if (def.template) throw Error('template is only supported on List');
+        if (def.cells) throw Error('cells is only supported on List');
         if (def.children) {
           if (!Array.isArray(def.children) || !(component?.children || this.customs.get(type)?.children))
             throw Error('invalid children');

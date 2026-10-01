@@ -8,6 +8,10 @@ import nestedEventsTemplate from '../../shared/nested-events.json';
 import roundedCardTemplate from '../../shared/rounded-card.json';
 import borderRadiusTemplate from '../../shared/border-radius.json';
 import shadowLayersTemplate from '../../shared/shadow-layers.json';
+import typedListTemplate from '../../shared/typed-list.json';
+import virtualListTemplate from '../../shared/virtual-list.json';
+import richListTemplate from '../../shared/rich-list.json';
+import horizontalListTemplate from '../../shared/horizontal-list.json';
 import a2uiDemo from '../../shared/a2ui-demo.json';
 import { A2UIJsonlFramer } from './a2ui-jsonl';
 import '../style.css';
@@ -69,17 +73,25 @@ function App() {
         engine.current = instance;
         const query = new URLSearchParams(location.search);
         instance.load(
-          query.has('events')
-            ? nestedEventsTemplate
-            : query.has('images')
-              ? imageTemplate
-              : borderDemo
-                ? borderRadiusTemplate
-                : shadowDemo
-                  ? shadowLayersTemplate
-                  : roundedDemo
-                    ? roundedCardTemplate
-                    : template,
+          query.has('rich-list')
+            ? richListTemplate
+            : query.has('horizontal-list')
+              ? horizontalListTemplate
+              : query.has('virtual-list')
+                ? virtualListTemplate
+                : query.has('typed-list')
+                  ? typedListTemplate
+                  : query.has('events')
+                    ? nestedEventsTemplate
+                    : query.has('images')
+                      ? imageTemplate
+                      : borderDemo
+                        ? borderRadiusTemplate
+                        : shadowDemo
+                          ? shadowLayersTemplate
+                          : roundedDemo
+                            ? roundedCardTemplate
+                            : template,
           widthRef.current,
         );
         document.fonts.ready.then(() => {
@@ -390,6 +402,7 @@ function App() {
                 store={store}
                 registry={customComponents}
                 onAction={act}
+                onListWindow={(id, first, count) => engine.current?.setListWindow(id, first, count)}
                 a2ui={mode !== 'dsl'}
                 onError={(failure) => {
                   engine.current?.dispose();

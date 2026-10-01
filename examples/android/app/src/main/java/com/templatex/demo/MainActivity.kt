@@ -57,6 +57,10 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        sampleName = intent.getStringExtra("sample") ?: if (intent.getBooleanExtra("shadowDemo", false)) "shadow-layers.json"
+                     else if (intent.getBooleanExtra("borderDemo", false)) "border-radius.json"
+                     else if (intent.getBooleanExtra("roundingDemo", false)) "rounded-card.json"
+                     else if (intent.getBooleanExtra("imageDemo", false)) "view-text-image.json" else "card.json"
         engine = Runtime(this).apply {
             onBatch = { batch ->
                 renderer?.apply(batch)
@@ -71,6 +75,13 @@ class MainActivity : Activity() {
                     expressions.text = ""
                 } else if (sampleName == "shadow-layers.json") {
                     status.text = "View / Image · 多层外阴影与内阴影"
+                    expressions.text = ""
+                } else if (sampleName in listOf("typed-list.json", "virtual-list.json", "rich-list.json", "horizontal-list.json")) {
+                    status.text = when (sampleName) {
+                        "rich-list.json" -> "复杂 cell · 远端图片、点击、嵌套、边框与阴影"
+                        "horizontal-list.json" -> "横向列表 · 图片、点击与复用"
+                        else -> "按 type 复用子组件 · 按需创建与相邻预载"
+                    }
                     expressions.text = ""
                 } else {
                     status.text = "远程图片 · HTTPS 加载与动态替换"
@@ -88,21 +99,15 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(20), dp(10), dp(20), dp(10))
         }
+        bar.addView(Button(this).apply {
+            text = "返回"
+            setOnClickListener { finish() }
+        })
         bar.addView(TextView(this).apply {
-            text = "TemplateX · Android"
+            text = DemoListActivity.samples.firstOrNull { it.file == sampleName }?.title ?: "TemplateX"
             textSize = 20f
             setTextColor(0xff173b36.toInt())
         }, LinearLayout.LayoutParams(0, dp(48), 1f))
-        bar.addView(Button(this).apply {
-            text = "图片样例"
-            setOnClickListener {
-                sampleName = if (sampleName == "card.json") "view-text-image.json" else "card.json"
-                updatePreviewHostAppearance()
-                template = assets.open(sampleName).use { it.readBytes() }
-                text = if (sampleName == "card.json") "图片样例" else "卡片样例"
-                reset()
-            }
-        })
         bar.addView(Button(this).apply {
             text = "重置"
             setOnClickListener { reset() }
@@ -117,17 +122,18 @@ class MainActivity : Activity() {
             addView(status)
             addView(expressions, LinearLayout.LayoutParams(-1, -2))
         }
-        page.addView(ScrollView(this).apply {
-            clipChildren = false
-            clipToPadding = false
-            addView(body)
-        }, LinearLayout.LayoutParams(-1, 0, 1f))
+        if (sampleName in listOf("typed-list.json", "virtual-list.json", "rich-list.json", "horizontal-list.json")) {
+            page.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
+        } else {
+            page.addView(ScrollView(this).apply {
+                clipChildren = false
+                clipToPadding = false
+                addView(body)
+            }, LinearLayout.LayoutParams(-1, 0, 1f))
+        }
         setContentView(page)
         try {
-            sampleName = if (intent.getBooleanExtra("shadowDemo", false)) "shadow-layers.json"
-                         else if (intent.getBooleanExtra("borderDemo", false)) "border-radius.json"
-                         else if (intent.getBooleanExtra("roundingDemo", false)) "rounded-card.json"
-                         else if (intent.getBooleanExtra("imageDemo", false)) "view-text-image.json" else "card.json"
+            title = DemoListActivity.samples.firstOrNull { it.file == sampleName }?.title ?: "TemplateX"
             updatePreviewHostAppearance()
             template = assets.open(sampleName).use { it.readBytes() }
             reset()
