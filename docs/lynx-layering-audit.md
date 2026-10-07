@@ -1,5 +1,9 @@
 # TemplateX rendering chain and Lynx alignment (2026-09-29)
 
+## Web Button alignment correction (2026-10-07)
+
+The Web `Paint` component reused `textStyle()` for Button and Text, which assigned a left-aligned Button title. Catalog `textDetail.textAlign` applies to Text, while Button uses `textBase` and has no public alignment override. The Web renderer now applies centered Button titles, matching `TXButtonUI`'s Android `Gravity.CENTER` and iOS UIButton behavior. Text alignment is unchanged; no Core or generated contract change is needed. Renderer regression assertions cover both defaults. Reference paths: Lynx `core/renderer/css/parser/enum_handler.cc` (`ToTextAlignType`), Darwin `LynxBaseTextShadowNode.m` (alignment conversion), and `LynxTextRenderer.m` (paragraph layout and painting). This is a component-specific native button default, not a change to Lynx-style generic text alignment. Mobile code was inspected; this change is Web-only and does not claim new mobile device validation.
+
 ## Baseline and scope
 
 The `component` branch (`9d8f820` at audit start) has pre-existing tracked edits and untracked platform UI,

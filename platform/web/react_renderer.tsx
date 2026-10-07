@@ -170,6 +170,8 @@ const Paint = memo(function Paint({
           : { overflowY: 'auto' }
         : {}),
       ...(data.type === 'Text' || data.type === 'Button' ? textStyle(spec) : {}),
+      // Button titles match native UIButton / Android Button alignment.
+      ...(data.type === 'Button' ? { textAlign: 'center' } : {}),
       ...(data.type === 'Text' && data.style.color === undefined ? { color: '#000000' } : {}),
     };
     delete style.boxShadow;

@@ -138,6 +138,8 @@ export async function runRendererTests() {
       oldButton = find('button'),
       oldBadge = find('badge');
     check(original?.textContent === 'one', `WASM initial typed mount: ${errors.join(';')} ${container.innerHTML}`);
+    check(getComputedStyle(oldButton).textAlign === 'center', 'Button title defaults to native-style center alignment');
+    check(getComputedStyle(original).textAlign === 'left', 'Text retains its own left alignment default');
     const catalogHost = find('catalog-badge');
     check(catalogHost.textContent === 'one', 'TOML catalog platform component mounts with generated typed props');
     check(
