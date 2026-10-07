@@ -1,17 +1,20 @@
 #include "core/renderer/dom/element_manager.h"
 
-#include <functional>
 #include <algorithm>
+#include <functional>
+#include <optional>
 #include <set>
 #include <utility>
 
 namespace templatex {
 namespace {
-void AppendProperties(MutationBatch& batch, const std::string& id, const ElementData* before, const ElementData& after) {
+void AppendProperties(MutationBatch& batch, const std::string& id, const ElementData* before,
+                      const ElementData& after) {
   auto append = [&](PropertyDomain domain, const Value::Object& old, const Value::Object& next) {
     for (const auto& [name, value] : next) {
       auto found = old.find(name);
-      if (found == old.end() || found->second != value) batch.emplace_back(SetProperty{id, domain, name, value});
+      if (found == old.end() || found->second != value)
+        batch.emplace_back(SetProperty{id, domain, name, value});
     }
     for (const auto& [name, value] : old)
       if (!next.contains(name)) batch.emplace_back(SetProperty{id, domain, name, std::nullopt});
@@ -31,7 +34,8 @@ void AppendMount(MutationBatch& batch, const Element& root) {
   };
   create(root);
   for (const auto* node : order)
-    for (size_t i = 0; i < node->children.size(); ++i) batch.emplace_back(InsertChild{node->id, node->children[i]->id, i});
+    for (size_t i = 0; i < node->children.size(); ++i)
+      batch.emplace_back(InsertChild{node->id, node->children[i]->id, i});
 }
 }  // namespace
 
@@ -69,9 +73,20 @@ Status ElementManager::UpdateResolvedData(std::string_view id, ElementData data)
 }
 
 Status ElementManager::Apply(const std::shared_ptr<Element>& candidate, bool reuse) {
+  return Reconcile(candidate, reuse, nullptr, nullptr);
+}
+Status ElementManager::ReplaceChildren(std::string_view parent,
+                                       const std::vector<std::shared_ptr<Element>>& children) {
+  const auto* target = Find(parent);
+  if (!target) return Status::InvalidArgument("replacement parent missing");
+  return Reconcile(root_, true, target, &children);
+}
+Status ElementManager::Reconcile(const std::shared_ptr<Element>& candidate, bool reuse,
+                                 const Element* replaced_parent,
+                                 const std::vector<std::shared_ptr<Element>>* replacement) {
   struct Update {
     std::shared_ptr<Element> target;
-    ElementData data;
+    std::optional<ElementData> data;
     Element* parent;
     std::vector<std::shared_ptr<Element>> children;
     bool replace_children = false;
@@ -85,32 +100,42 @@ Status ElementManager::Apply(const std::shared_ptr<Element>& candidate, bool reu
   size_t created = 0, reused = 0;
   std::function<Status(const std::shared_ptr<Element>&, Element*, size_t)> prepare =
       [&](const std::shared_ptr<Element>& source, Element* parent, size_t depth) {
-    if (!source || source->id.empty() || !visited.insert(source.get()).second || next.contains(source->id))
-      return Status::InvalidArgument("invalid or duplicate element");
-    if (depth > 32 || next.size() >= 1000) return Status::InvalidArgument("element tree budget exceeded");
-    if (live.contains(source.get())) return Status::InvalidArgument("candidate must be detached");
-    auto existing = nodes_.find(source->id);
-    auto target = source;
-    if (reuse && existing != nodes_.end() && existing->second->type == source->type &&
-        existing->second->custom_type == source->custom_type) {
-      target = existing->second;
-      ++reused;
-    } else {
-      ++created;
-    }
-    next.emplace(source->id, target);
-    Update update{target, *source, parent, {}};
-    update.children.reserve(source->children.size());
-    for (const auto& child : source->children) {
-      auto status = prepare(child, target.get(), depth + 1);
-      if (!status.ok()) return status;
-      update.children.push_back(next.at(child->id));
-    }
-    update.replace_children = update.children != target->children;
-    update.replace_data = update.data != static_cast<const ElementData&>(*target);
-    updates.push_back(std::move(update));
-    return Status::Ok();
-  };
+        if (!source || source->id.empty() || !visited.insert(source.get()).second ||
+            next.contains(source->id))
+          return Status::InvalidArgument("invalid or duplicate element");
+        if (depth > 32 || next.size() >= 1000)
+          return Status::InvalidArgument("element tree budget exceeded");
+        if (live.contains(source.get()) && !replaced_parent)
+          return Status::InvalidArgument("candidate must be detached");
+        auto existing = nodes_.find(source->id);
+        auto target = source;
+        if (reuse && existing != nodes_.end() && existing->second->type == source->type &&
+            existing->second->custom_type == source->custom_type) {
+          target = existing->second;
+          ++reused;
+        } else {
+          ++created;
+        }
+        next.emplace(source->id, target);
+        Update update{
+            target,
+            live.contains(source.get()) ? std::nullopt : std::optional<ElementData>(*source),
+            parent,
+            {}};
+        const auto& source_children =
+            source.get() == replaced_parent ? *replacement : source->children;
+        update.children.reserve(source_children.size());
+        for (const auto& child : source_children) {
+          auto status = prepare(child, target.get(), depth + 1);
+          if (!status.ok()) return status;
+          update.children.push_back(next.at(child->id));
+        }
+        update.replace_children = update.children != target->children;
+        update.replace_data =
+            update.data && *update.data != static_cast<const ElementData&>(*target);
+        updates.push_back(std::move(update));
+        return Status::Ok();
+      };
   if (candidate) {
     auto status = prepare(candidate, nullptr, 0);
     if (!status.ok()) return status;
@@ -124,25 +149,35 @@ Status ElementManager::Apply(const std::shared_ptr<Element>& candidate, bool reu
     for (const auto& update : updates) {
       if (!live.contains(update.target.get())) continue;
       std::map<const Element*, size_t> positions;
-      for (size_t i = 0; i < update.children.size(); ++i) positions.emplace(update.children[i].get(), i);
+      for (size_t i = 0; i < update.children.size(); ++i)
+        positions.emplace(update.children[i].get(), i);
       std::vector<const Element*> candidates;
       std::vector<size_t> tails, tail_indices, previous;
       for (const auto& child : update.target->children) {
-        auto found = positions.find(child.get()); if (found == positions.end()) continue;
+        auto found = positions.find(child.get());
+        if (found == positions.end()) continue;
         auto slot = std::lower_bound(tails.begin(), tails.end(), found->second) - tails.begin();
         previous.push_back(slot ? tail_indices[slot - 1] : static_cast<size_t>(-1));
         candidates.push_back(child.get());
-        if (static_cast<size_t>(slot) == tails.size()) { tails.push_back(found->second); tail_indices.push_back(candidates.size() - 1); }
-        else { tails[slot] = found->second; tail_indices[slot] = candidates.size() - 1; }
+        if (static_cast<size_t>(slot) == tails.size()) {
+          tails.push_back(found->second);
+          tail_indices.push_back(candidates.size() - 1);
+        } else {
+          tails[slot] = found->second;
+          tail_indices[slot] = candidates.size() - 1;
+        }
       }
-      if (!tail_indices.empty()) for (size_t i = tail_indices.back(); i != static_cast<size_t>(-1); i = previous[i]) retained_edges.insert(candidates[i]);
+      if (!tail_indices.empty())
+        for (size_t i = tail_indices.back(); i != static_cast<size_t>(-1); i = previous[i])
+          retained_edges.insert(candidates[i]);
     }
     std::vector<const Element*> removed;
     std::function<void(const Element&)> detach = [&](const Element& node) {
       auto found = next.find(node.id);
       const bool retained = found != next.end() && found->second.get() == &node;
       for (const auto& child : node.children)
-        if (!retained || !retained_edges.contains(child.get())) batch.emplace_back(RemoveChild{node.id, child->id});
+        if (!retained || !retained_edges.contains(child.get()))
+          batch.emplace_back(RemoveChild{node.id, child->id});
       for (const auto& child : node.children) detach(*child);
       if (!retained) removed.push_back(&node);
     };
@@ -151,20 +186,25 @@ Status ElementManager::Apply(const std::shared_ptr<Element>& candidate, bool reu
     // Update planning is postorder. Reverse it for parent-before-child creation.
     for (auto it = updates.rbegin(); it != updates.rend(); ++it) {
       const bool created = !live.contains(it->target.get());
-      if (created) batch.emplace_back(CreateNode{it->target->id, it->data.type, it->data.custom_type});
-      if (created || it->replace_data) AppendProperties(batch, it->target->id, created ? nullptr : it->target.get(), it->data);
+      if (created)
+        batch.emplace_back(CreateNode{it->target->id, it->data->type, it->data->custom_type});
+      if (created || it->replace_data)
+        AppendProperties(batch, it->target->id, created ? nullptr : it->target.get(), *it->data);
     }
     for (auto it = updates.rbegin(); it != updates.rend(); ++it) {
       if (!it->replace_children && live.contains(it->target.get())) continue;
       for (size_t i = 0; i < it->children.size(); ++i)
-        if (!retained_edges.contains(it->children[i].get())) batch.emplace_back(InsertChild{it->target->id, it->children[i]->id, i});
+        if (!retained_edges.contains(it->children[i].get()))
+          batch.emplace_back(InsertChild{it->target->id, it->children[i]->id, i});
     }
     if (root_changed) batch.emplace_back(SetRoot{candidate ? candidate->id : std::string()});
-    pending_mutations_.insert(pending_mutations_.end(), std::make_move_iterator(batch.begin()), std::make_move_iterator(batch.end()));
+    pending_mutations_.insert(pending_mutations_.end(), std::make_move_iterator(batch.begin()),
+                              std::make_move_iterator(batch.end()));
   }
   // Mark old ancestors before detaching, while that topology is still valid.
   for (const auto& update : updates) {
-    if (update.replace_children && live.contains(update.target.get())) update.target->MarkDirty(UpdateScope::kStructure);
+    if (update.replace_children && live.contains(update.target.get()))
+      update.target->MarkDirty(UpdateScope::kStructure);
   }
   // Detach only changed relationships, before any insertion. Unchanged child
   // lists stay intact. Retain nodes until moves/reparenting have completed.
@@ -186,8 +226,9 @@ Status ElementManager::Apply(const std::shared_ptr<Element>& candidate, bool reu
   // All new parent pointers must be installed before propagation. Inverting
   // ancestry can otherwise temporarily form a cycle through old parent links.
   for (auto& update : updates) {
-    if (update.replace_data) update.target->UpdateResolvedData(std::move(update.data));
-    if (update.replace_children || !live.contains(update.target.get())) update.target->MarkDirty(UpdateScope::kStructure);
+    if (update.replace_data) update.target->UpdateResolvedData(std::move(*update.data));
+    if (update.replace_children || !live.contains(update.target.get()))
+      update.target->MarkDirty(UpdateScope::kStructure);
   }
   root_ = candidate ? next.at(candidate->id) : nullptr;
   if (root_changed && root_) root_->MarkDirty(UpdateScope::kStructure);

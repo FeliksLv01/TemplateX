@@ -13,6 +13,8 @@ namespace templatex {
 namespace {
 
 void ApplyStyle(TemplateXYGNodeRef node, const LayoutStyle& style) {
+  TemplateXYGNodeStyleSetOverflow(
+      node, style.scroll_container ? TemplateXYGOverflowScroll : TemplateXYGOverflowVisible);
   // Omitted and explicit auto both use Yoga's default auto dimension.
   if (style.width)
     TemplateXYGNodeStyleSetWidth(node, *style.width);

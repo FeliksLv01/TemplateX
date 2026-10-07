@@ -100,7 +100,7 @@ const sourceOf = (v: Json) => {
   if (!v.endsWith('}') || v.length <= 3) throw Error('expression must occupy the entire value');
   return v.slice(2, -1);
 };
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 const clone = <T>(v: T): T => structuredClone(v);
 const pointer = (value: string) => value.replaceAll('~', '~0').replaceAll('/', '~1');
 const dataReads = (reads: Set<string>) => {
@@ -216,6 +216,7 @@ export class DocumentRuntime {
   private revision = 0;
   private bindings: Binding[] = [];
   private nodes = new Map<string, TreeNode>();
+  private listFactories = new Map<string, Map<number, () => TreeNode>>();
   private listWindows = new Map<string, { first: number; count: number }>();
   private static nextInstance = 0;
   private readonly instance = ++DocumentRuntime.nextInstance;
@@ -285,11 +286,13 @@ export class DocumentRuntime {
       bindings: this.bindings,
       nodes: this.nodes,
       listWindows: this.listWindows,
+      listFactories: this.listFactories,
     };
     this.definition = clone(input.template);
     this.state = clone(input.data);
     this.compiled = compiled;
     this.listWindows = new Map();
+    this.listFactories = new Map();
     try {
       const next = this.buildDocument(false);
       const operations = diff(this.root, next);
@@ -319,6 +322,7 @@ export class DocumentRuntime {
     if (prior?.first === first && prior.count === count) return [];
     const previous = {
       listWindows: this.listWindows,
+      listFactories: this.listFactories,
       events: this.events,
       handles: this.handles,
       sequence: this.sequence,
@@ -327,21 +331,49 @@ export class DocumentRuntime {
     };
     this.listWindows = new Map(this.listWindows);
     this.listWindows.set(id, { first, count });
-    const rebuild = new Set<string>();
-    const mark = (node: TreeNode, parents: string[]): boolean => {
-      if (node.id === id) {
-        rebuild.add(id);
-        parents.forEach((parent) => rebuild.add(parent));
-        return true;
-      }
-      return node.children.some((child) => mark(child, [...parents, node.id]));
-    };
-    mark(this.root, []);
     try {
-      const next = this.buildDocument(true, rebuild);
+      this.events = new Map(this.events);
+      this.handles = new Map(this.handles);
+      this.bindings = [...this.bindings];
+      this.listFactories = new Map(this.listFactories);
+      const factories = this.listFactories.get(id)!;
+      const metadata = target.props.listItems as Array<{ id: string }>;
+      const children: TreeNode[] = [];
+      const retained = new Set<string>();
+      for (let i = first; i < Math.min(factories.size, first + count); i++) {
+        const key = metadata[i].id;
+        retained.add(key);
+        children.push(this.nodes.get(key) ?? factories.get(i)!());
+      }
+      if (count > 0)
+        for (const child of target.children) {
+          if (retained.size >= 32) break;
+          if (!retained.has(child.id)) {
+            retained.add(child.id);
+            children.push(child);
+          }
+        }
+      const keep = (key: string) =>
+        !key.startsWith(id + '/') ||
+        [...retained].some((root) => key.startsWith(root.slice(0, root.lastIndexOf('/') + 1)));
+      this.bindings = this.bindings.filter((binding) => keep(binding.id));
+      for (const [handle, binding] of this.events) if (!keep(binding.id)) this.events.delete(handle);
+      for (const key of this.handles.keys()) if (!keep(key)) this.handles.delete(key);
+      for (const key of this.listFactories.keys()) if (!keep(key)) this.listFactories.delete(key);
+      const replace = (node: TreeNode): TreeNode => {
+        if (node === target)
+          return { ...node, props: { ...node.props, windowFirst: first, windowCount: count }, children };
+        const nextChildren = node.children.map(replace);
+        return nextChildren.some((child, index) => child !== node.children[index])
+          ? { ...node, children: nextChildren }
+          : node;
+      };
+      const next = replace(this.root);
+      const flat = flatten(next);
+      if (flat.length > 1000) throw Error('template node budget exceeded');
       const operations = diff(this.root, next);
       this.root = next;
-      this.nodes = new Map(flatten(next).map((node) => [node.id, node]));
+      this.nodes = new Map(flat.map((node) => [node.id, node]));
       this.revision++;
       return operations;
     } catch (error) {
@@ -368,6 +400,7 @@ export class DocumentRuntime {
         sequence: this.sequence,
         bindings: this.bindings,
         nodes: this.nodes,
+        listFactories: this.listFactories,
       };
       this.state = nextState;
       try {
@@ -547,12 +580,13 @@ export class DocumentRuntime {
       for (const name of Object.keys(components))
         if (generatedComponent(name) || this.customs.has(name))
           throw Error(`invalid composite component name: ${name}`);
-    const previous = preserve ? this.handles : new Map<string, string>(),
-      priorEvents = this.events,
+    let previous = preserve ? new Map(this.handles) : new Map<string, string>();
+    const priorEvents = this.events,
       priorBindings = this.bindings;
     this.events = new Map();
     this.handles = new Map();
     this.bindings = [];
+    this.listFactories = new Map(this.listFactories);
     const ids = new Set<string>();
     const reuse = (id: string): TreeNode | null => {
       const node = rebuild && !rebuild.has(id) ? this.nodes.get(id) : undefined;
@@ -759,18 +793,32 @@ export class DocumentRuntime {
         }
       }
       const node: TreeNode = { id, type, props, style, event, children: [] };
+      if (type === 'Scroll') {
+        if (props.orientation !== undefined && !['vertical', 'horizontal'].includes(String(props.orientation)))
+          throw Error(`${id}.props.orientation must be vertical or horizontal`);
+        style.flexDirection = props.orientation === 'horizontal' ? 'row' : 'column';
+        if (!Array.isArray(def.children) || def.children.length !== 1)
+          throw Error('Scroll requires exactly one content child');
+      }
       if (type === 'List') {
         if (props.orientation !== undefined && !['vertical', 'horizontal'].includes(String(props.orientation)))
           throw Error(`${id}.props.orientation must be vertical or horizontal`);
         style.flexDirection = props.orientation === 'horizontal' ? 'row' : 'column';
         const hasTemplate = def.template !== undefined;
         const hasCells = def.cells !== undefined;
-        if (hasCells) node.props.virtualList = true;
+        if (hasCells) {
+          node.props.virtualList = true;
+          const window = this.listWindows.get(id) ?? { first: 0, count: 16 };
+          node.props.windowFirst = window.first;
+          node.props.windowCount = window.count;
+          node.props.listItems = [];
+        }
         if (!Array.isArray(items) || hasTemplate === hasCells || def.children)
           throw Error('List requires props.items and exactly one of template or cells, no children');
         if (hasCells && (!object(def.cells) || !Object.keys(def.cells).length || Object.keys(def.cells).length > 64))
           throw Error('List cells must be a nonempty object (max 64)');
         if (items.length > (hasCells ? 10000 : 100)) throw Error('List items exceed budget');
+        if (hasCells) this.listFactories.set(id, new Map());
         const keys = new Set<string>();
         for (let i = 0; i < items.length; i++) {
           const row = items[i];
@@ -802,27 +850,35 @@ export class DocumentRuntime {
             estimatedHeight: typeof source.root?.style?.height === 'number' ? source.root.style.height : 44,
             estimatedWidth: typeof source.root?.style?.width === 'number' ? source.root.style.width : 44,
           });
+          const createCell = (): TreeNode => {
+            if (stack.includes(componentName)) throw Error(`recursive composite component: ${componentName}`);
+            const supplied = cell.props ?? {};
+            if (!object(supplied)) throw Error('component props must be object');
+            const parameters = source.props ?? {};
+            if (!object(parameters)) throw Error('component props must be object');
+            const values: ObjectValue = {};
+            for (const [name, expected] of Object.entries(parameters)) {
+              if (!Object.hasOwn(supplied, name)) throw Error(`missing component prop: ${componentName}.${name}`);
+              const reads = new Set<string>();
+              const value = this.evaluate(supplied[name], this.context(row, i, componentProps), 0, reads);
+              if (dataReads(reads).size)
+                this.bindings.push({ kind: 'structure', id: cellPrefix + source.root?.id, reads: dataReads(reads) });
+              if (!matches(value, String(expected)))
+                throw Error(`component prop ${componentName}.${name} must be ${expected}`);
+              values[name] = value;
+            }
+            for (const name of Object.keys(supplied))
+              if (!Object.hasOwn(parameters, name)) throw Error(`unknown component prop: ${componentName}.${name}`);
+            return build(source.root, cellPrefix, row, i, values, [...stack, componentName], depth + 1);
+          };
+          const factories = this.listFactories.get(id)!;
+          factories.set(i, () => {
+            ids.clear();
+            previous = new Map(this.handles);
+            return createCell();
+          });
           const window = this.listWindows.get(id) ?? { first: 0, count: 16 };
-          if (i < window.first || i - window.first >= window.count) continue;
-          if (stack.includes(componentName)) throw Error(`recursive composite component: ${componentName}`);
-          const supplied = cell.props ?? {};
-          if (!object(supplied)) throw Error('component props must be object');
-          const parameters = source.props ?? {};
-          if (!object(parameters)) throw Error('component props must be object');
-          const values: ObjectValue = {};
-          for (const [name, expected] of Object.entries(parameters)) {
-            if (!Object.hasOwn(supplied, name)) throw Error(`missing component prop: ${componentName}.${name}`);
-            const reads = new Set<string>();
-            const value = this.evaluate(supplied[name], this.context(row, i, componentProps), 0, reads);
-            if (dataReads(reads).size)
-              this.bindings.push({ kind: 'structure', id: cellPrefix + source.root?.id, reads: dataReads(reads) });
-            if (!matches(value, String(expected)))
-              throw Error(`component prop ${componentName}.${name} must be ${expected}`);
-            values[name] = value;
-          }
-          for (const name of Object.keys(supplied))
-            if (!Object.hasOwn(parameters, name)) throw Error(`unknown component prop: ${componentName}.${name}`);
-          node.children.push(build(source.root, cellPrefix, row, i, values, [...stack, componentName], depth + 1));
+          if (i >= window.first && i - window.first < window.count) node.children.push(createCell());
         }
       } else {
         if (def.template) throw Error('template is only supported on List');

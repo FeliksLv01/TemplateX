@@ -6,6 +6,7 @@ enum TXGeneratedUpdate {
 
 struct TXGeneratedViewProperties {
     let padding: CGFloat
+    let gap: CGFloat
     let overflow: String
     let backgroundColor: String
     let borderRadius: [TXCornerRadius]?
@@ -33,6 +34,7 @@ struct TXGeneratedViewProperties {
 
 struct TXGeneratedRowProperties {
     let padding: CGFloat
+    let gap: CGFloat
     let overflow: String
     let backgroundColor: String
     let borderRadius: [TXCornerRadius]?
@@ -60,6 +62,7 @@ struct TXGeneratedRowProperties {
 
 struct TXGeneratedColumnProperties {
     let padding: CGFloat
+    let gap: CGFloat
     let overflow: String
     let backgroundColor: String
     let borderRadius: [TXCornerRadius]?
@@ -87,6 +90,7 @@ struct TXGeneratedColumnProperties {
 
 struct TXGeneratedTextProperties {
     let padding: CGFloat
+    let gap: CGFloat
     let overflow: String
     let backgroundColor: String
     let borderRadius: [TXCornerRadius]?
@@ -122,6 +126,7 @@ struct TXGeneratedTextProperties {
 
 struct TXGeneratedButtonProperties {
     let padding: CGFloat
+    let gap: CGFloat
     let overflow: String
     let backgroundColor: String
     let borderRadius: [TXCornerRadius]?
@@ -154,6 +159,7 @@ struct TXGeneratedButtonProperties {
 
 struct TXGeneratedImageProperties {
     let padding: CGFloat
+    let gap: CGFloat
     let overflow: String
     let backgroundColor: String
     let borderRadius: [TXCornerRadius]?
@@ -187,6 +193,7 @@ struct TXGeneratedImageProperties {
 
 struct TXGeneratedCardProperties {
     let padding: CGFloat
+    let gap: CGFloat
     let overflow: String
     let backgroundColor: String
     let borderRadius: [TXCornerRadius]?
@@ -214,6 +221,36 @@ struct TXGeneratedCardProperties {
 
 struct TXGeneratedListProperties {
     let padding: CGFloat
+    let gap: CGFloat
+    let overflow: String
+    let backgroundColor: String
+    let borderRadius: [TXCornerRadius]?
+    let borderTopLeftRadius: TXCornerRadius?
+    let borderTopRightRadius: TXCornerRadius?
+    let borderBottomRightRadius: TXCornerRadius?
+    let borderBottomLeftRadius: TXCornerRadius?
+    let borderWidth: [CGFloat]?
+    let borderTopWidth: CGFloat?
+    let borderRightWidth: CGFloat?
+    let borderBottomWidth: CGFloat?
+    let borderLeftWidth: CGFloat?
+    let borderColor: [String]?
+    let borderTopColor: String?
+    let borderRightColor: String?
+    let borderBottomColor: String?
+    let borderLeftColor: String?
+    let borderStyle: [String]?
+    let borderTopStyle: String?
+    let borderRightStyle: String?
+    let borderBottomStyle: String?
+    let borderLeftStyle: String?
+    let boxShadow: [TXShadowLayer]?
+    let orientation: String
+}
+
+struct TXGeneratedScrollProperties {
+    let padding: CGFloat
+    let gap: CGFloat
     let overflow: String
     let backgroundColor: String
     let borderRadius: [TXCornerRadius]?
@@ -242,6 +279,7 @@ struct TXGeneratedListProperties {
 
 struct TXGeneratedCatalogBadgeProperties {
     let padding: CGFloat
+    let gap: CGFloat
     let overflow: String
     let backgroundColor: String
     let borderRadius: [TXCornerRadius]?
@@ -270,6 +308,7 @@ struct TXGeneratedCatalogBadgeProperties {
 
 struct TXGeneratedCatalogContainerProperties {
     let padding: CGFloat
+    let gap: CGFloat
     let overflow: String
     let backgroundColor: String
     let borderRadius: [TXCornerRadius]?
@@ -297,6 +336,7 @@ struct TXGeneratedCatalogContainerProperties {
 
 struct TXGeneratedNodeProperties {
     private(set) var padding: CGFloat = 0
+    private(set) var gap: CGFloat = 0
     private(set) var overflow: String = "hidden"
     private(set) var backgroundColor: String = ""
     private(set) var borderRadius: [TXCornerRadius]? = nil
@@ -341,6 +381,7 @@ struct TXGeneratedNodeProperties {
     var viewProperties: TXGeneratedViewProperties {
         TXGeneratedViewProperties(
             padding: padding,
+            gap: gap,
             overflow: overflow,
             backgroundColor: backgroundColor,
             borderRadius: borderRadius,
@@ -370,6 +411,7 @@ struct TXGeneratedNodeProperties {
     var rowProperties: TXGeneratedRowProperties {
         TXGeneratedRowProperties(
             padding: padding,
+            gap: gap,
             overflow: overflow,
             backgroundColor: backgroundColor,
             borderRadius: borderRadius,
@@ -399,6 +441,7 @@ struct TXGeneratedNodeProperties {
     var columnProperties: TXGeneratedColumnProperties {
         TXGeneratedColumnProperties(
             padding: padding,
+            gap: gap,
             overflow: overflow,
             backgroundColor: backgroundColor,
             borderRadius: borderRadius,
@@ -428,6 +471,7 @@ struct TXGeneratedNodeProperties {
     var textProperties: TXGeneratedTextProperties {
         TXGeneratedTextProperties(
             padding: padding,
+            gap: gap,
             overflow: overflow,
             backgroundColor: backgroundColor,
             borderRadius: borderRadius,
@@ -465,6 +509,7 @@ struct TXGeneratedNodeProperties {
     var buttonProperties: TXGeneratedButtonProperties {
         TXGeneratedButtonProperties(
             padding: padding,
+            gap: gap,
             overflow: overflow,
             backgroundColor: backgroundColor,
             borderRadius: borderRadius,
@@ -499,6 +544,7 @@ struct TXGeneratedNodeProperties {
     var imageProperties: TXGeneratedImageProperties {
         TXGeneratedImageProperties(
             padding: padding,
+            gap: gap,
             overflow: overflow,
             backgroundColor: backgroundColor,
             borderRadius: borderRadius,
@@ -534,6 +580,7 @@ struct TXGeneratedNodeProperties {
     var cardProperties: TXGeneratedCardProperties {
         TXGeneratedCardProperties(
             padding: padding,
+            gap: gap,
             overflow: overflow,
             backgroundColor: backgroundColor,
             borderRadius: borderRadius,
@@ -563,6 +610,38 @@ struct TXGeneratedNodeProperties {
     var listProperties: TXGeneratedListProperties {
         TXGeneratedListProperties(
             padding: padding,
+            gap: gap,
+            overflow: overflow,
+            backgroundColor: backgroundColor,
+            borderRadius: borderRadius,
+            borderTopLeftRadius: borderTopLeftRadius,
+            borderTopRightRadius: borderTopRightRadius,
+            borderBottomRightRadius: borderBottomRightRadius,
+            borderBottomLeftRadius: borderBottomLeftRadius,
+            borderWidth: borderWidth,
+            borderTopWidth: borderTopWidth,
+            borderRightWidth: borderRightWidth,
+            borderBottomWidth: borderBottomWidth,
+            borderLeftWidth: borderLeftWidth,
+            borderColor: borderColor,
+            borderTopColor: borderTopColor,
+            borderRightColor: borderRightColor,
+            borderBottomColor: borderBottomColor,
+            borderLeftColor: borderLeftColor,
+            borderStyle: borderStyle,
+            borderTopStyle: borderTopStyle,
+            borderRightStyle: borderRightStyle,
+            borderBottomStyle: borderBottomStyle,
+            borderLeftStyle: borderLeftStyle,
+            boxShadow: boxShadow,
+            orientation: orientation
+        )
+    }
+
+    var scrollProperties: TXGeneratedScrollProperties {
+        TXGeneratedScrollProperties(
+            padding: padding,
+            gap: gap,
             overflow: overflow,
             backgroundColor: backgroundColor,
             borderRadius: borderRadius,
@@ -593,6 +672,7 @@ struct TXGeneratedNodeProperties {
     var catalogBadgeProperties: TXGeneratedCatalogBadgeProperties {
         TXGeneratedCatalogBadgeProperties(
             padding: padding,
+            gap: gap,
             overflow: overflow,
             backgroundColor: backgroundColor,
             borderRadius: borderRadius,
@@ -623,6 +703,7 @@ struct TXGeneratedNodeProperties {
     var catalogContainerProperties: TXGeneratedCatalogContainerProperties {
         TXGeneratedCatalogContainerProperties(
             padding: padding,
+            gap: gap,
             overflow: overflow,
             backgroundColor: backgroundColor,
             borderRadius: borderRadius,
@@ -656,19 +737,30 @@ struct TXGeneratedNodeProperties {
         case (.style, "padding"):
             guard
                 [
-                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge",
-                    "CatalogContainer",
+                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
+                    "CatalogBadge", "CatalogContainer",
                 ].contains(component)
             else {
                 return nil
             }
             if case .number(let typed)? = value { padding = CGFloat(typed) } else { padding = 0 }
             return TXGeneratedUpdate.component
+        case (.style, "gap"):
+            guard
+                [
+                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
+                    "CatalogBadge", "CatalogContainer",
+                ].contains(component)
+            else {
+                return nil
+            }
+            if case .number(let typed)? = value { gap = CGFloat(typed) } else { gap = 0 }
+            return TXGeneratedUpdate.component
         case (.style, "overflow"):
             guard
                 [
-                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge",
-                    "CatalogContainer",
+                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
+                    "CatalogBadge", "CatalogContainer",
                 ].contains(component)
             else {
                 return nil
@@ -678,8 +770,8 @@ struct TXGeneratedNodeProperties {
         case (.style, "backgroundColor"):
             guard
                 [
-                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge",
-                    "CatalogContainer",
+                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
+                    "CatalogBadge", "CatalogContainer",
                 ].contains(component)
             else {
                 return nil
@@ -689,8 +781,8 @@ struct TXGeneratedNodeProperties {
         case (.style, "borderRadius"):
             guard
                 [
-                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge",
-                    "CatalogContainer",
+                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
+                    "CatalogBadge", "CatalogContainer",
                 ].contains(component)
             else {
                 return nil
@@ -700,8 +792,8 @@ struct TXGeneratedNodeProperties {
         case (.style, "borderTopLeftRadius"):
             guard
                 [
-                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge",
-                    "CatalogContainer",
+                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
+                    "CatalogBadge", "CatalogContainer",
                 ].contains(component)
             else {
                 return nil
@@ -711,8 +803,8 @@ struct TXGeneratedNodeProperties {
         case (.style, "borderTopRightRadius"):
             guard
                 [
-                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge",
-                    "CatalogContainer",
+                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
+                    "CatalogBadge", "CatalogContainer",
                 ].contains(component)
             else {
                 return nil
@@ -722,8 +814,8 @@ struct TXGeneratedNodeProperties {
         case (.style, "borderBottomRightRadius"):
             guard
                 [
-                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge",
-                    "CatalogContainer",
+                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
+                    "CatalogBadge", "CatalogContainer",
                 ].contains(component)
             else {
                 return nil
@@ -733,8 +825,8 @@ struct TXGeneratedNodeProperties {
         case (.style, "borderBottomLeftRadius"):
             guard
                 [
-                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge",
-                    "CatalogContainer",
+                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
+                    "CatalogBadge", "CatalogContainer",
                 ].contains(component)
             else {
                 return nil
@@ -744,8 +836,8 @@ struct TXGeneratedNodeProperties {
         case (.style, "borderWidth"):
             guard
                 [
-                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge",
-                    "CatalogContainer",
+                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
+                    "CatalogBadge", "CatalogContainer",
                 ].contains(component)
             else {
                 return nil
@@ -755,8 +847,8 @@ struct TXGeneratedNodeProperties {
         case (.style, "borderTopWidth"):
             guard
                 [
-                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge",
-                    "CatalogContainer",
+                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
+                    "CatalogBadge", "CatalogContainer",
                 ].contains(component)
             else {
                 return nil
@@ -766,8 +858,8 @@ struct TXGeneratedNodeProperties {
         case (.style, "borderRightWidth"):
             guard
                 [
-                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge",
-                    "CatalogContainer",
+                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
+                    "CatalogBadge", "CatalogContainer",
                 ].contains(component)
             else {
                 return nil
@@ -777,8 +869,8 @@ struct TXGeneratedNodeProperties {
         case (.style, "borderBottomWidth"):
             guard
                 [
-                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge",
-                    "CatalogContainer",
+                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
+                    "CatalogBadge", "CatalogContainer",
                 ].contains(component)
             else {
                 return nil
@@ -788,8 +880,8 @@ struct TXGeneratedNodeProperties {
         case (.style, "borderLeftWidth"):
             guard
                 [
-                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge",
-                    "CatalogContainer",
+                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
+                    "CatalogBadge", "CatalogContainer",
                 ].contains(component)
             else {
                 return nil
@@ -799,8 +891,8 @@ struct TXGeneratedNodeProperties {
         case (.style, "borderColor"):
             guard
                 [
-                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge",
-                    "CatalogContainer",
+                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
+                    "CatalogBadge", "CatalogContainer",
                 ].contains(component)
             else {
                 return nil
@@ -810,8 +902,8 @@ struct TXGeneratedNodeProperties {
         case (.style, "borderTopColor"):
             guard
                 [
-                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge",
-                    "CatalogContainer",
+                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
+                    "CatalogBadge", "CatalogContainer",
                 ].contains(component)
             else {
                 return nil
@@ -821,8 +913,8 @@ struct TXGeneratedNodeProperties {
         case (.style, "borderRightColor"):
             guard
                 [
-                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge",
-                    "CatalogContainer",
+                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
+                    "CatalogBadge", "CatalogContainer",
                 ].contains(component)
             else {
                 return nil
@@ -832,8 +924,8 @@ struct TXGeneratedNodeProperties {
         case (.style, "borderBottomColor"):
             guard
                 [
-                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge",
-                    "CatalogContainer",
+                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
+                    "CatalogBadge", "CatalogContainer",
                 ].contains(component)
             else {
                 return nil
@@ -843,8 +935,8 @@ struct TXGeneratedNodeProperties {
         case (.style, "borderLeftColor"):
             guard
                 [
-                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge",
-                    "CatalogContainer",
+                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
+                    "CatalogBadge", "CatalogContainer",
                 ].contains(component)
             else {
                 return nil
@@ -854,8 +946,8 @@ struct TXGeneratedNodeProperties {
         case (.style, "borderStyle"):
             guard
                 [
-                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge",
-                    "CatalogContainer",
+                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
+                    "CatalogBadge", "CatalogContainer",
                 ].contains(component)
             else {
                 return nil
@@ -865,8 +957,8 @@ struct TXGeneratedNodeProperties {
         case (.style, "borderTopStyle"):
             guard
                 [
-                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge",
-                    "CatalogContainer",
+                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
+                    "CatalogBadge", "CatalogContainer",
                 ].contains(component)
             else {
                 return nil
@@ -876,8 +968,8 @@ struct TXGeneratedNodeProperties {
         case (.style, "borderRightStyle"):
             guard
                 [
-                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge",
-                    "CatalogContainer",
+                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
+                    "CatalogBadge", "CatalogContainer",
                 ].contains(component)
             else {
                 return nil
@@ -887,8 +979,8 @@ struct TXGeneratedNodeProperties {
         case (.style, "borderBottomStyle"):
             guard
                 [
-                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge",
-                    "CatalogContainer",
+                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
+                    "CatalogBadge", "CatalogContainer",
                 ].contains(component)
             else {
                 return nil
@@ -898,8 +990,8 @@ struct TXGeneratedNodeProperties {
         case (.style, "borderLeftStyle"):
             guard
                 [
-                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge",
-                    "CatalogContainer",
+                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
+                    "CatalogBadge", "CatalogContainer",
                 ].contains(component)
             else {
                 return nil
@@ -909,8 +1001,8 @@ struct TXGeneratedNodeProperties {
         case (.style, "boxShadow"):
             guard
                 [
-                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge",
-                    "CatalogContainer",
+                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
+                    "CatalogBadge", "CatalogContainer",
                 ].contains(component)
             else {
                 return nil
@@ -978,7 +1070,7 @@ struct TXGeneratedNodeProperties {
             if case .string(let typed)? = value { errorAction = typed } else { errorAction = "" }
             return TXGeneratedUpdate.none
         case (.props, "orientation"):
-            guard ["List"].contains(component) else { return nil }
+            guard ["List", "Scroll"].contains(component) else { return nil }
             if case .string(let typed)? = value { orientation = typed } else { orientation = "vertical" }
             return TXGeneratedUpdate.component
         case (.props, "label"):

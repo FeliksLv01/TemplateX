@@ -20,6 +20,119 @@ private final class RendererImageLoader: TXImageLoader {
 
 final class NativeRendererTests: XCTestCase {
     @MainActor
+    private func displayCell(_ collection: UICollectionView, item: Int) -> UICollectionViewCell? {
+        let layout = collection.collectionViewLayout as? UICollectionViewFlowLayout
+        collection.scrollToItem(
+            at: IndexPath(item: item, section: 0), at: layout?.scrollDirection == .horizontal ? .left : .top,
+            animated: false)
+        collection.layoutIfNeeded()
+        return collection.cellForItem(at: IndexPath(item: item, section: 0))
+    }
+
+    @MainActor
+    func testVariableListKeepsAnchorAcrossDataChanges() async throws {
+        let engine = TXAsyncDocumentEngine()
+        let host = UIView(frame: CGRect(x: 0, y: 0, width: 390, height: 600))
+        let renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: RendererImageLoader())
+        defer {
+            renderer.close()
+            engine.close()
+        }
+        engine.onError = { XCTFail($0) }
+        func waitForBatch(_ action: () -> Void, until predicate: @escaping () -> Bool) async {
+            let ready = expectation(description: "list batch applied")
+            var seen = false
+            engine.onBatch = { operations in
+                try renderer.apply(operations)
+                if !seen, predicate() {
+                    seen = true
+                    ready.fulfill()
+                }
+            }
+            action()
+            await fulfillment(of: [ready], timeout: 5)
+        }
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "list-stress", withExtension: "json"))
+        let source = try String(contentsOf: url, encoding: .utf8)
+        await waitForBatch(
+            { engine.load(source, width: 390) },
+            until: {
+                renderer.resolvedNode("feed/0/photo/cell/root") != nil
+            })
+        let collection = try XCTUnwrap(renderer.view(for: "feed") as? UICollectionView)
+        _ = displayCell(collection, item: 8)
+        try await Task.sleep(nanoseconds: 200_000_000)
+        collection.layoutIfNeeded()
+        func itemIDs() -> [String] {
+            guard case .array(let items) = renderer.resolvedNode("feed")?.props?["listItems"] else { return [] }
+            return items.compactMap { item in
+                guard case .object(let values) = item, case .string(let id) = values["id"] else { return nil }
+                return id
+            }
+        }
+        func anchor() throws -> (String, CGFloat) {
+            let index = try XCTUnwrap(collection.indexPathsForVisibleItems.min(by: { $0.item < $1.item }))
+            let frame = try XCTUnwrap(collection.layoutAttributesForItem(at: index)?.frame)
+            return (itemIDs()[index.item], frame.minY - collection.contentOffset.y)
+        }
+        let before = try anchor()
+        let originalHeight = try XCTUnwrap(renderer.resolvedNode(before.0)).height
+        for (buttonID, count) in [("prepend", 121), ("reorder", 120), ("grow", 120)] {
+            let button = try XCTUnwrap(renderer.view(for: buttonID) as? UIButton)
+            await waitForBatch(
+                { button.sendActions(for: .touchUpInside) },
+                until: {
+                    itemIDs().count == count
+                        && (buttonID != "grow" || renderer.resolvedNode(before.0)?.height == originalHeight + 60)
+                })
+            try await Task.sleep(nanoseconds: 200_000_000)
+            collection.layoutIfNeeded()
+            let after = try anchor()
+            XCTAssertEqual(after.0, before.0, buttonID)
+            XCTAssertEqual(after.1, before.1, accuracy: 1, buttonID)
+        }
+        XCTAssertEqual(try XCTUnwrap(renderer.resolvedNode(before.0)).height, originalHeight + 60, accuracy: 1)
+    }
+
+    @MainActor
+    func testScrollViewportContentAndBothAxes() async throws {
+        let engine = TXAsyncDocumentEngine()
+        let host = UIView(frame: CGRect(x: 0, y: 0, width: 390, height: 600))
+        let renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: RendererImageLoader())
+        defer {
+            renderer.close()
+            engine.close()
+        }
+        let source = try String(
+            contentsOf: XCTUnwrap(Bundle.main.url(forResource: "scroll", withExtension: "json")), encoding: .utf8)
+        let ready = expectation(description: "Scroll content laid out")
+        var seen = false
+        engine.onError = { XCTFail($0) }
+        engine.onBatch = { operations in
+            try renderer.apply(operations)
+            if !seen, renderer.view(for: "body")?.frame.height ?? 0 > 2000 {
+                seen = true
+                ready.fulfill()
+            }
+        }
+        engine.load(source, width: 390)
+        await fulfillment(of: [ready], timeout: 5)
+        let vertical = try XCTUnwrap(renderer.view(for: "vertical") as? UIScrollView)
+        let horizontal = try XCTUnwrap(renderer.view(for: "horizontal") as? UIScrollView)
+        XCTAssertEqual(vertical.frame.height, 260)
+        XCTAssertGreaterThan(vertical.contentSize.height, 2000)
+        XCTAssertGreaterThan(horizontal.contentSize.width, 1400)
+        XCTAssertTrue(vertical.panGestureRecognizer.isEnabled)
+        XCTAssertNil(vertical.layer.mask)
+        vertical.contentOffset.y = vertical.contentSize.height - vertical.bounds.height
+        horizontal.contentOffset.x = horizontal.contentSize.width - horizontal.bounds.width
+        XCTAssertGreaterThan(vertical.contentOffset.y, 1800)
+        XCTAssertGreaterThan(horizontal.contentOffset.x, 1000)
+        renderer.close()
+        XCTAssertNil(renderer.view(for: "body"))
+    }
+
+    @MainActor
     func testListImageCompletionAfterWindowRecycleIsIgnored() async throws {
         let engine = TXAsyncDocumentEngine()
         let host = UIView(frame: CGRect(x: 0, y: 0, width: 390, height: 600))
@@ -46,15 +159,17 @@ final class NativeRendererTests: XCTestCase {
 
         let collection = try XCTUnwrap(renderer.view(for: "feed") as? UICollectionView)
         let firstCell = try XCTUnwrap(
-            collection.dataSource?.collectionView(collection, cellForItemAt: IndexPath(item: 0, section: 0)))
+            displayCell(collection, item: 0))
         let image = try XCTUnwrap(renderer.view(for: "feed/0/photo/cell/image") as? TXNativeImageView)
-        XCTAssertEqual(loader.requests.count, 1)
+        let initialRequests = loader.requests.count
+        XCTAssertGreaterThan(initialRequests, 0)
         collection.delegate?.collectionView?(
             collection, didEndDisplaying: firstCell, forItemAt: IndexPath(item: 0, section: 0))
+        collection.reloadItems(at: [IndexPath(item: 0, section: 0)])
         _ = try XCTUnwrap(
-            collection.dataSource?.collectionView(collection, cellForItemAt: IndexPath(item: 0, section: 0)))
+            displayCell(collection, item: 0))
         XCTAssertTrue(renderer.view(for: "feed/0/photo/cell/image") === image)
-        XCTAssertEqual(loader.requests.count, 1)
+        XCTAssertEqual(loader.requests.count, initialRequests)
         let recycled = expectation(description: "first image cell leaves Core window")
         var recycledSeen = false
         engine.onBatch = { operations in
@@ -64,12 +179,12 @@ final class NativeRendererTests: XCTestCase {
                 recycled.fulfill()
             }
         }
-        engine.setListWindow("feed", first: 16, count: 8)
+        engine.setListWindow("feed", first: 0, count: 0)
         await fulfillment(of: [recycled], timeout: 5)
         XCTAssertTrue(loader.requests[0].cancelled)
-        loader.completions[0](UIImage(systemName: "photo"))
+        for completion in loader.completions { completion(UIImage(systemName: "photo")) }
         XCTAssertNil(image.image)
-        XCTAssertNil(renderer.view(for: "feed/0/photo/cell/image"))
+        XCTAssertFalse(renderer.view(for: "feed/0/photo/cell/image") === image)
     }
 
     @MainActor
@@ -99,12 +214,12 @@ final class NativeRendererTests: XCTestCase {
         let collection = try XCTUnwrap(renderer.view(for: "feed") as? UICollectionView)
         XCTAssertEqual(collection.numberOfItems(inSection: 0), 24)
         _ = try XCTUnwrap(
-            collection.dataSource?.collectionView(collection, cellForItemAt: IndexPath(item: 0, section: 0)))
+            displayCell(collection, item: 0))
         XCTAssertNotNil(renderer.view(for: "feed/0/photo/cell/header"))
         XCTAssertNotNil(renderer.view(for: "feed/0/photo/cell/image-frame"))
         let image = try XCTUnwrap(renderer.view(for: "feed/0/photo/cell/image") as? TXNativeImageView)
-        XCTAssertEqual(loader.requests.count, 1)
-        loader.completions[0](UIImage(systemName: "photo"))
+        XCTAssertGreaterThan(loader.requests.count, 0)
+        for completion in loader.completions { completion(UIImage(systemName: "photo")) }
         XCTAssertNotNil(image.image)
         let selected = expectation(description: "cell press reaches document state")
         engine.onBatch = { operations in
@@ -157,7 +272,7 @@ final class NativeRendererTests: XCTestCase {
         collection.layoutIfNeeded()
         collection.delegate?.scrollViewDidScroll?(collection)
         await fulfillment(of: [far], timeout: 5)
-        XCTAssertNil(renderer.resolvedNode("feed/0/photo/cell/root"))
+        XCTAssertNotNil(renderer.resolvedNode("feed/0/photo/cell/root"))
     }
 
     @MainActor
@@ -195,7 +310,7 @@ final class NativeRendererTests: XCTestCase {
         XCTAssertGreaterThan(collection.contentSize.height, collection.bounds.height)
         XCTAssertNil(renderer.resolvedNode("feed/49/title/cell/root"))
         let first = IndexPath(item: 0, section: 0)
-        _ = try XCTUnwrap(collection.dataSource?.collectionView(collection, cellForItemAt: first))
+        _ = try XCTUnwrap(displayCell(collection, item: first.item))
         XCTAssertNotNil(renderer.view(for: "feed/0/title/cell/root"))
         let moved = expectation(description: "far cell window")
         engine.onBatch = { operations in
@@ -204,14 +319,18 @@ final class NativeRendererTests: XCTestCase {
         }
         engine.setListWindow("feed", first: 40, count: 16)
         await fulfillment(of: [moved], timeout: 5)
-        XCTAssertNil(renderer.resolvedNode("feed/0/title/cell/root"))
+        XCTAssertNotNil(renderer.resolvedNode("feed/0/title/cell/root"))
         _ = try XCTUnwrap(
-            collection.dataSource?.collectionView(collection, cellForItemAt: IndexPath(item: 40, section: 0)))
+            displayCell(collection, item: 40))
         XCTAssertNotNil(renderer.view(for: "feed/40/title/cell/root"))
         let reloaded = expectation(description: "reload resets visible window")
+        var reloadedSeen = false
         engine.onBatch = { operations in
             try renderer.apply(operations)
-            if renderer.resolvedNode("feed/0/title/cell/root") != nil { reloaded.fulfill() }
+            if !reloadedSeen, renderer.resolvedNode("feed/0/title/cell/root") != nil {
+                reloadedSeen = true
+                reloaded.fulfill()
+            }
         }
         engine.load(source, width: 200)
         await fulfillment(of: [reloaded], timeout: 5)
@@ -230,6 +349,15 @@ final class NativeRendererTests: XCTestCase {
         var operations: [TXRenderOperation] = [
             .create("list", "List"),
             .property("list", .props, "virtualList", .boolean(true)),
+            .property(
+                "list", .props, "listItems",
+                .array(
+                    (0..<50).map { index in
+                        .object([
+                            "id": .string("list/\(index)/title/cell/root"), "key": .string("\(index)"),
+                            "type": .string("title"), "estimatedHeight": .number(44), "estimatedWidth": .number(200),
+                        ])
+                    })),
             .root("list"),
             .layout("list", CGRect(x: 0, y: 0, width: 200, height: 120)),
         ]
@@ -246,13 +374,13 @@ final class NativeRendererTests: XCTestCase {
         XCTAssertNil(renderer.view(for: "list/49/title/cell/root"))
         XCTAssertLessThan(collection.visibleCells.count, 8)
         let prefetch = try XCTUnwrap(collection.prefetchDataSource)
-        prefetch.collectionView(collection, prefetchItemsAt: [IndexPath(item: 10, section: 0)])
+        prefetch.collectionView(collection, prefetchItemsAt: [IndexPath(item: 3, section: 0)])
         let preloaded = expectation(description: "next main frame preloads cell")
-        DispatchQueue.main.async { preloaded.fulfill() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { preloaded.fulfill() }
         await fulfillment(of: [preloaded], timeout: 5)
-        XCTAssertNotNil(renderer.view(for: "list/10/title/cell/root"))
-        prefetch.collectionView?(collection, cancelPrefetchingForItemsAt: [IndexPath(item: 10, section: 0)])
-        XCTAssertNotNil(renderer.view(for: "list/10/title/cell/root"))
+        XCTAssertNotNil(renderer.view(for: "list/3/title/cell/root"))
+        prefetch.collectionView?(collection, cancelPrefetchingForItemsAt: [IndexPath(item: 3, section: 0)])
+        XCTAssertNotNil(renderer.view(for: "list/3/title/cell/root"))
     }
 
     private let a2uiCreate =
@@ -286,6 +414,51 @@ final class NativeRendererTests: XCTestCase {
         XCTAssertEqual(view.backgroundColor, UIColor.red)
         XCTAssertFalse(view.clipsToBounds)
         XCTAssertEqual(view.accessibilityLabel, "after")
+    }
+
+    @MainActor
+    func testButtonTitleUpdateDoesNotAnimateOrReplaceLabel() async throws {
+        let engine = TXAsyncDocumentEngine()
+        let controller = UIViewController()
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 240))
+        let previousWindow = UIApplication.shared.windows.first { $0.isKeyWindow }
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        let renderer = TXNativeRenderer(host: controller.view, engine: engine, imageLoader: RendererImageLoader())
+        defer {
+            renderer.close()
+            engine.close()
+            window.isHidden = true
+            previousWindow?.makeKey()
+        }
+        try renderer.apply([
+            .create("button", "Button"), .property("button", .props, "text", .string("选中")),
+            .event("button", "press"), .root("button"),
+            .layout("button", CGRect(x: 20, y: 20, width: 140, height: 40)),
+        ])
+        controller.view.layoutIfNeeded()
+        try await Task.sleep(nanoseconds: 300_000_000)
+        let button = try XCTUnwrap(renderer.view(for: "button") as? UIButton)
+        let label = try XCTUnwrap(button.titleLabel)
+        for title in ["已选中", "选中", "已选中"] {
+            try renderer.apply([.property("button", .props, "text", .string(title))])
+            button.layoutIfNeeded()
+            XCTAssertTrue(renderer.view(for: "button") === button)
+            XCTAssertTrue(button.titleLabel === label)
+            XCTAssertEqual(button.currentTitle, title)
+            XCTAssertEqual(label.text, title)
+            XCTAssertTrue(label.layer.animationKeys()?.isEmpty ?? true, "title updates must not fade the label")
+            try await Task.sleep(nanoseconds: 30_000_000)
+            XCTAssertEqual(label.layer.presentation()?.opacity ?? label.layer.opacity, 1, accuracy: 0.01)
+        }
+        for highlighted in [true, false] {
+            button.isHighlighted = highlighted
+            button.layoutIfNeeded()
+            try await Task.sleep(nanoseconds: 30_000_000)
+            XCTAssertEqual(label.text, "已选中")
+            XCTAssertEqual(label.layer.presentation()?.opacity ?? label.layer.opacity, 1, accuracy: 0.01)
+            XCTAssertTrue(label.layer.animationKeys()?.isEmpty ?? true)
+        }
     }
 
     @MainActor

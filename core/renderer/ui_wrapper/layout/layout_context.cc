@@ -288,6 +288,10 @@ std::string LayoutContext::Render(float requested_width, TextMeasureCallback cal
         node.type = data.type;
         node.custom_type = data.custom_type;
         node.layout = data.layout;
+        node.layout.scroll_container = data.type == ComponentType::kScroll;
+        if (!record.parent.empty() &&
+            impl_->nodes.at(record.parent)->data.type == ComponentType::kScroll)
+          node.layout.flex_shrink = 0;
         if (data.type == ComponentType::kText) {
           if (!callback && !node.layout.height)
             throw Failure{"auto-height Text requires platform text measurer"};

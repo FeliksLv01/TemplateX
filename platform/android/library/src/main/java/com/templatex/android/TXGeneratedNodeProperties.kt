@@ -4,6 +4,7 @@ enum class TXGeneratedUpdate { NONE, COMPONENT, APPEARANCE, INTERACTION, COMPONE
 
 data class TXGeneratedViewProperties(
     val padding: Double,
+    val gap: Double,
     val overflow: String,
     val backgroundColor: String,
     val borderRadius: List<TXCornerRadius>?,
@@ -31,6 +32,7 @@ data class TXGeneratedViewProperties(
 
 data class TXGeneratedRowProperties(
     val padding: Double,
+    val gap: Double,
     val overflow: String,
     val backgroundColor: String,
     val borderRadius: List<TXCornerRadius>?,
@@ -58,6 +60,7 @@ data class TXGeneratedRowProperties(
 
 data class TXGeneratedColumnProperties(
     val padding: Double,
+    val gap: Double,
     val overflow: String,
     val backgroundColor: String,
     val borderRadius: List<TXCornerRadius>?,
@@ -85,6 +88,7 @@ data class TXGeneratedColumnProperties(
 
 data class TXGeneratedTextProperties(
     val padding: Double,
+    val gap: Double,
     val overflow: String,
     val backgroundColor: String,
     val borderRadius: List<TXCornerRadius>?,
@@ -120,6 +124,7 @@ data class TXGeneratedTextProperties(
 
 data class TXGeneratedButtonProperties(
     val padding: Double,
+    val gap: Double,
     val overflow: String,
     val backgroundColor: String,
     val borderRadius: List<TXCornerRadius>?,
@@ -152,6 +157,7 @@ data class TXGeneratedButtonProperties(
 
 data class TXGeneratedImageProperties(
     val padding: Double,
+    val gap: Double,
     val overflow: String,
     val backgroundColor: String,
     val borderRadius: List<TXCornerRadius>?,
@@ -185,6 +191,7 @@ data class TXGeneratedImageProperties(
 
 data class TXGeneratedCardProperties(
     val padding: Double,
+    val gap: Double,
     val overflow: String,
     val backgroundColor: String,
     val borderRadius: List<TXCornerRadius>?,
@@ -212,6 +219,36 @@ data class TXGeneratedCardProperties(
 
 data class TXGeneratedListProperties(
     val padding: Double,
+    val gap: Double,
+    val overflow: String,
+    val backgroundColor: String,
+    val borderRadius: List<TXCornerRadius>?,
+    val borderTopLeftRadius: TXCornerRadius?,
+    val borderTopRightRadius: TXCornerRadius?,
+    val borderBottomRightRadius: TXCornerRadius?,
+    val borderBottomLeftRadius: TXCornerRadius?,
+    val borderWidth: List<Double>?,
+    val borderTopWidth: Double?,
+    val borderRightWidth: Double?,
+    val borderBottomWidth: Double?,
+    val borderLeftWidth: Double?,
+    val borderColor: List<String>?,
+    val borderTopColor: String?,
+    val borderRightColor: String?,
+    val borderBottomColor: String?,
+    val borderLeftColor: String?,
+    val borderStyle: List<String>?,
+    val borderTopStyle: String?,
+    val borderRightStyle: String?,
+    val borderBottomStyle: String?,
+    val borderLeftStyle: String?,
+    val boxShadow: List<TXShadowLayer>?,
+    val orientation: String
+)
+
+data class TXGeneratedScrollProperties(
+    val padding: Double,
+    val gap: Double,
     val overflow: String,
     val backgroundColor: String,
     val borderRadius: List<TXCornerRadius>?,
@@ -240,6 +277,7 @@ data class TXGeneratedListProperties(
 
 data class TXGeneratedCatalogBadgeProperties(
     val padding: Double,
+    val gap: Double,
     val overflow: String,
     val backgroundColor: String,
     val borderRadius: List<TXCornerRadius>?,
@@ -268,6 +306,7 @@ data class TXGeneratedCatalogBadgeProperties(
 
 data class TXGeneratedCatalogContainerProperties(
     val padding: Double,
+    val gap: Double,
     val overflow: String,
     val backgroundColor: String,
     val borderRadius: List<TXCornerRadius>?,
@@ -295,6 +334,8 @@ data class TXGeneratedCatalogContainerProperties(
 
 class TXGeneratedNodeProperties {
     var padding: Double = 0.0
+        private set
+    var gap: Double = 0.0
         private set
     var overflow: String = "hidden"
         private set
@@ -380,6 +421,7 @@ class TXGeneratedNodeProperties {
     val viewProperties: TXGeneratedViewProperties
         get() = TXGeneratedViewProperties(
             padding = padding,
+            gap = gap,
             overflow = overflow,
             backgroundColor = backgroundColor,
             borderRadius = borderRadius,
@@ -408,6 +450,7 @@ class TXGeneratedNodeProperties {
     val rowProperties: TXGeneratedRowProperties
         get() = TXGeneratedRowProperties(
             padding = padding,
+            gap = gap,
             overflow = overflow,
             backgroundColor = backgroundColor,
             borderRadius = borderRadius,
@@ -436,6 +479,7 @@ class TXGeneratedNodeProperties {
     val columnProperties: TXGeneratedColumnProperties
         get() = TXGeneratedColumnProperties(
             padding = padding,
+            gap = gap,
             overflow = overflow,
             backgroundColor = backgroundColor,
             borderRadius = borderRadius,
@@ -464,6 +508,7 @@ class TXGeneratedNodeProperties {
     val textProperties: TXGeneratedTextProperties
         get() = TXGeneratedTextProperties(
             padding = padding,
+            gap = gap,
             overflow = overflow,
             backgroundColor = backgroundColor,
             borderRadius = borderRadius,
@@ -500,6 +545,7 @@ class TXGeneratedNodeProperties {
     val buttonProperties: TXGeneratedButtonProperties
         get() = TXGeneratedButtonProperties(
             padding = padding,
+            gap = gap,
             overflow = overflow,
             backgroundColor = backgroundColor,
             borderRadius = borderRadius,
@@ -533,6 +579,7 @@ class TXGeneratedNodeProperties {
     val imageProperties: TXGeneratedImageProperties
         get() = TXGeneratedImageProperties(
             padding = padding,
+            gap = gap,
             overflow = overflow,
             backgroundColor = backgroundColor,
             borderRadius = borderRadius,
@@ -567,6 +614,7 @@ class TXGeneratedNodeProperties {
     val cardProperties: TXGeneratedCardProperties
         get() = TXGeneratedCardProperties(
             padding = padding,
+            gap = gap,
             overflow = overflow,
             backgroundColor = backgroundColor,
             borderRadius = borderRadius,
@@ -595,6 +643,37 @@ class TXGeneratedNodeProperties {
     val listProperties: TXGeneratedListProperties
         get() = TXGeneratedListProperties(
             padding = padding,
+            gap = gap,
+            overflow = overflow,
+            backgroundColor = backgroundColor,
+            borderRadius = borderRadius,
+            borderTopLeftRadius = borderTopLeftRadius,
+            borderTopRightRadius = borderTopRightRadius,
+            borderBottomRightRadius = borderBottomRightRadius,
+            borderBottomLeftRadius = borderBottomLeftRadius,
+            borderWidth = borderWidth,
+            borderTopWidth = borderTopWidth,
+            borderRightWidth = borderRightWidth,
+            borderBottomWidth = borderBottomWidth,
+            borderLeftWidth = borderLeftWidth,
+            borderColor = borderColor,
+            borderTopColor = borderTopColor,
+            borderRightColor = borderRightColor,
+            borderBottomColor = borderBottomColor,
+            borderLeftColor = borderLeftColor,
+            borderStyle = borderStyle,
+            borderTopStyle = borderTopStyle,
+            borderRightStyle = borderRightStyle,
+            borderBottomStyle = borderBottomStyle,
+            borderLeftStyle = borderLeftStyle,
+            boxShadow = boxShadow,
+            orientation = orientation
+        )
+
+    val scrollProperties: TXGeneratedScrollProperties
+        get() = TXGeneratedScrollProperties(
+            padding = padding,
+            gap = gap,
             overflow = overflow,
             backgroundColor = backgroundColor,
             borderRadius = borderRadius,
@@ -624,6 +703,7 @@ class TXGeneratedNodeProperties {
     val catalogBadgeProperties: TXGeneratedCatalogBadgeProperties
         get() = TXGeneratedCatalogBadgeProperties(
             padding = padding,
+            gap = gap,
             overflow = overflow,
             backgroundColor = backgroundColor,
             borderRadius = borderRadius,
@@ -653,6 +733,7 @@ class TXGeneratedNodeProperties {
     val catalogContainerProperties: TXGeneratedCatalogContainerProperties
         get() = TXGeneratedCatalogContainerProperties(
             padding = padding,
+            gap = gap,
             overflow = overflow,
             backgroundColor = backgroundColor,
             borderRadius = borderRadius,
@@ -679,30 +760,31 @@ class TXGeneratedNodeProperties {
         )
 
     fun apply(component: String, domain: String, name: String, value: Any?): TXGeneratedUpdate? = when ("$domain:$name") {
-        "style:padding" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge", "CatalogContainer")) { padding = (value as? Number)?.toDouble() ?: 0.0; TXGeneratedUpdate.COMPONENT } else null
-        "style:overflow" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge", "CatalogContainer")) { overflow = (value as? String) ?: "hidden"; TXGeneratedUpdate.APPEARANCE } else null
-        "style:backgroundColor" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge", "CatalogContainer")) { backgroundColor = (value as? String) ?: ""; TXGeneratedUpdate.APPEARANCE } else null
-        "style:borderRadius" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge", "CatalogContainer")) { borderRadius = parseCornerRadii(value); TXGeneratedUpdate.APPEARANCE } else null
-        "style:borderTopLeftRadius" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge", "CatalogContainer")) { borderTopLeftRadius = parseCornerRadius(value); TXGeneratedUpdate.APPEARANCE } else null
-        "style:borderTopRightRadius" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge", "CatalogContainer")) { borderTopRightRadius = parseCornerRadius(value); TXGeneratedUpdate.APPEARANCE } else null
-        "style:borderBottomRightRadius" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge", "CatalogContainer")) { borderBottomRightRadius = parseCornerRadius(value); TXGeneratedUpdate.APPEARANCE } else null
-        "style:borderBottomLeftRadius" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge", "CatalogContainer")) { borderBottomLeftRadius = parseCornerRadius(value); TXGeneratedUpdate.APPEARANCE } else null
-        "style:borderWidth" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge", "CatalogContainer")) { borderWidth = parseEdgeNumbers(value); TXGeneratedUpdate.COMPONENT_AND_APPEARANCE } else null
-        "style:borderTopWidth" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge", "CatalogContainer")) { borderTopWidth = parseOptionalNumber(value); TXGeneratedUpdate.COMPONENT_AND_APPEARANCE } else null
-        "style:borderRightWidth" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge", "CatalogContainer")) { borderRightWidth = parseOptionalNumber(value); TXGeneratedUpdate.COMPONENT_AND_APPEARANCE } else null
-        "style:borderBottomWidth" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge", "CatalogContainer")) { borderBottomWidth = parseOptionalNumber(value); TXGeneratedUpdate.COMPONENT_AND_APPEARANCE } else null
-        "style:borderLeftWidth" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge", "CatalogContainer")) { borderLeftWidth = parseOptionalNumber(value); TXGeneratedUpdate.COMPONENT_AND_APPEARANCE } else null
-        "style:borderColor" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge", "CatalogContainer")) { borderColor = parseEdgeStrings(value); TXGeneratedUpdate.APPEARANCE } else null
-        "style:borderTopColor" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge", "CatalogContainer")) { borderTopColor = parseOptionalString(value); TXGeneratedUpdate.APPEARANCE } else null
-        "style:borderRightColor" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge", "CatalogContainer")) { borderRightColor = parseOptionalString(value); TXGeneratedUpdate.APPEARANCE } else null
-        "style:borderBottomColor" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge", "CatalogContainer")) { borderBottomColor = parseOptionalString(value); TXGeneratedUpdate.APPEARANCE } else null
-        "style:borderLeftColor" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge", "CatalogContainer")) { borderLeftColor = parseOptionalString(value); TXGeneratedUpdate.APPEARANCE } else null
-        "style:borderStyle" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge", "CatalogContainer")) { borderStyle = parseEdgeStrings(value); TXGeneratedUpdate.COMPONENT_AND_APPEARANCE } else null
-        "style:borderTopStyle" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge", "CatalogContainer")) { borderTopStyle = parseOptionalString(value); TXGeneratedUpdate.COMPONENT_AND_APPEARANCE } else null
-        "style:borderRightStyle" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge", "CatalogContainer")) { borderRightStyle = parseOptionalString(value); TXGeneratedUpdate.COMPONENT_AND_APPEARANCE } else null
-        "style:borderBottomStyle" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge", "CatalogContainer")) { borderBottomStyle = parseOptionalString(value); TXGeneratedUpdate.COMPONENT_AND_APPEARANCE } else null
-        "style:borderLeftStyle" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge", "CatalogContainer")) { borderLeftStyle = parseOptionalString(value); TXGeneratedUpdate.COMPONENT_AND_APPEARANCE } else null
-        "style:boxShadow" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "CatalogBadge", "CatalogContainer")) { boxShadow = parseShadowLayers(value); TXGeneratedUpdate.APPEARANCE } else null
+        "style:padding" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer")) { padding = (value as? Number)?.toDouble() ?: 0.0; TXGeneratedUpdate.COMPONENT } else null
+        "style:gap" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer")) { gap = (value as? Number)?.toDouble() ?: 0.0; TXGeneratedUpdate.COMPONENT } else null
+        "style:overflow" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer")) { overflow = (value as? String) ?: "hidden"; TXGeneratedUpdate.APPEARANCE } else null
+        "style:backgroundColor" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer")) { backgroundColor = (value as? String) ?: ""; TXGeneratedUpdate.APPEARANCE } else null
+        "style:borderRadius" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer")) { borderRadius = parseCornerRadii(value); TXGeneratedUpdate.APPEARANCE } else null
+        "style:borderTopLeftRadius" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer")) { borderTopLeftRadius = parseCornerRadius(value); TXGeneratedUpdate.APPEARANCE } else null
+        "style:borderTopRightRadius" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer")) { borderTopRightRadius = parseCornerRadius(value); TXGeneratedUpdate.APPEARANCE } else null
+        "style:borderBottomRightRadius" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer")) { borderBottomRightRadius = parseCornerRadius(value); TXGeneratedUpdate.APPEARANCE } else null
+        "style:borderBottomLeftRadius" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer")) { borderBottomLeftRadius = parseCornerRadius(value); TXGeneratedUpdate.APPEARANCE } else null
+        "style:borderWidth" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer")) { borderWidth = parseEdgeNumbers(value); TXGeneratedUpdate.COMPONENT_AND_APPEARANCE } else null
+        "style:borderTopWidth" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer")) { borderTopWidth = parseOptionalNumber(value); TXGeneratedUpdate.COMPONENT_AND_APPEARANCE } else null
+        "style:borderRightWidth" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer")) { borderRightWidth = parseOptionalNumber(value); TXGeneratedUpdate.COMPONENT_AND_APPEARANCE } else null
+        "style:borderBottomWidth" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer")) { borderBottomWidth = parseOptionalNumber(value); TXGeneratedUpdate.COMPONENT_AND_APPEARANCE } else null
+        "style:borderLeftWidth" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer")) { borderLeftWidth = parseOptionalNumber(value); TXGeneratedUpdate.COMPONENT_AND_APPEARANCE } else null
+        "style:borderColor" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer")) { borderColor = parseEdgeStrings(value); TXGeneratedUpdate.APPEARANCE } else null
+        "style:borderTopColor" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer")) { borderTopColor = parseOptionalString(value); TXGeneratedUpdate.APPEARANCE } else null
+        "style:borderRightColor" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer")) { borderRightColor = parseOptionalString(value); TXGeneratedUpdate.APPEARANCE } else null
+        "style:borderBottomColor" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer")) { borderBottomColor = parseOptionalString(value); TXGeneratedUpdate.APPEARANCE } else null
+        "style:borderLeftColor" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer")) { borderLeftColor = parseOptionalString(value); TXGeneratedUpdate.APPEARANCE } else null
+        "style:borderStyle" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer")) { borderStyle = parseEdgeStrings(value); TXGeneratedUpdate.COMPONENT_AND_APPEARANCE } else null
+        "style:borderTopStyle" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer")) { borderTopStyle = parseOptionalString(value); TXGeneratedUpdate.COMPONENT_AND_APPEARANCE } else null
+        "style:borderRightStyle" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer")) { borderRightStyle = parseOptionalString(value); TXGeneratedUpdate.COMPONENT_AND_APPEARANCE } else null
+        "style:borderBottomStyle" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer")) { borderBottomStyle = parseOptionalString(value); TXGeneratedUpdate.COMPONENT_AND_APPEARANCE } else null
+        "style:borderLeftStyle" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer")) { borderLeftStyle = parseOptionalString(value); TXGeneratedUpdate.COMPONENT_AND_APPEARANCE } else null
+        "style:boxShadow" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer")) { boxShadow = parseShadowLayers(value); TXGeneratedUpdate.APPEARANCE } else null
         "props:text" -> if (component in setOf("Text", "Button")) { text = (value as? String) ?: ""; TXGeneratedUpdate.COMPONENT } else null
         "style:fontSize" -> if (component in setOf("Text", "Button")) { fontSize = (value as? Number)?.toDouble() ?: 15.0; TXGeneratedUpdate.COMPONENT } else null
         "style:fontWeight" -> if (component in setOf("Text", "Button")) { fontWeight = (value as? Number)?.toInt() ?: 400; TXGeneratedUpdate.COMPONENT } else null
@@ -718,7 +800,7 @@ class TXGeneratedNodeProperties {
         "props:fit" -> if (component in setOf("Image")) { fit = (value as? String) ?: "fill"; TXGeneratedUpdate.COMPONENT } else null
         "props:loadAction" -> if (component in setOf("Image")) { loadAction = (value as? String) ?: ""; TXGeneratedUpdate.NONE } else null
         "props:errorAction" -> if (component in setOf("Image")) { errorAction = (value as? String) ?: ""; TXGeneratedUpdate.NONE } else null
-        "props:orientation" -> if (component in setOf("List")) { orientation = (value as? String) ?: "vertical"; TXGeneratedUpdate.COMPONENT } else null
+        "props:orientation" -> if (component in setOf("List", "Scroll")) { orientation = (value as? String) ?: "vertical"; TXGeneratedUpdate.COMPONENT } else null
         "props:label" -> if (component in setOf("CatalogBadge")) { label = (value as? String) ?: ""; TXGeneratedUpdate.COMPONENT } else null
         else -> null
     }

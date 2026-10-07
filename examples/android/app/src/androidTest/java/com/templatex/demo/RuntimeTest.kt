@@ -22,6 +22,144 @@ import kotlin.math.roundToInt
 
 class RuntimeTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private fun findView(root: android.view.View, predicate: (android.view.View) -> Boolean): android.view.View? {
+        if (predicate(root)) return root
+        if (root is android.view.ViewGroup) for (index in 0 until root.childCount)
+            findView(root.getChildAt(index), predicate)?.let { return it }
+        return null
+    }
+
+    private fun awaitView(condition: () -> Boolean) {
+        val ready = CountDownLatch(1)
+        val handler = android.os.Handler(Looper.getMainLooper())
+        val deadline = android.os.SystemClock.uptimeMillis() + 5000
+        val check = object : Runnable {
+            override fun run() {
+                if (condition()) ready.countDown()
+                else if (android.os.SystemClock.uptimeMillis() < deadline) handler.postDelayed(this, 30)
+            }
+        }
+        instrumentation.runOnMainSync { check.run() }
+        assertTrue("view did not settle", ready.await(5, TimeUnit.SECONDS))
+    }
+
+    @Test fun testScrollRouteRetainsViewportAndScrollsBothAxes() {
+        val intent = Intent(instrumentation.targetContext, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("sample", "scroll.json")
+        val activity = instrumentation.startActivitySync(intent)
+        try {
+            val root = activity.window.decorView
+            awaitView {
+                findView(root) { it is android.widget.ScrollView && (it.getChildAt(0)?.height ?: 0) > 2000 } != null &&
+                    findView(root) { it is android.widget.HorizontalScrollView && (it.getChildAt(0)?.width ?: 0) > 1400 } != null
+            }
+            instrumentation.runOnMainSync {
+                val vertical = findView(root) { it is android.widget.ScrollView } as android.widget.ScrollView
+                val horizontal = findView(root) { it is android.widget.HorizontalScrollView } as android.widget.HorizontalScrollView
+                assertEquals((260 * vertical.resources.displayMetrics.density).roundToInt(), vertical.height)
+                vertical.scrollTo(0, vertical.getChildAt(0).height)
+                horizontal.scrollTo(horizontal.getChildAt(0).width, 0)
+            }
+            awaitView {
+                val vertical = findView(root) { it is android.widget.ScrollView } as android.widget.ScrollView
+                val horizontal = findView(root) { it is android.widget.HorizontalScrollView } as android.widget.HorizontalScrollView
+                vertical.scrollY > 1000 && horizontal.scrollX > 1000
+            }
+        } finally { instrumentation.runOnMainSync { activity.finish() } }
+    }
+
+    @Test fun testVariableListRetainsAnchorOnInsertReorderAndResize() {
+        val intent = Intent(instrumentation.targetContext, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("sample", "list-stress.json")
+        val activity = instrumentation.startActivitySync(intent)
+        try {
+            val root = activity.window.decorView
+            fun list() = findView(root) { it is androidx.recyclerview.widget.RecyclerView } as? androidx.recyclerview.widget.RecyclerView
+            awaitView { list()?.adapter?.itemCount == 120 && (list()?.childCount ?: 0) > 0 }
+            instrumentation.runOnMainSync { (list()!!.layoutManager as androidx.recyclerview.widget.LinearLayoutManager).scrollToPositionWithOffset(8, 0) }
+            awaitView {
+                val manager = list()!!.layoutManager as androidx.recyclerview.widget.LinearLayoutManager
+                manager.findFirstVisibleItemPosition() == 8 && (manager.findViewByPosition(8)?.height ?: 0) > 100
+            }
+            var anchorId = 0L
+            var distance = 0
+            var oldHeight = 0
+            instrumentation.runOnMainSync {
+                val recycler = list()!!
+                val manager = recycler.layoutManager as androidx.recyclerview.widget.LinearLayoutManager
+                val position = manager.findFirstVisibleItemPosition()
+                anchorId = recycler.adapter!!.getItemId(position)
+                distance = manager.findViewByPosition(position)!!.top - recycler.paddingTop
+                oldHeight = manager.findViewByPosition(position)!!.height
+            }
+            for ((text, count) in listOf("头部插入" to 121, "倒序" to 120, "增大行高" to 120)) {
+                instrumentation.runOnMainSync {
+                    (findView(root) { it is android.widget.Button && it.text == text } as android.widget.Button).performClick()
+                }
+                awaitView {
+                    val recycler = list()!!
+                    val manager = recycler.layoutManager as androidx.recyclerview.widget.LinearLayoutManager
+                    val position = manager.findFirstVisibleItemPosition()
+                    recycler.adapter!!.itemCount == count && position >= 0 && recycler.adapter!!.getItemId(position) == anchorId &&
+                        kotlin.math.abs((manager.findViewByPosition(position)?.top ?: -1000) - recycler.paddingTop - distance) <= 1 &&
+                        (text != "增大行高" || (manager.findViewByPosition(position)?.height ?: 0) > oldHeight)
+                }
+            }
+        } finally { instrumentation.runOnMainSync { activity.finish() } }
+    }
+
+    @Test fun testHorizontalImageListRealGesturesAndReturn() {
+        val intent = Intent(instrumentation.targetContext, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("sample", "horizontal-list.json")
+        val activity = instrumentation.startActivitySync(intent)
+        try {
+            fun list() = findView(activity.window.decorView) { it is androidx.recyclerview.widget.RecyclerView } as? androidx.recyclerview.widget.RecyclerView
+            awaitView { list()?.adapter?.itemCount == 24 && (list()?.childCount ?: 0) > 0 }
+            fun button(position: Int): android.widget.Button? {
+                val row = (list()?.layoutManager as? androidx.recyclerview.widget.LinearLayoutManager)?.findViewByPosition(position)
+                return row?.let { findView(it) { view -> view is android.widget.Button } as? android.widget.Button }
+            }
+            awaitView { button(0) != null && button(1) != null }
+            instrumentation.runOnMainSync { button(0)!!.performClick() }
+            awaitView { button(0)?.text == "已选中" }
+            instrumentation.runOnMainSync { button(1)!!.performClick() }
+            awaitView { button(0)?.text == "选中" && button(1)?.text == "已选中" }
+            fun swipe(forward: Boolean) {
+                val rect = android.graphics.Rect()
+                instrumentation.runOnMainSync { list()!!.getGlobalVisibleRect(rect) }
+                val from = if (forward) rect.right - 30f else rect.left + 30f
+                val to = if (forward) rect.left + 30f else rect.right - 30f
+                val y = rect.exactCenterY()
+                val start = android.os.SystemClock.uptimeMillis()
+                for (step in 0..8) {
+                    val action = when (step) { 0 -> android.view.MotionEvent.ACTION_DOWN; 8 -> android.view.MotionEvent.ACTION_UP; else -> android.view.MotionEvent.ACTION_MOVE }
+                    val event = android.view.MotionEvent.obtain(start, android.os.SystemClock.uptimeMillis(), action,
+                        from + (to - from) * step / 8, y, 0)
+                    instrumentation.sendPointerSync(event)
+                    event.recycle()
+                    android.os.SystemClock.sleep(15)
+                }
+                instrumentation.waitForIdleSync()
+            }
+            repeat(16) { swipe(true) }
+            awaitView { (list()!!.layoutManager as androidx.recyclerview.widget.LinearLayoutManager).findLastVisibleItemPosition() == 23 }
+            fun capture(name: String) {
+                val bitmap = instrumentation.uiAutomation.takeScreenshot()
+                val output = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")
+                val directory = output?.let { java.io.File(it).apply { mkdirs() } }
+                    ?: instrumentation.targetContext.getExternalFilesDir(null)
+                val file = java.io.File(directory, name)
+                file.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+                bitmap.recycle()
+            }
+            capture("android-horizontal-images-far.png")
+            repeat(16) { swipe(false) }
+            awaitView { (list()!!.layoutManager as androidx.recyclerview.widget.LinearLayoutManager).findFirstVisibleItemPosition() == 0 }
+            awaitView { button(0)?.text == "选中" && button(1)?.text == "已选中" }
+            capture("android-horizontal-images-return.png")
+        } finally { instrumentation.runOnMainSync { activity.finish() } }
+    }
+
     @Test fun testListImageCompletionAfterWindowRecycleIsIgnored() {
         val ready = CountDownLatch(1)
         val recycled = CountDownLatch(1)
@@ -67,7 +205,7 @@ class RuntimeTest {
                 adapter.bindViewHolder(holder, 0)
                 assertSame(image, renderer!!.viewForId("feed/0/photo/cell/image"))
                 assertEquals(1, completions.size)
-                runtime!!.setListWindow("feed", 16, 8)
+                runtime!!.setListWindow("feed", 0, 0)
             }
             assertTrue(recycled.await(5, TimeUnit.SECONDS))
             assertNull(failure.get())
@@ -138,7 +276,7 @@ class RuntimeTest {
                 val adapter = recycler.adapter as androidx.recyclerview.widget.RecyclerView.Adapter<androidx.recyclerview.widget.RecyclerView.ViewHolder>
                 val holder = adapter.createViewHolder(recycler, adapter.getItemViewType(40))
                 adapter.bindViewHolder(holder, 40)
-                assertNull(renderer!!.resolvedNode("feed/0/title/cell/root"))
+                assertNotNull(renderer!!.resolvedNode("feed/0/title/cell/root"))
                 assertNotNull(renderer!!.viewForId("feed/40/title/cell/root"))
             }
         } finally { instrumentation.runOnMainSync { renderer?.close(); runtime?.close() } }

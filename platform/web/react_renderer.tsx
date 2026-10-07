@@ -1,3 +1,4 @@
+import { WebList, type ListItem } from './web_list';
 import {
   Component,
   memo,
@@ -13,7 +14,13 @@ import { ComponentRegistry, textStyle, type FrameNode } from './dom_runtime';
 import { NodeStore, StoredNode, type NodeData } from './node_store';
 import { browserImageLoader } from './image';
 import { applyBorderStyle, isBorderStyleKey } from './border_style';
-import { selectButtonProperties, selectImageProperties, selectTextProperties } from './generated_node_properties';
+import {
+  selectButtonProperties,
+  selectImageProperties,
+  selectTextProperties,
+  selectScrollProperties,
+  selectListProperties,
+} from './generated_node_properties';
 import { generatedComponent } from './generated_components';
 
 type Registry = ComponentRegistry<ComponentType<{ node: FrameNode }>>;
@@ -101,6 +108,8 @@ const Paint = memo(function Paint({
   onAction,
   onListWindow,
   a2ui,
+  list,
+  childHost,
 }: {
   node: StoredNode;
   host: HTMLElement;
@@ -109,9 +118,14 @@ const Paint = memo(function Paint({
   onAction: (handle: string, payload?: unknown) => void;
   onListWindow?: (id: string, first: number, count: number) => void;
   a2ui: boolean;
+  list?: WebList;
+  childHost: (id: string) => HTMLElement | undefined;
 }) {
   const data = useSyncExternalStore(node.subscribe, node.snapshot),
     spec = resolved(data);
+  const action = useRef(onAction);
+  const paintedStyle = useRef(new Set<string>());
+  action.current = onAction;
   const Custom = registry.get(data.type);
   const customMount = useMemo(() => document.createElement('div'), [host]);
   useLayoutEffect(() => {
@@ -120,32 +134,6 @@ const Paint = memo(function Paint({
     host.appendChild(customMount);
     return () => customMount.remove();
   }, [Custom, data.type, host, customMount]);
-  useLayoutEffect(() => {
-    if (data.type !== 'List' || data.props.virtualList !== true || !onListWindow) return;
-    const items = Array.isArray(data.props.listItems) ? data.props.listItems : [];
-    const horizontal = data.props.orientation === 'horizontal';
-    const lengths = items.map((item) =>
-      typeof item === 'object' &&
-      item !== null &&
-      !Array.isArray(item) &&
-      typeof item[horizontal ? 'estimatedWidth' : 'estimatedHeight'] === 'number'
-        ? Number(item[horizontal ? 'estimatedWidth' : 'estimatedHeight'])
-        : 44,
-    );
-    let requested = -1;
-    const request = () => {
-      let offset = horizontal ? host.scrollLeft : host.scrollTop;
-      let index = 0;
-      while (index < lengths.length - 1 && offset >= lengths[index]) offset -= lengths[index++];
-      const first = Math.floor(index / 8) * 8;
-      if (first !== requested) {
-        requested = first;
-        onListWindow(data.id, first, 16);
-      }
-    };
-    host.addEventListener('scroll', request, { passive: true });
-    return () => host.removeEventListener('scroll', request);
-  }, [data.id, data.type, data.props.virtualList, data.props.listItems, host, onListWindow]);
   useLayoutEffect(() => {
     host.dataset.id = data.id;
     host.className =
@@ -164,13 +152,20 @@ const Paint = memo(function Paint({
       ' ' +
       data.id.split('/').at(-1) +
       (data.id === 'refresh' ? ' secondary' : '');
-    host.style.cssText = '';
     const style: Record<string, unknown> = {
       ...data.style,
       minWidth: data.style.minWidth ?? 0,
       ...(isContainer(data.type) ? { display: 'flex' } : {}),
+      ...(data.parent && ['Scroll', 'List'].includes(store.get(data.parent)?.value.type ?? '')
+        ? { flexShrink: 0 }
+        : {}),
+      ...(data.type === 'Scroll'
+        ? selectScrollProperties(data.typed).orientation === 'horizontal'
+          ? { overflowX: 'auto', overflowY: 'hidden' }
+          : { overflowY: 'auto', overflowX: 'hidden' }
+        : {}),
       ...(data.type === 'List' && data.props.virtualList
-        ? data.props.orientation === 'horizontal'
+        ? selectListProperties(data.typed).orientation === 'horizontal'
           ? { overflowX: 'auto', overflowY: 'hidden' }
           : { overflowY: 'auto' }
         : {}),
@@ -187,6 +182,7 @@ const Paint = memo(function Paint({
           )
           .join(', ') || 'none';
     delete style.maxLines;
+    const currentStyle = new Set<string>();
     for (const [key, value] of Object.entries(style)) {
       if (
         value === undefined ||
@@ -196,6 +192,7 @@ const Paint = memo(function Paint({
       )
         continue;
       const cssKey = key.replace(/[A-Z]/g, (letter) => '-' + letter.toLowerCase()).replace(/^webkit-/, '-webkit-');
+      currentStyle.add(cssKey);
       const borderShorthand = /^border(Top|Right|Bottom|Left)?$/.test(key) && typeof value === 'string';
       host.style.setProperty(
         cssKey,
@@ -209,6 +206,8 @@ const Paint = memo(function Paint({
               : String(value),
       );
     }
+    for (const key of paintedStyle.current) if (!currentStyle.has(key)) host.style.removeProperty(key);
+    paintedStyle.current = currentStyle;
     applyBorderStyle(host, data.typed);
     if (host instanceof HTMLImageElement) {
       host.style.objectFit = spec.fit === 'scaleDown' ? 'scale-down' : (spec.fit ?? '');
@@ -218,6 +217,32 @@ const Paint = memo(function Paint({
       host.style.backgroundSize = spec.fit === 'contain' ? 'contain' : 'cover';
     }
   }, [data.style, data.id, data.type, data.typed, host]);
+  useLayoutEffect(() => {
+    if (!list || !Array.isArray(data.props.listItems)) return;
+    // New child portals paint in this commit. Update spacers after their styles
+    // are applied so the browser cannot clamp the offset to an empty window.
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      list.update(
+        data.props.listItems as unknown as ListItem[],
+        selectListProperties(data.typed).orientation === 'horizontal',
+        new Map(
+          data.children.flatMap((id) => {
+            const host = childHost(id);
+            return host ? [[id, host] as const] : [];
+          }),
+        ),
+        Number(data.props.windowFirst ?? 0),
+        Number(data.props.windowCount ?? 16),
+        selectListProperties(data.typed).gap,
+      );
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [list, data.props, data.children, data.typed, childHost]);
+
   useLayoutEffect(() => {
     if (host instanceof HTMLButtonElement) {
       host.disabled = spec.disabled || (!data.event && !a2ui);
@@ -247,12 +272,12 @@ const Paint = memo(function Paint({
     host.onload = () => {
       const handle = selectImageProperties(node.value.typed).loadAction;
       if (store.get(data.id) === node && host.getAttribute('src') === url && typeof handle === 'string' && handle)
-        onAction(handle, { url, width: host.naturalWidth, height: host.naturalHeight });
+        action.current(handle, { url, width: host.naturalWidth, height: host.naturalHeight });
     };
     host.onerror = () => {
       const handle = selectImageProperties(node.value.typed).errorAction;
       if (store.get(data.id) === node && host.getAttribute('src') === url && typeof handle === 'string' && handle)
-        onAction(handle, { url });
+        action.current(handle, { url });
     };
     const cancel = browserImageLoader.load(url, host);
     return () => {
@@ -260,7 +285,7 @@ const Paint = memo(function Paint({
       host.onerror = null;
       cancel();
     };
-  }, [host, spec.url, store, node, data.id, onAction]);
+  }, [host, spec.url, store, node, data.id]);
   if (data.type === 'Image') return null;
   return createPortal(
     Custom ? <Custom node={spec} /> : isContainer(data.type) ? null : spec.text,
@@ -274,7 +299,14 @@ function NodeRenderer({ store, registry, onAction, onListWindow, a2ui = false }:
   const nodes = useSyncExternalStore(store.subscribe, store.snapshot);
   const mount = useRef<HTMLDivElement>(null);
   const hosts = useMemo(() => new Map<StoredNode, HTMLElement>(), [store]);
-  const spacers = useMemo(() => new Map<StoredNode, [HTMLElement, HTMLElement]>(), [store]);
+  const lists = useMemo(() => new Map<StoredNode, WebList>(), [store]);
+  const childHost = useMemo(
+    () => (id: string) => {
+      const node = store.get(id);
+      return node ? hosts.get(node) : undefined;
+    },
+    [store, hosts],
+  );
   const entries = nodes.map((node) => {
     let host = hosts.get(node);
     if (!host) {
@@ -284,7 +316,9 @@ function NodeRenderer({ store, registry, onAction, onListWindow, a2ui = false }:
       host = document.createElement(type === 'Button' ? 'button' : type === 'Image' ? 'img' : 'div');
       hosts.set(node, host);
     }
-    return { node, host };
+    if (node.value.type === 'List' && node.value.props.virtualList === true && !lists.has(node))
+      lists.set(node, new WebList(host, (first, count) => onListWindow?.(node.value.id, first, count)));
+    return { node, host, list: lists.get(node) };
   });
   useLayoutEffect(() => {
     const active = new Set(nodes);
@@ -292,8 +326,8 @@ function NodeRenderer({ store, registry, onAction, onListWindow, a2ui = false }:
       if (!active.has(node)) {
         host.remove();
         hosts.delete(node);
-        spacers.get(node)?.forEach((spacer) => spacer.remove());
-        spacers.delete(node);
+        lists.get(node)?.dispose();
+        lists.delete(node);
       }
     const attach = (parent: HTMLElement, ids: readonly string[]) => {
       ids.forEach((id, index) => {
@@ -306,62 +340,29 @@ function NodeRenderer({ store, registry, onAction, onListWindow, a2ui = false }:
       if (isContainer(node.value.type)) {
         const data = node.value;
         if (data.type === 'List' && data.props.virtualList === true && Array.isArray(data.props.listItems)) {
-          let pair = spacers.get(node);
-          if (!pair) {
-            pair = [document.createElement('div'), document.createElement('div')];
-            pair.forEach((spacer) => {
-              spacer.setAttribute('aria-hidden', 'true');
-              spacer.style.flexShrink = '0';
-            });
-            spacers.set(node, pair);
-          }
-          const items = data.props.listItems as Array<{
-            id: string;
-            estimatedHeight?: number;
-            estimatedWidth?: number;
-          }>;
-          const horizontal = data.props.orientation === 'horizontal';
-          const first = Math.max(
-            0,
-            items.findIndex((item) => data.children.includes(item.id)),
-          );
-          const end = first + data.children.length;
-          const length = (start: number, stop: number) =>
-            items
-              .slice(start, stop)
-              .reduce(
-                (sum, item) =>
-                  sum +
-                  (typeof item[horizontal ? 'estimatedWidth' : 'estimatedHeight'] === 'number'
-                    ? Number(item[horizontal ? 'estimatedWidth' : 'estimatedHeight'])
-                    : 44),
-                0,
-              );
-          for (const spacer of pair) {
-            spacer.style.width = horizontal ? '0px' : '100%';
-            spacer.style.height = horizontal ? '100%' : '0px';
-          }
-          pair[0].style[horizontal ? 'width' : 'height'] = `${length(0, first)}px`;
-          pair[1].style[horizontal ? 'width' : 'height'] = `${length(end, items.length)}px`;
-          const children = [pair[0], ...data.children.map((id) => hosts.get(store.get(id)!)!), pair[1]];
-          children.forEach((child, index) => {
-            if (host.children.item(index) !== child) host.insertBefore(child, host.children.item(index));
-          });
-        } else attach(host, data.children);
+          // The subscribed List component owns its mounted window.
+        } else {
+          attach(host, data.children);
+          if (data.type === 'Scroll') for (const id of data.children) hosts.get(store.get(id)!)!.style.flexShrink = '0';
+        }
       }
     if (mount.current) attach(mount.current, store.rootId ? [store.rootId] : []);
-  }, [nodes, store, hosts, spacers]);
+  }, [nodes, store, hosts, lists, onListWindow]);
   useLayoutEffect(
     () => () => {
+      for (const list of lists.values()) list.dispose();
+      lists.clear();
       for (const host of hosts.values()) host.remove();
       hosts.clear();
     },
-    [hosts],
+    [hosts, lists],
   );
   return (
     <div ref={mount} style={{ display: 'contents' }}>
-      {entries.map(({ node, host }) => (
+      {entries.map(({ node, host, list }) => (
         <Paint
+          list={list}
+          childHost={childHost}
           key={node.value.id}
           node={node}
           host={host}

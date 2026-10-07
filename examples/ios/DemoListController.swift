@@ -9,6 +9,8 @@ final class DemoListController: UIViewController, UITableViewDataSource, UITable
 
     static let samples: [Sample] = [
         .init(name: "card", title: "Daily Brief", detail: "状态、表达式与事件更新"),
+        .init(name: "list-stress", title: "List 更新与尺寸", detail: "120 行图片、插入、倒序、动态行高"),
+        .init(name: "scroll", title: "独立 Scroll", detail: "固定视口、双向滚动与嵌套内容"),
         .init(name: "typed-list", title: "类型化 List", detail: "按 type 绑定子组件"),
         .init(name: "virtual-list", title: "长列表与预载", detail: "120 行滚动，按窗口创建 cell"),
         .init(name: "rich-list", title: "复杂 List", detail: "远端图片、点击、嵌套、边框与阴影"),

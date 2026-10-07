@@ -8,6 +8,7 @@ export const generatedComponents = {
   Image: { children: false, support: 'implemented', nodeFields: [] },
   Card: { children: true, support: 'implemented', nodeFields: [] },
   List: { children: false, support: 'implemented', nodeFields: ['template', 'cells'] },
+  Scroll: { children: true, support: 'implemented', nodeFields: [] },
   CatalogBadge: { children: false, support: 'platform', nodeFields: [] },
   CatalogContainer: { children: true, support: 'platform', nodeFields: [] },
   AudioPlayer: { children: false, support: 'placeholder', nodeFields: [] },

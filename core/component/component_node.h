@@ -34,6 +34,7 @@ struct LayoutStyle final {
   std::optional<float> min_height;
   std::optional<float> max_width;
   std::optional<float> max_height;
+  bool scroll_container = false;
   float flex_grow = 0.0F;
   float flex_shrink = 1.0F;
   FlexDirection flex_direction = FlexDirection::kColumn;

@@ -8,6 +8,7 @@ constexpr std::array components = {
     ComponentDefinition{ComponentType::kImage, "Image", false, ComponentSupport::kImplemented},
     ComponentDefinition{ComponentType::kCard, "Card", true, ComponentSupport::kImplemented},
     ComponentDefinition{ComponentType::kList, "List", false, ComponentSupport::kImplemented},
+    ComponentDefinition{ComponentType::kScroll, "Scroll", true, ComponentSupport::kImplemented},
     ComponentDefinition{ComponentType::kAudioPlayer, "AudioPlayer", false,
                         ComponentSupport::kPlaceholder},
     ComponentDefinition{ComponentType::kCheckBox, "CheckBox", false,

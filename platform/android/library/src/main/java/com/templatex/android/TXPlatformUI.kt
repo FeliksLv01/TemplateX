@@ -18,6 +18,9 @@ internal open class TXPlatformUI(val node: TXRenderNode, val border: TXBorderDra
     open fun makeView(context: Context, runtime: Runtime, imageLoader: ImageLoader): View =
         TXClipFrameLayout(context).apply { clipChildren = false; clipToPadding = false }
 
+    open val childContainer: android.view.ViewGroup? get() = view as? android.view.ViewGroup
+    var childBounds: (() -> List<android.graphics.Rect>)? = null
+
     open fun updateComponent(runtime: Runtime) {}
 
     fun update(runtime: Runtime, styler: TXViewStyler, interaction: TXNodeInteraction, onAction: ((String) -> Unit)?) {
@@ -49,6 +52,7 @@ internal open class TXPlatformUI(val node: TXRenderNode, val border: TXBorderDra
                 "Button" -> TXButtonUI(node, border, density)
                 "Card" -> TXCardUI(node, border)
                 "List" -> TXListUI(node, border, density)
+                "Scroll" -> TXScrollUI(node, border)
                 "View", "Row", "Column" -> TXPlatformUI(node, border)
                 else -> TXCustomUI(node, border)
             }
@@ -106,6 +110,7 @@ private class TXButtonUI(node: TXRenderNode, border: TXBorderDrawable, private v
 }
 
 private class TXCardUI(node: TXRenderNode, border: TXBorderDrawable) : TXPlatformUI(node, border) {
+    override val childContainer get() = (view as? NativeCardView)?.contentView
     override fun makeView(context: Context, runtime: Runtime, imageLoader: ImageLoader): View = NativeCardView(context)
 }
 

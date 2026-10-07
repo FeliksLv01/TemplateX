@@ -13,6 +13,7 @@ import {
 export type GeneratedUpdate = 'none' | 'component' | 'appearance' | 'interaction' | 'componentAndAppearance';
 export interface GeneratedViewProperties {
   padding: number;
+  gap: number;
   overflow: string;
   backgroundColor: string;
   borderRadius: CornerRadius[] | null;
@@ -39,6 +40,7 @@ export interface GeneratedViewProperties {
 }
 export interface GeneratedRowProperties {
   padding: number;
+  gap: number;
   overflow: string;
   backgroundColor: string;
   borderRadius: CornerRadius[] | null;
@@ -65,6 +67,7 @@ export interface GeneratedRowProperties {
 }
 export interface GeneratedColumnProperties {
   padding: number;
+  gap: number;
   overflow: string;
   backgroundColor: string;
   borderRadius: CornerRadius[] | null;
@@ -91,6 +94,7 @@ export interface GeneratedColumnProperties {
 }
 export interface GeneratedTextProperties {
   padding: number;
+  gap: number;
   overflow: string;
   backgroundColor: string;
   borderRadius: CornerRadius[] | null;
@@ -125,6 +129,7 @@ export interface GeneratedTextProperties {
 }
 export interface GeneratedButtonProperties {
   padding: number;
+  gap: number;
   overflow: string;
   backgroundColor: string;
   borderRadius: CornerRadius[] | null;
@@ -156,6 +161,7 @@ export interface GeneratedButtonProperties {
 }
 export interface GeneratedImageProperties {
   padding: number;
+  gap: number;
   overflow: string;
   backgroundColor: string;
   borderRadius: CornerRadius[] | null;
@@ -188,6 +194,7 @@ export interface GeneratedImageProperties {
 }
 export interface GeneratedCardProperties {
   padding: number;
+  gap: number;
   overflow: string;
   backgroundColor: string;
   borderRadius: CornerRadius[] | null;
@@ -214,6 +221,35 @@ export interface GeneratedCardProperties {
 }
 export interface GeneratedListProperties {
   padding: number;
+  gap: number;
+  overflow: string;
+  backgroundColor: string;
+  borderRadius: CornerRadius[] | null;
+  borderTopLeftRadius: CornerRadius | null;
+  borderTopRightRadius: CornerRadius | null;
+  borderBottomRightRadius: CornerRadius | null;
+  borderBottomLeftRadius: CornerRadius | null;
+  borderWidth: number[] | null;
+  borderTopWidth: number | null;
+  borderRightWidth: number | null;
+  borderBottomWidth: number | null;
+  borderLeftWidth: number | null;
+  borderColor: string[] | null;
+  borderTopColor: string | null;
+  borderRightColor: string | null;
+  borderBottomColor: string | null;
+  borderLeftColor: string | null;
+  borderStyle: string[] | null;
+  borderTopStyle: string | null;
+  borderRightStyle: string | null;
+  borderBottomStyle: string | null;
+  borderLeftStyle: string | null;
+  boxShadow: ShadowLayer[] | null;
+  orientation: string;
+}
+export interface GeneratedScrollProperties {
+  padding: number;
+  gap: number;
   overflow: string;
   backgroundColor: string;
   borderRadius: CornerRadius[] | null;
@@ -241,6 +277,7 @@ export interface GeneratedListProperties {
 }
 export interface GeneratedCatalogBadgeProperties {
   padding: number;
+  gap: number;
   overflow: string;
   backgroundColor: string;
   borderRadius: CornerRadius[] | null;
@@ -268,6 +305,7 @@ export interface GeneratedCatalogBadgeProperties {
 }
 export interface GeneratedCatalogContainerProperties {
   padding: number;
+  gap: number;
   overflow: string;
   backgroundColor: string;
   borderRadius: CornerRadius[] | null;
@@ -294,6 +332,7 @@ export interface GeneratedCatalogContainerProperties {
 }
 export interface GeneratedNodeProperties {
   padding: number;
+  gap: number;
   overflow: string;
   backgroundColor: string;
   borderRadius: CornerRadius[] | null;
@@ -338,6 +377,7 @@ export interface GeneratedNodeProperties {
 export function selectViewProperties(current: GeneratedNodeProperties): GeneratedViewProperties {
   return {
     padding: current.padding,
+    gap: current.gap,
     overflow: current.overflow,
     backgroundColor: current.backgroundColor,
     borderRadius: current.borderRadius,
@@ -366,6 +406,7 @@ export function selectViewProperties(current: GeneratedNodeProperties): Generate
 export function selectRowProperties(current: GeneratedNodeProperties): GeneratedRowProperties {
   return {
     padding: current.padding,
+    gap: current.gap,
     overflow: current.overflow,
     backgroundColor: current.backgroundColor,
     borderRadius: current.borderRadius,
@@ -394,6 +435,7 @@ export function selectRowProperties(current: GeneratedNodeProperties): Generated
 export function selectColumnProperties(current: GeneratedNodeProperties): GeneratedColumnProperties {
   return {
     padding: current.padding,
+    gap: current.gap,
     overflow: current.overflow,
     backgroundColor: current.backgroundColor,
     borderRadius: current.borderRadius,
@@ -422,6 +464,7 @@ export function selectColumnProperties(current: GeneratedNodeProperties): Genera
 export function selectTextProperties(current: GeneratedNodeProperties): GeneratedTextProperties {
   return {
     padding: current.padding,
+    gap: current.gap,
     overflow: current.overflow,
     backgroundColor: current.backgroundColor,
     borderRadius: current.borderRadius,
@@ -458,6 +501,7 @@ export function selectTextProperties(current: GeneratedNodeProperties): Generate
 export function selectButtonProperties(current: GeneratedNodeProperties): GeneratedButtonProperties {
   return {
     padding: current.padding,
+    gap: current.gap,
     overflow: current.overflow,
     backgroundColor: current.backgroundColor,
     borderRadius: current.borderRadius,
@@ -491,6 +535,7 @@ export function selectButtonProperties(current: GeneratedNodeProperties): Genera
 export function selectImageProperties(current: GeneratedNodeProperties): GeneratedImageProperties {
   return {
     padding: current.padding,
+    gap: current.gap,
     overflow: current.overflow,
     backgroundColor: current.backgroundColor,
     borderRadius: current.borderRadius,
@@ -525,6 +570,7 @@ export function selectImageProperties(current: GeneratedNodeProperties): Generat
 export function selectCardProperties(current: GeneratedNodeProperties): GeneratedCardProperties {
   return {
     padding: current.padding,
+    gap: current.gap,
     overflow: current.overflow,
     backgroundColor: current.backgroundColor,
     borderRadius: current.borderRadius,
@@ -553,6 +599,37 @@ export function selectCardProperties(current: GeneratedNodeProperties): Generate
 export function selectListProperties(current: GeneratedNodeProperties): GeneratedListProperties {
   return {
     padding: current.padding,
+    gap: current.gap,
+    overflow: current.overflow,
+    backgroundColor: current.backgroundColor,
+    borderRadius: current.borderRadius,
+    borderTopLeftRadius: current.borderTopLeftRadius,
+    borderTopRightRadius: current.borderTopRightRadius,
+    borderBottomRightRadius: current.borderBottomRightRadius,
+    borderBottomLeftRadius: current.borderBottomLeftRadius,
+    borderWidth: current.borderWidth,
+    borderTopWidth: current.borderTopWidth,
+    borderRightWidth: current.borderRightWidth,
+    borderBottomWidth: current.borderBottomWidth,
+    borderLeftWidth: current.borderLeftWidth,
+    borderColor: current.borderColor,
+    borderTopColor: current.borderTopColor,
+    borderRightColor: current.borderRightColor,
+    borderBottomColor: current.borderBottomColor,
+    borderLeftColor: current.borderLeftColor,
+    borderStyle: current.borderStyle,
+    borderTopStyle: current.borderTopStyle,
+    borderRightStyle: current.borderRightStyle,
+    borderBottomStyle: current.borderBottomStyle,
+    borderLeftStyle: current.borderLeftStyle,
+    boxShadow: current.boxShadow,
+    orientation: current.orientation,
+  };
+}
+export function selectScrollProperties(current: GeneratedNodeProperties): GeneratedScrollProperties {
+  return {
+    padding: current.padding,
+    gap: current.gap,
     overflow: current.overflow,
     backgroundColor: current.backgroundColor,
     borderRadius: current.borderRadius,
@@ -582,6 +659,7 @@ export function selectListProperties(current: GeneratedNodeProperties): Generate
 export function selectCatalogBadgeProperties(current: GeneratedNodeProperties): GeneratedCatalogBadgeProperties {
   return {
     padding: current.padding,
+    gap: current.gap,
     overflow: current.overflow,
     backgroundColor: current.backgroundColor,
     borderRadius: current.borderRadius,
@@ -613,6 +691,7 @@ export function selectCatalogContainerProperties(
 ): GeneratedCatalogContainerProperties {
   return {
     padding: current.padding,
+    gap: current.gap,
     overflow: current.overflow,
     backgroundColor: current.backgroundColor,
     borderRadius: current.borderRadius,
@@ -641,6 +720,7 @@ export function selectCatalogContainerProperties(
 export function createGeneratedNodeProperties(): GeneratedNodeProperties {
   return {
     padding: 0,
+    gap: 0,
     overflow: 'hidden',
     backgroundColor: '',
     borderRadius: null,
@@ -695,6 +775,21 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Image',
         'Card',
         'List',
+        'Scroll',
+        'CatalogBadge',
+        'CatalogContainer',
+      ].includes(component);
+    case 'style:gap':
+      return [
+        'View',
+        'Row',
+        'Column',
+        'Text',
+        'Button',
+        'Image',
+        'Card',
+        'List',
+        'Scroll',
         'CatalogBadge',
         'CatalogContainer',
       ].includes(component);
@@ -708,6 +803,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Image',
         'Card',
         'List',
+        'Scroll',
         'CatalogBadge',
         'CatalogContainer',
       ].includes(component);
@@ -721,6 +817,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Image',
         'Card',
         'List',
+        'Scroll',
         'CatalogBadge',
         'CatalogContainer',
       ].includes(component);
@@ -734,6 +831,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Image',
         'Card',
         'List',
+        'Scroll',
         'CatalogBadge',
         'CatalogContainer',
       ].includes(component);
@@ -747,6 +845,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Image',
         'Card',
         'List',
+        'Scroll',
         'CatalogBadge',
         'CatalogContainer',
       ].includes(component);
@@ -760,6 +859,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Image',
         'Card',
         'List',
+        'Scroll',
         'CatalogBadge',
         'CatalogContainer',
       ].includes(component);
@@ -773,6 +873,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Image',
         'Card',
         'List',
+        'Scroll',
         'CatalogBadge',
         'CatalogContainer',
       ].includes(component);
@@ -786,6 +887,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Image',
         'Card',
         'List',
+        'Scroll',
         'CatalogBadge',
         'CatalogContainer',
       ].includes(component);
@@ -799,6 +901,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Image',
         'Card',
         'List',
+        'Scroll',
         'CatalogBadge',
         'CatalogContainer',
       ].includes(component);
@@ -812,6 +915,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Image',
         'Card',
         'List',
+        'Scroll',
         'CatalogBadge',
         'CatalogContainer',
       ].includes(component);
@@ -825,6 +929,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Image',
         'Card',
         'List',
+        'Scroll',
         'CatalogBadge',
         'CatalogContainer',
       ].includes(component);
@@ -838,6 +943,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Image',
         'Card',
         'List',
+        'Scroll',
         'CatalogBadge',
         'CatalogContainer',
       ].includes(component);
@@ -851,6 +957,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Image',
         'Card',
         'List',
+        'Scroll',
         'CatalogBadge',
         'CatalogContainer',
       ].includes(component);
@@ -864,6 +971,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Image',
         'Card',
         'List',
+        'Scroll',
         'CatalogBadge',
         'CatalogContainer',
       ].includes(component);
@@ -877,6 +985,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Image',
         'Card',
         'List',
+        'Scroll',
         'CatalogBadge',
         'CatalogContainer',
       ].includes(component);
@@ -890,6 +999,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Image',
         'Card',
         'List',
+        'Scroll',
         'CatalogBadge',
         'CatalogContainer',
       ].includes(component);
@@ -903,6 +1013,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Image',
         'Card',
         'List',
+        'Scroll',
         'CatalogBadge',
         'CatalogContainer',
       ].includes(component);
@@ -916,6 +1027,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Image',
         'Card',
         'List',
+        'Scroll',
         'CatalogBadge',
         'CatalogContainer',
       ].includes(component);
@@ -929,6 +1041,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Image',
         'Card',
         'List',
+        'Scroll',
         'CatalogBadge',
         'CatalogContainer',
       ].includes(component);
@@ -942,6 +1055,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Image',
         'Card',
         'List',
+        'Scroll',
         'CatalogBadge',
         'CatalogContainer',
       ].includes(component);
@@ -955,6 +1069,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Image',
         'Card',
         'List',
+        'Scroll',
         'CatalogBadge',
         'CatalogContainer',
       ].includes(component);
@@ -968,6 +1083,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Image',
         'Card',
         'List',
+        'Scroll',
         'CatalogBadge',
         'CatalogContainer',
       ].includes(component);
@@ -981,6 +1097,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Image',
         'Card',
         'List',
+        'Scroll',
         'CatalogBadge',
         'CatalogContainer',
       ].includes(component);
@@ -994,6 +1111,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Image',
         'Card',
         'List',
+        'Scroll',
         'CatalogBadge',
         'CatalogContainer',
       ].includes(component);
@@ -1028,7 +1146,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
     case 'props:errorAction':
       return ['Image'].includes(component);
     case 'props:orientation':
-      return ['List'].includes(component);
+      return ['List', 'Scroll'].includes(component);
     case 'props:items':
       return ['List'].includes(component);
     case 'props:label':
@@ -1041,6 +1159,8 @@ export function generatedNodePropertyType(component: string, domain: 'props' | '
   if (!supportsGeneratedNodeProperty(component, domain, name)) return null;
   switch (`${domain}:${name}`) {
     case 'style:padding':
+      return 'number';
+    case 'style:gap':
       return 'number';
     case 'style:overflow':
       return 'string';
@@ -1147,6 +1267,7 @@ export function applyGeneratedNodeProperty(
           'Image',
           'Card',
           'List',
+          'Scroll',
           'CatalogBadge',
           'CatalogContainer',
         ].includes(component)
@@ -1157,6 +1278,27 @@ export function applyGeneratedNodeProperty(
           ...current,
           padding: typeof value === 'number' && Number.isFinite(value) ? (value as number) : 0,
         },
+        update: 'component',
+      };
+    case 'style:gap':
+      if (
+        ![
+          'View',
+          'Row',
+          'Column',
+          'Text',
+          'Button',
+          'Image',
+          'Card',
+          'List',
+          'Scroll',
+          'CatalogBadge',
+          'CatalogContainer',
+        ].includes(component)
+      )
+        return null;
+      return {
+        properties: { ...current, gap: typeof value === 'number' && Number.isFinite(value) ? (value as number) : 0 },
         update: 'component',
       };
     case 'style:overflow':
@@ -1170,6 +1312,7 @@ export function applyGeneratedNodeProperty(
           'Image',
           'Card',
           'List',
+          'Scroll',
           'CatalogBadge',
           'CatalogContainer',
         ].includes(component)
@@ -1190,6 +1333,7 @@ export function applyGeneratedNodeProperty(
           'Image',
           'Card',
           'List',
+          'Scroll',
           'CatalogBadge',
           'CatalogContainer',
         ].includes(component)
@@ -1210,6 +1354,7 @@ export function applyGeneratedNodeProperty(
           'Image',
           'Card',
           'List',
+          'Scroll',
           'CatalogBadge',
           'CatalogContainer',
         ].includes(component)
@@ -1227,6 +1372,7 @@ export function applyGeneratedNodeProperty(
           'Image',
           'Card',
           'List',
+          'Scroll',
           'CatalogBadge',
           'CatalogContainer',
         ].includes(component)
@@ -1244,6 +1390,7 @@ export function applyGeneratedNodeProperty(
           'Image',
           'Card',
           'List',
+          'Scroll',
           'CatalogBadge',
           'CatalogContainer',
         ].includes(component)
@@ -1261,6 +1408,7 @@ export function applyGeneratedNodeProperty(
           'Image',
           'Card',
           'List',
+          'Scroll',
           'CatalogBadge',
           'CatalogContainer',
         ].includes(component)
@@ -1278,6 +1426,7 @@ export function applyGeneratedNodeProperty(
           'Image',
           'Card',
           'List',
+          'Scroll',
           'CatalogBadge',
           'CatalogContainer',
         ].includes(component)
@@ -1295,6 +1444,7 @@ export function applyGeneratedNodeProperty(
           'Image',
           'Card',
           'List',
+          'Scroll',
           'CatalogBadge',
           'CatalogContainer',
         ].includes(component)
@@ -1312,6 +1462,7 @@ export function applyGeneratedNodeProperty(
           'Image',
           'Card',
           'List',
+          'Scroll',
           'CatalogBadge',
           'CatalogContainer',
         ].includes(component)
@@ -1332,6 +1483,7 @@ export function applyGeneratedNodeProperty(
           'Image',
           'Card',
           'List',
+          'Scroll',
           'CatalogBadge',
           'CatalogContainer',
         ].includes(component)
@@ -1352,6 +1504,7 @@ export function applyGeneratedNodeProperty(
           'Image',
           'Card',
           'List',
+          'Scroll',
           'CatalogBadge',
           'CatalogContainer',
         ].includes(component)
@@ -1372,6 +1525,7 @@ export function applyGeneratedNodeProperty(
           'Image',
           'Card',
           'List',
+          'Scroll',
           'CatalogBadge',
           'CatalogContainer',
         ].includes(component)
@@ -1392,6 +1546,7 @@ export function applyGeneratedNodeProperty(
           'Image',
           'Card',
           'List',
+          'Scroll',
           'CatalogBadge',
           'CatalogContainer',
         ].includes(component)
@@ -1409,6 +1564,7 @@ export function applyGeneratedNodeProperty(
           'Image',
           'Card',
           'List',
+          'Scroll',
           'CatalogBadge',
           'CatalogContainer',
         ].includes(component)
@@ -1426,6 +1582,7 @@ export function applyGeneratedNodeProperty(
           'Image',
           'Card',
           'List',
+          'Scroll',
           'CatalogBadge',
           'CatalogContainer',
         ].includes(component)
@@ -1443,6 +1600,7 @@ export function applyGeneratedNodeProperty(
           'Image',
           'Card',
           'List',
+          'Scroll',
           'CatalogBadge',
           'CatalogContainer',
         ].includes(component)
@@ -1460,6 +1618,7 @@ export function applyGeneratedNodeProperty(
           'Image',
           'Card',
           'List',
+          'Scroll',
           'CatalogBadge',
           'CatalogContainer',
         ].includes(component)
@@ -1477,6 +1636,7 @@ export function applyGeneratedNodeProperty(
           'Image',
           'Card',
           'List',
+          'Scroll',
           'CatalogBadge',
           'CatalogContainer',
         ].includes(component)
@@ -1494,6 +1654,7 @@ export function applyGeneratedNodeProperty(
           'Image',
           'Card',
           'List',
+          'Scroll',
           'CatalogBadge',
           'CatalogContainer',
         ].includes(component)
@@ -1514,6 +1675,7 @@ export function applyGeneratedNodeProperty(
           'Image',
           'Card',
           'List',
+          'Scroll',
           'CatalogBadge',
           'CatalogContainer',
         ].includes(component)
@@ -1534,6 +1696,7 @@ export function applyGeneratedNodeProperty(
           'Image',
           'Card',
           'List',
+          'Scroll',
           'CatalogBadge',
           'CatalogContainer',
         ].includes(component)
@@ -1554,6 +1717,7 @@ export function applyGeneratedNodeProperty(
           'Image',
           'Card',
           'List',
+          'Scroll',
           'CatalogBadge',
           'CatalogContainer',
         ].includes(component)
@@ -1574,6 +1738,7 @@ export function applyGeneratedNodeProperty(
           'Image',
           'Card',
           'List',
+          'Scroll',
           'CatalogBadge',
           'CatalogContainer',
         ].includes(component)
@@ -1686,7 +1851,7 @@ export function applyGeneratedNodeProperty(
         update: 'none',
       };
     case 'props:orientation':
-      if (!['List'].includes(component)) return null;
+      if (!['List', 'Scroll'].includes(component)) return null;
       return {
         properties: { ...current, orientation: typeof value === 'string' ? (value as string) : 'vertical' },
         update: 'component',

@@ -76,8 +76,9 @@ class MainActivity : Activity() {
                 } else if (sampleName == "shadow-layers.json") {
                     status.text = "View / Image · 多层外阴影与内阴影"
                     expressions.text = ""
-                } else if (sampleName in listOf("typed-list.json", "virtual-list.json", "rich-list.json", "horizontal-list.json")) {
+                } else if (sampleName in listOf("scroll.json", "list-stress.json", "typed-list.json", "virtual-list.json", "rich-list.json", "horizontal-list.json")) {
                     status.text = when (sampleName) {
+                        "scroll.json" -> "独立 Scroll · 固定视口内的横向与纵向滚动"
                         "rich-list.json" -> "复杂 cell · 远端图片、点击、嵌套、边框与阴影"
                         "horizontal-list.json" -> "横向列表 · 图片、点击与复用"
                         else -> "按 type 复用子组件 · 按需创建与相邻预载"
@@ -122,7 +123,7 @@ class MainActivity : Activity() {
             addView(status)
             addView(expressions, LinearLayout.LayoutParams(-1, -2))
         }
-        if (sampleName in listOf("typed-list.json", "virtual-list.json", "rich-list.json", "horizontal-list.json")) {
+        if (sampleName in listOf("scroll.json", "list-stress.json", "typed-list.json", "virtual-list.json", "rich-list.json", "horizontal-list.json")) {
             page.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
         } else {
             page.addView(ScrollView(this).apply {

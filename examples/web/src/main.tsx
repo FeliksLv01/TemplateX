@@ -8,6 +8,8 @@ import nestedEventsTemplate from '../../shared/nested-events.json';
 import roundedCardTemplate from '../../shared/rounded-card.json';
 import borderRadiusTemplate from '../../shared/border-radius.json';
 import shadowLayersTemplate from '../../shared/shadow-layers.json';
+import listStressTemplate from '../../shared/list-stress.json';
+import scrollTemplate from '../../shared/scroll.json';
 import typedListTemplate from '../../shared/typed-list.json';
 import virtualListTemplate from '../../shared/virtual-list.json';
 import richListTemplate from '../../shared/rich-list.json';
@@ -73,25 +75,29 @@ function App() {
         engine.current = instance;
         const query = new URLSearchParams(location.search);
         instance.load(
-          query.has('rich-list')
-            ? richListTemplate
-            : query.has('horizontal-list')
-              ? horizontalListTemplate
-              : query.has('virtual-list')
-                ? virtualListTemplate
-                : query.has('typed-list')
-                  ? typedListTemplate
-                  : query.has('events')
-                    ? nestedEventsTemplate
-                    : query.has('images')
-                      ? imageTemplate
-                      : borderDemo
-                        ? borderRadiusTemplate
-                        : shadowDemo
-                          ? shadowLayersTemplate
-                          : roundedDemo
-                            ? roundedCardTemplate
-                            : template,
+          query.has('list-stress')
+            ? listStressTemplate
+            : query.has('scroll')
+              ? scrollTemplate
+              : query.has('rich-list')
+                ? richListTemplate
+                : query.has('horizontal-list')
+                  ? horizontalListTemplate
+                  : query.has('virtual-list')
+                    ? virtualListTemplate
+                    : query.has('typed-list')
+                      ? typedListTemplate
+                      : query.has('events')
+                        ? nestedEventsTemplate
+                        : query.has('images')
+                          ? imageTemplate
+                          : borderDemo
+                            ? borderRadiusTemplate
+                            : shadowDemo
+                              ? shadowLayersTemplate
+                              : roundedDemo
+                                ? roundedCardTemplate
+                                : template,
           widthRef.current,
         );
         document.fonts.ready.then(() => {

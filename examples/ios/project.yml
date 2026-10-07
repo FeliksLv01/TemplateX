@@ -16,6 +16,10 @@ targets:
       - path: TXSDWebImageLoader.swift
       - path: ../shared/card.json
         buildPhase: resources
+      - path: ../shared/list-stress.json
+        buildPhase: resources
+      - path: ../shared/scroll.json
+        buildPhase: resources
       - path: ../shared/typed-list.json
         buildPhase: resources
       - path: ../shared/virtual-list.json
@@ -87,12 +91,26 @@ targets:
         HEADER_SEARCH_PATHS: '$(SRCROOT)/../..'
         CLANG_CXX_LANGUAGE_STANDARD: c++20
         CODE_SIGNING_ALLOWED: NO
+  TemplateXDemoUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests
+    dependencies:
+      - target: TemplateXDemo
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: '5.9'
+        CODE_SIGNING_ALLOWED: NO
 schemes:
   TemplateXDemo:
     build:
       targets:
         TemplateXDemo: all
         TemplateXDemoTests: [test]
+        TemplateXDemoUITests: [test]
     test:
       targets:
         - TemplateXDemoTests
+        - TemplateXDemoUITests

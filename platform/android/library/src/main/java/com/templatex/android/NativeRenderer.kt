@@ -30,6 +30,9 @@ class NativeRenderer(private val host: FrameLayout, private val runtime: Runtime
         val view = ui.makeView(host.context, runtime, imageLoader)
         if (view is NativeCardView) view.contentView.foreground = ui.border else view.foreground = ui.border
         ui.view = view
+        ui.childBounds = { ui.node.children.mapNotNull { id -> uis[id]?.node?.let { node ->
+            android.graphics.Rect(dp(node.x), dp(node.y), dp(node.x + node.width), dp(node.y + node.height))
+        } } }
         ui.mountView = TXShadowFrameLayout(host.context).apply { setContent(view) }
         if (ui is TXListUI) {
             ui.cellView = { id -> uis[id]?.let { materializeSubtree(id) } }
@@ -74,7 +77,7 @@ class NativeRenderer(private val host: FrameLayout, private val runtime: Runtime
     private fun materializeSubtree(id: String): View {
         val target = platformUI(id)
         val view = materialize(target)
-        val group = (view as? NativeCardView)?.contentView ?: view as? ViewGroup
+        val group = target.childContainer
         target.node.children.forEachIndexed { index, childID ->
             val child = materializeSubtree(childID)
             val mount = platformUI(childID).mountView ?: error("Missing child mount: $childID")
@@ -143,7 +146,7 @@ class NativeRenderer(private val host: FrameLayout, private val runtime: Runtime
                     if ((parentUI as? TXListUI)?.isVirtual == true) contentChanged.add(parentID)
                     if ((parentUI as? TXListUI)?.isVirtual != true && !isDeferred(parent)) {
                         val parentView = materialize(parentUI); materialize(childUI)
-                        val group = (parentView as? NativeCardView)?.contentView ?: parentView as? ViewGroup
+                        val group = parentUI.childContainer
                             ?: error("Parent is not a container: $parentID")
                         (childUI.mountView?.parent as? ViewGroup)?.removeView(childUI.mountView)
                         group.addView(childUI.mountView, index)
@@ -173,6 +176,7 @@ class NativeRenderer(private val host: FrameLayout, private val runtime: Runtime
                     val previousWidth = node.width; val previousHeight = node.height
                     node.x = op.getDouble("x"); node.y = op.getDouble("y")
                     node.width = op.getDouble("width"); node.height = op.getDouble("height")
+                    if (node.parent?.let { uis[it] } is TXScrollUI) node.parent?.let(contentChanged::add)
                     if (ui.view != null || !isDeferred(node)) {
                         materialize(ui)
                         ui.mountView?.layoutParams = FrameLayout.LayoutParams(dp(node.width), dp(node.height)).apply {

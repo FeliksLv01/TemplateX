@@ -33,7 +33,9 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         let launchSamples = [
             ("--overlap-demo", "nested-events"), ("--border-demo", "border-radius"),
             ("--shadow-demo", "shadow-layers"), ("--rounded-demo", "rounded-card"),
-            ("--image-demo", "view-text-image"),
+            ("--image-demo", "view-text-image"), ("--scroll-demo", "scroll"),
+            ("--list-stress-demo", "list-stress"), ("--list-demo", "virtual-list"),
+            ("--horizontal-list-demo", "horizontal-list"),
         ]
         let direct = launchSamples.first { ProcessInfo.processInfo.arguments.contains($0.0) }
         window.rootViewController = UINavigationController(
@@ -67,7 +69,7 @@ final class CardController: UIViewController {
     private var template: String?
     private let sampleName: String
     private var isListSample: Bool {
-        ["typed-list", "virtual-list", "rich-list", "horizontal-list"].contains(sampleName)
+        ["scroll", "list-stress", "typed-list", "virtual-list", "rich-list", "horizontal-list"].contains(sampleName)
     }
     init(sampleName: String) {
         self.sampleName = sampleName
@@ -104,6 +106,8 @@ final class CardController: UIViewController {
         case "rounded-card": "圆角裁剪内容 · 阴影保留在卡片外侧"
         case "border-radius": "View / Text / Image · 四边与四角"
         case "shadow-layers": "View / Image · 多层外阴影与内阴影"
+        case "scroll": "固定视口内滚动 · 竖向内容与横向内容"
+        case "list-stress": "120 行复杂 cell · 插入、倒序与动态行高"
         case "typed-list": "按 type 复用子组件 · 按需创建与相邻预载"
         case "virtual-list": "120 行长列表 · Core 窗口创建与滚动预载"
         case "rich-list": "复杂 cell · 远端图片、点击、嵌套、边框与阴影"

@@ -91,7 +91,8 @@ Value::Object ElementData::Props() const {
     values.emplace("virtualList", Value(true));
     values.emplace("listItems", Value(list_items));
   }
-  if (type == ComponentType::kList) values.emplace("orientation", Value(list_orientation));
+  if (type == ComponentType::kList || type == ComponentType::kScroll)
+    values.emplace("orientation", Value(list_orientation));
   if (type == ComponentType::kText || type == ComponentType::kButton)
     values.emplace("text", Value(text));
   if (type == ComponentType::kButton) values.emplace("disabled", Value(disabled));
@@ -157,7 +158,8 @@ Status ElementData::ApplyProperty(PropertyDomain domain, std::string_view name,
     virtual_list = value && std::get<bool>(value->storage());
     return Status::Ok();
   }
-  if (domain == PropertyDomain::kProps && type == ComponentType::kList && name == "orientation") {
+  if (domain == PropertyDomain::kProps &&
+      (type == ComponentType::kList || type == ComponentType::kScroll) && name == "orientation") {
     if (value && (!std::get_if<std::string>(&value->storage()) ||
                   (std::get<std::string>(value->storage()) != "vertical" &&
                    std::get<std::string>(value->storage()) != "horizontal")))

@@ -247,7 +247,16 @@ std::string FitFromMode(const std::string& mode) {
   if (mode == "center") return "none";
   return "fill";
 }
+struct ListModel {
+  const J* cells = nullptr;
+  const J* composites = nullptr;
+  Value::Array rows;
+  Value component_props;
+  std::vector<std::string> stack;
+  size_t depth = 0;
+};
 struct Snapshot {
+  std::map<std::string, std::shared_ptr<const ListModel>> lists;
   std::shared_ptr<Element> root;
   std::map<std::string, EventBinding> events;
   std::map<std::string, EventBinding> event_templates;
@@ -313,6 +322,52 @@ struct TemplateDocument::Impl {
       out.AddBinding(std::move(binding), std::move(reads));
     }
     return value;
+  }
+  std::shared_ptr<Element> BuildListCell(const std::string& list_id, const ListModel& model,
+                                         size_t i, const Value& state, const Cache& expressions,
+                                         Snapshot& out,
+                                         const std::set<size_t>* affected = nullptr) {
+    const auto& row = model.rows.at(i);
+    const auto& obj = std::get<Value::Object>(row.storage());
+    const auto& key = std::get<std::string>(obj.at("key").storage());
+    const auto& type = std::get<std::string>(obj.at("type").storage());
+    auto cell = Field(*model.cells, type.c_str());
+    auto component_name = Text(*cell, "component");
+    auto definition = Field(*model.composites, component_name.c_str());
+    auto prefix = list_id + "/" + key + "/" + type + "/";
+    const auto& stack = model.stack;
+    const auto* component_props =
+        model.component_props.is_null() ? nullptr : &model.component_props;
+    const auto& previous = current.handles;
+    if (std::find(stack.begin(), stack.end(), component_name) != stack.end())
+      Fail("recursive composite component: " + component_name);
+    auto parameters = Field(*definition, "props");
+    auto supplied = Field(*cell, "props");
+    if (supplied && !supplied->IsObject()) Fail("component props must be object");
+    Value::Object values;
+    const auto parent_context = Context(state, &row, i, nullptr, component_props);
+    if (parameters)
+      for (auto p = parameters->MemberBegin(); p != parameters->MemberEnd(); ++p) {
+        auto name = String(p->name);
+        auto source = supplied ? Field(*supplied, name.c_str()) : nullptr;
+        if (!source) Fail("missing component prop: " + component_name + "." + name);
+        auto value = Resolve({prefix + "cell", nullptr, source, row, i, true}, parent_context,
+                             expressions, out, component_props, affected);
+        auto expected = String(p->value);
+        if (!MatchesType(value, expected))
+          Fail("component prop " + component_name + "." + name + " must be " + expected);
+        values.emplace(std::move(name), std::move(value));
+      }
+    if (supplied)
+      for (auto p = supplied->MemberBegin(); p != supplied->MemberEnd(); ++p)
+        if (!parameters || !Field(*parameters, p->name.GetString()))
+          Fail("unknown component prop: " + component_name + "." + String(p->name));
+    auto next_stack = stack;
+    next_stack.push_back(component_name);
+    Value scope(std::move(values));
+    return Build(*Field(*definition, "root"), model.composites, state, expressions, out, previous,
+                 &row, i, prefix + "cell/", model.depth + 1, &scope, std::move(next_stack),
+                 affected);
   }
   std::shared_ptr<Element> Build(const J& def, const J* composites, const Value& state,
                                  const Cache& expressions, Snapshot& out,
@@ -403,6 +458,7 @@ struct TemplateDocument::Impl {
     bool text = node.type == ComponentType::kText, button = node.type == ComponentType::kButton,
          list = node.type == ComponentType::kList, image = node.type == ComponentType::kImage,
          card = node.type == ComponentType::kCard, is_custom = node.type == ComponentType::kCustom;
+    node.layout.scroll_container = node.type == ComponentType::kScroll;
     const Value context = Context(state, item, index, nullptr, component_props);
     auto& entry = node;
     if (is_custom) entry.custom_type = type_name;
@@ -484,7 +540,8 @@ struct TemplateDocument::Impl {
       Fail(node.id + ".props has duplicate image aliases");
     node.layout.flex_shrink = 0;
     node.layout.flex_direction =
-        node.type == ComponentType::kRow || (list && entry.list_orientation == "horizontal")
+        node.type == ComponentType::kRow || ((list || node.type == ComponentType::kScroll) &&
+                                             entry.list_orientation == "horizontal")
             ? FlexDirection::kRow
             : FlexDirection::kColumn;
     if (button) node.layout.height = 44;
@@ -591,6 +648,17 @@ struct TemplateDocument::Impl {
       auto array = std::get_if<Value::Array>(&items_value.storage());
       if (!array || (model && array->size() > 100) || array->size() > 10000)
         Fail("List items must evaluate to array (max 100 legacy, 10000 virtual)");
+      std::shared_ptr<ListModel> list_model;
+      if (cells) {
+        list_model = std::make_shared<ListModel>();
+        list_model->cells = cells;
+        list_model->composites = composites;
+        list_model->rows = *array;
+        list_model->component_props = component_props ? *component_props : Value();
+        list_model->stack = stack;
+        list_model->depth = depth;
+        out.lists.emplace(node.id, list_model);
+      }
       std::set<std::string> keys;
       for (size_t i = 0; i < array->size(); ++i) {
         auto& row = (*array)[i];
@@ -636,35 +704,8 @@ struct TemplateDocument::Impl {
         if (window == list_windows.end() || i < window->second.first ||
             i - window->second.first >= window->second.second)
           continue;
-        if (std::find(stack.begin(), stack.end(), component_name) != stack.end())
-          Fail("recursive composite component: " + component_name);
-        auto parameters = Field(*definition, "props");
-        auto supplied = Field(*cell, "props");
-        if (supplied && !supplied->IsObject()) Fail("component props must be object");
-        Value::Object values;
-        const auto parent_context = Context(state, &row, i, nullptr, component_props);
-        if (parameters)
-          for (auto p = parameters->MemberBegin(); p != parameters->MemberEnd(); ++p) {
-            auto name = String(p->name);
-            auto source = supplied ? Field(*supplied, name.c_str()) : nullptr;
-            if (!source) Fail("missing component prop: " + component_name + "." + name);
-            auto value = Resolve({prefix + "cell", nullptr, source, row, i, true}, parent_context,
-                                 expressions, out, component_props, affected);
-            auto expected = String(p->value);
-            if (!MatchesType(value, expected))
-              Fail("component prop " + component_name + "." + name + " must be " + expected);
-            values.emplace(std::move(name), std::move(value));
-          }
-        if (supplied)
-          for (auto p = supplied->MemberBegin(); p != supplied->MemberEnd(); ++p)
-            if (!parameters || !Field(*parameters, p->name.GetString()))
-              Fail("unknown component prop: " + component_name + "." + String(p->name));
-        auto next_stack = stack;
-        next_stack.push_back(component_name);
-        Value scope(std::move(values));
-        node.children.push_back(Build(*Field(*definition, "root"), composites, state, expressions,
-                                      out, previous, &row, i, prefix + "cell/", depth + 1, &scope,
-                                      std::move(next_stack), affected));
+        node.children.push_back(
+            BuildListCell(node.id, *list_model, i, state, expressions, out, affected));
       }
     } else {
       if (Field(def, "template")) Fail("template is only supported on List");
@@ -678,6 +719,8 @@ struct TemplateDocument::Impl {
                                         index, prefix, depth + 1, component_props, stack,
                                         affected));
       }
+      if (node.type == ComponentType::kScroll && node.children.size() != 1)
+        Fail(node.id + " Scroll requires exactly one content child");
       if (card && node.children.size() != 1) Fail(node.id + " Card requires exactly one child");
     }
     for (auto& child : node.children) child->parent = &node;
@@ -939,9 +982,74 @@ std::string TemplateDocument::SetListWindow(std::string_view list_id, size_t fir
                                                      : std::optional(old->second);
     impl_->list_windows[name] = {first, count};
     try {
-      auto candidate =
-          impl_->BuildDocument(impl_->definition, impl_->state.root(), impl_->cache, true);
-      impl_->Publish(std::move(candidate), true);
+      // Window movement never rebuilds document input or evaluates unrelated
+      // bindings. The bounded available-cell pool retains recent keyed cells.
+      auto candidate = impl_->current;
+      const auto* target = list;
+      std::vector<std::shared_ptr<Element>> children;
+      const auto& model = *candidate.lists.at(name);
+      const auto& old_children = target->children;
+      std::map<std::string, std::shared_ptr<Element>> available;
+      for (const auto& child : old_children) available.emplace(child->id, child);
+      std::set<std::string> retained;
+      std::vector<size_t> missing;
+      const auto limit =
+          std::min(model.rows.size(), first > model.rows.size()
+                                          ? model.rows.size()
+                                          : first + std::min(count, model.rows.size() - first));
+      for (size_t i = std::min(first, model.rows.size()); i < limit; ++i) {
+        const auto& metadata = std::get<Value::Object>(list->list_items[i].storage());
+        const auto& id = std::get<std::string>(metadata.at("id").storage());
+        retained.insert(id);
+        auto found = available.find(id);
+        if (found != available.end())
+          children.push_back(found->second);
+        else
+          missing.push_back(i);
+      }
+      // Active cells have priority; a total of 32 roots bounds retained Core,
+      // Yoga and native resource ownership independently of the item count.
+      for (auto it = old_children.begin(); count != 0 && it != old_children.end(); ++it) {
+        if (retained.size() >= 32) break;
+        if (retained.insert((*it)->id).second) children.push_back(*it);
+      }
+      auto keep = [&](const std::string& id) {
+        if (!id.starts_with(name + "/")) return true;
+        for (const auto& root : retained) {
+          const auto prefix = root.substr(0, root.rfind('/') + 1);
+          if (id.starts_with(prefix) || id == prefix.substr(0, prefix.size() - 1)) return true;
+        }
+        return false;
+      };
+      std::erase_if(candidate.events,
+                    [&](const auto& entry) { return !keep(entry.second.target_id); });
+      std::erase_if(candidate.event_templates,
+                    [&](const auto& entry) { return !keep(entry.second.target_id); });
+      std::erase_if(candidate.handles, [&](const auto& entry) { return !keep(entry.first); });
+      std::erase_if(candidate.lists, [&](const auto& entry) { return !keep(entry.first); });
+      auto bindings = std::move(candidate.bindings);
+      candidate.bindings.clear();
+      candidate.binding_lookup.clear();
+      candidate.dependencies = DependencyIndex();
+      for (auto& binding : bindings) {
+        if (!keep(binding.id)) continue;
+        auto reads = binding.reads;
+        candidate.AddBinding(std::move(binding), std::move(reads));
+      }
+      candidate.ids.clear();
+      std::function<void(const Element&)> collect = [&](const auto& node) {
+        candidate.ids.insert(node.id);
+        const auto& subtree = &node == target ? children : node.children;
+        for (const auto& child : subtree) collect(*child);
+      };
+      collect(*impl_->elements.root());
+      for (auto i : missing)
+        children.push_back(
+            impl_->BuildListCell(name, model, i, impl_->state.root(), impl_->cache, candidate));
+      const auto status = impl_->elements.ReplaceChildren(name, children);
+      if (!status.ok()) Fail(status.message());
+      candidate.ids.clear();
+      impl_->current = std::move(candidate);
     } catch (...) {
       if (previous)
         impl_->list_windows[name] = *previous;

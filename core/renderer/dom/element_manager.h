@@ -4,8 +4,8 @@
 #include <string_view>
 
 #include "core/base/status.h"
-#include "core/renderer/dom/element.h"
 #include "core/diff/mutation.h"
+#include "core/renderer/dom/element.h"
 
 namespace templatex {
 
@@ -26,6 +26,10 @@ class ElementManager final {
   // reconciliation plan before touching the live tree. Same ID/type reuses the
   // live node even across parents; a type change replaces it.
   Status Apply(const std::shared_ptr<Element>& candidate, bool reuse = true);
+  // Reconcile one component's available children without copying the document
+  // or comparing unrelated resolved properties. Retained children may be live.
+  Status ReplaceChildren(std::string_view parent,
+                         const std::vector<std::shared_ptr<Element>>& children);
   void ClearDirty();
   Status UpdateResolvedData(std::string_view id, ElementData data);
   // The first call starts one ordered consumer stream with a typed mount.
@@ -33,6 +37,9 @@ class ElementManager final {
   MutationBatch TakeMutations();
 
  private:
+  Status Reconcile(const std::shared_ptr<Element>& candidate, bool reuse,
+                   const Element* replaced_parent,
+                   const std::vector<std::shared_ptr<Element>>* replacement);
   std::shared_ptr<Element> root_;
   std::map<std::string, std::shared_ptr<Element>, std::less<>> nodes_;
   Statistics statistics_;

@@ -74,9 +74,18 @@ int main() {
   assert(!large.FindElement("feed/256/title/cell/root"));
   assert(large.NodeStatistics().created - large.NodeStatistics().removed <= 18);
   assert(large.SetListWindow("feed", 300, 16) == "{}");
-  assert(!large.FindElement("feed/240/title/cell/root"));
+  auto* cached = large.FindElement("feed/240/title/cell/root");
+  assert(cached);
   assert(large.FindElement("feed/300/title/cell/root"));
-  assert(large.NodeStatistics().created - large.NodeStatistics().removed <= 18);
+  assert(large.NodeStatistics().created - large.NodeStatistics().removed <= 34);
+  const auto evaluations = large.BindingEvaluations();
+  assert(large.SetListWindow("feed", 240, 16) == "{}");
+  assert(large.FindElement("feed/240/title/cell/root") == cached);
+  assert(large.BindingEvaluations() == evaluations);
+  const auto cached_tree = large.RenderTree();
+  assert(large.SetListWindow("feed", 240, 33).find("32 cells") != std::string::npos);
+  assert(large.RenderTree() == cached_tree);
+  assert(large.SetListWindow("feed", 300, 16) == "{}");
   const auto* anchored = large.FindElement("feed/300/title/cell/root");
   assert(
       large.UpdateData("{\"rows\":[{\"key\":\"new\",\"type\":\"title\",\"title\":\"Inserted\"}," +
@@ -120,8 +129,31 @@ int main() {
   assert(dispatch_result == "{}");
   assert(rich.RenderTree().find("已选行：0") != std::string::npos);
   assert(rich.SetListWindow("feed", 16, 8) == "{}");
+  assert(rich.FindElement("feed/0/photo/cell/root"));
+  assert(rich.SetListWindow("feed", 0, 0) == "{}");
   assert(!rich.FindElement("feed/0/photo/cell/root"));
+  assert(rich.SetListWindow("feed", 16, 8) == "{}");
   assert(rich.FindElement("feed/22/photo/cell/image"));
+
+  templatex::TemplateDocument stress;
+  assert(stress.Load(load_fixture("list-stress.json")) == "{}");
+  assert(stress.SetListWindow("feed", 8, 16) == "{}");
+  auto* stress_cell = stress.FindElement("feed/8/photo/cell/root");
+  assert(stress_cell);
+  const auto height = stress_cell->layout.height.value();
+  for (const char* button : {"prepend", "reorder", "grow"}) {
+    assert(stress.Dispatch(stress.FindElement(button)->action) == "{}");
+    const auto* feed = stress.FindElement("feed");
+    assert(feed->list_items.size() == (std::string(button) == "prepend" ? 121 : 120));
+    assert(stress.SetListWindow("feed",
+                                std::string(button) == "prepend"   ? 9
+                                : std::string(button) == "reorder" ? 111
+                                                                   : 8,
+                                16) == "{}");
+    assert(stress.FindElement("feed/8/photo/cell/root"));
+    assert(stress.FindElement("feed")->children.size() <= 32);
+  }
+  assert(stress.FindElement("feed/8/photo/cell/root")->layout.height == height + 60);
 
   templatex::TemplateDocument horizontal;
   const auto horizontal_source = load_fixture("horizontal-list.json");
@@ -129,7 +161,23 @@ int main() {
   auto* horizontal_list = horizontal.FindElement("feed");
   assert(horizontal_list && horizontal_list->list_orientation == "horizontal");
   assert(horizontal_list->layout.flex_direction == templatex::FlexDirection::kRow);
-  assert(horizontal.SetListWindow("feed", 0, 16) == "{}");
+  const auto horizontal_window = horizontal.SetListWindow("feed", 0, 16);
+  if (horizontal_window != "{}") std::cerr << horizontal_window << '\n';
+  assert(horizontal_window == "{}");
+  horizontal.TakeMutations();
+  const auto* selected_image = horizontal.FindElement("feed/0/photo/cell/image");
+  assert(horizontal.Dispatch(horizontal.FindElement("feed/0/photo/cell/tap")->action) == "{}");
+  assert(horizontal.FindElement("feed/0/photo/cell/tap")->text == "已选中");
+  assert(horizontal.FindElement("feed/1/photo/cell/tap")->text == "选中");
+  assert(horizontal.FindElement("feed/0/photo/cell/root")->background_color == "#fff3d6");
+  assert(horizontal.FindElement("feed/0/photo/cell/image") == selected_image);
+  horizontal.TakeMutations();
+  assert(horizontal.Dispatch(horizontal.FindElement("feed/0/photo/cell/tap")->action) == "{}");
+  assert(horizontal.TakeMutations().empty());
+  assert(horizontal.Dispatch(horizontal.FindElement("feed/1/photo/cell/tap")->action) == "{}");
+  assert(horizontal.FindElement("feed/0/photo/cell/tap")->text == "选中");
+  assert(horizontal.FindElement("feed/1/photo/cell/tap")->text == "已选中");
+  assert(horizontal.FindElement("feed/0/photo/cell/root")->background_color == "#fffdf9");
   horizontal.TakeMutations();
   assert(horizontal.SetListWindow("feed", 8, 16) == "{}");
   assert(horizontal.FindElement("feed/23/photo/cell/image"));
@@ -140,6 +188,11 @@ int main() {
     if (const auto* deleted = std::get_if<templatex::DeleteNode>(&mutation))
       assert(deleted->id.find("feed/8/photo/cell/") != 0);
   }
+  assert(horizontal.SetListWindow("feed", 0, 0) == "{}");
+  assert(!horizontal.FindElement("feed/1/photo/cell/tap"));
+  assert(horizontal.SetListWindow("feed", 0, 16) == "{}");
+  assert(horizontal.FindElement("feed/1/photo/cell/tap")->text == "已选中");
+  assert(horizontal.FindElement("feed/0/photo/cell/tap")->text == "选中");
   const auto unchanged = horizontal.RenderTree();
   auto invalid = horizontal_source;
   auto position = invalid.find("\"horizontal\"");

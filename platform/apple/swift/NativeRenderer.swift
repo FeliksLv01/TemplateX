@@ -59,6 +59,10 @@ public final class TXNativeRenderer: NSObject {
         let view = try ui.makeView(imageLoader: imageLoader, components: components)
         view.accessibilityIdentifier = ui.node.id
         ui.view = view
+        ui.childFrames = { [weak self, weak ui] in
+            guard let self, let ui else { return [] }
+            return ui.node.children.compactMap { self.uis[$0]?.node.frame }
+        }
         if let list = ui as? TXListUI {
             list.cellView = { [weak self] id in
                 guard let self else { throw Failure(message: "Renderer is closed") }
@@ -99,7 +103,7 @@ public final class TXNativeRenderer: NSObject {
         let view = try materialize(target)
         for (index, childID) in target.node.children.enumerated() {
             let childView = try materializeSubtree(childID)
-            let container = (view as? TXNativeCardView)?.contentView ?? view
+            let container = target.childContainer ?? view
             if childView.superview !== container { container.insertSubview(childView, at: index) }
         }
         if target.node.parent.flatMap({ uis[$0] as? TXListUI })?.isVirtual == true {
@@ -178,7 +182,7 @@ public final class TXNativeRenderer: NSObject {
                 {
                     let parentView = try materialize(parentUI)
                     let childView = try materialize(childUI)
-                    let container = (parentView as? TXNativeCardView)?.contentView ?? parentView
+                    let container = parentUI.childContainer ?? parentView
                     container.insertSubview(childView, at: index)
                 }
             case .remove(let parentID, let childID):
@@ -216,6 +220,11 @@ public final class TXNativeRenderer: NSObject {
                 let node = ui.node
                 let oldFrame = node.frame
                 node.frame = frame
+                if oldFrame != frame, let parent = node.parent,
+                    uis[parent] is TXScrollUI || uis[parent] is TXListUI
+                {
+                    contentChanged.insert(parent)
+                }
                 if let view = ui.view {
                     view.frame =
                         node.parent.flatMap({ uis[$0] as? TXListUI })?.isVirtual == true

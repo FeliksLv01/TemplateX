@@ -62,6 +62,8 @@ def main():
         assets = ROOT / "examples/android/app/src/main/assets"
         assets.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / "examples/shared/card.json", assets)
+        shutil.copy2(ROOT / "examples/shared/list-stress.json", assets)
+        shutil.copy2(ROOT / "examples/shared/scroll.json", assets)
         shutil.copy2(ROOT / "examples/shared/typed-list.json", assets)
         shutil.copy2(ROOT / "examples/shared/virtual-list.json", assets)
         shutil.copy2(ROOT / "examples/shared/rich-list.json", assets)

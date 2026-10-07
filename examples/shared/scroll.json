@@ -1,0 +1,930 @@
+{
+  "template": {
+    "root": {
+      "id": "root",
+      "type": "Column",
+      "style": {
+        "padding": 12,
+        "gap": 12
+      },
+      "children": [
+        {
+          "id": "heading",
+          "type": "Text",
+          "props": {
+            "text": "独立 Scroll：竖向与横向"
+          }
+        },
+        {
+          "id": "vertical",
+          "type": "Scroll",
+          "style": {
+            "height": 260,
+            "border": "1 solid #94a3b8",
+            "borderRadius": 12
+          },
+          "children": [
+            {
+              "id": "body",
+              "type": "Column",
+              "children": [
+                {
+                  "id": "row0",
+                  "type": "View",
+                  "style": {
+                    "height": 72,
+                    "padding": 12,
+                    "borderBottom": "1 solid #cbd5e1",
+                    "backgroundColor": "#eef4fa"
+                  },
+                  "children": [
+                    {
+                      "id": "text0",
+                      "type": "Text",
+                      "props": {
+                        "text": "Scroll 行 1：固定视口内滚动"
+                      },
+                      "style": {
+                        "fontSize": 16
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "row1",
+                  "type": "View",
+                  "style": {
+                    "height": 72,
+                    "padding": 12,
+                    "borderBottom": "1 solid #cbd5e1",
+                    "backgroundColor": "#ffffff"
+                  },
+                  "children": [
+                    {
+                      "id": "text1",
+                      "type": "Text",
+                      "props": {
+                        "text": "Scroll 行 2：固定视口内滚动"
+                      },
+                      "style": {
+                        "fontSize": 16
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "row2",
+                  "type": "View",
+                  "style": {
+                    "height": 72,
+                    "padding": 12,
+                    "borderBottom": "1 solid #cbd5e1",
+                    "backgroundColor": "#eef4fa"
+                  },
+                  "children": [
+                    {
+                      "id": "text2",
+                      "type": "Text",
+                      "props": {
+                        "text": "Scroll 行 3：固定视口内滚动"
+                      },
+                      "style": {
+                        "fontSize": 16
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "row3",
+                  "type": "View",
+                  "style": {
+                    "height": 72,
+                    "padding": 12,
+                    "borderBottom": "1 solid #cbd5e1",
+                    "backgroundColor": "#ffffff"
+                  },
+                  "children": [
+                    {
+                      "id": "text3",
+                      "type": "Text",
+                      "props": {
+                        "text": "Scroll 行 4：固定视口内滚动"
+                      },
+                      "style": {
+                        "fontSize": 16
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "row4",
+                  "type": "View",
+                  "style": {
+                    "height": 72,
+                    "padding": 12,
+                    "borderBottom": "1 solid #cbd5e1",
+                    "backgroundColor": "#eef4fa"
+                  },
+                  "children": [
+                    {
+                      "id": "text4",
+                      "type": "Text",
+                      "props": {
+                        "text": "Scroll 行 5：固定视口内滚动"
+                      },
+                      "style": {
+                        "fontSize": 16
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "row5",
+                  "type": "View",
+                  "style": {
+                    "height": 72,
+                    "padding": 12,
+                    "borderBottom": "1 solid #cbd5e1",
+                    "backgroundColor": "#ffffff"
+                  },
+                  "children": [
+                    {
+                      "id": "text5",
+                      "type": "Text",
+                      "props": {
+                        "text": "Scroll 行 6：固定视口内滚动"
+                      },
+                      "style": {
+                        "fontSize": 16
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "row6",
+                  "type": "View",
+                  "style": {
+                    "height": 72,
+                    "padding": 12,
+                    "borderBottom": "1 solid #cbd5e1",
+                    "backgroundColor": "#eef4fa"
+                  },
+                  "children": [
+                    {
+                      "id": "text6",
+                      "type": "Text",
+                      "props": {
+                        "text": "Scroll 行 7：固定视口内滚动"
+                      },
+                      "style": {
+                        "fontSize": 16
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "row7",
+                  "type": "View",
+                  "style": {
+                    "height": 72,
+                    "padding": 12,
+                    "borderBottom": "1 solid #cbd5e1",
+                    "backgroundColor": "#ffffff"
+                  },
+                  "children": [
+                    {
+                      "id": "text7",
+                      "type": "Text",
+                      "props": {
+                        "text": "Scroll 行 8：固定视口内滚动"
+                      },
+                      "style": {
+                        "fontSize": 16
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "row8",
+                  "type": "View",
+                  "style": {
+                    "height": 72,
+                    "padding": 12,
+                    "borderBottom": "1 solid #cbd5e1",
+                    "backgroundColor": "#eef4fa"
+                  },
+                  "children": [
+                    {
+                      "id": "text8",
+                      "type": "Text",
+                      "props": {
+                        "text": "Scroll 行 9：固定视口内滚动"
+                      },
+                      "style": {
+                        "fontSize": 16
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "row9",
+                  "type": "View",
+                  "style": {
+                    "height": 72,
+                    "padding": 12,
+                    "borderBottom": "1 solid #cbd5e1",
+                    "backgroundColor": "#ffffff"
+                  },
+                  "children": [
+                    {
+                      "id": "text9",
+                      "type": "Text",
+                      "props": {
+                        "text": "Scroll 行 10：固定视口内滚动"
+                      },
+                      "style": {
+                        "fontSize": 16
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "row10",
+                  "type": "View",
+                  "style": {
+                    "height": 72,
+                    "padding": 12,
+                    "borderBottom": "1 solid #cbd5e1",
+                    "backgroundColor": "#eef4fa"
+                  },
+                  "children": [
+                    {
+                      "id": "text10",
+                      "type": "Text",
+                      "props": {
+                        "text": "Scroll 行 11：固定视口内滚动"
+                      },
+                      "style": {
+                        "fontSize": 16
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "row11",
+                  "type": "View",
+                  "style": {
+                    "height": 72,
+                    "padding": 12,
+                    "borderBottom": "1 solid #cbd5e1",
+                    "backgroundColor": "#ffffff"
+                  },
+                  "children": [
+                    {
+                      "id": "text11",
+                      "type": "Text",
+                      "props": {
+                        "text": "Scroll 行 12：固定视口内滚动"
+                      },
+                      "style": {
+                        "fontSize": 16
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "row12",
+                  "type": "View",
+                  "style": {
+                    "height": 72,
+                    "padding": 12,
+                    "borderBottom": "1 solid #cbd5e1",
+                    "backgroundColor": "#eef4fa"
+                  },
+                  "children": [
+                    {
+                      "id": "text12",
+                      "type": "Text",
+                      "props": {
+                        "text": "Scroll 行 13：固定视口内滚动"
+                      },
+                      "style": {
+                        "fontSize": 16
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "row13",
+                  "type": "View",
+                  "style": {
+                    "height": 72,
+                    "padding": 12,
+                    "borderBottom": "1 solid #cbd5e1",
+                    "backgroundColor": "#ffffff"
+                  },
+                  "children": [
+                    {
+                      "id": "text13",
+                      "type": "Text",
+                      "props": {
+                        "text": "Scroll 行 14：固定视口内滚动"
+                      },
+                      "style": {
+                        "fontSize": 16
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "row14",
+                  "type": "View",
+                  "style": {
+                    "height": 72,
+                    "padding": 12,
+                    "borderBottom": "1 solid #cbd5e1",
+                    "backgroundColor": "#eef4fa"
+                  },
+                  "children": [
+                    {
+                      "id": "text14",
+                      "type": "Text",
+                      "props": {
+                        "text": "Scroll 行 15：固定视口内滚动"
+                      },
+                      "style": {
+                        "fontSize": 16
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "row15",
+                  "type": "View",
+                  "style": {
+                    "height": 72,
+                    "padding": 12,
+                    "borderBottom": "1 solid #cbd5e1",
+                    "backgroundColor": "#ffffff"
+                  },
+                  "children": [
+                    {
+                      "id": "text15",
+                      "type": "Text",
+                      "props": {
+                        "text": "Scroll 行 16：固定视口内滚动"
+                      },
+                      "style": {
+                        "fontSize": 16
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "row16",
+                  "type": "View",
+                  "style": {
+                    "height": 72,
+                    "padding": 12,
+                    "borderBottom": "1 solid #cbd5e1",
+                    "backgroundColor": "#eef4fa"
+                  },
+                  "children": [
+                    {
+                      "id": "text16",
+                      "type": "Text",
+                      "props": {
+                        "text": "Scroll 行 17：固定视口内滚动"
+                      },
+                      "style": {
+                        "fontSize": 16
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "row17",
+                  "type": "View",
+                  "style": {
+                    "height": 72,
+                    "padding": 12,
+                    "borderBottom": "1 solid #cbd5e1",
+                    "backgroundColor": "#ffffff"
+                  },
+                  "children": [
+                    {
+                      "id": "text17",
+                      "type": "Text",
+                      "props": {
+                        "text": "Scroll 行 18：固定视口内滚动"
+                      },
+                      "style": {
+                        "fontSize": 16
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "row18",
+                  "type": "View",
+                  "style": {
+                    "height": 72,
+                    "padding": 12,
+                    "borderBottom": "1 solid #cbd5e1",
+                    "backgroundColor": "#eef4fa"
+                  },
+                  "children": [
+                    {
+                      "id": "text18",
+                      "type": "Text",
+                      "props": {
+                        "text": "Scroll 行 19：固定视口内滚动"
+                      },
+                      "style": {
+                        "fontSize": 16
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "row19",
+                  "type": "View",
+                  "style": {
+                    "height": 72,
+                    "padding": 12,
+                    "borderBottom": "1 solid #cbd5e1",
+                    "backgroundColor": "#ffffff"
+                  },
+                  "children": [
+                    {
+                      "id": "text19",
+                      "type": "Text",
+                      "props": {
+                        "text": "Scroll 行 20：固定视口内滚动"
+                      },
+                      "style": {
+                        "fontSize": 16
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "row20",
+                  "type": "View",
+                  "style": {
+                    "height": 72,
+                    "padding": 12,
+                    "borderBottom": "1 solid #cbd5e1",
+                    "backgroundColor": "#eef4fa"
+                  },
+                  "children": [
+                    {
+                      "id": "text20",
+                      "type": "Text",
+                      "props": {
+                        "text": "Scroll 行 21：固定视口内滚动"
+                      },
+                      "style": {
+                        "fontSize": 16
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "row21",
+                  "type": "View",
+                  "style": {
+                    "height": 72,
+                    "padding": 12,
+                    "borderBottom": "1 solid #cbd5e1",
+                    "backgroundColor": "#ffffff"
+                  },
+                  "children": [
+                    {
+                      "id": "text21",
+                      "type": "Text",
+                      "props": {
+                        "text": "Scroll 行 22：固定视口内滚动"
+                      },
+                      "style": {
+                        "fontSize": 16
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "row22",
+                  "type": "View",
+                  "style": {
+                    "height": 72,
+                    "padding": 12,
+                    "borderBottom": "1 solid #cbd5e1",
+                    "backgroundColor": "#eef4fa"
+                  },
+                  "children": [
+                    {
+                      "id": "text22",
+                      "type": "Text",
+                      "props": {
+                        "text": "Scroll 行 23：固定视口内滚动"
+                      },
+                      "style": {
+                        "fontSize": 16
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "row23",
+                  "type": "View",
+                  "style": {
+                    "height": 72,
+                    "padding": 12,
+                    "borderBottom": "1 solid #cbd5e1",
+                    "backgroundColor": "#ffffff"
+                  },
+                  "children": [
+                    {
+                      "id": "text23",
+                      "type": "Text",
+                      "props": {
+                        "text": "Scroll 行 24：固定视口内滚动"
+                      },
+                      "style": {
+                        "fontSize": 16
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "row24",
+                  "type": "View",
+                  "style": {
+                    "height": 72,
+                    "padding": 12,
+                    "borderBottom": "1 solid #cbd5e1",
+                    "backgroundColor": "#eef4fa"
+                  },
+                  "children": [
+                    {
+                      "id": "text24",
+                      "type": "Text",
+                      "props": {
+                        "text": "Scroll 行 25：固定视口内滚动"
+                      },
+                      "style": {
+                        "fontSize": 16
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "row25",
+                  "type": "View",
+                  "style": {
+                    "height": 72,
+                    "padding": 12,
+                    "borderBottom": "1 solid #cbd5e1",
+                    "backgroundColor": "#ffffff"
+                  },
+                  "children": [
+                    {
+                      "id": "text25",
+                      "type": "Text",
+                      "props": {
+                        "text": "Scroll 行 26：固定视口内滚动"
+                      },
+                      "style": {
+                        "fontSize": 16
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "row26",
+                  "type": "View",
+                  "style": {
+                    "height": 72,
+                    "padding": 12,
+                    "borderBottom": "1 solid #cbd5e1",
+                    "backgroundColor": "#eef4fa"
+                  },
+                  "children": [
+                    {
+                      "id": "text26",
+                      "type": "Text",
+                      "props": {
+                        "text": "Scroll 行 27：固定视口内滚动"
+                      },
+                      "style": {
+                        "fontSize": 16
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "row27",
+                  "type": "View",
+                  "style": {
+                    "height": 72,
+                    "padding": 12,
+                    "borderBottom": "1 solid #cbd5e1",
+                    "backgroundColor": "#ffffff"
+                  },
+                  "children": [
+                    {
+                      "id": "text27",
+                      "type": "Text",
+                      "props": {
+                        "text": "Scroll 行 28：固定视口内滚动"
+                      },
+                      "style": {
+                        "fontSize": 16
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "row28",
+                  "type": "View",
+                  "style": {
+                    "height": 72,
+                    "padding": 12,
+                    "borderBottom": "1 solid #cbd5e1",
+                    "backgroundColor": "#eef4fa"
+                  },
+                  "children": [
+                    {
+                      "id": "text28",
+                      "type": "Text",
+                      "props": {
+                        "text": "Scroll 行 29：固定视口内滚动"
+                      },
+                      "style": {
+                        "fontSize": 16
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "row29",
+                  "type": "View",
+                  "style": {
+                    "height": 72,
+                    "padding": 12,
+                    "borderBottom": "1 solid #cbd5e1",
+                    "backgroundColor": "#ffffff"
+                  },
+                  "children": [
+                    {
+                      "id": "text29",
+                      "type": "Text",
+                      "props": {
+                        "text": "Scroll 行 30：固定视口内滚动"
+                      },
+                      "style": {
+                        "fontSize": 16
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "horizontal",
+          "type": "Scroll",
+          "props": {
+            "orientation": "horizontal"
+          },
+          "style": {
+            "height": 120
+          },
+          "children": [
+            {
+              "id": "strip",
+              "type": "Row",
+              "style": {
+                "gap": 8
+              },
+              "children": [
+                {
+                  "id": "tile0",
+                  "type": "View",
+                  "style": {
+                    "width": 150,
+                    "height": 100,
+                    "padding": 12,
+                    "backgroundColor": "#dbeafe",
+                    "border": "1 solid #93c5fd",
+                    "borderRadius": 12
+                  },
+                  "children": [
+                    {
+                      "id": "label0",
+                      "type": "Text",
+                      "props": {
+                        "text": "横向内容 1"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "tile1",
+                  "type": "View",
+                  "style": {
+                    "width": 150,
+                    "height": 100,
+                    "padding": 12,
+                    "backgroundColor": "#dbeafe",
+                    "border": "1 solid #93c5fd",
+                    "borderRadius": 12
+                  },
+                  "children": [
+                    {
+                      "id": "label1",
+                      "type": "Text",
+                      "props": {
+                        "text": "横向内容 2"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "tile2",
+                  "type": "View",
+                  "style": {
+                    "width": 150,
+                    "height": 100,
+                    "padding": 12,
+                    "backgroundColor": "#dbeafe",
+                    "border": "1 solid #93c5fd",
+                    "borderRadius": 12
+                  },
+                  "children": [
+                    {
+                      "id": "label2",
+                      "type": "Text",
+                      "props": {
+                        "text": "横向内容 3"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "tile3",
+                  "type": "View",
+                  "style": {
+                    "width": 150,
+                    "height": 100,
+                    "padding": 12,
+                    "backgroundColor": "#dbeafe",
+                    "border": "1 solid #93c5fd",
+                    "borderRadius": 12
+                  },
+                  "children": [
+                    {
+                      "id": "label3",
+                      "type": "Text",
+                      "props": {
+                        "text": "横向内容 4"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "tile4",
+                  "type": "View",
+                  "style": {
+                    "width": 150,
+                    "height": 100,
+                    "padding": 12,
+                    "backgroundColor": "#dbeafe",
+                    "border": "1 solid #93c5fd",
+                    "borderRadius": 12
+                  },
+                  "children": [
+                    {
+                      "id": "label4",
+                      "type": "Text",
+                      "props": {
+                        "text": "横向内容 5"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "tile5",
+                  "type": "View",
+                  "style": {
+                    "width": 150,
+                    "height": 100,
+                    "padding": 12,
+                    "backgroundColor": "#dbeafe",
+                    "border": "1 solid #93c5fd",
+                    "borderRadius": 12
+                  },
+                  "children": [
+                    {
+                      "id": "label5",
+                      "type": "Text",
+                      "props": {
+                        "text": "横向内容 6"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "tile6",
+                  "type": "View",
+                  "style": {
+                    "width": 150,
+                    "height": 100,
+                    "padding": 12,
+                    "backgroundColor": "#dbeafe",
+                    "border": "1 solid #93c5fd",
+                    "borderRadius": 12
+                  },
+                  "children": [
+                    {
+                      "id": "label6",
+                      "type": "Text",
+                      "props": {
+                        "text": "横向内容 7"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "tile7",
+                  "type": "View",
+                  "style": {
+                    "width": 150,
+                    "height": 100,
+                    "padding": 12,
+                    "backgroundColor": "#dbeafe",
+                    "border": "1 solid #93c5fd",
+                    "borderRadius": 12
+                  },
+                  "children": [
+                    {
+                      "id": "label7",
+                      "type": "Text",
+                      "props": {
+                        "text": "横向内容 8"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "tile8",
+                  "type": "View",
+                  "style": {
+                    "width": 150,
+                    "height": 100,
+                    "padding": 12,
+                    "backgroundColor": "#dbeafe",
+                    "border": "1 solid #93c5fd",
+                    "borderRadius": 12
+                  },
+                  "children": [
+                    {
+                      "id": "label8",
+                      "type": "Text",
+                      "props": {
+                        "text": "横向内容 9"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "tile9",
+                  "type": "View",
+                  "style": {
+                    "width": 150,
+                    "height": 100,
+                    "padding": 12,
+                    "backgroundColor": "#dbeafe",
+                    "border": "1 solid #93c5fd",
+                    "borderRadius": 12
+                  },
+                  "children": [
+                    {
+                      "id": "label9",
+                      "type": "Text",
+                      "props": {
+                        "text": "横向内容 10"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "data": {}
+}

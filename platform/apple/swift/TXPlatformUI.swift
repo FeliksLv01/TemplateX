@@ -13,6 +13,9 @@ class TXPlatformUI {
         TXView()
     }
 
+    var childContainer: UIView? { view }
+    var childFrames: (() -> [CGRect])?
+
     func updateComponent(components: TXNativeComponentRegistry) {}
 
     func update(
@@ -45,6 +48,7 @@ class TXPlatformUI {
         case "Button": return TXButtonUI(node)
         case "Card": return TXCardUI(node)
         case "List": return TXListUI(node)
+        case "Scroll": return TXScrollUI(node)
         case "View", "Row", "Column": return TXPlatformUI(node)
         default: return TXCustomUI(node)
         }
@@ -90,7 +94,7 @@ final class TXImageUI: TXPlatformUI {
 @MainActor
 private final class TXButtonUI: TXPlatformUI {
     override func makeView(imageLoader: TXImageLoader, components: TXNativeComponentRegistry) throws -> UIView {
-        let button = UIButton(type: .system)
+        let button = UIButton(type: .custom)
         button.backgroundColor = UIColor(red: 0x24 / 255, green: 0x5d / 255, blue: 0x4c / 255, alpha: 1)
         button.setTitleColor(.white, for: .normal)
         button.layer.cornerRadius = 10
@@ -100,15 +104,21 @@ private final class TXButtonUI: TXPlatformUI {
     override func updateComponent(components: TXNativeComponentRegistry) {
         guard let button = view as? UIButton else { return }
         let parameters = node.typed.buttonProperties
-        button.setTitle(parameters.text, for: .normal)
-        button.titleLabel?.font = .systemFont(
-            ofSize: parameters.fontSize,
-            weight: .templateX(parameters.fontWeight))
+        let font = UIFont.systemFont(ofSize: parameters.fontSize, weight: .templateX(parameters.fontWeight))
+        let titleChanged = button.title(for: .normal) != parameters.text
+        let fontChanged = button.titleLabel?.font != font
+        guard titleChanged || fontChanged else { return }
+        UIView.performWithoutAnimation {
+            if titleChanged { button.setTitle(parameters.text, for: .normal) }
+            if fontChanged { button.titleLabel?.font = font }
+            button.layoutIfNeeded()
+        }
     }
 }
 
 @MainActor
 private final class TXCardUI: TXPlatformUI {
+    override var childContainer: UIView? { (view as? TXNativeCardView)?.contentView }
     override func makeView(imageLoader: TXImageLoader, components: TXNativeComponentRegistry) throws -> UIView {
         TXNativeCardView(frame: .zero)
     }

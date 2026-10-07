@@ -17,6 +17,8 @@ class DemoListActivity : Activity() {
     companion object {
         val samples = listOf(
             Sample("card.json", "Daily Brief", "状态、表达式与事件更新"),
+            Sample("list-stress.json", "List 更新与尺寸", "120 行图片、插入、倒序、动态行高"),
+            Sample("scroll.json", "独立 Scroll", "固定视口、双向滚动与嵌套内容"),
             Sample("typed-list.json", "类型化 List", "按 type 绑定子组件"),
             Sample("virtual-list.json", "长列表与预载", "120 行滚动，按窗口创建 cell"),
             Sample("rich-list.json", "复杂 List", "远端图片、点击、嵌套、边框与阴影"),

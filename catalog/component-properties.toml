@@ -30,6 +30,10 @@ children = true
 groups = ["listInput", "box", "containerAppearance", "border", "shadow"]
 nodeFields = ["template", "cells"]
 
+[components.Scroll]
+groups = ["scrollInput", "box", "containerAppearance", "border", "shadow"]
+children = true
+
 # A plain platform component proves the catalog-only extension path.
 [components.CatalogBadge]
 groups = ["badgeInput", "box", "containerAppearance", "border", "shadow"]
@@ -112,6 +116,11 @@ type = "boolean"
 default = false
 update = "interaction"
 
+[groups.scrollInput.props.orientation]
+type = "string"
+default = "vertical"
+update = "component"
+
 [groups.listInput.props.orientation]
 type = "string"
 default = "vertical"
@@ -191,6 +200,11 @@ default = ""
 update = "component"
 
 [groups.box.style.padding]
+type = "number"
+default = 0
+update = "component"
+
+[groups.box.style.gap]
 type = "number"
 default = 0
 update = "component"

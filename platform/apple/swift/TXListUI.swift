@@ -7,15 +7,16 @@ final class TXListUI: TXPlatformUI {
     var cellView: ((String) throws -> UIView)?
     var cellSize: ((String) -> CGSize)?
     var requestWindow: ((String, Int, Int) -> Void)?
-    var itemCount: Int { node.listItems.isEmpty ? node.children.count : node.listItems.count }
+    var itemCount: Int { isVirtual ? node.listItems.count : node.children.count }
     func id(at index: Int) -> String {
-        node.listItems.isEmpty ? node.children[index] : node.listItems[index].id
+        isVirtual ? node.listItems[index].id : node.children[index]
     }
     func type(at index: Int) -> String { node.listItems.indices.contains(index) ? node.listItems[index].type : "cell" }
     private lazy var coordinator = TXListCoordinator(self)
     private var previousItems: [TXListItem] = []
     private var availableChildren = Set<String>()
     private var previousOrientation = "vertical"
+    private var previousCrossSize: CGFloat = 0
 
     fileprivate lazy var collectionView: UICollectionView = {
         let layout = UICollectionViewFlowLayout()
@@ -24,6 +25,7 @@ final class TXListUI: TXPlatformUI {
         layout.minimumInteritemSpacing = 0
         let view = UICollectionView(frame: .zero, collectionViewLayout: layout)
         view.backgroundColor = .clear
+        view.contentInsetAdjustmentBehavior = .never
         view.showsVerticalScrollIndicator = true
         view.dataSource = coordinator
         view.delegate = coordinator
@@ -37,11 +39,33 @@ final class TXListUI: TXPlatformUI {
 
     override func updateComponent(components: TXNativeComponentRegistry) {
         guard isVirtual, view != nil else { return }
+        coordinator.isApplying = true
+        defer { coordinator.isApplying = false }
         let layout = collectionView.collectionViewLayout as! UICollectionViewFlowLayout
+        let padding = CGFloat(node.typed.padding)
+        let borderInsets = border.contentInsets(style: node.typed)
+        layout.sectionInset = UIEdgeInsets(
+            top: padding + borderInsets.top, left: padding + borderInsets.left,
+            bottom: padding + borderInsets.bottom, right: padding + borderInsets.right)
+        layout.minimumLineSpacing = CGFloat(node.typed.gap)
+        layout.minimumInteritemSpacing = CGFloat(node.typed.gap)
         let direction: UICollectionView.ScrollDirection = isHorizontal ? .horizontal : .vertical
+        let orientationChanged = previousOrientation != node.typed.listProperties.orientation
+        let crossSize = isHorizontal ? node.frame.height : node.frame.width
+        if orientationChanged || previousCrossSize != crossSize { coordinator.clearSizes() }
+        previousCrossSize = crossSize
         let metadataChanged =
             previousItems != node.listItems || previousOrientation != node.typed.listProperties.orientation
         if layout.scrollDirection != direction { layout.scrollDirection = direction }
+        let reset = node.children.isEmpty || orientationChanged
+        if reset {
+            coordinator.resetWindow()
+            coordinator.clearSizes()
+            collectionView.setContentOffset(.zero, animated: false)
+        }
+        if metadataChanged { coordinator.updateMetadata() }
+        let sizesChanged = coordinator.updateSizes()
+        let anchor = reset || (!metadataChanged && !sizesChanged) ? nil : coordinator.captureAnchor(previousItems)
         let currentChildren = Set(node.children)
         let newlyAvailable = currentChildren.subtracting(availableChildren)
         previousItems = node.listItems
@@ -49,7 +73,17 @@ final class TXListUI: TXPlatformUI {
         availableChildren = currentChildren
         coordinator.preloaded = coordinator.preloaded.intersection(node.children)
         if node.children.isEmpty { coordinator.resetWindow() }
-        if metadataChanged { collectionView.reloadData() } else { coordinator.refreshVisibleCells(newlyAvailable) }
+        if metadataChanged {
+            coordinator.resetWindow()
+            collectionView.reloadData()
+        }
+        if sizesChanged { layout.invalidateLayout() }
+        collectionView.layoutIfNeeded()
+        if metadataChanged || sizesChanged { coordinator.restoreAnchor(anchor) }
+        collectionView.layoutIfNeeded()
+        coordinator.refreshVisibleCells(newlyAvailable)
+        coordinator.isApplying = false
+        coordinator.updateVisibleWindow()
         coordinator.requestInitialWindow()
         coordinator.materializePrefetched()
     }
@@ -61,6 +95,8 @@ final class TXListUI: TXPlatformUI {
             collectionView.prefetchDataSource = nil
         }
         coordinator.preloaded.removeAll()
+        coordinator.clearSizes()
+        coordinator.cancelPreload()
         super.release()
     }
 }
@@ -74,9 +110,89 @@ private final class TXListCoordinator: NSObject, UICollectionViewDataSource, UIC
     UICollectionViewDataSourcePrefetching
 {
     private weak var owner: TXListUI?
+    var isApplying = false
     private var registered = Set<String>()
     var preloaded = Set<String>()
     private let preloadLimit = 4
+    private var measuredSizes: [String: CGSize] = [:]
+    private var estimatedSizes: [String: CGSize] = [:]
+    private var itemPositions: [String: Int] = [:]
+    struct Anchor {
+        let id: String
+        let distance: CGFloat
+        let index: Int
+    }
+    func clearSizes() { measuredSizes.removeAll() }
+    func updateMetadata() {
+        guard let owner else { return }
+        estimatedSizes = Dictionary(
+            uniqueKeysWithValues: owner.node.listItems.map {
+                ($0.id, CGSize(width: $0.estimatedWidth, height: $0.estimatedHeight))
+            })
+        itemPositions = Dictionary(
+            uniqueKeysWithValues: owner.node.listItems.enumerated().map { ($0.element.id, $0.offset) })
+        measuredSizes = measuredSizes.filter { estimatedSizes[$0.key] != nil }
+    }
+    func updateSizes() -> Bool {
+        guard let owner else { return false }
+        var changed = false
+        for id in owner.node.children {
+            let size = owner.cellSize?(id) ?? .zero
+            if size.width > 0, size.height > 0, measuredSizes[id] != size {
+                let previous = measuredSizes[id] ?? estimatedSizes[id] ?? CGSize(width: 44, height: 44)
+                if owner.isHorizontal ? previous.width != size.width : previous.height != size.height {
+                    changed = true
+                }
+                measuredSizes[id] = size
+            }
+        }
+        return changed
+    }
+    func captureAnchor(_ previous: [TXListItem]) -> Anchor? {
+        guard let owner else { return nil }
+        let offset = owner.isHorizontal ? owner.collectionView.contentOffset.x : owner.collectionView.contentOffset.y
+        for path in owner.collectionView.indexPathsForVisibleItems.sorted(by: { $0.item < $1.item }) {
+            guard previous.indices.contains(path.item), estimatedSizes[previous[path.item].id] != nil,
+                let frame = owner.collectionView.layoutAttributesForItem(at: path)?.frame
+            else { continue }
+            return Anchor(
+                id: previous[path.item].id, distance: (owner.isHorizontal ? frame.minX : frame.minY) - offset,
+                index: path.item)
+        }
+        if let path = owner.collectionView.indexPathsForVisibleItems.min(by: { $0.item < $1.item }),
+            previous.indices.contains(path.item),
+            let frame = owner.collectionView.layoutAttributesForItem(at: path)?.frame
+        {
+            return Anchor(
+                id: previous[path.item].id, distance: (owner.isHorizontal ? frame.minX : frame.minY) - offset,
+                index: path.item)
+        }
+        return nil
+    }
+    func restoreAnchor(_ anchor: Anchor?) {
+        guard let owner, let anchor, !owner.node.listItems.isEmpty else { return }
+        let index =
+            itemPositions[anchor.id]
+            ?? min(anchor.index, owner.node.listItems.count - 1)
+        guard
+            let frame = owner.collectionView.layoutAttributesForItem(at: IndexPath(item: index, section: 0))?.frame
+        else { return }
+        var offset = owner.collectionView.contentOffset
+        if owner.isHorizontal {
+            offset.x = max(0, frame.minX - anchor.distance)
+        } else {
+            offset.y = max(0, frame.minY - anchor.distance)
+        }
+        if abs(offset.x - owner.collectionView.contentOffset.x) > 0.5
+            || abs(offset.y - owner.collectionView.contentOffset.y) > 0.5
+        {
+            owner.collectionView.setContentOffset(offset, animated: false)
+        }
+    }
+    func updateVisibleWindow() {
+        guard let owner else { return }
+        scrollViewDidScroll(owner.collectionView)
+    }
 
     init(_ owner: TXListUI) { self.owner = owner }
 
@@ -103,7 +219,10 @@ private final class TXListCoordinator: NSObject, UICollectionViewDataSource, UIC
 
     private func bind(_ cell: TXListCell, id: String) {
         guard let owner else { return }
-        if cell.boundID == id, !cell.contentView.subviews.isEmpty { return }
+        if cell.boundID == id, let content = cell.contentView.subviews.first {
+            content.frame = CGRect(origin: .zero, size: owner.cellSize?(id) ?? .zero)
+            return
+        }
         cell.boundID = id
         for child in cell.contentView.subviews { child.removeFromSuperview() }
         if let content = try? owner.cellView?(id) {
@@ -117,7 +236,7 @@ private final class TXListCoordinator: NSObject, UICollectionViewDataSource, UIC
         for path in owner.collectionView.indexPathsForVisibleItems where path.item < owner.itemCount {
             let id = owner.id(at: path.item)
             if owner.node.children.contains(id), let cell = owner.collectionView.cellForItem(at: path) as? TXListCell,
-                available.contains(id) || cell.contentView.subviews.isEmpty
+                available.contains(id) || cell.contentView.subviews.isEmpty || cell.boundID == id
             {
                 bind(cell, id: id)
             }
@@ -130,16 +249,24 @@ private final class TXListCoordinator: NSObject, UICollectionViewDataSource, UIC
     ) -> CGSize {
         guard let owner else { return .zero }
         let id = owner.id(at: indexPath.item)
-        let measured = owner.cellSize?(id) ?? .zero
+        let measured = measuredSizes[id] ?? owner.cellSize?(id) ?? .zero
         let estimate =
             owner.node.listItems.indices.contains(indexPath.item) ? owner.node.listItems[indexPath.item] : nil
         if owner.isHorizontal {
             return CGSize(
                 width: max(1, measured.width > 0 ? measured.width : estimate?.estimatedWidth ?? 44),
-                height: max(1, measured.height > 0 ? measured.height : estimate?.estimatedHeight ?? 44))
+                height: max(
+                    1,
+                    collectionView.bounds.height
+                        - ((collectionViewLayout as? UICollectionViewFlowLayout)?.sectionInset.top ?? 0)
+                        - ((collectionViewLayout as? UICollectionViewFlowLayout)?.sectionInset.bottom ?? 0)))
         }
         return CGSize(
-            width: collectionView.bounds.width,
+            width: max(
+                1,
+                collectionView.bounds.width
+                    - ((collectionViewLayout as? UICollectionViewFlowLayout)?.sectionInset.left ?? 0)
+                    - ((collectionViewLayout as? UICollectionViewFlowLayout)?.sectionInset.right ?? 0)),
             height: max(1, measured.height > 0 ? measured.height : estimate?.estimatedHeight ?? 44))
     }
 
@@ -162,10 +289,24 @@ private final class TXListCoordinator: NSObject, UICollectionViewDataSource, UIC
     }
 
     func collectionView(
+        _ collectionView: UICollectionView, willDisplay cell: UICollectionViewCell,
+        forItemAt indexPath: IndexPath
+    ) {
+        guard let owner, indexPath.item < owner.itemCount, let cell = cell as? TXListCell else { return }
+        let id = owner.id(at: indexPath.item)
+        // UIKit can prepare a placeholder before Core delivers its window,
+        // then display it without calling cellForItem again.
+        bind(cell, id: id)
+        preloaded.remove(id)
+    }
+
+    func collectionView(
         _ collectionView: UICollectionView, didEndDisplaying cell: UICollectionViewCell,
         forItemAt indexPath: IndexPath
     ) {
-        guard let cell = cell as? TXListCell else { return }
+        guard let owner, indexPath.item < owner.itemCount, let cell = cell as? TXListCell,
+            cell.boundID == owner.id(at: indexPath.item)
+        else { return }
         cell.boundID = nil
         for child in cell.contentView.subviews { child.removeFromSuperview() }
     }
@@ -174,13 +315,40 @@ private final class TXListCoordinator: NSObject, UICollectionViewDataSource, UIC
         for id in preloaded { schedulePreload(id) }
     }
 
+    private var pendingWindow: (Int, Int)?
+    private var preloadQueue = Set<String>()
+    private var displayLink: CADisplayLink?
+    func cancelPreload() {
+        displayLink?.invalidate()
+        displayLink = nil
+        preloadQueue.removeAll()
+        pendingWindow = nil
+    }
     private func schedulePreload(_ id: String) {
-        DispatchQueue.main.async { [weak self] in
-            guard let self, self.preloaded.contains(id), let owner = self.owner,
-                owner.node.children.contains(id)
-            else { return }
-            _ = try? owner.cellView?(id)
+        preloadQueue.insert(id)
+        ensureDisplayLink()
+    }
+    private func ensureDisplayLink() {
+        if displayLink == nil {
+            let link = CADisplayLink(target: self, selector: #selector(preloadFrame))
+            link.add(to: .main, forMode: .common)
+            displayLink = link
         }
+    }
+    @objc private func preloadFrame() {
+        if let pendingWindow {
+            self.pendingWindow = nil
+            requestWindow(start: pendingWindow.0, count: pendingWindow.1)
+        }
+        let deadline = CACurrentMediaTime() + 0.002
+        while let id = preloadQueue.first {
+            preloadQueue.remove(id)
+            if let owner, preloaded.contains(id), owner.node.children.contains(id) {
+                _ = try? owner.cellView?(id)
+            }
+            if CACurrentMediaTime() >= deadline { break }
+        }
+        if preloadQueue.isEmpty { cancelPreload() }
     }
 
     private var requestedWindow: Int?
@@ -194,27 +362,43 @@ private final class TXListCoordinator: NSObject, UICollectionViewDataSource, UIC
     }
     private var ownerItemsEmpty: Bool { owner?.itemCount == 0 }
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
-        guard let owner else { return }
+        guard !isApplying, let owner else { return }
         let offset = owner.isHorizontal ? scrollView.contentOffset.x : scrollView.contentOffset.y
         let direction = offset - (lastOffset ?? offset)
         lastOffset = offset
         let visible = owner.collectionView.indexPathsForVisibleItems.map(\.item).sorted()
         guard let first = visible.first, let last = visible.last else { return }
-        if let requestedWindow {
-            let movement =
-                direction != 0 ? direction : first >= requestedWindow + 8 ? 1 : last < requestedWindow + 8 ? -1 : 0
-            if movement < 0, first < requestedWindow + 3, requestedWindow > 0 {
-                requestWindow(start: max(0, last - 15, min((first / 8) * 8, requestedWindow - 8)))
-            } else if movement > 0, last >= requestedWindow + 12, requestedWindow + 16 < owner.itemCount {
-                requestWindow(start: min(first, max((first / 8) * 8, requestedWindow + 8)))
-            }
-        } else {
-            requestWindow(start: (first / 8) * 8)
+        let movement = direction != 0 ? direction : 1
+        let count = min(32, max(16, last - first + 9))
+        if let requestedWindow, first >= requestedWindow + (movement < 0 ? 4 : 0),
+            last < requestedWindow + requestedCount - (movement > 0 ? 4 : 0)
+        {
+            return
         }
+        let start = max(0, movement > 0 ? first - 2 : last - count + 3)
+        if let requestedWindow, first >= requestedWindow, last < requestedWindow + requestedCount {
+            pendingWindow = (start, count)
+            ensureDisplayLink()
+        } else {
+            pendingWindow = nil
+            requestWindow(start: start, count: count)
+        }
+        let adjacent =
+            movement > 0
+            ? Array((last + 1)..<min(owner.itemCount, last + 5))
+            : Array(max(0, first - 4)..<first)
+        for index in adjacent {
+            let id = owner.id(at: index)
+            if owner.node.children.contains(id), preloaded.count < preloadLimit { preloaded.insert(id) }
+        }
+        materializePrefetched()
     }
-    private func requestWindow(start: Int) {
-        guard let owner, owner.isVirtual, requestedWindow != start else { return }
+    private var requestedCount = 16
+
+    private func requestWindow(start: Int, count: Int = 16) {
+        guard let owner, owner.isVirtual, requestedWindow != start || requestedCount != count else { return }
         requestedWindow = start
-        owner.requestWindow?(owner.node.id, start, 16)
+        requestedCount = count
+        owner.requestWindow?(owner.node.id, start, count)
     }
 }
