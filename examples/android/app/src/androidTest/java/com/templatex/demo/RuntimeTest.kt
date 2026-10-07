@@ -29,7 +29,7 @@ class RuntimeTest {
         return null
     }
 
-    private fun awaitView(condition: () -> Boolean) {
+    private fun awaitView(message: String = "view did not settle", condition: () -> Boolean) {
         val ready = CountDownLatch(1)
         val handler = android.os.Handler(Looper.getMainLooper())
         val deadline = android.os.SystemClock.uptimeMillis() + 5000
@@ -40,7 +40,7 @@ class RuntimeTest {
             }
         }
         instrumentation.runOnMainSync { check.run() }
-        assertTrue("view did not settle", ready.await(5, TimeUnit.SECONDS))
+        assertTrue(message, ready.await(5, TimeUnit.SECONDS))
     }
 
     @Test fun testScrollRouteRetainsViewportAndScrollsBothAxes() {
@@ -141,7 +141,15 @@ class RuntimeTest {
                 }
                 instrumentation.waitForIdleSync()
             }
-            repeat(16) { swipe(true) }
+            fun awaitVisibleContent() {
+                awaitView {
+                    val manager = list()!!.layoutManager as androidx.recyclerview.widget.LinearLayoutManager
+                    val first = manager.findFirstVisibleItemPosition()
+                    val last = manager.findLastVisibleItemPosition()
+                    first >= 0 && (first..last).all { button(it) != null }
+                }
+            }
+            repeat(16) { swipe(true); awaitVisibleContent() }
             awaitView { (list()!!.layoutManager as androidx.recyclerview.widget.LinearLayoutManager).findLastVisibleItemPosition() == 23 }
             fun capture(name: String) {
                 val bitmap = instrumentation.uiAutomation.takeScreenshot()
@@ -153,11 +161,103 @@ class RuntimeTest {
                 bitmap.recycle()
             }
             capture("android-horizontal-images-far.png")
-            repeat(16) { swipe(false) }
+            repeat(16) { swipe(false); awaitVisibleContent() }
             awaitView { (list()!!.layoutManager as androidx.recyclerview.widget.LinearLayoutManager).findFirstVisibleItemPosition() == 0 }
             awaitView { button(0)?.text == "选中" && button(1)?.text == "已选中" }
             capture("android-horizontal-images-return.png")
         } finally { instrumentation.runOnMainSync { activity.finish() } }
+    }
+
+    @Test fun testListPrefetchDoesNotStealVisibleCell() {
+        val intent = Intent(instrumentation.targetContext, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("sample", "horizontal-list.json")
+        val activity = instrumentation.startActivitySync(intent)
+        try {
+            fun list() = findView(activity.window.decorView) { it is androidx.recyclerview.widget.RecyclerView }
+                as androidx.recyclerview.widget.RecyclerView
+            awaitView {
+                val row = (list().layoutManager as androidx.recyclerview.widget.LinearLayoutManager).findViewByPosition(0)
+                row != null && findView(row) { it is android.widget.Button } != null
+            }
+            instrumentation.runOnMainSync {
+                val recycler = list()
+                val visible = (recycler.layoutManager as androidx.recyclerview.widget.LinearLayoutManager).findViewByPosition(0)!!
+                val button = findView(visible) { it is android.widget.Button }
+                @Suppress("UNCHECKED_CAST")
+                val adapter = recycler.adapter as androidx.recyclerview.widget.RecyclerView.Adapter<androidx.recyclerview.widget.RecyclerView.ViewHolder>
+                // A detached holder must not take a component owned by an attached holder.
+                val prefetched = adapter.createViewHolder(recycler, adapter.getItemViewType(0))
+                adapter.bindViewHolder(prefetched, 0)
+                assertSame("prefetch removed the visible cell", button, findView(visible) { it is android.widget.Button })
+                adapter.onViewRecycled(prefetched)
+            }
+        } finally { instrumentation.runOnMainSync { activity.finish() } }
+    }
+
+    @Test fun testFastListWindowsNeverLeaveSettledVisibleCellsEmpty() {
+        for (sample in listOf("horizontal-list.json", "list-stress.json")) {
+            val intent = Intent(instrumentation.targetContext, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("sample", sample)
+            val activity = instrumentation.startActivitySync(intent)
+            try {
+                fun list() = findView(activity.window.decorView) { it is androidx.recyclerview.widget.RecyclerView }
+                    as? androidx.recyclerview.widget.RecyclerView
+                awaitView { (list()?.childCount ?: 0) > 0 }
+                val count = if (sample == "horizontal-list.json") 24 else 120
+                // Reverse touch direction while the previous fling is still running.
+                repeat(20) { turn ->
+                    val rect = android.graphics.Rect()
+                    instrumentation.runOnMainSync { list()!!.getGlobalVisibleRect(rect) }
+                    val horizontal = sample == "horizontal-list.json"
+                    val forward = turn % 4 < 2
+                    val from = if (horizontal) rect.right - 25f else rect.bottom - 25f
+                    val to = if (horizontal) rect.left + 25f else rect.top + 25f
+                    val start = android.os.SystemClock.uptimeMillis()
+                    for (step in 0..4) {
+                        val fraction = if (forward) step / 4f else 1 - step / 4f
+                        val coordinate = from + (to - from) * fraction
+                        val action = when (step) { 0 -> android.view.MotionEvent.ACTION_DOWN; 4 -> android.view.MotionEvent.ACTION_UP; else -> android.view.MotionEvent.ACTION_MOVE }
+                        val event = android.view.MotionEvent.obtain(start, android.os.SystemClock.uptimeMillis(), action,
+                            if (horizontal) coordinate else rect.exactCenterX(),
+                            if (horizontal) rect.exactCenterY() else coordinate, 0)
+                        instrumentation.sendPointerSync(event)
+                        event.recycle()
+                        android.os.SystemClock.sleep(10)
+                    }
+                }
+                instrumentation.runOnMainSync { list()!!.stopScroll() }
+                awaitView("$sample fling left visible cells empty") {
+                    val manager = list()!!.layoutManager as androidx.recyclerview.widget.LinearLayoutManager
+                    val first = manager.findFirstVisibleItemPosition()
+                    val last = manager.findLastVisibleItemPosition()
+                    val complete = first >= 0 && (first..last).all { index ->
+                        manager.findViewByPosition(index)?.let { row -> findView(row) { it is com.templatex.android.NativeTextView || it is android.widget.TextView } } != null
+                    }
+                    complete
+                }
+                for (position in listOf(count - 3, 2, count / 2, count - 1, 0, count - 5, 1, count / 3, 0)) {
+                    instrumentation.runOnMainSync {
+                        val recycler = list()!!
+                        recycler.stopScroll()
+                        (recycler.layoutManager as androidx.recyclerview.widget.LinearLayoutManager).scrollToPositionWithOffset(position, 0)
+                    }
+                    instrumentation.waitForIdleSync()
+                    awaitView("$sample target $position left visible cells empty") {
+                        val recycler = list()!!
+                        val manager = recycler.layoutManager as androidx.recyclerview.widget.LinearLayoutManager
+                        val first = manager.findFirstVisibleItemPosition()
+                        val last = manager.findLastVisibleItemPosition()
+                        // Estimates near the end can clamp the anchor before measured
+                        // heights arrive; inspect the actual viewport rather than the target.
+                        val complete = first >= 0 && (first..last).all { index ->
+                            val row = manager.findViewByPosition(index)
+                            row != null && findView(row) { it is com.templatex.android.NativeTextView || it is android.widget.TextView } != null
+                        }
+                        complete
+                    }
+                }
+            } finally { instrumentation.runOnMainSync { activity.finish() } }
+        }
     }
 
     @Test fun testListImageCompletionAfterWindowRecycleIsIgnored() {

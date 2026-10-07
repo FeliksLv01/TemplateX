@@ -25,6 +25,26 @@ internal class TXListUI(node: TXRenderNode, border: TXBorderDrawable, private va
     private fun itemId(position: Int): String = items[position].id
     private fun itemType(position: Int): String = items[position].type
     private val adapter = CellAdapter()
+    private var viewportScheduled = false
+    private var scrollDirection = 0
+
+    private fun scheduleViewport(runtime: Runtime) {
+        val recycler = view as? RecyclerView ?: return
+        if (viewportScheduled) return
+        viewportScheduled = true
+        recycler.post {
+            viewportScheduled = false
+            if (recycler.adapter === adapter && !runtime.isClosed) {
+                val manager = recycler.layoutManager as? LinearLayoutManager ?: return@post
+                for (index in 0 until recycler.childCount) {
+                    val holder = recycler.getChildViewHolder(recycler.getChildAt(index)) as? CellHolder ?: continue
+                    val position = holder.bindingAdapterPosition
+                    if (position in items.indices && holder.container.childCount == 0) adapter.onBindViewHolder(holder, position)
+                }
+                adapter.requestVisibleWindow(manager.findFirstVisibleItemPosition(), manager.findLastVisibleItemPosition(), scrollDirection)
+            }
+        }
+    }
 
     override fun makeView(context: Context, runtime: Runtime, imageLoader: ImageLoader): View =
         if (isVirtual) RecyclerView(context).apply {
@@ -44,15 +64,12 @@ internal class TXListUI(node: TXRenderNode, border: TXBorderDrawable, private va
                 }
             })
             addOnScrollListener(object : RecyclerView.OnScrollListener() {
+                override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+                    if (newState == RecyclerView.SCROLL_STATE_IDLE) scheduleViewport(runtime)
+                }
                 override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-                    val manager = recyclerView.layoutManager as? LinearLayoutManager ?: return
-                    val first = manager.findFirstVisibleItemPosition()
-                    val last = manager.findLastVisibleItemPosition()
-                    val direction = if (isHorizontal) dx else dy
-                    recyclerView.post {
-                        if (recyclerView.adapter === this@TXListUI.adapter && !runtime.isClosed)
-                            this@TXListUI.adapter.requestVisibleWindow(first, last, direction)
-                    }
+                    scrollDirection = if (isHorizontal) dx else dy
+                    scheduleViewport(runtime)
                 }
             })
         } else super.makeView(context, runtime, imageLoader)
@@ -112,13 +129,25 @@ internal class TXListUI(node: TXRenderNode, border: TXBorderDrawable, private va
                     manager.scrollToPositionWithOffset(position, if (orientationChanged) 0 else anchorOffset)
                     adapter.requestVisibleWindow(position, position, 0)
                 }
-                else if ((newlyAvailable + resized).isNotEmpty()) {
-                    val positions = (newlyAvailable + resized).mapNotNull { itemPositions[it] }
+                else {
+                    val changed = newlyAvailable + resized
                     recycler.post {
-                        for (position in positions) {
-                            if (position < adapter.itemCount && itemId(position) in node.children)
+                        if (recycler.adapter !== adapter || runtime.isClosed) return@post
+                        // A retained root can be removed/reinserted by a window reorder even
+                        // when availability and size are unchanged. Repair every empty attached
+                        // holder after the complete batch, not just newly created components.
+                        for (index in 0 until recycler.childCount) {
+                            val holder = recycler.getChildViewHolder(recycler.getChildAt(index)) as? CellHolder ?: continue
+                            val position = holder.bindingAdapterPosition
+                            if (position in items.indices && (itemId(position) in changed || holder.container.childCount == 0))
+                                adapter.onBindViewHolder(holder, position)
+                        }
+                        for (id in changed) {
+                            val position = itemPositions[id] ?: continue
+                            if (id in node.children && recycler.findViewHolderForAdapterPosition(position) == null)
                                 adapter.notifyItemChanged(position)
                         }
+                        scheduleViewport(runtime)
                     }
                 }
             }
@@ -158,7 +187,10 @@ internal class TXListUI(node: TXRenderNode, border: TXBorderDrawable, private va
             val movement = if (direction != 0) direction else 1
             val count = minOf(32, maxOf(16, last - first + 9))
             if (requestedFirst >= 0 && first >= requestedFirst + (if (movement < 0) 4 else 0) &&
-                last < requestedFirst + requestedCount - (if (movement > 0) 4 else 0)) return
+                last < requestedFirst + requestedCount - (if (movement > 0) 4 else 0)) {
+                pendingWindow = null
+                return
+            }
             val next = maxOf(0, if (movement > 0) first - 2 else last - count + 3)
             if (next == requestedFirst && count == requestedCount) return
             if (requestedFirst >= 0 && first >= requestedFirst && last < requestedFirst + requestedCount) {
@@ -170,7 +202,17 @@ internal class TXListUI(node: TXRenderNode, border: TXBorderDrawable, private va
                         frameScheduled = false
                         val pending = pendingWindow
                         pendingWindow = null
-                        if (recycler.adapter === this && pending != null) applyWindow(pending.first, pending.second)
+                        if (recycler.adapter === this && pending != null) {
+                            // A reversal/layout may have changed the viewport since scheduling.
+                            val manager = recycler.layoutManager as? LinearLayoutManager ?: return@postOnAnimation
+                            val firstVisible = manager.findFirstVisibleItemPosition()
+                            val lastVisible = manager.findLastVisibleItemPosition()
+                            if (firstVisible >= 0 && lastVisible >= 0) {
+                                val count = minOf(32, maxOf(16, lastVisible - firstVisible + 9))
+                                val first = maxOf(0, if (scrollDirection >= 0) firstVisible - 2 else lastVisible - count + 3)
+                                applyWindow(first, count)
+                            }
+                        }
                     }
                 }
             } else {
@@ -204,16 +246,28 @@ internal class TXListUI(node: TXRenderNode, border: TXBorderDrawable, private va
             val height = ((cellHeight?.invoke(id)?.takeIf { it > 0 } ?: measuredSizes[id]?.second ?: items[position].estimatedHeight) * density).roundToInt().coerceAtLeast(1)
             val width = ((cellWidth?.invoke(id)?.takeIf { it > 0 } ?: measuredSizes[id]?.first ?: items[position].estimatedWidth) * density).roundToInt().coerceAtLeast(1)
             val itemWidth = if (isHorizontal) width else ViewGroup.LayoutParams.MATCH_PARENT
-            holder.itemView.layoutParams = RecyclerView.LayoutParams(itemWidth, height)
+            val layout = holder.itemView.layoutParams as? RecyclerView.LayoutParams
+                ?: RecyclerView.LayoutParams(itemWidth, height)
+            layout.width = itemWidth
+            layout.height = height
+            holder.itemView.layoutParams = layout
             if (alreadyBound) {
                 holder.container.getChildAt(0).layoutParams = FrameLayout.LayoutParams(itemWidth, height)
                 return
             }
             cellView?.invoke(id)?.let { content ->
+                if (content.parent !== holder.container && content.isAttachedToWindow) return
                 (content.parent as? ViewGroup)?.removeView(content)
                 holder.container.addView(content, FrameLayout.LayoutParams(itemWidth, height))
             }
         }
+        override fun onViewAttachedToWindow(holder: CellHolder) {
+            val position = holder.bindingAdapterPosition
+            if (position in items.indices && holder.container.childCount == 0) onBindViewHolder(holder, position)
+            // Cached estimates can enter the viewport without another onBind callback.
+            // onScrolled supplies the current visible range after layout completes.
+        }
+
         override fun onViewRecycled(holder: CellHolder) {
             holder.container.removeAllViews()
             holder.boundId = null
