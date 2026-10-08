@@ -29,3 +29,4 @@
 *.dSYM/
 __pycache__/
 *.pyc
+/tools/codegen/node_modules/

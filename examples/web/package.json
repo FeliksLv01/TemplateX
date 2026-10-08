@@ -5,8 +5,8 @@
   "scripts": {
     "prebuild": "python3 ../../tools/generate_component_properties.py --check && python3 ../../tools/generate_expression_ts.py --check && npm run format:check",
     "pretest": "python3 ../../tools/generate_component_properties.py --check && python3 ../../tools/generate_expression_ts.py --check && npm run format:check",
-    "format": "prettier --write '../../platform/web/*.ts' '../../platform/web/*.tsx' '../../platform/web/generated_expression/*.ts' 'src/*.ts' 'src/*.tsx'",
-    "format:check": "prettier --check '../../platform/web/*.ts' '../../platform/web/*.tsx' '../../platform/web/generated_expression/*.ts' 'src/*.ts' 'src/*.tsx'",
+    "format": "prettier --write '../../platform/web/*.ts' '../../platform/web/*.tsx' '../../platform/web/generated_expression/*.ts' 'src/*.ts' 'src/*.tsx' '../../catalog/**/*.ts' '../../tools/codegen/*.cjs'",
+    "format:check": "prettier --check '../../platform/web/*.ts' '../../platform/web/*.tsx' '../../platform/web/generated_expression/*.ts' 'src/*.ts' 'src/*.tsx' '../../catalog/**/*.ts' '../../tools/codegen/*.cjs'",
     "web": "vite --host 127.0.0.1 --port 4173 --strictPort",
     "build": "tsc --noEmit && vite build",
     "electron": "npm run build && electron electron.cjs",

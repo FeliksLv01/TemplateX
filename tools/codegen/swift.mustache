@@ -1,0 +1,10 @@
+import CoreGraphics
+
+{{#.}}
+{{#customTags.catalogProps}}public {{/customTags.catalogProps}}struct TX{{moduleName}} {
+{{#members}}
+    {{#customTags.catalogProps}}public {{/customTags.catalogProps}}let {{name}}: {{{type}}}
+{{/members}}
+}
+
+{{/.}}

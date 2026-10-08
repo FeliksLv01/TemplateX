@@ -11,325 +11,28 @@ import {
 } from './appearance_values';
 
 export type GeneratedUpdate = 'none' | 'component' | 'appearance' | 'interaction' | 'componentAndAppearance';
-export interface GeneratedViewProperties {
-  padding: number;
-  gap: number;
-  overflow: string;
-  backgroundColor: string;
-  borderRadius: CornerRadius[] | null;
-  borderTopLeftRadius: CornerRadius | null;
-  borderTopRightRadius: CornerRadius | null;
-  borderBottomRightRadius: CornerRadius | null;
-  borderBottomLeftRadius: CornerRadius | null;
-  borderWidth: number[] | null;
-  borderTopWidth: number | null;
-  borderRightWidth: number | null;
-  borderBottomWidth: number | null;
-  borderLeftWidth: number | null;
-  borderColor: string[] | null;
-  borderTopColor: string | null;
-  borderRightColor: string | null;
-  borderBottomColor: string | null;
-  borderLeftColor: string | null;
-  borderStyle: string[] | null;
-  borderTopStyle: string | null;
-  borderRightStyle: string | null;
-  borderBottomStyle: string | null;
-  borderLeftStyle: string | null;
-  boxShadow: ShadowLayer[] | null;
-}
-export interface GeneratedRowProperties {
-  padding: number;
-  gap: number;
-  overflow: string;
-  backgroundColor: string;
-  borderRadius: CornerRadius[] | null;
-  borderTopLeftRadius: CornerRadius | null;
-  borderTopRightRadius: CornerRadius | null;
-  borderBottomRightRadius: CornerRadius | null;
-  borderBottomLeftRadius: CornerRadius | null;
-  borderWidth: number[] | null;
-  borderTopWidth: number | null;
-  borderRightWidth: number | null;
-  borderBottomWidth: number | null;
-  borderLeftWidth: number | null;
-  borderColor: string[] | null;
-  borderTopColor: string | null;
-  borderRightColor: string | null;
-  borderBottomColor: string | null;
-  borderLeftColor: string | null;
-  borderStyle: string[] | null;
-  borderTopStyle: string | null;
-  borderRightStyle: string | null;
-  borderBottomStyle: string | null;
-  borderLeftStyle: string | null;
-  boxShadow: ShadowLayer[] | null;
-}
-export interface GeneratedColumnProperties {
-  padding: number;
-  gap: number;
-  overflow: string;
-  backgroundColor: string;
-  borderRadius: CornerRadius[] | null;
-  borderTopLeftRadius: CornerRadius | null;
-  borderTopRightRadius: CornerRadius | null;
-  borderBottomRightRadius: CornerRadius | null;
-  borderBottomLeftRadius: CornerRadius | null;
-  borderWidth: number[] | null;
-  borderTopWidth: number | null;
-  borderRightWidth: number | null;
-  borderBottomWidth: number | null;
-  borderLeftWidth: number | null;
-  borderColor: string[] | null;
-  borderTopColor: string | null;
-  borderRightColor: string | null;
-  borderBottomColor: string | null;
-  borderLeftColor: string | null;
-  borderStyle: string[] | null;
-  borderTopStyle: string | null;
-  borderRightStyle: string | null;
-  borderBottomStyle: string | null;
-  borderLeftStyle: string | null;
-  boxShadow: ShadowLayer[] | null;
-}
-export interface GeneratedTextProperties {
-  padding: number;
-  gap: number;
-  overflow: string;
-  backgroundColor: string;
-  borderRadius: CornerRadius[] | null;
-  borderTopLeftRadius: CornerRadius | null;
-  borderTopRightRadius: CornerRadius | null;
-  borderBottomRightRadius: CornerRadius | null;
-  borderBottomLeftRadius: CornerRadius | null;
-  borderWidth: number[] | null;
-  borderTopWidth: number | null;
-  borderRightWidth: number | null;
-  borderBottomWidth: number | null;
-  borderLeftWidth: number | null;
-  borderColor: string[] | null;
-  borderTopColor: string | null;
-  borderRightColor: string | null;
-  borderBottomColor: string | null;
-  borderLeftColor: string | null;
-  borderStyle: string[] | null;
-  borderTopStyle: string | null;
-  borderRightStyle: string | null;
-  borderBottomStyle: string | null;
-  borderLeftStyle: string | null;
-  boxShadow: ShadowLayer[] | null;
-  text: string;
-  fontSize: number;
-  fontWeight: number;
-  maxLines: number;
-  textAlign: string;
-  lineHeight: number;
-  letterSpacing: number;
-  color: string;
-}
-export interface GeneratedButtonProperties {
-  padding: number;
-  gap: number;
-  overflow: string;
-  backgroundColor: string;
-  borderRadius: CornerRadius[] | null;
-  borderTopLeftRadius: CornerRadius | null;
-  borderTopRightRadius: CornerRadius | null;
-  borderBottomRightRadius: CornerRadius | null;
-  borderBottomLeftRadius: CornerRadius | null;
-  borderWidth: number[] | null;
-  borderTopWidth: number | null;
-  borderRightWidth: number | null;
-  borderBottomWidth: number | null;
-  borderLeftWidth: number | null;
-  borderColor: string[] | null;
-  borderTopColor: string | null;
-  borderRightColor: string | null;
-  borderBottomColor: string | null;
-  borderLeftColor: string | null;
-  borderStyle: string[] | null;
-  borderTopStyle: string | null;
-  borderRightStyle: string | null;
-  borderBottomStyle: string | null;
-  borderLeftStyle: string | null;
-  boxShadow: ShadowLayer[] | null;
-  text: string;
-  fontSize: number;
-  fontWeight: number;
-  maxLines: number;
-  disabled: boolean;
-}
-export interface GeneratedImageProperties {
-  padding: number;
-  gap: number;
-  overflow: string;
-  backgroundColor: string;
-  borderRadius: CornerRadius[] | null;
-  borderTopLeftRadius: CornerRadius | null;
-  borderTopRightRadius: CornerRadius | null;
-  borderBottomRightRadius: CornerRadius | null;
-  borderBottomLeftRadius: CornerRadius | null;
-  borderWidth: number[] | null;
-  borderTopWidth: number | null;
-  borderRightWidth: number | null;
-  borderBottomWidth: number | null;
-  borderLeftWidth: number | null;
-  borderColor: string[] | null;
-  borderTopColor: string | null;
-  borderRightColor: string | null;
-  borderBottomColor: string | null;
-  borderLeftColor: string | null;
-  borderStyle: string[] | null;
-  borderTopStyle: string | null;
-  borderRightStyle: string | null;
-  borderBottomStyle: string | null;
-  borderLeftStyle: string | null;
-  boxShadow: ShadowLayer[] | null;
-  url: string;
-  placeholder: string;
-  description: string;
-  fit: string;
-  loadAction: string;
-  errorAction: string;
-}
-export interface GeneratedCardProperties {
-  padding: number;
-  gap: number;
-  overflow: string;
-  backgroundColor: string;
-  borderRadius: CornerRadius[] | null;
-  borderTopLeftRadius: CornerRadius | null;
-  borderTopRightRadius: CornerRadius | null;
-  borderBottomRightRadius: CornerRadius | null;
-  borderBottomLeftRadius: CornerRadius | null;
-  borderWidth: number[] | null;
-  borderTopWidth: number | null;
-  borderRightWidth: number | null;
-  borderBottomWidth: number | null;
-  borderLeftWidth: number | null;
-  borderColor: string[] | null;
-  borderTopColor: string | null;
-  borderRightColor: string | null;
-  borderBottomColor: string | null;
-  borderLeftColor: string | null;
-  borderStyle: string[] | null;
-  borderTopStyle: string | null;
-  borderRightStyle: string | null;
-  borderBottomStyle: string | null;
-  borderLeftStyle: string | null;
-  boxShadow: ShadowLayer[] | null;
-}
-export interface GeneratedListProperties {
-  padding: number;
-  gap: number;
-  overflow: string;
-  backgroundColor: string;
-  borderRadius: CornerRadius[] | null;
-  borderTopLeftRadius: CornerRadius | null;
-  borderTopRightRadius: CornerRadius | null;
-  borderBottomRightRadius: CornerRadius | null;
-  borderBottomLeftRadius: CornerRadius | null;
-  borderWidth: number[] | null;
-  borderTopWidth: number | null;
-  borderRightWidth: number | null;
-  borderBottomWidth: number | null;
-  borderLeftWidth: number | null;
-  borderColor: string[] | null;
-  borderTopColor: string | null;
-  borderRightColor: string | null;
-  borderBottomColor: string | null;
-  borderLeftColor: string | null;
-  borderStyle: string[] | null;
-  borderTopStyle: string | null;
-  borderRightStyle: string | null;
-  borderBottomStyle: string | null;
-  borderLeftStyle: string | null;
-  boxShadow: ShadowLayer[] | null;
-  orientation: string;
-}
-export interface GeneratedScrollProperties {
-  padding: number;
-  gap: number;
-  overflow: string;
-  backgroundColor: string;
-  borderRadius: CornerRadius[] | null;
-  borderTopLeftRadius: CornerRadius | null;
-  borderTopRightRadius: CornerRadius | null;
-  borderBottomRightRadius: CornerRadius | null;
-  borderBottomLeftRadius: CornerRadius | null;
-  borderWidth: number[] | null;
-  borderTopWidth: number | null;
-  borderRightWidth: number | null;
-  borderBottomWidth: number | null;
-  borderLeftWidth: number | null;
-  borderColor: string[] | null;
-  borderTopColor: string | null;
-  borderRightColor: string | null;
-  borderBottomColor: string | null;
-  borderLeftColor: string | null;
-  borderStyle: string[] | null;
-  borderTopStyle: string | null;
-  borderRightStyle: string | null;
-  borderBottomStyle: string | null;
-  borderLeftStyle: string | null;
-  boxShadow: ShadowLayer[] | null;
-  orientation: string;
-}
-export interface GeneratedCatalogBadgeProperties {
-  padding: number;
-  gap: number;
-  overflow: string;
-  backgroundColor: string;
-  borderRadius: CornerRadius[] | null;
-  borderTopLeftRadius: CornerRadius | null;
-  borderTopRightRadius: CornerRadius | null;
-  borderBottomRightRadius: CornerRadius | null;
-  borderBottomLeftRadius: CornerRadius | null;
-  borderWidth: number[] | null;
-  borderTopWidth: number | null;
-  borderRightWidth: number | null;
-  borderBottomWidth: number | null;
-  borderLeftWidth: number | null;
-  borderColor: string[] | null;
-  borderTopColor: string | null;
-  borderRightColor: string | null;
-  borderBottomColor: string | null;
-  borderLeftColor: string | null;
-  borderStyle: string[] | null;
-  borderTopStyle: string | null;
-  borderRightStyle: string | null;
-  borderBottomStyle: string | null;
-  borderLeftStyle: string | null;
-  boxShadow: ShadowLayer[] | null;
-  label: string;
-}
-export interface GeneratedCatalogContainerProperties {
-  padding: number;
-  gap: number;
-  overflow: string;
-  backgroundColor: string;
-  borderRadius: CornerRadius[] | null;
-  borderTopLeftRadius: CornerRadius | null;
-  borderTopRightRadius: CornerRadius | null;
-  borderBottomRightRadius: CornerRadius | null;
-  borderBottomLeftRadius: CornerRadius | null;
-  borderWidth: number[] | null;
-  borderTopWidth: number | null;
-  borderRightWidth: number | null;
-  borderBottomWidth: number | null;
-  borderLeftWidth: number | null;
-  borderColor: string[] | null;
-  borderTopColor: string | null;
-  borderRightColor: string | null;
-  borderBottomColor: string | null;
-  borderLeftColor: string | null;
-  borderStyle: string[] | null;
-  borderTopStyle: string | null;
-  borderRightStyle: string | null;
-  borderBottomStyle: string | null;
-  borderLeftStyle: string | null;
-  boxShadow: ShadowLayer[] | null;
-}
+import type { GeneratedViewProperties } from '../../catalog/components/view';
+export type { GeneratedViewProperties } from '../../catalog/components/view';
+import type { GeneratedRowProperties } from '../../catalog/components/row';
+export type { GeneratedRowProperties } from '../../catalog/components/row';
+import type { GeneratedColumnProperties } from '../../catalog/components/column';
+export type { GeneratedColumnProperties } from '../../catalog/components/column';
+import type { GeneratedTextProperties } from '../../catalog/components/text';
+export type { GeneratedTextProperties } from '../../catalog/components/text';
+import type { GeneratedButtonProperties } from '../../catalog/components/button';
+export type { GeneratedButtonProperties } from '../../catalog/components/button';
+import type { GeneratedImageProperties } from '../../catalog/components/image';
+export type { GeneratedImageProperties } from '../../catalog/components/image';
+import type { GeneratedCardProperties } from '../../catalog/components/card';
+export type { GeneratedCardProperties } from '../../catalog/components/card';
+import type { GeneratedListProperties } from '../../catalog/components/list';
+export type { GeneratedListProperties } from '../../catalog/components/list';
+import type { GeneratedScrollProperties } from '../../catalog/components/scroll';
+export type { GeneratedScrollProperties } from '../../catalog/components/scroll';
+import type { GeneratedCatalogBadgeProperties } from '../../catalog/components/catalogBadge';
+export type { GeneratedCatalogBadgeProperties } from '../../catalog/components/catalogBadge';
+import type { GeneratedCatalogContainerProperties } from '../../catalog/components/catalogContainer';
+export type { GeneratedCatalogContainerProperties } from '../../catalog/components/catalogContainer';
 export interface GeneratedNodeProperties {
   padding: number;
   gap: number;
@@ -463,31 +166,6 @@ export function selectColumnProperties(current: GeneratedNodeProperties): Genera
 }
 export function selectTextProperties(current: GeneratedNodeProperties): GeneratedTextProperties {
   return {
-    padding: current.padding,
-    gap: current.gap,
-    overflow: current.overflow,
-    backgroundColor: current.backgroundColor,
-    borderRadius: current.borderRadius,
-    borderTopLeftRadius: current.borderTopLeftRadius,
-    borderTopRightRadius: current.borderTopRightRadius,
-    borderBottomRightRadius: current.borderBottomRightRadius,
-    borderBottomLeftRadius: current.borderBottomLeftRadius,
-    borderWidth: current.borderWidth,
-    borderTopWidth: current.borderTopWidth,
-    borderRightWidth: current.borderRightWidth,
-    borderBottomWidth: current.borderBottomWidth,
-    borderLeftWidth: current.borderLeftWidth,
-    borderColor: current.borderColor,
-    borderTopColor: current.borderTopColor,
-    borderRightColor: current.borderRightColor,
-    borderBottomColor: current.borderBottomColor,
-    borderLeftColor: current.borderLeftColor,
-    borderStyle: current.borderStyle,
-    borderTopStyle: current.borderTopStyle,
-    borderRightStyle: current.borderRightStyle,
-    borderBottomStyle: current.borderBottomStyle,
-    borderLeftStyle: current.borderLeftStyle,
-    boxShadow: current.boxShadow,
     text: current.text,
     fontSize: current.fontSize,
     fontWeight: current.fontWeight,
@@ -496,10 +174,40 @@ export function selectTextProperties(current: GeneratedNodeProperties): Generate
     lineHeight: current.lineHeight,
     letterSpacing: current.letterSpacing,
     color: current.color,
+    padding: current.padding,
+    gap: current.gap,
+    overflow: current.overflow,
+    backgroundColor: current.backgroundColor,
+    borderRadius: current.borderRadius,
+    borderTopLeftRadius: current.borderTopLeftRadius,
+    borderTopRightRadius: current.borderTopRightRadius,
+    borderBottomRightRadius: current.borderBottomRightRadius,
+    borderBottomLeftRadius: current.borderBottomLeftRadius,
+    borderWidth: current.borderWidth,
+    borderTopWidth: current.borderTopWidth,
+    borderRightWidth: current.borderRightWidth,
+    borderBottomWidth: current.borderBottomWidth,
+    borderLeftWidth: current.borderLeftWidth,
+    borderColor: current.borderColor,
+    borderTopColor: current.borderTopColor,
+    borderRightColor: current.borderRightColor,
+    borderBottomColor: current.borderBottomColor,
+    borderLeftColor: current.borderLeftColor,
+    borderStyle: current.borderStyle,
+    borderTopStyle: current.borderTopStyle,
+    borderRightStyle: current.borderRightStyle,
+    borderBottomStyle: current.borderBottomStyle,
+    borderLeftStyle: current.borderLeftStyle,
+    boxShadow: current.boxShadow,
   };
 }
 export function selectButtonProperties(current: GeneratedNodeProperties): GeneratedButtonProperties {
   return {
+    text: current.text,
+    disabled: current.disabled,
+    fontSize: current.fontSize,
+    fontWeight: current.fontWeight,
+    maxLines: current.maxLines,
     padding: current.padding,
     gap: current.gap,
     overflow: current.overflow,
@@ -525,46 +233,41 @@ export function selectButtonProperties(current: GeneratedNodeProperties): Genera
     borderBottomStyle: current.borderBottomStyle,
     borderLeftStyle: current.borderLeftStyle,
     boxShadow: current.boxShadow,
-    text: current.text,
-    fontSize: current.fontSize,
-    fontWeight: current.fontWeight,
-    maxLines: current.maxLines,
-    disabled: current.disabled,
   };
 }
 export function selectImageProperties(current: GeneratedNodeProperties): GeneratedImageProperties {
   return {
-    padding: current.padding,
-    gap: current.gap,
-    overflow: current.overflow,
-    backgroundColor: current.backgroundColor,
-    borderRadius: current.borderRadius,
-    borderTopLeftRadius: current.borderTopLeftRadius,
-    borderTopRightRadius: current.borderTopRightRadius,
-    borderBottomRightRadius: current.borderBottomRightRadius,
-    borderBottomLeftRadius: current.borderBottomLeftRadius,
-    borderWidth: current.borderWidth,
-    borderTopWidth: current.borderTopWidth,
-    borderRightWidth: current.borderRightWidth,
-    borderBottomWidth: current.borderBottomWidth,
-    borderLeftWidth: current.borderLeftWidth,
-    borderColor: current.borderColor,
-    borderTopColor: current.borderTopColor,
-    borderRightColor: current.borderRightColor,
-    borderBottomColor: current.borderBottomColor,
-    borderLeftColor: current.borderLeftColor,
-    borderStyle: current.borderStyle,
-    borderTopStyle: current.borderTopStyle,
-    borderRightStyle: current.borderRightStyle,
-    borderBottomStyle: current.borderBottomStyle,
-    borderLeftStyle: current.borderLeftStyle,
-    boxShadow: current.boxShadow,
     url: current.url,
     placeholder: current.placeholder,
     description: current.description,
     fit: current.fit,
     loadAction: current.loadAction,
     errorAction: current.errorAction,
+    padding: current.padding,
+    gap: current.gap,
+    overflow: current.overflow,
+    backgroundColor: current.backgroundColor,
+    borderRadius: current.borderRadius,
+    borderTopLeftRadius: current.borderTopLeftRadius,
+    borderTopRightRadius: current.borderTopRightRadius,
+    borderBottomRightRadius: current.borderBottomRightRadius,
+    borderBottomLeftRadius: current.borderBottomLeftRadius,
+    borderWidth: current.borderWidth,
+    borderTopWidth: current.borderTopWidth,
+    borderRightWidth: current.borderRightWidth,
+    borderBottomWidth: current.borderBottomWidth,
+    borderLeftWidth: current.borderLeftWidth,
+    borderColor: current.borderColor,
+    borderTopColor: current.borderTopColor,
+    borderRightColor: current.borderRightColor,
+    borderBottomColor: current.borderBottomColor,
+    borderLeftColor: current.borderLeftColor,
+    borderStyle: current.borderStyle,
+    borderTopStyle: current.borderTopStyle,
+    borderRightStyle: current.borderRightStyle,
+    borderBottomStyle: current.borderBottomStyle,
+    borderLeftStyle: current.borderLeftStyle,
+    boxShadow: current.boxShadow,
   };
 }
 export function selectCardProperties(current: GeneratedNodeProperties): GeneratedCardProperties {
@@ -598,6 +301,7 @@ export function selectCardProperties(current: GeneratedNodeProperties): Generate
 }
 export function selectListProperties(current: GeneratedNodeProperties): GeneratedListProperties {
   return {
+    orientation: current.orientation,
     padding: current.padding,
     gap: current.gap,
     overflow: current.overflow,
@@ -623,11 +327,11 @@ export function selectListProperties(current: GeneratedNodeProperties): Generate
     borderBottomStyle: current.borderBottomStyle,
     borderLeftStyle: current.borderLeftStyle,
     boxShadow: current.boxShadow,
-    orientation: current.orientation,
   };
 }
 export function selectScrollProperties(current: GeneratedNodeProperties): GeneratedScrollProperties {
   return {
+    orientation: current.orientation,
     padding: current.padding,
     gap: current.gap,
     overflow: current.overflow,
@@ -653,11 +357,11 @@ export function selectScrollProperties(current: GeneratedNodeProperties): Genera
     borderBottomStyle: current.borderBottomStyle,
     borderLeftStyle: current.borderLeftStyle,
     boxShadow: current.boxShadow,
-    orientation: current.orientation,
   };
 }
 export function selectCatalogBadgeProperties(current: GeneratedNodeProperties): GeneratedCatalogBadgeProperties {
   return {
+    label: current.label,
     padding: current.padding,
     gap: current.gap,
     overflow: current.overflow,
@@ -683,7 +387,6 @@ export function selectCatalogBadgeProperties(current: GeneratedNodeProperties): 
     borderBottomStyle: current.borderBottomStyle,
     borderLeftStyle: current.borderLeftStyle,
     boxShadow: current.boxShadow,
-    label: current.label,
   };
 }
 export function selectCatalogContainerProperties(

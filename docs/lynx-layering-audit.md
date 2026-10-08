@@ -231,3 +231,42 @@ The previously outstanding List/Scroll engine slice now has targeted window reco
 The boundaries remain: TOML/generator declares public inputs and typed platform fields; Core/TS document runtime owns validation and cell factories; ElementManager publishes identity/hierarchy mutations; mobile Yoga owns frames; Renderer transports ordered mutations and mounts views; List/Scroll own native or DOM viewport state, resources and scheduling. Common drawing stays in the shared painter. The new `ReplaceChildren` path accepts retained live Elements but keeps complete hierarchy validation and atomic publication. A window request does not rebuild the document or compare untouched props. Native resource teardown follows Core eviction, not wrapper recycle.
 
 A real iOS fling regression exposed unconditional anchor restoration on ordinary windows: `setContentOffset` interrupted deceleration even if the dimensions were unchanged. Effective measured dimensions are now compared with prior measurements or estimates; only changed geometry/metadata restores an anchor, and identical offsets do not call the setter. This is independent of the XCTest dequeue/reentrancy exception fixed earlier. Neither a source analogy nor compilation proves Lynx-equivalent fling or drawing.
+
+## 2026-10-08: type-only TS contract migration
+
+The single `catalog/component-properties.toml` source has been replaced by
+per-component `catalog/components/*.ts` declarations and reusable
+`catalog/shared/*.ts` property interfaces. Pinned ts-gyb 0.12.3 plus thin
+Mustache templates generate native component types; Web imports the original
+TS declarations. Existing defaults, removal behavior, Core applicability,
+child capability and update effects are implementation policy in
+`tools/codegen/runtime_policy.py`. Python still generates decoding and routing
+adapters, so native components consume the same typed values at the mutation
+boundary. No render lifecycle, Core invalidation, or Yoga algorithm changed.
+
+This preserves the separation represented by Lynx
+`core/renderer/utils/prop_bundle_style_writer.cc`,
+`platform/darwin/ios/lynx/ui/LynxUI.m` and
+`platform/android/lynx_android/src/main/java/com/lynx/tasm/behavior/ui/LynxUI.java`:
+property conversion precedes platform component setters. TemplateX retains
+JSON document/mutation transport and does not adopt Lynx's CSS/JS frontend.
+The generation format is TemplateX's build-time choice, not a claim that Lynx
+uses ts-gyb.
+
+Baseline comparison against d5f6f60 confirms all 22 component definitions and
+43 existing property policies (including defaults/update/Core applicability)
+are unchanged; generated Core files are identical. The new native type files
+are separated from runtime adapters. List.items stays document-only. Public
+native Catalog props preserve their names and fields. Source inventory/hash
+checks retain npm-free native builds; full TS reparse and Swift formatting
+require the generation toolchain. Supported declarations and rejected utility
+inheritance are documented in `catalog/README.md`. Missing Flex properties and
+placeholder component implementations remain separate work.
+
+Verification: generator full/native checks, locked codegen npm install,
+contract stale-input/output and unsupported-declaration regressions, strict
+Swift formatting, Core 20/20, iOS 37/37 unit tests, Android API35 35/35 device
+tests with assemble/lint/Kotlin-only, and Web build/existing browser interaction
+suite passed. Standalone Web package export includes its catalog declarations.
+These gates do not establish Lynx visual equivalence or add missing layout
+semantics. iOS List UI regression passed 3/3: home Scroll/typed List initial cells, horizontal images/complex controls, and long-list scrolling in both directions. Contract generator regressions passed 7/7. No new pixel comparison against Lynx was performed.

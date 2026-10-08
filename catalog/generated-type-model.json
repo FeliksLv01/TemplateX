@@ -1,0 +1,661 @@
+{
+  "version": 1,
+  "components": {
+    "Button": {
+      "groups": [
+        "textContent",
+        "buttonInput",
+        "textBase",
+        "box",
+        "containerAppearance",
+        "border",
+        "shadow"
+      ]
+    },
+    "Card": {
+      "groups": [
+        "box",
+        "containerAppearance",
+        "border",
+        "shadow"
+      ]
+    },
+    "CatalogBadge": {
+      "groups": [
+        "badgeInput",
+        "box",
+        "containerAppearance",
+        "border",
+        "shadow"
+      ]
+    },
+    "CatalogContainer": {
+      "groups": [
+        "box",
+        "containerAppearance",
+        "border",
+        "shadow"
+      ]
+    },
+    "Column": {
+      "groups": [
+        "box",
+        "containerAppearance",
+        "border",
+        "shadow"
+      ]
+    },
+    "Image": {
+      "groups": [
+        "imageInput",
+        "box",
+        "containerAppearance",
+        "border",
+        "shadow"
+      ]
+    },
+    "List": {
+      "groups": [
+        "listRender",
+        "box",
+        "containerAppearance",
+        "border",
+        "shadow"
+      ]
+    },
+    "Row": {
+      "groups": [
+        "box",
+        "containerAppearance",
+        "border",
+        "shadow"
+      ]
+    },
+    "Scroll": {
+      "groups": [
+        "scrollInput",
+        "box",
+        "containerAppearance",
+        "border",
+        "shadow"
+      ]
+    },
+    "Text": {
+      "groups": [
+        "textContent",
+        "textBase",
+        "textDetail",
+        "box",
+        "containerAppearance",
+        "border",
+        "shadow"
+      ]
+    },
+    "View": {
+      "groups": [
+        "box",
+        "containerAppearance",
+        "border",
+        "shadow"
+      ]
+    }
+  },
+  "groups": {
+    "badgeInput": {
+      "props": {
+        "label": {
+          "type": "string"
+        }
+      }
+    },
+    "border": {
+      "style": {
+        "borderRadius": {
+          "type": "cornerRadii"
+        },
+        "borderTopLeftRadius": {
+          "type": "cornerRadius"
+        },
+        "borderTopRightRadius": {
+          "type": "cornerRadius"
+        },
+        "borderBottomRightRadius": {
+          "type": "cornerRadius"
+        },
+        "borderBottomLeftRadius": {
+          "type": "cornerRadius"
+        },
+        "borderWidth": {
+          "type": "edgeNumbers"
+        },
+        "borderTopWidth": {
+          "type": "optionalNumber"
+        },
+        "borderRightWidth": {
+          "type": "optionalNumber"
+        },
+        "borderBottomWidth": {
+          "type": "optionalNumber"
+        },
+        "borderLeftWidth": {
+          "type": "optionalNumber"
+        },
+        "borderColor": {
+          "type": "edgeStrings"
+        },
+        "borderTopColor": {
+          "type": "optionalString"
+        },
+        "borderRightColor": {
+          "type": "optionalString"
+        },
+        "borderBottomColor": {
+          "type": "optionalString"
+        },
+        "borderLeftColor": {
+          "type": "optionalString"
+        },
+        "borderStyle": {
+          "type": "edgeStrings"
+        },
+        "borderTopStyle": {
+          "type": "optionalString"
+        },
+        "borderRightStyle": {
+          "type": "optionalString"
+        },
+        "borderBottomStyle": {
+          "type": "optionalString"
+        },
+        "borderLeftStyle": {
+          "type": "optionalString"
+        }
+      }
+    },
+    "box": {
+      "style": {
+        "padding": {
+          "type": "number"
+        },
+        "gap": {
+          "type": "number"
+        },
+        "overflow": {
+          "type": "string"
+        }
+      }
+    },
+    "buttonInput": {
+      "props": {
+        "disabled": {
+          "type": "boolean"
+        }
+      }
+    },
+    "containerAppearance": {
+      "style": {
+        "backgroundColor": {
+          "type": "string"
+        }
+      }
+    },
+    "imageInput": {
+      "props": {
+        "url": {
+          "type": "string"
+        },
+        "placeholder": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "fit": {
+          "type": "string"
+        },
+        "loadAction": {
+          "type": "string"
+        },
+        "errorAction": {
+          "type": "string"
+        }
+      }
+    },
+    "listInput": {
+      "props": {
+        "items": {
+          "type": "array"
+        },
+        "orientation": {
+          "type": "string"
+        }
+      }
+    },
+    "listRender": {
+      "props": {
+        "orientation": {
+          "type": "string"
+        }
+      }
+    },
+    "scrollInput": {
+      "props": {
+        "orientation": {
+          "type": "string"
+        }
+      }
+    },
+    "shadow": {
+      "style": {
+        "boxShadow": {
+          "type": "shadowLayers"
+        }
+      }
+    },
+    "textBase": {
+      "style": {
+        "fontSize": {
+          "type": "number"
+        },
+        "fontWeight": {
+          "type": "integer"
+        },
+        "maxLines": {
+          "type": "integer"
+        }
+      }
+    },
+    "textContent": {
+      "props": {
+        "text": {
+          "type": "string"
+        }
+      }
+    },
+    "textDetail": {
+      "style": {
+        "textAlign": {
+          "type": "string"
+        },
+        "lineHeight": {
+          "type": "number"
+        },
+        "letterSpacing": {
+          "type": "number"
+        },
+        "color": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "componentFieldOrder": {
+    "Button": [
+      "text",
+      "disabled",
+      "fontSize",
+      "fontWeight",
+      "maxLines",
+      "padding",
+      "gap",
+      "overflow",
+      "backgroundColor",
+      "borderRadius",
+      "borderTopLeftRadius",
+      "borderTopRightRadius",
+      "borderBottomRightRadius",
+      "borderBottomLeftRadius",
+      "borderWidth",
+      "borderTopWidth",
+      "borderRightWidth",
+      "borderBottomWidth",
+      "borderLeftWidth",
+      "borderColor",
+      "borderTopColor",
+      "borderRightColor",
+      "borderBottomColor",
+      "borderLeftColor",
+      "borderStyle",
+      "borderTopStyle",
+      "borderRightStyle",
+      "borderBottomStyle",
+      "borderLeftStyle",
+      "boxShadow"
+    ],
+    "Card": [
+      "padding",
+      "gap",
+      "overflow",
+      "backgroundColor",
+      "borderRadius",
+      "borderTopLeftRadius",
+      "borderTopRightRadius",
+      "borderBottomRightRadius",
+      "borderBottomLeftRadius",
+      "borderWidth",
+      "borderTopWidth",
+      "borderRightWidth",
+      "borderBottomWidth",
+      "borderLeftWidth",
+      "borderColor",
+      "borderTopColor",
+      "borderRightColor",
+      "borderBottomColor",
+      "borderLeftColor",
+      "borderStyle",
+      "borderTopStyle",
+      "borderRightStyle",
+      "borderBottomStyle",
+      "borderLeftStyle",
+      "boxShadow"
+    ],
+    "CatalogBadge": [
+      "label",
+      "padding",
+      "gap",
+      "overflow",
+      "backgroundColor",
+      "borderRadius",
+      "borderTopLeftRadius",
+      "borderTopRightRadius",
+      "borderBottomRightRadius",
+      "borderBottomLeftRadius",
+      "borderWidth",
+      "borderTopWidth",
+      "borderRightWidth",
+      "borderBottomWidth",
+      "borderLeftWidth",
+      "borderColor",
+      "borderTopColor",
+      "borderRightColor",
+      "borderBottomColor",
+      "borderLeftColor",
+      "borderStyle",
+      "borderTopStyle",
+      "borderRightStyle",
+      "borderBottomStyle",
+      "borderLeftStyle",
+      "boxShadow"
+    ],
+    "CatalogContainer": [
+      "padding",
+      "gap",
+      "overflow",
+      "backgroundColor",
+      "borderRadius",
+      "borderTopLeftRadius",
+      "borderTopRightRadius",
+      "borderBottomRightRadius",
+      "borderBottomLeftRadius",
+      "borderWidth",
+      "borderTopWidth",
+      "borderRightWidth",
+      "borderBottomWidth",
+      "borderLeftWidth",
+      "borderColor",
+      "borderTopColor",
+      "borderRightColor",
+      "borderBottomColor",
+      "borderLeftColor",
+      "borderStyle",
+      "borderTopStyle",
+      "borderRightStyle",
+      "borderBottomStyle",
+      "borderLeftStyle",
+      "boxShadow"
+    ],
+    "Column": [
+      "padding",
+      "gap",
+      "overflow",
+      "backgroundColor",
+      "borderRadius",
+      "borderTopLeftRadius",
+      "borderTopRightRadius",
+      "borderBottomRightRadius",
+      "borderBottomLeftRadius",
+      "borderWidth",
+      "borderTopWidth",
+      "borderRightWidth",
+      "borderBottomWidth",
+      "borderLeftWidth",
+      "borderColor",
+      "borderTopColor",
+      "borderRightColor",
+      "borderBottomColor",
+      "borderLeftColor",
+      "borderStyle",
+      "borderTopStyle",
+      "borderRightStyle",
+      "borderBottomStyle",
+      "borderLeftStyle",
+      "boxShadow"
+    ],
+    "Image": [
+      "url",
+      "placeholder",
+      "description",
+      "fit",
+      "loadAction",
+      "errorAction",
+      "padding",
+      "gap",
+      "overflow",
+      "backgroundColor",
+      "borderRadius",
+      "borderTopLeftRadius",
+      "borderTopRightRadius",
+      "borderBottomRightRadius",
+      "borderBottomLeftRadius",
+      "borderWidth",
+      "borderTopWidth",
+      "borderRightWidth",
+      "borderBottomWidth",
+      "borderLeftWidth",
+      "borderColor",
+      "borderTopColor",
+      "borderRightColor",
+      "borderBottomColor",
+      "borderLeftColor",
+      "borderStyle",
+      "borderTopStyle",
+      "borderRightStyle",
+      "borderBottomStyle",
+      "borderLeftStyle",
+      "boxShadow"
+    ],
+    "List": [
+      "orientation",
+      "padding",
+      "gap",
+      "overflow",
+      "backgroundColor",
+      "borderRadius",
+      "borderTopLeftRadius",
+      "borderTopRightRadius",
+      "borderBottomRightRadius",
+      "borderBottomLeftRadius",
+      "borderWidth",
+      "borderTopWidth",
+      "borderRightWidth",
+      "borderBottomWidth",
+      "borderLeftWidth",
+      "borderColor",
+      "borderTopColor",
+      "borderRightColor",
+      "borderBottomColor",
+      "borderLeftColor",
+      "borderStyle",
+      "borderTopStyle",
+      "borderRightStyle",
+      "borderBottomStyle",
+      "borderLeftStyle",
+      "boxShadow"
+    ],
+    "Row": [
+      "padding",
+      "gap",
+      "overflow",
+      "backgroundColor",
+      "borderRadius",
+      "borderTopLeftRadius",
+      "borderTopRightRadius",
+      "borderBottomRightRadius",
+      "borderBottomLeftRadius",
+      "borderWidth",
+      "borderTopWidth",
+      "borderRightWidth",
+      "borderBottomWidth",
+      "borderLeftWidth",
+      "borderColor",
+      "borderTopColor",
+      "borderRightColor",
+      "borderBottomColor",
+      "borderLeftColor",
+      "borderStyle",
+      "borderTopStyle",
+      "borderRightStyle",
+      "borderBottomStyle",
+      "borderLeftStyle",
+      "boxShadow"
+    ],
+    "Scroll": [
+      "orientation",
+      "padding",
+      "gap",
+      "overflow",
+      "backgroundColor",
+      "borderRadius",
+      "borderTopLeftRadius",
+      "borderTopRightRadius",
+      "borderBottomRightRadius",
+      "borderBottomLeftRadius",
+      "borderWidth",
+      "borderTopWidth",
+      "borderRightWidth",
+      "borderBottomWidth",
+      "borderLeftWidth",
+      "borderColor",
+      "borderTopColor",
+      "borderRightColor",
+      "borderBottomColor",
+      "borderLeftColor",
+      "borderStyle",
+      "borderTopStyle",
+      "borderRightStyle",
+      "borderBottomStyle",
+      "borderLeftStyle",
+      "boxShadow"
+    ],
+    "Text": [
+      "text",
+      "fontSize",
+      "fontWeight",
+      "maxLines",
+      "textAlign",
+      "lineHeight",
+      "letterSpacing",
+      "color",
+      "padding",
+      "gap",
+      "overflow",
+      "backgroundColor",
+      "borderRadius",
+      "borderTopLeftRadius",
+      "borderTopRightRadius",
+      "borderBottomRightRadius",
+      "borderBottomLeftRadius",
+      "borderWidth",
+      "borderTopWidth",
+      "borderRightWidth",
+      "borderBottomWidth",
+      "borderLeftWidth",
+      "borderColor",
+      "borderTopColor",
+      "borderRightColor",
+      "borderBottomColor",
+      "borderLeftColor",
+      "borderStyle",
+      "borderTopStyle",
+      "borderRightStyle",
+      "borderBottomStyle",
+      "borderLeftStyle",
+      "boxShadow"
+    ],
+    "View": [
+      "padding",
+      "gap",
+      "overflow",
+      "backgroundColor",
+      "borderRadius",
+      "borderTopLeftRadius",
+      "borderTopRightRadius",
+      "borderBottomRightRadius",
+      "borderBottomLeftRadius",
+      "borderWidth",
+      "borderTopWidth",
+      "borderRightWidth",
+      "borderBottomWidth",
+      "borderLeftWidth",
+      "borderColor",
+      "borderTopColor",
+      "borderRightColor",
+      "borderBottomColor",
+      "borderLeftColor",
+      "borderStyle",
+      "borderTopStyle",
+      "borderRightStyle",
+      "borderBottomStyle",
+      "borderLeftStyle",
+      "boxShadow"
+    ]
+  },
+  "inputs": {
+    "catalog/components/audioPlayer.ts": "7d7c2b43768d2055e39e73166d287d83f1e7ba8f3bceecd296b0b17cf3332317",
+    "catalog/components/button.ts": "bd73eb813bb822745b0c2b62407d7e0845716e7231e0887a498ac7828346dd6e",
+    "catalog/components/card.ts": "f898e043939c4974bf7b8cb71f424c919ef2a3c9333dbf5da3898d07a8ce2c69",
+    "catalog/components/catalogBadge.ts": "5917eed921f8beee129adc935bdff6829759ec3559066787ead0aadd1593ba0e",
+    "catalog/components/catalogContainer.ts": "8c5722f4ad524af52d24c3a3c3f044b397524e884354b9c2c4e1d7e59b2d2206",
+    "catalog/components/checkBox.ts": "25e49f5d2d63c276527b6af02f58454fbf455226fb2d473148c4e65c51ed75e3",
+    "catalog/components/choicePicker.ts": "febf832fba937d3404715eaa6c71afeef4c1a5655bb45c86da48bd969239c433",
+    "catalog/components/column.ts": "0f8b6458d73ef62232a2ff4e8244895e24adc3de533c47325fa0a97af75f5228",
+    "catalog/components/dateTimeInput.ts": "83c1058cdf6361c9b3a63e1cef142dd78d1834468cebd4ebe932a41b40bea5f3",
+    "catalog/components/divider.ts": "b94a6cdaca07b1c4a566fc0423710efd4186f1386c2b22b6f67c05adb9af9d1f",
+    "catalog/components/icon.ts": "bb314baf524df9c22e7dda40e0db1ef42036c5d0a0c31213f787d7b776eb5d64",
+    "catalog/components/image.ts": "0b99f6a1e3736f8c5ff3e2941e68019d34d0a495f97aa9af58d85494e68f39ac",
+    "catalog/components/list.ts": "a0c629ebe7bc1233732f6d4474e283b98337d11754fd8cf416be5315c84b41c3",
+    "catalog/components/modal.ts": "6ca82d1c1d2dc5f979e55aa985378e6c764774c514b05399513abaf673bc236d",
+    "catalog/components/row.ts": "69907f7e139921f194f26b1141468404c790dc4d6162e7c7bb5d63c7b1ee4424",
+    "catalog/components/scroll.ts": "5c41dbb58f37c6066057f5eb6db533d9f85616c1d70137e0ccda29563702e33d",
+    "catalog/components/slider.ts": "cff1f0efa78b4c69b14a815fbcd3472f0314520a6121476bda9362dfcb82b043",
+    "catalog/components/tabs.ts": "dec48f9373cbe08f0d4e40746aae2692e34fd3a4645815d5abc559b6c690d138",
+    "catalog/components/text.ts": "13e7e6162ed030a756f0764fcfa3ab3cd7d4836bdd16908377fed3f287ca5686",
+    "catalog/components/textField.ts": "3c7bf942627ebee17ace5bad5b75b78c5e4068da64752dd57d681aaf0a821484",
+    "catalog/components/video.ts": "55f40f9e823d2d87f7a4f1a3c089476b94790d70b5fb0ff21af914f00fb50c13",
+    "catalog/components/view.ts": "dd41b15c27030c7558c045c49acfcfd9c5da3dd7485260f804c1af9a7846b199",
+    "catalog/shared/badgeInput.ts": "13d3b188bec79c6985476f417241b3fa2d053e101262985a5f4dace2c350aa67",
+    "catalog/shared/border.ts": "b4766095231d5eeb4333046eb4521968131d3843268459df0c45cf987005a8c2",
+    "catalog/shared/box.ts": "7133ea345e76582798c19a5a7431747ccf9fd902d329ad0f0aeeca2da0951747",
+    "catalog/shared/buttonInput.ts": "f12682b676a774ab86e7e79fba2dbeff42b80af84e0101072a4285aa84776a9b",
+    "catalog/shared/containerAppearance.ts": "8083a6d8a2588d8fad3347ffbdbd6a79ad5b15509b3d9685afc34b70e04b58e7",
+    "catalog/shared/imageInput.ts": "f1f3b877027bb64961e1c670e011a27ea7c0a1ad831ce68baf39b20ed26ba73f",
+    "catalog/shared/listInput.ts": "4a3e3a21837a53a24ea7f7fd2d28a647b3c95817bd3b4e199091d568fec2ab77",
+    "catalog/shared/listRender.ts": "89af3f6f674b7462303dc71f8e943aa82e98633cf85e24089de1c0d3819bfed1",
+    "catalog/shared/scrollInput.ts": "eb81526160838300653bef2a463110a49df40ca6190c2d796c9c6ba25e0330ca",
+    "catalog/shared/shadow.ts": "440f73608e08213988b80eb1fb8854808b4e1550fc2f0f25cca6af751ae29ac6",
+    "catalog/shared/textBase.ts": "f3fadf927fa58751f68a9b10bfb1895e6d701851debdc020be3c8c20c985616e",
+    "catalog/shared/textContent.ts": "9440adccad6cec9513bb723c80777d39dbdb2ef8613ed97d3d095f002b5b458e",
+    "catalog/shared/textDetail.ts": "8ac9b01480aebd070f1c7b454d9d1979e34a34748d8d5e7afb00e82dc707b12e",
+    "catalog/shared/types.ts": "128ff1e5c57e1db07bb263010a1eba4e51f47a95e5839ee29995ec46022fa174",
+    "catalog/tsconfig.json": "3fd84810b4955f7bbd0fe2edff5cf964ca325c20b46bd7157c1d19cf2715cc7e",
+    "tools/codegen/generate.cjs": "037431d953db852acd58f936b198dfc4de7120a9b1346295ff59d6616cbb23d9",
+    "tools/codegen/kotlin.mustache": "46b2a3b70c8f5bad3b27bcdc7234a64c0d91107283a25669730f9266f44dc2bd",
+    "tools/codegen/package-lock.json": "370d558778cd8811db08132d5a81f323ffa526d75d0ee4c426f6b440df99c2ba",
+    "tools/codegen/package.json": "16c99956682817fa904461aa71b8e9fa9e926a9ba801454a5811ccc0a572c712",
+    "tools/codegen/swift.mustache": "c94675fe6fbbdbf6cb7710be61e97fb152a06f83bb472f822fa1d8acce3241e3"
+  },
+  "nativeOutputs": {
+    "platform/apple/swift/TXGeneratedComponentTypes.swift": "e767fd113f4a6f81440a3261383697ba48535bd5f62a9b14103752e61be6ac11",
+    "platform/android/library/src/main/java/com/templatex/android/TXGeneratedComponentTypes.kt": "ba5efec8d8c2fe52d802c24b76b2222b36710a3366e816c006fef170fd127a91"
+  }
+}

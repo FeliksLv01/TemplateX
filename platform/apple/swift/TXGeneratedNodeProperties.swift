@@ -4,336 +4,6 @@ enum TXGeneratedUpdate {
     case none, component, appearance, interaction, componentAndAppearance
 }
 
-struct TXGeneratedViewProperties {
-    let padding: CGFloat
-    let gap: CGFloat
-    let overflow: String
-    let backgroundColor: String
-    let borderRadius: [TXCornerRadius]?
-    let borderTopLeftRadius: TXCornerRadius?
-    let borderTopRightRadius: TXCornerRadius?
-    let borderBottomRightRadius: TXCornerRadius?
-    let borderBottomLeftRadius: TXCornerRadius?
-    let borderWidth: [CGFloat]?
-    let borderTopWidth: CGFloat?
-    let borderRightWidth: CGFloat?
-    let borderBottomWidth: CGFloat?
-    let borderLeftWidth: CGFloat?
-    let borderColor: [String]?
-    let borderTopColor: String?
-    let borderRightColor: String?
-    let borderBottomColor: String?
-    let borderLeftColor: String?
-    let borderStyle: [String]?
-    let borderTopStyle: String?
-    let borderRightStyle: String?
-    let borderBottomStyle: String?
-    let borderLeftStyle: String?
-    let boxShadow: [TXShadowLayer]?
-}
-
-struct TXGeneratedRowProperties {
-    let padding: CGFloat
-    let gap: CGFloat
-    let overflow: String
-    let backgroundColor: String
-    let borderRadius: [TXCornerRadius]?
-    let borderTopLeftRadius: TXCornerRadius?
-    let borderTopRightRadius: TXCornerRadius?
-    let borderBottomRightRadius: TXCornerRadius?
-    let borderBottomLeftRadius: TXCornerRadius?
-    let borderWidth: [CGFloat]?
-    let borderTopWidth: CGFloat?
-    let borderRightWidth: CGFloat?
-    let borderBottomWidth: CGFloat?
-    let borderLeftWidth: CGFloat?
-    let borderColor: [String]?
-    let borderTopColor: String?
-    let borderRightColor: String?
-    let borderBottomColor: String?
-    let borderLeftColor: String?
-    let borderStyle: [String]?
-    let borderTopStyle: String?
-    let borderRightStyle: String?
-    let borderBottomStyle: String?
-    let borderLeftStyle: String?
-    let boxShadow: [TXShadowLayer]?
-}
-
-struct TXGeneratedColumnProperties {
-    let padding: CGFloat
-    let gap: CGFloat
-    let overflow: String
-    let backgroundColor: String
-    let borderRadius: [TXCornerRadius]?
-    let borderTopLeftRadius: TXCornerRadius?
-    let borderTopRightRadius: TXCornerRadius?
-    let borderBottomRightRadius: TXCornerRadius?
-    let borderBottomLeftRadius: TXCornerRadius?
-    let borderWidth: [CGFloat]?
-    let borderTopWidth: CGFloat?
-    let borderRightWidth: CGFloat?
-    let borderBottomWidth: CGFloat?
-    let borderLeftWidth: CGFloat?
-    let borderColor: [String]?
-    let borderTopColor: String?
-    let borderRightColor: String?
-    let borderBottomColor: String?
-    let borderLeftColor: String?
-    let borderStyle: [String]?
-    let borderTopStyle: String?
-    let borderRightStyle: String?
-    let borderBottomStyle: String?
-    let borderLeftStyle: String?
-    let boxShadow: [TXShadowLayer]?
-}
-
-struct TXGeneratedTextProperties {
-    let padding: CGFloat
-    let gap: CGFloat
-    let overflow: String
-    let backgroundColor: String
-    let borderRadius: [TXCornerRadius]?
-    let borderTopLeftRadius: TXCornerRadius?
-    let borderTopRightRadius: TXCornerRadius?
-    let borderBottomRightRadius: TXCornerRadius?
-    let borderBottomLeftRadius: TXCornerRadius?
-    let borderWidth: [CGFloat]?
-    let borderTopWidth: CGFloat?
-    let borderRightWidth: CGFloat?
-    let borderBottomWidth: CGFloat?
-    let borderLeftWidth: CGFloat?
-    let borderColor: [String]?
-    let borderTopColor: String?
-    let borderRightColor: String?
-    let borderBottomColor: String?
-    let borderLeftColor: String?
-    let borderStyle: [String]?
-    let borderTopStyle: String?
-    let borderRightStyle: String?
-    let borderBottomStyle: String?
-    let borderLeftStyle: String?
-    let boxShadow: [TXShadowLayer]?
-    let text: String
-    let fontSize: CGFloat
-    let fontWeight: Int
-    let maxLines: Int
-    let textAlign: String
-    let lineHeight: CGFloat
-    let letterSpacing: CGFloat
-    let color: String
-}
-
-struct TXGeneratedButtonProperties {
-    let padding: CGFloat
-    let gap: CGFloat
-    let overflow: String
-    let backgroundColor: String
-    let borderRadius: [TXCornerRadius]?
-    let borderTopLeftRadius: TXCornerRadius?
-    let borderTopRightRadius: TXCornerRadius?
-    let borderBottomRightRadius: TXCornerRadius?
-    let borderBottomLeftRadius: TXCornerRadius?
-    let borderWidth: [CGFloat]?
-    let borderTopWidth: CGFloat?
-    let borderRightWidth: CGFloat?
-    let borderBottomWidth: CGFloat?
-    let borderLeftWidth: CGFloat?
-    let borderColor: [String]?
-    let borderTopColor: String?
-    let borderRightColor: String?
-    let borderBottomColor: String?
-    let borderLeftColor: String?
-    let borderStyle: [String]?
-    let borderTopStyle: String?
-    let borderRightStyle: String?
-    let borderBottomStyle: String?
-    let borderLeftStyle: String?
-    let boxShadow: [TXShadowLayer]?
-    let text: String
-    let fontSize: CGFloat
-    let fontWeight: Int
-    let maxLines: Int
-    let disabled: Bool
-}
-
-struct TXGeneratedImageProperties {
-    let padding: CGFloat
-    let gap: CGFloat
-    let overflow: String
-    let backgroundColor: String
-    let borderRadius: [TXCornerRadius]?
-    let borderTopLeftRadius: TXCornerRadius?
-    let borderTopRightRadius: TXCornerRadius?
-    let borderBottomRightRadius: TXCornerRadius?
-    let borderBottomLeftRadius: TXCornerRadius?
-    let borderWidth: [CGFloat]?
-    let borderTopWidth: CGFloat?
-    let borderRightWidth: CGFloat?
-    let borderBottomWidth: CGFloat?
-    let borderLeftWidth: CGFloat?
-    let borderColor: [String]?
-    let borderTopColor: String?
-    let borderRightColor: String?
-    let borderBottomColor: String?
-    let borderLeftColor: String?
-    let borderStyle: [String]?
-    let borderTopStyle: String?
-    let borderRightStyle: String?
-    let borderBottomStyle: String?
-    let borderLeftStyle: String?
-    let boxShadow: [TXShadowLayer]?
-    let url: String
-    let placeholder: String
-    let description: String
-    let fit: String
-    let loadAction: String
-    let errorAction: String
-}
-
-struct TXGeneratedCardProperties {
-    let padding: CGFloat
-    let gap: CGFloat
-    let overflow: String
-    let backgroundColor: String
-    let borderRadius: [TXCornerRadius]?
-    let borderTopLeftRadius: TXCornerRadius?
-    let borderTopRightRadius: TXCornerRadius?
-    let borderBottomRightRadius: TXCornerRadius?
-    let borderBottomLeftRadius: TXCornerRadius?
-    let borderWidth: [CGFloat]?
-    let borderTopWidth: CGFloat?
-    let borderRightWidth: CGFloat?
-    let borderBottomWidth: CGFloat?
-    let borderLeftWidth: CGFloat?
-    let borderColor: [String]?
-    let borderTopColor: String?
-    let borderRightColor: String?
-    let borderBottomColor: String?
-    let borderLeftColor: String?
-    let borderStyle: [String]?
-    let borderTopStyle: String?
-    let borderRightStyle: String?
-    let borderBottomStyle: String?
-    let borderLeftStyle: String?
-    let boxShadow: [TXShadowLayer]?
-}
-
-struct TXGeneratedListProperties {
-    let padding: CGFloat
-    let gap: CGFloat
-    let overflow: String
-    let backgroundColor: String
-    let borderRadius: [TXCornerRadius]?
-    let borderTopLeftRadius: TXCornerRadius?
-    let borderTopRightRadius: TXCornerRadius?
-    let borderBottomRightRadius: TXCornerRadius?
-    let borderBottomLeftRadius: TXCornerRadius?
-    let borderWidth: [CGFloat]?
-    let borderTopWidth: CGFloat?
-    let borderRightWidth: CGFloat?
-    let borderBottomWidth: CGFloat?
-    let borderLeftWidth: CGFloat?
-    let borderColor: [String]?
-    let borderTopColor: String?
-    let borderRightColor: String?
-    let borderBottomColor: String?
-    let borderLeftColor: String?
-    let borderStyle: [String]?
-    let borderTopStyle: String?
-    let borderRightStyle: String?
-    let borderBottomStyle: String?
-    let borderLeftStyle: String?
-    let boxShadow: [TXShadowLayer]?
-    let orientation: String
-}
-
-struct TXGeneratedScrollProperties {
-    let padding: CGFloat
-    let gap: CGFloat
-    let overflow: String
-    let backgroundColor: String
-    let borderRadius: [TXCornerRadius]?
-    let borderTopLeftRadius: TXCornerRadius?
-    let borderTopRightRadius: TXCornerRadius?
-    let borderBottomRightRadius: TXCornerRadius?
-    let borderBottomLeftRadius: TXCornerRadius?
-    let borderWidth: [CGFloat]?
-    let borderTopWidth: CGFloat?
-    let borderRightWidth: CGFloat?
-    let borderBottomWidth: CGFloat?
-    let borderLeftWidth: CGFloat?
-    let borderColor: [String]?
-    let borderTopColor: String?
-    let borderRightColor: String?
-    let borderBottomColor: String?
-    let borderLeftColor: String?
-    let borderStyle: [String]?
-    let borderTopStyle: String?
-    let borderRightStyle: String?
-    let borderBottomStyle: String?
-    let borderLeftStyle: String?
-    let boxShadow: [TXShadowLayer]?
-    let orientation: String
-}
-
-struct TXGeneratedCatalogBadgeProperties {
-    let padding: CGFloat
-    let gap: CGFloat
-    let overflow: String
-    let backgroundColor: String
-    let borderRadius: [TXCornerRadius]?
-    let borderTopLeftRadius: TXCornerRadius?
-    let borderTopRightRadius: TXCornerRadius?
-    let borderBottomRightRadius: TXCornerRadius?
-    let borderBottomLeftRadius: TXCornerRadius?
-    let borderWidth: [CGFloat]?
-    let borderTopWidth: CGFloat?
-    let borderRightWidth: CGFloat?
-    let borderBottomWidth: CGFloat?
-    let borderLeftWidth: CGFloat?
-    let borderColor: [String]?
-    let borderTopColor: String?
-    let borderRightColor: String?
-    let borderBottomColor: String?
-    let borderLeftColor: String?
-    let borderStyle: [String]?
-    let borderTopStyle: String?
-    let borderRightStyle: String?
-    let borderBottomStyle: String?
-    let borderLeftStyle: String?
-    let boxShadow: [TXShadowLayer]?
-    let label: String
-}
-
-struct TXGeneratedCatalogContainerProperties {
-    let padding: CGFloat
-    let gap: CGFloat
-    let overflow: String
-    let backgroundColor: String
-    let borderRadius: [TXCornerRadius]?
-    let borderTopLeftRadius: TXCornerRadius?
-    let borderTopRightRadius: TXCornerRadius?
-    let borderBottomRightRadius: TXCornerRadius?
-    let borderBottomLeftRadius: TXCornerRadius?
-    let borderWidth: [CGFloat]?
-    let borderTopWidth: CGFloat?
-    let borderRightWidth: CGFloat?
-    let borderBottomWidth: CGFloat?
-    let borderLeftWidth: CGFloat?
-    let borderColor: [String]?
-    let borderTopColor: String?
-    let borderRightColor: String?
-    let borderBottomColor: String?
-    let borderLeftColor: String?
-    let borderStyle: [String]?
-    let borderTopStyle: String?
-    let borderRightStyle: String?
-    let borderBottomStyle: String?
-    let borderLeftStyle: String?
-    let boxShadow: [TXShadowLayer]?
-}
-
 struct TXGeneratedNodeProperties {
     private(set) var padding: CGFloat = 0
     private(set) var gap: CGFloat = 0
@@ -470,31 +140,6 @@ struct TXGeneratedNodeProperties {
 
     var textProperties: TXGeneratedTextProperties {
         TXGeneratedTextProperties(
-            padding: padding,
-            gap: gap,
-            overflow: overflow,
-            backgroundColor: backgroundColor,
-            borderRadius: borderRadius,
-            borderTopLeftRadius: borderTopLeftRadius,
-            borderTopRightRadius: borderTopRightRadius,
-            borderBottomRightRadius: borderBottomRightRadius,
-            borderBottomLeftRadius: borderBottomLeftRadius,
-            borderWidth: borderWidth,
-            borderTopWidth: borderTopWidth,
-            borderRightWidth: borderRightWidth,
-            borderBottomWidth: borderBottomWidth,
-            borderLeftWidth: borderLeftWidth,
-            borderColor: borderColor,
-            borderTopColor: borderTopColor,
-            borderRightColor: borderRightColor,
-            borderBottomColor: borderBottomColor,
-            borderLeftColor: borderLeftColor,
-            borderStyle: borderStyle,
-            borderTopStyle: borderTopStyle,
-            borderRightStyle: borderRightStyle,
-            borderBottomStyle: borderBottomStyle,
-            borderLeftStyle: borderLeftStyle,
-            boxShadow: boxShadow,
             text: text,
             fontSize: fontSize,
             fontWeight: fontWeight,
@@ -502,12 +147,42 @@ struct TXGeneratedNodeProperties {
             textAlign: textAlign,
             lineHeight: lineHeight,
             letterSpacing: letterSpacing,
-            color: color
+            color: color,
+            padding: padding,
+            gap: gap,
+            overflow: overflow,
+            backgroundColor: backgroundColor,
+            borderRadius: borderRadius,
+            borderTopLeftRadius: borderTopLeftRadius,
+            borderTopRightRadius: borderTopRightRadius,
+            borderBottomRightRadius: borderBottomRightRadius,
+            borderBottomLeftRadius: borderBottomLeftRadius,
+            borderWidth: borderWidth,
+            borderTopWidth: borderTopWidth,
+            borderRightWidth: borderRightWidth,
+            borderBottomWidth: borderBottomWidth,
+            borderLeftWidth: borderLeftWidth,
+            borderColor: borderColor,
+            borderTopColor: borderTopColor,
+            borderRightColor: borderRightColor,
+            borderBottomColor: borderBottomColor,
+            borderLeftColor: borderLeftColor,
+            borderStyle: borderStyle,
+            borderTopStyle: borderTopStyle,
+            borderRightStyle: borderRightStyle,
+            borderBottomStyle: borderBottomStyle,
+            borderLeftStyle: borderLeftStyle,
+            boxShadow: boxShadow
         )
     }
 
     var buttonProperties: TXGeneratedButtonProperties {
         TXGeneratedButtonProperties(
+            text: text,
+            disabled: disabled,
+            fontSize: fontSize,
+            fontWeight: fontWeight,
+            maxLines: maxLines,
             padding: padding,
             gap: gap,
             overflow: overflow,
@@ -532,17 +207,18 @@ struct TXGeneratedNodeProperties {
             borderRightStyle: borderRightStyle,
             borderBottomStyle: borderBottomStyle,
             borderLeftStyle: borderLeftStyle,
-            boxShadow: boxShadow,
-            text: text,
-            fontSize: fontSize,
-            fontWeight: fontWeight,
-            maxLines: maxLines,
-            disabled: disabled
+            boxShadow: boxShadow
         )
     }
 
     var imageProperties: TXGeneratedImageProperties {
         TXGeneratedImageProperties(
+            url: url,
+            placeholder: placeholder,
+            description: description,
+            fit: fit,
+            loadAction: loadAction,
+            errorAction: errorAction,
             padding: padding,
             gap: gap,
             overflow: overflow,
@@ -567,13 +243,7 @@ struct TXGeneratedNodeProperties {
             borderRightStyle: borderRightStyle,
             borderBottomStyle: borderBottomStyle,
             borderLeftStyle: borderLeftStyle,
-            boxShadow: boxShadow,
-            url: url,
-            placeholder: placeholder,
-            description: description,
-            fit: fit,
-            loadAction: loadAction,
-            errorAction: errorAction
+            boxShadow: boxShadow
         )
     }
 
@@ -609,6 +279,7 @@ struct TXGeneratedNodeProperties {
 
     var listProperties: TXGeneratedListProperties {
         TXGeneratedListProperties(
+            orientation: orientation,
             padding: padding,
             gap: gap,
             overflow: overflow,
@@ -633,13 +304,13 @@ struct TXGeneratedNodeProperties {
             borderRightStyle: borderRightStyle,
             borderBottomStyle: borderBottomStyle,
             borderLeftStyle: borderLeftStyle,
-            boxShadow: boxShadow,
-            orientation: orientation
+            boxShadow: boxShadow
         )
     }
 
     var scrollProperties: TXGeneratedScrollProperties {
         TXGeneratedScrollProperties(
+            orientation: orientation,
             padding: padding,
             gap: gap,
             overflow: overflow,
@@ -664,13 +335,13 @@ struct TXGeneratedNodeProperties {
             borderRightStyle: borderRightStyle,
             borderBottomStyle: borderBottomStyle,
             borderLeftStyle: borderLeftStyle,
-            boxShadow: boxShadow,
-            orientation: orientation
+            boxShadow: boxShadow
         )
     }
 
     var catalogBadgeProperties: TXGeneratedCatalogBadgeProperties {
         TXGeneratedCatalogBadgeProperties(
+            label: label,
             padding: padding,
             gap: gap,
             overflow: overflow,
@@ -695,8 +366,7 @@ struct TXGeneratedNodeProperties {
             borderRightStyle: borderRightStyle,
             borderBottomStyle: borderBottomStyle,
             borderLeftStyle: borderLeftStyle,
-            boxShadow: boxShadow,
-            label: label
+            boxShadow: boxShadow
         )
     }
 
@@ -1092,15 +762,14 @@ enum TXGeneratedCatalogManifest {
     }
 }
 
-public struct TXCatalogBadgeProps {
-    public let label: String
+extension TXCatalogBadgeProps {
 
     init(_ source: TXGeneratedNodeProperties) {
         label = source.label
     }
 }
 
-public struct TXCatalogContainerProps {
+extension TXCatalogContainerProps {
 
     init(_ source: TXGeneratedNodeProperties) {
     }

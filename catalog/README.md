@@ -1,43 +1,32 @@
-# Component definition source
+# Component type contracts
 
-`component-properties.toml` is the editable source for built-in component
-names, child capacity, property applicability, and platform projections. JSON remains the document and mutation input format; the
-TOML file is a build-time definition, not a new public document format.
+The public document remains JSON. Type contracts are split TypeScript declarations:
 
-The `groups` tables define reusable props/style fields, their value type,
-optional default, and platform update effect. Each `components` table declares
-an implementation status and composes those groups. The generator creates the
-Core component enum/table, Web component metadata, Core applicable-component support,
-component-specific Swift structs, Kotlin data classes, and TypeScript
-interfaces/selectors, plus one property update dispatch per platform.
-`support = "platform"` generates a registration manifest, child contract, and
-typed props for each platform while keeping the component out of Core's fixed
-enum. `core = false` marks platform-owned content fields. `coreCustom = true` on a
-group keeps its generic Core support for registered custom nodes. Structured border, radius, and shadow values are
-decoded once when a property operation is applied. Platform painters consume
-the resulting typed values without looking up the original style keys.
-Install the pinned Web formatter once, then run:
+- `components/*.ts`: one component per file, composing shared interfaces.
+- `shared/*.ts`: reusable props/style fields and numeric/structured aliases.
+- `shared/listInput.ts`: document-only List input (`items`); `listRender.ts` owns renderer orientation.
+- `../tools/codegen/runtime_policy.py`: implementation metadata such as defaults, update effects, child capability, and Core applicability. These are not type declarations.
+
+Web imports the declarations directly. Pinned ts-gyb 0.12.3 parses them and the thin Mustache templates generate `TXGeneratedComponentTypes.swift` and `TXGeneratedComponentTypes.kt`. Python generates the existing decoding/default/update adapters and Core support tables from the type model plus implementation policy. Painters continue consuming typed values; JSON is decoded at the mutation boundary.
+
+## Generate and verify
 
 ```sh
+npm ci --prefix tools/codegen
 npm ci --prefix examples/web
 python3 tools/generate_component_properties.py
 python3 tools/generate_component_properties.py --check
+npm test --prefix tools/codegen
 ```
 
-Python 3.11 or newer is required for `tomllib`. Host CMake, Android Gradle,
-and iOS Xcode use `--check --native-check` without npm; Web build/test checks
-all outputs and Prettier formatting so stale generated files fail the build.
+Full generation/check requires Node and Xcode swift-format with the repository configuration. Web outputs use pinned Prettier. Native builds use `--check --native-check` without npm: checked-in TS inventory and SHA256 input/native-output hashes must match, and all runtime adapters are recalculated and compared. `generated-type-model.json` is a generated cache, never an authored source. The full gate must also run when changing declarations or templates.
 
-## Current boundary
+## Declaration boundary
 
-This source covers the built-in component allowlist and child capacity, plus
-content and appearance properties currently consumed by platform components. Layout dimensions and generic
-custom component input remain in the JSON operation path. Core value
-validation, layout projection, event behavior, and dirty flags remain
-handwritten. Ordinary platform components register against generated manifests;
-intrinsic leaf measurement remains separate, so these leaves currently need
-explicit height or aspect ratio. Component methods are not part of this file; platform
-commands and expression functions use their own runtime boundaries.
-Registered custom components still receive raw JSON through their registry
-API. New List or Scroll behavior requires a shared Catalog decision and
-cross-platform runtime fixtures before adding platform implementations.
+Export interfaces tagged `@shouldExport true` for native output. Use property declarations, imported interface inheritance, primitive string/boolean fields, and the explicit aliases in `shared/types.ts`. Nullable resolved appearance values are `T | null`; native types become optional/nullable. `Float64` maps to Swift CGFloat and Kotlin Double; `Int32` maps to platform Int, with existing integer validation retained in the adapter. Structured aliases map to existing platform appearance types.
+
+This integration intentionally supports the current component field vocabulary. It is not a general TypeScript-to-native compiler. Methods and executable statements are rejected. Mapped/conditional types and utility types such as `Pick` are not supported: ts-gyb may silently lose inherited fields, so declare reusable property interfaces instead. General nested objects, enums, and unions require extending both type mapping/templates and runtime conversion, with regression tests; do not assume ts-gyb's default templates cover this integration. Arbitrary custom component JSON remains a separate registry boundary.
+
+A declaration alone does not add runtime behavior. Add implementation policy and platform registration/consumers, then test creation, update, removal/default restoration, invalid-input rollback, teardown, and consuming platforms. Layout validation/Yoga projection and event semantics remain handwritten. Missing flex fields are not made functional by adding them to an interface. `List.items`/`template`/`cells` are document inputs consumed before native batches; native List receives typed item metadata and orientation, never the original DSL arrays.
+
+2026-10-08: replaces the former single TOML source while preserving its existing property defaults and update policies. This change does not claim new Flex capability or Lynx visual equivalence.

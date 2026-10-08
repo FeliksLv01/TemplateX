@@ -5,12 +5,15 @@ import argparse
 import json
 import re
 import subprocess
-import tomllib
+import hashlib
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PRETTIER = ROOT / "examples/web/node_modules/.bin/prettier"
-SOURCE = ROOT / "catalog/component-properties.toml"
+SOURCE = ROOT / "catalog/generated-type-model.json"
+sys.path.insert(0, str(ROOT / "tools/codegen"))
+from runtime_policy import COMPONENTS, GROUPS, FIELDS
 OUTPUTS = {
     "core": ROOT / "core/component/generated_property_support.inc",
     "core_components": ROOT / "core/component/generated_components.inc",
@@ -35,8 +38,37 @@ UPDATES = {"none", "component", "appearance", "interaction", "componentAndAppear
 
 
 def catalog():
-    with SOURCE.open("rb") as stream:
-        data = tomllib.load(stream)
+    model = json.loads(SOURCE.read_text())
+    actual_contracts = {str(file.relative_to(ROOT)) for directory in ("shared", "components")
+                        for file in (ROOT / "catalog" / directory).glob("*.ts")}
+    cached_contracts = {path for path in model["inputs"] if path.endswith(".ts")}
+    if actual_contracts != cached_contracts:
+        raise ValueError("stale contract file inventory; regenerate component types")
+    for path, digest in {**model["inputs"], **model["nativeOutputs"]}.items():
+        file = ROOT / path
+        if not file.exists() or hashlib.sha256(file.read_bytes()).hexdigest() != digest:
+            raise ValueError(f"stale type contract: {path}; run npm ci --prefix tools/codegen and regenerate")
+    missing = {name for name, entry in COMPONENTS.items() if entry.get("support") != "placeholder"} - set(model["components"])
+    if missing:
+        raise ValueError(f"missing component type declaration: {sorted(missing)}")
+    unknown = set(model["components"]) - set(COMPONENTS)
+    if unknown:
+        raise ValueError(f"missing component runtime policy: {sorted(unknown)}")
+    data = {"version": 1, "components": {}, "groups": {}}
+    for name, policy in COMPONENTS.items():
+        groups = model["components"].get(name, {}).get("groups", [])
+        entry = dict(policy)
+        if "inputGroup" in entry:
+            input_group = entry.pop("inputGroup")
+            groups = [input_group if group == "listRender" else group for group in groups]
+        data["components"][name] = {**entry, "groups": groups}
+    for name, group in model["groups"].items():
+        data["groups"][name] = dict(GROUPS.get(name, {}))
+        for domain, fields in group.items():
+            data["groups"][name][domain] = {
+                field: {**fields[field], **FIELDS[f"{domain}:{field}"]}
+                for field in sorted(fields, key=lambda field: list(FIELDS).index(f"{domain}:{field}"))
+            }
     if (data.get("version") != 1 or set(data) != {"version", "components", "groups"}
         or not isinstance(data.get("components"), dict) or not isinstance(data.get("groups"), dict)):
         raise ValueError("unsupported component property catalog")
@@ -227,10 +259,13 @@ def default_literal(prop, language):
 
 def component_fields(properties):
     rendered = [prop for prop in properties if prop.get("projection") != "document"]
-    return {
-        component: [prop for prop in rendered if component in prop["components"]]
-        for component in dict.fromkeys(component for prop in rendered for component in prop["components"])
-    }
+    orders = json.loads(SOURCE.read_text())["componentFieldOrder"]
+    result = {}
+    for component in dict.fromkeys(component for prop in rendered for component in prop["components"]):
+        order = {name: index for index, name in enumerate(orders[component])}
+        result[component] = sorted((prop for prop in rendered if component in prop["components"]),
+                                   key=lambda prop: order[prop["name"]])
+    return result
 
 
 def platform_manifest(name, properties, catalog_components):
@@ -278,11 +313,6 @@ def swift(properties, catalog_components):
     lines = ["import CoreGraphics", "", "enum TXGeneratedUpdate {", "    case none, component, appearance, interaction, componentAndAppearance", "}", ""]
     types = {"string": "String", "boolean": "Bool", "number": "CGFloat", "integer": "Int"}
     types.update({kind: values[0] for kind, values in SPECIAL_TYPES.items()})
-    for component, fields in component_fields(properties).items():
-        lines.append(f"struct TXGenerated{component}Properties {{")
-        for prop in fields:
-            lines.append(f'    let {prop["name"]}: {types[prop["type"]]}')
-        lines += ["}", ""]
     lines.append("struct TXGeneratedNodeProperties {")
     for prop in properties:
         lines.append(f'    private(set) var {prop["name"]}: {types[prop["type"]]} = {default_literal(prop, "swift")}')
@@ -328,9 +358,7 @@ def swift(properties, catalog_components):
     lines += ["        default: return nil", "        }", "    }", "}", ""]
     names = [name for name, entry in catalog_components.items() if entry.get("support") == "platform"]
     for name in names:
-        lines.append(f"public struct TX{name}Props {{")
-        for prop in platform_fields(name, properties):
-            lines.append(f'    public let {prop["name"]}: {types[prop["type"]]}')
+        lines.append(f"extension TX{name}Props {{")
         lines += ["", "    init(_ source: TXGeneratedNodeProperties) {"]
         for prop in platform_fields(name, properties):
             lines.append(f'        {prop["name"]} = source.{prop["name"]}')
@@ -350,12 +378,6 @@ def kotlin(properties, catalog_components):
     lines = ["package com.templatex.android", "", "enum class TXGeneratedUpdate { NONE, COMPONENT, APPEARANCE, INTERACTION, COMPONENT_AND_APPEARANCE }", ""]
     types = {"string": "String", "boolean": "Boolean", "number": "Double", "integer": "Int"}
     types.update({kind: values[1] for kind, values in SPECIAL_TYPES.items()})
-    for component, fields in component_fields(properties).items():
-        lines.append(f"data class TXGenerated{component}Properties(")
-        for index, prop in enumerate(fields):
-            suffix = "," if index < len(fields) - 1 else ""
-            lines.append(f'    val {prop["name"]}: {types[prop["type"]]}{suffix}')
-        lines += [")", ""]
     lines.append("class TXGeneratedNodeProperties {")
     for prop in properties:
         lines += [f'    var {prop["name"]}: {types[prop["type"]]} = {default_literal(prop, "kotlin")}', "        private set"]
@@ -386,16 +408,6 @@ def kotlin(properties, catalog_components):
     lines += ["        else -> null", "    }", "}", ""]
     names = [name for name, entry in catalog_components.items() if entry.get("support") == "platform"]
     lines += ["sealed interface TXCatalogProps", ""]
-    for name in names:
-        fields = platform_fields(name, properties)
-        if not fields:
-            lines += [f"class TX{name}Props : TXCatalogProps", ""]
-        else:
-            lines.append(f"data class TX{name}Props(")
-            for index, prop in enumerate(fields):
-                suffix = "," if index < len(fields) - 1 else ""
-                lines.append(f'    val {prop["name"]}: {types[prop["type"]]}{suffix}')
-            lines += [") : TXCatalogProps", ""]
     lines += ["internal fun txCatalogProps(name: String, source: TXGeneratedNodeProperties): TXCatalogProps? = when (name) {"]
     for name in names:
         args = ", ".join(f'{prop["name"]} = source.{prop["name"]}' for prop in platform_fields(name, properties))
@@ -408,11 +420,11 @@ def typescript(properties):
     lines = ["import {parseCornerRadius,parseCornerRadii,parseEdgeNumbers,parseEdgeStrings,parseOptionalNumber,parseOptionalString,parseShadowLayers,type CornerRadius,type ShadowLayer} from './appearance_values';", "", "export type GeneratedUpdate = 'none'|'component'|'appearance'|'interaction'|'componentAndAppearance';"]
     types = {"string": "string", "boolean": "boolean", "number": "number", "integer": "number"}
     types.update({kind: values[2] for kind, values in SPECIAL_TYPES.items()})
-    for component, fields in component_fields(properties).items():
-        lines.append(f"export interface Generated{component}Properties {{")
-        for prop in fields:
-            lines.append(f'  {prop["name"]}: {types[prop["type"]]};')
-        lines.append("}")
+    names = list(component_fields(properties))
+    for component in names:
+        file = component[0].lower() + component[1:]
+        lines.append(f"import type {{ Generated{component}Properties }} from '../../catalog/components/{file}';")
+        lines.append(f"export type {{ Generated{component}Properties }} from '../../catalog/components/{file}';")
     lines.append("export interface GeneratedNodeProperties {")
     for prop in properties:
         if prop.get("projection") == "document":
@@ -459,6 +471,8 @@ def main():
     args = parser.parse_args()
     if args.native_check and not args.check:
         parser.error("--native-check requires --check")
+    if not args.native_check:
+        subprocess.run(["node", str(ROOT / "tools/codegen/generate.cjs"), *(["--check"] if args.check else [])], check=True)
     components, properties = catalog()
     render_properties = [prop for prop in properties if prop.get("projection") != "document"]
     generated = {"core": core(properties, components), "core_components": core_components(components),

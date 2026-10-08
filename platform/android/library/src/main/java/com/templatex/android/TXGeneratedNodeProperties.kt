@@ -2,336 +2,6 @@ package com.templatex.android
 
 enum class TXGeneratedUpdate { NONE, COMPONENT, APPEARANCE, INTERACTION, COMPONENT_AND_APPEARANCE }
 
-data class TXGeneratedViewProperties(
-    val padding: Double,
-    val gap: Double,
-    val overflow: String,
-    val backgroundColor: String,
-    val borderRadius: List<TXCornerRadius>?,
-    val borderTopLeftRadius: TXCornerRadius?,
-    val borderTopRightRadius: TXCornerRadius?,
-    val borderBottomRightRadius: TXCornerRadius?,
-    val borderBottomLeftRadius: TXCornerRadius?,
-    val borderWidth: List<Double>?,
-    val borderTopWidth: Double?,
-    val borderRightWidth: Double?,
-    val borderBottomWidth: Double?,
-    val borderLeftWidth: Double?,
-    val borderColor: List<String>?,
-    val borderTopColor: String?,
-    val borderRightColor: String?,
-    val borderBottomColor: String?,
-    val borderLeftColor: String?,
-    val borderStyle: List<String>?,
-    val borderTopStyle: String?,
-    val borderRightStyle: String?,
-    val borderBottomStyle: String?,
-    val borderLeftStyle: String?,
-    val boxShadow: List<TXShadowLayer>?
-)
-
-data class TXGeneratedRowProperties(
-    val padding: Double,
-    val gap: Double,
-    val overflow: String,
-    val backgroundColor: String,
-    val borderRadius: List<TXCornerRadius>?,
-    val borderTopLeftRadius: TXCornerRadius?,
-    val borderTopRightRadius: TXCornerRadius?,
-    val borderBottomRightRadius: TXCornerRadius?,
-    val borderBottomLeftRadius: TXCornerRadius?,
-    val borderWidth: List<Double>?,
-    val borderTopWidth: Double?,
-    val borderRightWidth: Double?,
-    val borderBottomWidth: Double?,
-    val borderLeftWidth: Double?,
-    val borderColor: List<String>?,
-    val borderTopColor: String?,
-    val borderRightColor: String?,
-    val borderBottomColor: String?,
-    val borderLeftColor: String?,
-    val borderStyle: List<String>?,
-    val borderTopStyle: String?,
-    val borderRightStyle: String?,
-    val borderBottomStyle: String?,
-    val borderLeftStyle: String?,
-    val boxShadow: List<TXShadowLayer>?
-)
-
-data class TXGeneratedColumnProperties(
-    val padding: Double,
-    val gap: Double,
-    val overflow: String,
-    val backgroundColor: String,
-    val borderRadius: List<TXCornerRadius>?,
-    val borderTopLeftRadius: TXCornerRadius?,
-    val borderTopRightRadius: TXCornerRadius?,
-    val borderBottomRightRadius: TXCornerRadius?,
-    val borderBottomLeftRadius: TXCornerRadius?,
-    val borderWidth: List<Double>?,
-    val borderTopWidth: Double?,
-    val borderRightWidth: Double?,
-    val borderBottomWidth: Double?,
-    val borderLeftWidth: Double?,
-    val borderColor: List<String>?,
-    val borderTopColor: String?,
-    val borderRightColor: String?,
-    val borderBottomColor: String?,
-    val borderLeftColor: String?,
-    val borderStyle: List<String>?,
-    val borderTopStyle: String?,
-    val borderRightStyle: String?,
-    val borderBottomStyle: String?,
-    val borderLeftStyle: String?,
-    val boxShadow: List<TXShadowLayer>?
-)
-
-data class TXGeneratedTextProperties(
-    val padding: Double,
-    val gap: Double,
-    val overflow: String,
-    val backgroundColor: String,
-    val borderRadius: List<TXCornerRadius>?,
-    val borderTopLeftRadius: TXCornerRadius?,
-    val borderTopRightRadius: TXCornerRadius?,
-    val borderBottomRightRadius: TXCornerRadius?,
-    val borderBottomLeftRadius: TXCornerRadius?,
-    val borderWidth: List<Double>?,
-    val borderTopWidth: Double?,
-    val borderRightWidth: Double?,
-    val borderBottomWidth: Double?,
-    val borderLeftWidth: Double?,
-    val borderColor: List<String>?,
-    val borderTopColor: String?,
-    val borderRightColor: String?,
-    val borderBottomColor: String?,
-    val borderLeftColor: String?,
-    val borderStyle: List<String>?,
-    val borderTopStyle: String?,
-    val borderRightStyle: String?,
-    val borderBottomStyle: String?,
-    val borderLeftStyle: String?,
-    val boxShadow: List<TXShadowLayer>?,
-    val text: String,
-    val fontSize: Double,
-    val fontWeight: Int,
-    val maxLines: Int,
-    val textAlign: String,
-    val lineHeight: Double,
-    val letterSpacing: Double,
-    val color: String
-)
-
-data class TXGeneratedButtonProperties(
-    val padding: Double,
-    val gap: Double,
-    val overflow: String,
-    val backgroundColor: String,
-    val borderRadius: List<TXCornerRadius>?,
-    val borderTopLeftRadius: TXCornerRadius?,
-    val borderTopRightRadius: TXCornerRadius?,
-    val borderBottomRightRadius: TXCornerRadius?,
-    val borderBottomLeftRadius: TXCornerRadius?,
-    val borderWidth: List<Double>?,
-    val borderTopWidth: Double?,
-    val borderRightWidth: Double?,
-    val borderBottomWidth: Double?,
-    val borderLeftWidth: Double?,
-    val borderColor: List<String>?,
-    val borderTopColor: String?,
-    val borderRightColor: String?,
-    val borderBottomColor: String?,
-    val borderLeftColor: String?,
-    val borderStyle: List<String>?,
-    val borderTopStyle: String?,
-    val borderRightStyle: String?,
-    val borderBottomStyle: String?,
-    val borderLeftStyle: String?,
-    val boxShadow: List<TXShadowLayer>?,
-    val text: String,
-    val fontSize: Double,
-    val fontWeight: Int,
-    val maxLines: Int,
-    val disabled: Boolean
-)
-
-data class TXGeneratedImageProperties(
-    val padding: Double,
-    val gap: Double,
-    val overflow: String,
-    val backgroundColor: String,
-    val borderRadius: List<TXCornerRadius>?,
-    val borderTopLeftRadius: TXCornerRadius?,
-    val borderTopRightRadius: TXCornerRadius?,
-    val borderBottomRightRadius: TXCornerRadius?,
-    val borderBottomLeftRadius: TXCornerRadius?,
-    val borderWidth: List<Double>?,
-    val borderTopWidth: Double?,
-    val borderRightWidth: Double?,
-    val borderBottomWidth: Double?,
-    val borderLeftWidth: Double?,
-    val borderColor: List<String>?,
-    val borderTopColor: String?,
-    val borderRightColor: String?,
-    val borderBottomColor: String?,
-    val borderLeftColor: String?,
-    val borderStyle: List<String>?,
-    val borderTopStyle: String?,
-    val borderRightStyle: String?,
-    val borderBottomStyle: String?,
-    val borderLeftStyle: String?,
-    val boxShadow: List<TXShadowLayer>?,
-    val url: String,
-    val placeholder: String,
-    val description: String,
-    val fit: String,
-    val loadAction: String,
-    val errorAction: String
-)
-
-data class TXGeneratedCardProperties(
-    val padding: Double,
-    val gap: Double,
-    val overflow: String,
-    val backgroundColor: String,
-    val borderRadius: List<TXCornerRadius>?,
-    val borderTopLeftRadius: TXCornerRadius?,
-    val borderTopRightRadius: TXCornerRadius?,
-    val borderBottomRightRadius: TXCornerRadius?,
-    val borderBottomLeftRadius: TXCornerRadius?,
-    val borderWidth: List<Double>?,
-    val borderTopWidth: Double?,
-    val borderRightWidth: Double?,
-    val borderBottomWidth: Double?,
-    val borderLeftWidth: Double?,
-    val borderColor: List<String>?,
-    val borderTopColor: String?,
-    val borderRightColor: String?,
-    val borderBottomColor: String?,
-    val borderLeftColor: String?,
-    val borderStyle: List<String>?,
-    val borderTopStyle: String?,
-    val borderRightStyle: String?,
-    val borderBottomStyle: String?,
-    val borderLeftStyle: String?,
-    val boxShadow: List<TXShadowLayer>?
-)
-
-data class TXGeneratedListProperties(
-    val padding: Double,
-    val gap: Double,
-    val overflow: String,
-    val backgroundColor: String,
-    val borderRadius: List<TXCornerRadius>?,
-    val borderTopLeftRadius: TXCornerRadius?,
-    val borderTopRightRadius: TXCornerRadius?,
-    val borderBottomRightRadius: TXCornerRadius?,
-    val borderBottomLeftRadius: TXCornerRadius?,
-    val borderWidth: List<Double>?,
-    val borderTopWidth: Double?,
-    val borderRightWidth: Double?,
-    val borderBottomWidth: Double?,
-    val borderLeftWidth: Double?,
-    val borderColor: List<String>?,
-    val borderTopColor: String?,
-    val borderRightColor: String?,
-    val borderBottomColor: String?,
-    val borderLeftColor: String?,
-    val borderStyle: List<String>?,
-    val borderTopStyle: String?,
-    val borderRightStyle: String?,
-    val borderBottomStyle: String?,
-    val borderLeftStyle: String?,
-    val boxShadow: List<TXShadowLayer>?,
-    val orientation: String
-)
-
-data class TXGeneratedScrollProperties(
-    val padding: Double,
-    val gap: Double,
-    val overflow: String,
-    val backgroundColor: String,
-    val borderRadius: List<TXCornerRadius>?,
-    val borderTopLeftRadius: TXCornerRadius?,
-    val borderTopRightRadius: TXCornerRadius?,
-    val borderBottomRightRadius: TXCornerRadius?,
-    val borderBottomLeftRadius: TXCornerRadius?,
-    val borderWidth: List<Double>?,
-    val borderTopWidth: Double?,
-    val borderRightWidth: Double?,
-    val borderBottomWidth: Double?,
-    val borderLeftWidth: Double?,
-    val borderColor: List<String>?,
-    val borderTopColor: String?,
-    val borderRightColor: String?,
-    val borderBottomColor: String?,
-    val borderLeftColor: String?,
-    val borderStyle: List<String>?,
-    val borderTopStyle: String?,
-    val borderRightStyle: String?,
-    val borderBottomStyle: String?,
-    val borderLeftStyle: String?,
-    val boxShadow: List<TXShadowLayer>?,
-    val orientation: String
-)
-
-data class TXGeneratedCatalogBadgeProperties(
-    val padding: Double,
-    val gap: Double,
-    val overflow: String,
-    val backgroundColor: String,
-    val borderRadius: List<TXCornerRadius>?,
-    val borderTopLeftRadius: TXCornerRadius?,
-    val borderTopRightRadius: TXCornerRadius?,
-    val borderBottomRightRadius: TXCornerRadius?,
-    val borderBottomLeftRadius: TXCornerRadius?,
-    val borderWidth: List<Double>?,
-    val borderTopWidth: Double?,
-    val borderRightWidth: Double?,
-    val borderBottomWidth: Double?,
-    val borderLeftWidth: Double?,
-    val borderColor: List<String>?,
-    val borderTopColor: String?,
-    val borderRightColor: String?,
-    val borderBottomColor: String?,
-    val borderLeftColor: String?,
-    val borderStyle: List<String>?,
-    val borderTopStyle: String?,
-    val borderRightStyle: String?,
-    val borderBottomStyle: String?,
-    val borderLeftStyle: String?,
-    val boxShadow: List<TXShadowLayer>?,
-    val label: String
-)
-
-data class TXGeneratedCatalogContainerProperties(
-    val padding: Double,
-    val gap: Double,
-    val overflow: String,
-    val backgroundColor: String,
-    val borderRadius: List<TXCornerRadius>?,
-    val borderTopLeftRadius: TXCornerRadius?,
-    val borderTopRightRadius: TXCornerRadius?,
-    val borderBottomRightRadius: TXCornerRadius?,
-    val borderBottomLeftRadius: TXCornerRadius?,
-    val borderWidth: List<Double>?,
-    val borderTopWidth: Double?,
-    val borderRightWidth: Double?,
-    val borderBottomWidth: Double?,
-    val borderLeftWidth: Double?,
-    val borderColor: List<String>?,
-    val borderTopColor: String?,
-    val borderRightColor: String?,
-    val borderBottomColor: String?,
-    val borderLeftColor: String?,
-    val borderStyle: List<String>?,
-    val borderTopStyle: String?,
-    val borderRightStyle: String?,
-    val borderBottomStyle: String?,
-    val borderLeftStyle: String?,
-    val boxShadow: List<TXShadowLayer>?
-)
-
 class TXGeneratedNodeProperties {
     var padding: Double = 0.0
         private set
@@ -507,31 +177,6 @@ class TXGeneratedNodeProperties {
 
     val textProperties: TXGeneratedTextProperties
         get() = TXGeneratedTextProperties(
-            padding = padding,
-            gap = gap,
-            overflow = overflow,
-            backgroundColor = backgroundColor,
-            borderRadius = borderRadius,
-            borderTopLeftRadius = borderTopLeftRadius,
-            borderTopRightRadius = borderTopRightRadius,
-            borderBottomRightRadius = borderBottomRightRadius,
-            borderBottomLeftRadius = borderBottomLeftRadius,
-            borderWidth = borderWidth,
-            borderTopWidth = borderTopWidth,
-            borderRightWidth = borderRightWidth,
-            borderBottomWidth = borderBottomWidth,
-            borderLeftWidth = borderLeftWidth,
-            borderColor = borderColor,
-            borderTopColor = borderTopColor,
-            borderRightColor = borderRightColor,
-            borderBottomColor = borderBottomColor,
-            borderLeftColor = borderLeftColor,
-            borderStyle = borderStyle,
-            borderTopStyle = borderTopStyle,
-            borderRightStyle = borderRightStyle,
-            borderBottomStyle = borderBottomStyle,
-            borderLeftStyle = borderLeftStyle,
-            boxShadow = boxShadow,
             text = text,
             fontSize = fontSize,
             fontWeight = fontWeight,
@@ -539,11 +184,41 @@ class TXGeneratedNodeProperties {
             textAlign = textAlign,
             lineHeight = lineHeight,
             letterSpacing = letterSpacing,
-            color = color
+            color = color,
+            padding = padding,
+            gap = gap,
+            overflow = overflow,
+            backgroundColor = backgroundColor,
+            borderRadius = borderRadius,
+            borderTopLeftRadius = borderTopLeftRadius,
+            borderTopRightRadius = borderTopRightRadius,
+            borderBottomRightRadius = borderBottomRightRadius,
+            borderBottomLeftRadius = borderBottomLeftRadius,
+            borderWidth = borderWidth,
+            borderTopWidth = borderTopWidth,
+            borderRightWidth = borderRightWidth,
+            borderBottomWidth = borderBottomWidth,
+            borderLeftWidth = borderLeftWidth,
+            borderColor = borderColor,
+            borderTopColor = borderTopColor,
+            borderRightColor = borderRightColor,
+            borderBottomColor = borderBottomColor,
+            borderLeftColor = borderLeftColor,
+            borderStyle = borderStyle,
+            borderTopStyle = borderTopStyle,
+            borderRightStyle = borderRightStyle,
+            borderBottomStyle = borderBottomStyle,
+            borderLeftStyle = borderLeftStyle,
+            boxShadow = boxShadow
         )
 
     val buttonProperties: TXGeneratedButtonProperties
         get() = TXGeneratedButtonProperties(
+            text = text,
+            disabled = disabled,
+            fontSize = fontSize,
+            fontWeight = fontWeight,
+            maxLines = maxLines,
             padding = padding,
             gap = gap,
             overflow = overflow,
@@ -568,47 +243,42 @@ class TXGeneratedNodeProperties {
             borderRightStyle = borderRightStyle,
             borderBottomStyle = borderBottomStyle,
             borderLeftStyle = borderLeftStyle,
-            boxShadow = boxShadow,
-            text = text,
-            fontSize = fontSize,
-            fontWeight = fontWeight,
-            maxLines = maxLines,
-            disabled = disabled
+            boxShadow = boxShadow
         )
 
     val imageProperties: TXGeneratedImageProperties
         get() = TXGeneratedImageProperties(
-            padding = padding,
-            gap = gap,
-            overflow = overflow,
-            backgroundColor = backgroundColor,
-            borderRadius = borderRadius,
-            borderTopLeftRadius = borderTopLeftRadius,
-            borderTopRightRadius = borderTopRightRadius,
-            borderBottomRightRadius = borderBottomRightRadius,
-            borderBottomLeftRadius = borderBottomLeftRadius,
-            borderWidth = borderWidth,
-            borderTopWidth = borderTopWidth,
-            borderRightWidth = borderRightWidth,
-            borderBottomWidth = borderBottomWidth,
-            borderLeftWidth = borderLeftWidth,
-            borderColor = borderColor,
-            borderTopColor = borderTopColor,
-            borderRightColor = borderRightColor,
-            borderBottomColor = borderBottomColor,
-            borderLeftColor = borderLeftColor,
-            borderStyle = borderStyle,
-            borderTopStyle = borderTopStyle,
-            borderRightStyle = borderRightStyle,
-            borderBottomStyle = borderBottomStyle,
-            borderLeftStyle = borderLeftStyle,
-            boxShadow = boxShadow,
             url = url,
             placeholder = placeholder,
             description = description,
             fit = fit,
             loadAction = loadAction,
-            errorAction = errorAction
+            errorAction = errorAction,
+            padding = padding,
+            gap = gap,
+            overflow = overflow,
+            backgroundColor = backgroundColor,
+            borderRadius = borderRadius,
+            borderTopLeftRadius = borderTopLeftRadius,
+            borderTopRightRadius = borderTopRightRadius,
+            borderBottomRightRadius = borderBottomRightRadius,
+            borderBottomLeftRadius = borderBottomLeftRadius,
+            borderWidth = borderWidth,
+            borderTopWidth = borderTopWidth,
+            borderRightWidth = borderRightWidth,
+            borderBottomWidth = borderBottomWidth,
+            borderLeftWidth = borderLeftWidth,
+            borderColor = borderColor,
+            borderTopColor = borderTopColor,
+            borderRightColor = borderRightColor,
+            borderBottomColor = borderBottomColor,
+            borderLeftColor = borderLeftColor,
+            borderStyle = borderStyle,
+            borderTopStyle = borderTopStyle,
+            borderRightStyle = borderRightStyle,
+            borderBottomStyle = borderBottomStyle,
+            borderLeftStyle = borderLeftStyle,
+            boxShadow = boxShadow
         )
 
     val cardProperties: TXGeneratedCardProperties
@@ -642,6 +312,7 @@ class TXGeneratedNodeProperties {
 
     val listProperties: TXGeneratedListProperties
         get() = TXGeneratedListProperties(
+            orientation = orientation,
             padding = padding,
             gap = gap,
             overflow = overflow,
@@ -666,12 +337,12 @@ class TXGeneratedNodeProperties {
             borderRightStyle = borderRightStyle,
             borderBottomStyle = borderBottomStyle,
             borderLeftStyle = borderLeftStyle,
-            boxShadow = boxShadow,
-            orientation = orientation
+            boxShadow = boxShadow
         )
 
     val scrollProperties: TXGeneratedScrollProperties
         get() = TXGeneratedScrollProperties(
+            orientation = orientation,
             padding = padding,
             gap = gap,
             overflow = overflow,
@@ -696,12 +367,12 @@ class TXGeneratedNodeProperties {
             borderRightStyle = borderRightStyle,
             borderBottomStyle = borderBottomStyle,
             borderLeftStyle = borderLeftStyle,
-            boxShadow = boxShadow,
-            orientation = orientation
+            boxShadow = boxShadow
         )
 
     val catalogBadgeProperties: TXGeneratedCatalogBadgeProperties
         get() = TXGeneratedCatalogBadgeProperties(
+            label = label,
             padding = padding,
             gap = gap,
             overflow = overflow,
@@ -726,8 +397,7 @@ class TXGeneratedNodeProperties {
             borderRightStyle = borderRightStyle,
             borderBottomStyle = borderBottomStyle,
             borderLeftStyle = borderLeftStyle,
-            boxShadow = boxShadow,
-            label = label
+            boxShadow = boxShadow
         )
 
     val catalogContainerProperties: TXGeneratedCatalogContainerProperties
@@ -815,12 +485,6 @@ internal object TXGeneratedCatalogManifest {
 }
 
 sealed interface TXCatalogProps
-
-data class TXCatalogBadgeProps(
-    val label: String
-) : TXCatalogProps
-
-class TXCatalogContainerProps : TXCatalogProps
 
 internal fun txCatalogProps(name: String, source: TXGeneratedNodeProperties): TXCatalogProps? = when (name) {
     "CatalogBadge" -> TXCatalogBadgeProps(label = source.label)
