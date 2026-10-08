@@ -1,5 +1,62 @@
 # Apple integration
 
+## Binary SDK delivery
+
+Run `python3 tools/build_apple_xcframework.py` from the repository root (Xcode,
+XcodeGen, xcbeautify, CMake/Ninja and synced dependencies are required). Outputs
+are `out/apple-sdk/TemplateXCore.xcframework` and
+`out/apple-sdk/TemplateXApple.xcframework`: two modules delivered together, with
+static Core and Swift/UIKit implementation binaries. Both contain iOS device
+arm64 and Apple Silicon simulator arm64 slices; Intel simulators are not included.
+Core includes only the public bridge headers and their required dependencies,
+not engine implementation sources. Swift framework interfaces are emitted for
+distribution. Hosts link both bundles without embedding them, enable Swift/C++
+interoperability and C++20, and link libc++. Image loading remains host-provided.
+No Core source/build paths are required in the consuming Xcode project.
+
+The SDK script owns native contract checking, Release compilation, private Yoga
+symbol checks, archives, independent textual Swift interface checks and XCFramework assembly. All xcodebuild output passes
+through xcbeautify with failure status preserved. `manifest.json` records the
+source revision and dirty state. The Demo now consumes these binary bundles;
+build them before `xcodegen generate` in `examples/ios`. Previous generated bundles
+are moved into `previous-*` directories under the output root before replacement,
+so obsolete slices cannot leak into the current bundles and old artifacts remain recoverable.
+
+The hosted XCTest target imports but does not separately link these static
+bundles. Its Debug app host force-loads the SDK binaries so test-only APIs remain
+available from that single Core instance. Linking Core into both the host and
+test bundle would duplicate process-wide logging state. This test-host rule does
+not require ordinary application hosts to force-load the SDK.
+
+Intel simulator slices and compatibility with other
+Xcode versions are not established by the current packaging validation. Consult
+the recorded Xcode version in the manifest when sharing binary artifacts.
+
+Validation (2026-10-08): the SDK export command passed with Xcode 27.0; both
+arm64 interfaces passed `swift-frontend -typecheck-module-from-interface` against
+only exported Core headers. The XCFramework-consuming Demo passed an unsigned
+generic iOS Release build and all 37 hosted unit tests on the iOS 26.5 simulator
+`C8BD0397-7204-4120-BF1C-AD06BFCB98A4`. Existing host C ABI export checks,
+19 sanitizer tests and installed Core/expression package consumers also passed.
+No new component behavior was introduced.
+
+Physical-device regression (2026-10-08): the XCFramework-consuming Demo was
+development-signed using the host's existing team profile, installed and tested
+on iPhone 12 / iOS 27.0 (24A437). `xcodebuild test` passed all 40 tests: 37 hosted
+unit tests and three XCUITest flows, with zero failures or skipped tests. UI
+coverage includes home navigation, vertical/horizontal Scroll, typed List first
+cells/reset/re-entry, horizontal image selection and retained state after
+scrolling away/back, stress-list prepend/reorder/grow controls, and scrolling a
+120-row list to its last row and back. Eleven retained screenshots were exported;
+selection and last-row screenshots were visually inspected. This is not a
+pixel-diff or all-device compatibility claim. The test report is at
+`out/ios-xcframework-physical/Logs/Test/Test-TemplateXDemo-2026.10.08_12-51-37-+0800.xcresult`.
+To repeat on a connected device, use the Demo scheme with its physical-device
+destination and host-local signing overrides (`CODE_SIGNING_ALLOWED=YES`,
+automatic signing, the host's development team and identity), preserving
+`pipefail` and piping xcodebuild through xcbeautify. No personal team identifier
+is checked into the project.
+
 This directory provides Swift/C++ interoperability. `module.modulemap` imports `templatex_swift.h` as the `TemplateXCore` module. Xcode uses `SWIFT_OBJC_INTEROP_MODE = objcxx`, and the C++ standard matches the core at C++20. iOS has been verified; a native macOS renderer is not provided yet.
 
 ## Host logging

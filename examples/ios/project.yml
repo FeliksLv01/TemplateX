@@ -47,34 +47,20 @@ targets:
         CLANG_CXX_LANGUAGE_STANDARD: c++20
         SWIFT_VERSION: '5.9'
         SWIFT_OBJC_INTEROP_MODE: objcxx
-        SWIFT_INCLUDE_PATHS: '$(SRCROOT)/../../platform/apple'
-        HEADER_SEARCH_PATHS: '$(SRCROOT)/../..'
-        'LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]': '$(SRCROOT)/../../out/cmake/ios/lib'
-        'LIBRARY_SEARCH_PATHS[sdk=iphoneos*]': '$(SRCROOT)/../../out/cmake/ios-device/lib'
-        OTHER_LDFLAGS: '-lTemplateX -lc++ -framework UIKit -framework Foundation'
+        OTHER_LDFLAGS: '-lc++ -framework UIKit -framework Foundation'
         TARGETED_DEVICE_FAMILY: '1,2'
         CODE_SIGNING_ALLOWED: NO
+      configs:
+        Debug:
+          # The hosted test bundle resolves SDK symbols from its app host.
+          # Keep one Core instance (including its process-wide logging sink).
+          OTHER_LDFLAGS: '-lc++ -framework UIKit -framework Foundation -force_load $(BUILT_PRODUCTS_DIR)/libTemplateX.a -force_load $(BUILT_PRODUCTS_DIR)/TemplateXApple.framework/TemplateXApple'
     dependencies:
-      - target: TemplateXApple
+      - framework: ../../out/apple-sdk/TemplateXApple.xcframework
+        embed: false
+      - framework: ../../out/apple-sdk/TemplateXCore.xcframework
+        embed: false
       - package: SDWebImage
-  TemplateXApple:
-    type: library.static
-    platform: iOS
-    preBuildScripts:
-      - name: Check generated component properties
-        script: PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" python3 "$SRCROOT/../../tools/generate_component_properties.py" --check --native-check
-        basedOnDependencyAnalysis: false
-    sources:
-      - path: ../../platform/apple/swift
-    settings:
-      base:
-        PRODUCT_NAME: TemplateXApple
-        SWIFT_VERSION: '5.9'
-        SWIFT_OBJC_INTEROP_MODE: objcxx
-        SWIFT_INCLUDE_PATHS: '$(SRCROOT)/../../platform/apple'
-        HEADER_SEARCH_PATHS: '$(SRCROOT)/../..'
-        CLANG_CXX_LANGUAGE_STANDARD: c++20
-        CODE_SIGNING_ALLOWED: NO
   TemplateXDemoTests:
     type: bundle.unit-test
     platform: iOS
@@ -82,13 +68,18 @@ targets:
       - path: Tests
     dependencies:
       - target: TemplateXDemo
+      - framework: ../../out/apple-sdk/TemplateXApple.xcframework
+        embed: false
+        link: false
+      - framework: ../../out/apple-sdk/TemplateXCore.xcframework
+        embed: false
+        link: false
     settings:
       base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.templatex.demo.tests
         GENERATE_INFOPLIST_FILE: YES
         SWIFT_VERSION: '5.9'
         SWIFT_OBJC_INTEROP_MODE: objcxx
-        SWIFT_INCLUDE_PATHS: '$(SRCROOT)/../../platform/apple'
-        HEADER_SEARCH_PATHS: '$(SRCROOT)/../..'
         CLANG_CXX_LANGUAGE_STANDARD: c++20
         CODE_SIGNING_ALLOWED: NO
   TemplateXDemoUITests:
@@ -100,6 +91,7 @@ targets:
       - target: TemplateXDemo
     settings:
       base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.templatex.demo.uitests
         GENERATE_INFOPLIST_FILE: YES
         SWIFT_VERSION: '5.9'
         CODE_SIGNING_ALLOWED: NO
