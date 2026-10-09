@@ -31,7 +31,24 @@ export function runExpressionTests() {
     }
     if (!rejected) throw Error(`expected expression rejection: ${source}`);
   }
+  const paths: [string, string[]][] = [
+    ['theme.color.primaryDefault', ['theme', 'color', 'primaryDefault']],
+    [' theme . color . primaryDefault ', ['theme', 'color', 'primaryDefault']],
+    ['(theme.color).primaryDefault', ['theme', 'color', 'primaryDefault']],
+    ["theme['color']['primaryDefault']", ['theme', 'color', 'primaryDefault']],
+    ['theme.color?.primaryDefault', []],
+    ['(theme?.color).primaryDefault', []],
+    ['theme.color[data.key]', []],
+    ["theme.color[concat('primary', 'Default')]", []],
+    ["theme.color.primaryDefault ?? '#000000'", []],
+    ['data.active ? theme.color.primaryDefault : theme.color.other', []],
+  ];
+  for (const [source, expected] of paths) {
+    const compiled = compileExpression(source);
+    if (JSON.stringify(compiled.staticMemberPath) !== JSON.stringify(expected)) throw Error(`AST path: ${source}`);
+    if (!Object.isFrozen(compiled.staticMemberPath)) throw Error('static member path must be immutable');
+  }
   const reads = compileExpression('data.count + 1')(context).reads;
   if (!reads.has('/data/count')) throw Error('dependency read was not recorded');
-  return cases.length + errors.length + 1;
+  return cases.length + errors.length + paths.length + 1;
 }

@@ -564,10 +564,15 @@ Type Infer(const Node& n) {
 
 struct CompiledExpression::Impl {
   N root;
+  std::vector<std::string> static_member_path;
   ExpressionLimits limits;
 };
 CompiledExpression::CompiledExpression(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
 CompiledExpression::~CompiledExpression() = default;
+
+const std::vector<std::string>& CompiledExpression::StaticMemberPath() const {
+  return impl_->static_member_path;
+}
 
 Status CompiledExpression::Compile(std::string_view source,
                                    std::shared_ptr<const CompiledExpression>* output,
@@ -605,6 +610,21 @@ Status CompiledExpression::Compile(std::string_view source,
     CheckDepth(*root, limits.depth);
     Infer(*root);
     auto impl = std::make_unique<Impl>();
+    // Reuse the validated AST instead of reparsing source text in document consumers.
+    const Node* member = root.get();
+    std::vector<std::string> path;
+    while (member->kind == Node::Access && !member->optional) {
+      const auto& key = *member->children[1];
+      const auto* text = std::get_if<std::string>(&key.literal.storage());
+      if (key.kind != Node::Literal || !text) break;
+      path.push_back(*text);
+      member = member->children[0].get();
+    }
+    if (member->kind == Node::Identifier) {
+      path.push_back(member->name);
+      std::reverse(path.begin(), path.end());
+      impl->static_member_path = std::move(path);
+    }
     impl->root = std::move(root);
     impl->limits = limits;
     *output = std::shared_ptr<const CompiledExpression>(new CompiledExpression(std::move(impl)));

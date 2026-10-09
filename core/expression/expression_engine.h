@@ -6,6 +6,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "core/base/status.h"
 #include "core/value/value.h"
@@ -42,6 +43,8 @@ class CompiledExpression final {
   static Status Compile(std::string_view source, std::shared_ptr<const CompiledExpression>* output,
                         ExpressionLimits limits = {});
   Status Evaluate(const Value& context, ExpressionResult* output) const;
+  // Non-optional member chain with literal string keys; empty for computed expressions.
+  const std::vector<std::string>& StaticMemberPath() const;
   ~CompiledExpression();
 
  private:

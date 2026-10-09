@@ -218,7 +218,24 @@ export interface ExpressionResult {
   reads: Set<string>;
   steps: number;
 }
-export function compileExpression(source: string): (context: Record<string, Json>) => ExpressionResult {
+export type CompiledExpression = ((context: Record<string, Json>) => ExpressionResult) & {
+  /** Non-optional member chain with literal string keys; empty for computed expressions. */
+  readonly staticMemberPath: readonly string[];
+};
+function staticMemberPath(ast: Ast): readonly string[] {
+  const path: string[] = [];
+  let member = ast;
+  while (member.kind === 'access' && !member.optional) {
+    const key = member.children[1];
+    if (key.kind !== 'literal' || typeof key.literal !== 'string') return Object.freeze([]);
+    path.push(key.literal);
+    member = member.children[0];
+  }
+  if (member.kind !== 'identifier') return Object.freeze([]);
+  path.push(member.name!);
+  return Object.freeze(path.reverse());
+}
+export function compileExpression(source: string): CompiledExpression {
   if (encoder.encode(source).length > 8192) fail('BudgetError: source bytes');
   scalarCount(source);
   let syntaxError: Error | undefined;
@@ -252,7 +269,7 @@ export function compileExpression(source: string): (context: Record<string, Json
     n.children.forEach((child) => checkDepth(child, depth + 1));
   };
   checkDepth(ast);
-  return (context) => {
+  const evaluate = (context: Record<string, Json>): ExpressionResult => {
     const reads = new Set<string>();
     let steps = 0,
       nodes = 0,
@@ -443,4 +460,5 @@ export function compileExpression(source: string): (context: Record<string, Json
     present(result);
     return { value: result.value, reads, steps };
   };
+  return Object.defineProperty(evaluate, 'staticMemberPath', { value: staticMemberPath(ast) }) as CompiledExpression;
 }

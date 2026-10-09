@@ -101,6 +101,23 @@ const sourceOf = (v: Json) => {
   if (!v.endsWith('}') || v.length <= 3) throw Error('expression must occupy the entire value');
   return v.slice(2, -1);
 };
+const themeColorFields = new Set([
+  'color',
+  'backgroundColor',
+  'borderColor',
+  'borderTopColor',
+  'borderRightColor',
+  'borderBottomColor',
+  'borderLeftColor',
+]);
+const themeFontFields = new Set(['fontSize', 'fontWeight', 'lineHeight']);
+type ThemeReference = { keys: string[]; path: string };
+const themeReference = (path: readonly string[]): ThemeReference | undefined => {
+  const color = path.length === 3 && path[0] === 'theme' && path[1] === 'color';
+  const font = path.length === 4 && path[0] === 'theme' && path[1] === 'font' && themeFontFields.has(path[3]);
+  if (!color && !font) return;
+  return { keys: [...path], path: '/' + path.map(pointer).join('/') };
+};
 const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 const clone = <T>(v: T): T => structuredClone(v);
 const pointer = (value: string) => value.replaceAll('~', '~0').replaceAll('/', '~1');
@@ -212,6 +229,7 @@ export class DocumentRuntime {
   private state: ObjectValue = {};
   private theme: ThemeTokens = { color: {}, font: {} };
   private root: TreeNode | null = null;
+  private themeReferences = new Map<string, ThemeReference>();
   private compiled = new Map<string, ReturnType<typeof compileExpression>>();
   private customs = new Map<string, { props: Record<string, string>; children: boolean; catalog: boolean }>();
   private events = new Map<string, EventBinding>();
@@ -267,13 +285,17 @@ export class DocumentRuntime {
     allowed(input, ['template', 'data']);
     if (!object(input.template) || !object(input.data)) throw Error('load requires separate template and data');
     const compiled = new Map<string, ReturnType<typeof compileExpression>>();
+    const themeReferences = new Map<string, ThemeReference>();
     const compile = (v: unknown, depth = 0): void => {
       if (depth > 32) throw Error('binding depth exceeded');
       if (typeof v === 'string') {
         const source = sourceOf(v as Json);
         if (source && !compiled.has(source)) {
           if (compiled.size >= 256) throw Error('expression cache budget exceeded');
-          compiled.set(source, compileExpression(source));
+          const expression = compileExpression(source);
+          compiled.set(source, expression);
+          const reference = themeReference(expression.staticMemberPath);
+          if (reference) themeReferences.set(source, reference);
         }
       } else if (Array.isArray(v)) v.forEach((x) => compile(x, depth + 1));
       else if (object(v)) Object.values(v).forEach((x) => compile(x, depth + 1));
@@ -283,6 +305,7 @@ export class DocumentRuntime {
       definition: this.definition,
       state: this.state,
       compiled: this.compiled,
+      themeReferences: this.themeReferences,
       root: this.root,
       events: this.events,
       handles: this.handles,
@@ -295,6 +318,7 @@ export class DocumentRuntime {
     this.definition = clone(input.template);
     this.state = clone(input.data);
     this.compiled = compiled;
+    this.themeReferences = themeReferences;
     this.listWindows = new Map();
     this.listFactories = new Map();
     try {
@@ -459,12 +483,11 @@ export class DocumentRuntime {
       for (const binding of affected) {
         if (binding.kind !== 'property') continue;
         const reads = new Set<string>();
-        let value = this.evaluate(
-          binding.source,
-          this.context(binding.item, binding.index, binding.componentProps),
-          0,
-          reads,
-        );
+        const context = this.context(binding.item, binding.index, binding.componentProps);
+        let value =
+          binding.domain === 'style'
+            ? this.evaluateProperty(binding.name, binding.source, context, reads)
+            : this.evaluate(binding.source, context, 0, reads);
         if (binding.expected && !matches(value, binding.expected))
           throw Error(`${binding.id}.${binding.domain}.${binding.name} must be ${binding.expected}`);
         if (binding.domain === 'style' && typeof value === 'number' && !Number.isFinite(value))
@@ -577,6 +600,22 @@ export class DocumentRuntime {
     if (event !== undefined) context.event = event;
     return context;
   }
+  private evaluateProperty(name: string, value: Json, context: Record<string, Json>, reads: Set<string>): Json {
+    const color = themeColorFields.has(name);
+    if (color || themeFontFields.has(name)) {
+      const reference = this.themeReferences.get(sourceOf(value));
+      if (reference && reference.keys[1] === (color ? 'color' : 'font')) {
+        let current: Json = context;
+        for (const key of reference.keys) {
+          if (!object(current) || !Object.hasOwn(current, key)) throw Error(`MissingError: ${reference.path}`);
+          current = (current as ObjectValue)[key];
+        }
+        reads.add(reference.path);
+        return clone(current);
+      }
+    }
+    return this.evaluate(value, context, 0, reads);
+  }
   private evaluate(value: Json, context: Record<string, Json>, depth = 0, reads?: Set<string>): Json {
     if (depth > 32) throw Error('binding depth exceeded');
     const source = sourceOf(value);
@@ -674,7 +713,7 @@ export class DocumentRuntime {
           for (const [key, raw] of Object.entries(def.style)) {
             if (!styleNames.has(key)) throw Error(`component root style.${key} is unsupported`);
             const reads = new Set<string>();
-            root.style[key] = this.evaluate(raw as Json, this.context(item, index, componentProps), 0, reads);
+            root.style[key] = this.evaluateProperty(key, raw as Json, this.context(item, index, componentProps), reads);
             if (dataReads(reads).size) this.bindings.push({ kind: 'structure', id: root.id, reads: dataReads(reads) });
           }
         }
@@ -759,7 +798,7 @@ export class DocumentRuntime {
           if (!styleNames.has(key) || (!['Text', 'Button'].includes(type) && textStyles.has(key)))
             throw Error(`${id}.style.${key} is unsupported`);
           const reads = new Set<string>();
-          const value = this.evaluate(raw as Json, context, 0, reads);
+          const value = this.evaluateProperty(key, raw as Json, context, reads);
           if (dataReads(reads).size)
             this.bindings.push({
               kind: 'property',

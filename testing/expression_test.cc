@@ -250,5 +250,19 @@ int main() {
   Check(
       compiled->Evaluate(absent, &optional_result).ok() && !optional_result.reads.contains("/form"),
       "optional dependencies replaced after null");
+  for (const auto& source : {"theme.color.primaryDefault", " theme . color . primaryDefault ",
+                             "(theme.color).primaryDefault", "theme['color']['primaryDefault']"}) {
+    Check(CompiledExpression::Compile(source, &compiled).ok(), "compile static path");
+    Check(compiled->StaticMemberPath() ==
+              std::vector<std::string>{"theme", "color", "primaryDefault"},
+          "AST static member path: " + std::string(source));
+  }
+  for (const auto& source :
+       {"theme.color?.primaryDefault", "(theme?.color).primaryDefault", "theme.color[data.key]",
+        "theme.color[concat('primary', 'Default')]", "theme.color.primaryDefault ?? '#000000'",
+        "data.active ? theme.color.primaryDefault : theme.color.other"}) {
+    Check(CompiledExpression::Compile(source, &compiled).ok(), "compile non-static path");
+    Check(compiled->StaticMemberPath().empty(), "no static path: " + std::string(source));
+  }
   std::cout << "PASS expression: " << checks << " checks\n";
 }

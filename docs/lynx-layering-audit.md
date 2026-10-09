@@ -274,3 +274,9 @@ semantics. iOS List UI regression passed 3/3: home Scroll/typed List initial cel
 ## 2026-10-09: Global theme providers
 
 The [theme design](theme-design.md) records Lynx style/text source correspondence and the intentional absence of CSS cascade. Host snapshots enter the existing expression dependency and resolved-property mutation path. Color-only updates retain layout; metric changes invalidate measurement. The provider lives in platform SDKs, not generated component type declarations or Core UI dependencies.
+
+## 2026-10-09: initial native commit scheduling
+
+The traced path is `Shell::Submit` (EngineActor validation/evaluation → owning PrepareRender task), LayoutActor/Yoga/text measurement → native Actor → UIOperationQueue → PaintingContext → C/Swift/JNI batch decoding → NativeRenderer component creation/property application/frame assignment. Previously UIOperationQueue sent even a fully prepared first mount through the host frame scheduler. iOS creates a CADisplayLink for that request; Android posts a Choreographer callback. This inserts a frame wait after layout is ready.
+
+Reference: Lynx `core/shell/lynx_ui_operation_async_queue.cc::FlushOnTASMThread` collects completed operations and posts `FlushInterval` to the UI task runner; it does not require an additional animation-frame callback for every completed layout. TemplateX retains its smaller Actor/queue pipeline and never imports Lynx's UI waits/condition-variable strategy. The first pending commit now posts a normal asynchronous UI task; subsequent commits retain existing frame batching. Pending commits still merge FIFO before the task executes, stale IDs remain rejected, and shared closed state cancels queued delivery. No synchronous load, platform transport or native rendering behavior was introduced.

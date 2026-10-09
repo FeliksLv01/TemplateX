@@ -25,7 +25,12 @@ namespace {
 namespace json = templatex_rapidjson;
 using J = json::Value;
 using Allocator = json::Document::AllocatorType;
+struct ThemeReference {
+  std::vector<std::string> keys;
+  std::string path;
+};
 struct Cache {
+  std::map<std::string, ThemeReference> theme_references;
   std::map<std::string, std::shared_ptr<const CompiledExpression>> expressions;
   mutable size_t evaluations = 0;
 };
@@ -133,6 +138,15 @@ std::string Source(const J& v) {
   if (!s.ends_with("}") || s.size() <= 3) Fail("expression must occupy the entire value");
   return s.substr(2, s.size() - 3);
 }
+ThemeReference ThemeReferenceFromPath(const std::vector<std::string>& keys) {
+  const bool color = keys.size() == 3 && keys[0] == "theme" && keys[1] == "color";
+  const bool font = keys.size() == 4 && keys[0] == "theme" && keys[1] == "font" &&
+                    (keys[3] == "fontSize" || keys[3] == "fontWeight" || keys[3] == "lineHeight");
+  if (!color && !font) return {};
+  ThemeReference reference{keys, {}};
+  for (const auto& key : keys) reference.path += "/" + Pointer(key);
+  return reference;
+}
 void CompileValues(const J& v, Cache& cache) {
   auto source = Source(v);
   if (!source.empty() && !cache.expressions.contains(source)) {
@@ -140,7 +154,9 @@ void CompileValues(const J& v, Cache& cache) {
     std::shared_ptr<const CompiledExpression> compiled;
     auto status = CompiledExpression::Compile(source, &compiled);
     if (!status.ok()) Fail(status.message());
+    auto reference = ThemeReferenceFromPath(compiled->StaticMemberPath());
     cache.expressions.emplace(source, std::move(compiled));
+    if (!reference.keys.empty()) cache.theme_references.emplace(source, std::move(reference));
   }
   if (v.IsArray())
     for (auto& x : v.GetArray()) CompileValues(x, cache);
@@ -178,6 +194,36 @@ Value Evaluate(const J& v, const Value& context, const Cache& cache, size_t dept
     return Value(std::move(o));
   }
   return Convert(v);
+}
+Value EvaluateProperty(const J& value, const PropertyDefinition* property, const Value& context,
+                       const Cache& cache, std::set<std::string>* reads) {
+  if (property && property->domain == PropertyDomain::kStyle) {
+    const auto type = property->type;
+    const bool color =
+        type == PropertyValueType::kColor || type == PropertyValueType::kBorderColors;
+    const bool font = type == PropertyValueType::kFontSize ||
+                      type == PropertyValueType::kFontWeight ||
+                      type == PropertyValueType::kLineHeight;
+    if (color || font) {
+      auto found = cache.theme_references.find(Source(value));
+      if (found != cache.theme_references.end() &&
+          found->second.keys[1] == (color ? "color" : "font")) {
+        ++cache.evaluations;
+        const auto& reference = found->second;
+        const Value* current = &context;
+        for (const auto& key : reference.keys) {
+          const auto* object = std::get_if<Value::Object>(&current->storage());
+          if (!object) Fail("MissingError: " + reference.path);
+          auto entry = object->find(key);
+          if (entry == object->end()) Fail("MissingError: " + reference.path);
+          current = &entry->second;
+        }
+        if (reads) reads->insert(reference.path);
+        return *current;
+      }
+    }
+  }
+  return Evaluate(value, context, cache, 0, reads);
 }
 void Keys(const J& v, std::initializer_list<std::string_view> allowed) {
   if (!v.IsObject()) Fail("expected object");
@@ -311,7 +357,8 @@ struct TemplateDocument::Impl {
     return Value(std::move(context));
   }
   Value Resolve(Binding binding, const Value& context, const Cache& expressions, Snapshot& out,
-                const Value* component_props, const std::set<size_t>* affected) {
+                const Value* component_props, const std::set<size_t>* affected,
+                const PropertyDefinition* override_property = nullptr) {
     binding.component_props = component_props ? *component_props : Value();
     auto old = current.binding_lookup.find({binding.id, binding.source});
     if (affected && old != current.binding_lookup.end() && !affected->contains(old->second)) {
@@ -325,7 +372,9 @@ struct TemplateDocument::Impl {
       }
     }
     std::set<std::string> reads;
-    auto value = Evaluate(*binding.source, context, expressions, 0, &reads);
+    auto value =
+        EvaluateProperty(*binding.source, override_property ? override_property : binding.property,
+                         context, expressions, &reads);
     if (!reads.empty()) {
       binding.evaluated = value;
       out.AddBinding(std::move(binding), std::move(reads));
@@ -440,7 +489,7 @@ struct TemplateDocument::Impl {
           if (!property) Fail("component root style." + key + " is unsupported");
           auto value = Resolve(
               {prefix + local, nullptr, &i->value, item ? *item : Value(), index, item != nullptr},
-              parent_context, expressions, out, component_props, affected);
+              parent_context, expressions, out, component_props, affected, property);
           std::string error;
           if (!ValidateProperty(*property, value, &error))
             Fail("component root style." + key + " " + error);
@@ -834,11 +883,11 @@ struct TemplateDocument::Impl {
     for (auto i : affected) {
       auto& binding = current.bindings[i];
       std::set<std::string> reads;
-      auto value =
-          Evaluate(*binding.source,
-                   Context(next, binding.has_item ? &binding.item : nullptr, binding.index, nullptr,
-                           binding.component_props.is_null() ? nullptr : &binding.component_props),
-                   cache, 0, &reads);
+      auto value = EvaluateProperty(
+          *binding.source, binding.property,
+          Context(next, binding.has_item ? &binding.item : nullptr, binding.index, nullptr,
+                  binding.component_props.is_null() ? nullptr : &binding.component_props),
+          cache, &reads);
       std::string error;
       if (!binding.property) {
         if (!MatchesType(value, binding.custom_type))
