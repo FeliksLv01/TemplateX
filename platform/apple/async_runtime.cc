@@ -129,6 +129,9 @@ extern "C" void TemplateXAppleAsyncLoad(void* handle, const char* json, float wi
 extern "C" void TemplateXAppleAsyncRegisterComponent(void* handle, const char* manifest) {
   Invoke(handle, [&](auto& shell) { shell.RegisterComponent(manifest ? manifest : ""); });
 }
+extern "C" void TemplateXAppleAsyncUpdateTheme(void* handle, const char* snapshot) {
+  Invoke(handle, [&](auto& shell) { shell.UpdateTheme(snapshot ? snapshot : ""); });
+}
 extern "C" void TemplateXAppleAsyncUpdate(void* handle, const char* patch) {
   Invoke(handle, [&](auto& shell) { shell.UpdateData(patch ? patch : ""); });
 }

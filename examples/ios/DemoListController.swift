@@ -19,6 +19,7 @@ final class DemoListController: UIViewController, UITableViewDataSource, UITable
         .init(name: "nested-events", title: "嵌套事件", detail: "捕获、冒泡与命中区域"),
         .init(name: "rounded-card", title: "圆角卡片", detail: "裁剪与阴影"),
         .init(name: "border-radius", title: "边框与圆角", detail: "四边与四角"),
+        .init(name: "theme", title: "Hi 主题色与字号", detail: "全局注入、深浅色切换与字体重布局"),
         .init(name: "shadow-layers", title: "多层阴影", detail: "外阴影与内阴影"),
     ]
 

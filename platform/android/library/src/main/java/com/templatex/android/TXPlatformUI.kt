@@ -101,7 +101,7 @@ private class TXButtonUI(node: TXRenderNode, border: TXBorderDrawable, private v
         val parameters = node.typed.buttonProperties
         (view as? Button)?.apply {
             text = parameters.text
-            textSize = parameters.fontSize.toFloat()
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, parameters.fontSize.toFloat() * density)
             val weight = parameters.fontWeight
             typeface = if (Build.VERSION.SDK_INT >= 28) Typeface.create(Typeface.DEFAULT, weight, false)
                        else Typeface.create("sans-serif", if (weight >= 600) Typeface.BOLD else Typeface.NORMAL)

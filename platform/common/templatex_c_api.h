@@ -32,6 +32,7 @@ TEMPLATEX_API const char* TemplateXDispatch(TemplateXEngine* engine, const char*
 TEMPLATEX_API const char* TemplateXDispatchEvent(TemplateXEngine* engine, const char* handle,
                                                  const char* payload_json);
 TEMPLATEX_API const char* TemplateXUpdateData(TemplateXEngine* engine, const char* patch_json);
+TEMPLATEX_API const char* TemplateXUpdateTheme(TemplateXEngine* engine, const char* snapshot_json);
 TEMPLATEX_API const char* TemplateXSetListWindow(TemplateXEngine* engine, const char* list_id,
                                                  size_t first, size_t count);
 TEMPLATEX_API const char* TemplateXRender(TemplateXEngine* engine, float width);

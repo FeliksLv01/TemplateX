@@ -30,10 +30,9 @@ internal data class TXTextSpec(val text: String, val fontSize: Double, val fontW
 
 class NativeTextMeasurer(context: Context) {
     private val density = context.resources.displayMetrics.density
-    private val scaledDensity = context.resources.displayMetrics.scaledDensity
     internal fun layout(spec: TXTextSpec, width: Float, undefined: Boolean = false): StaticLayout {
         val paint = TextPaint(TextPaint.ANTI_ALIAS_FLAG).apply {
-            textSize = spec.fontSize.toFloat() * scaledDensity
+            textSize = spec.fontSize.toFloat() * this@NativeTextMeasurer.density
             val weight = spec.fontWeight
             typeface = if (Build.VERSION.SDK_INT >= 28) Typeface.create(Typeface.DEFAULT, weight, false)
                        else Typeface.create("sans-serif", if (weight >= 600) Typeface.BOLD else Typeface.NORMAL)

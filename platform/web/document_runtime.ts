@@ -1,3 +1,4 @@
+import { validateThemeTokens, type ThemeTokens } from './theme';
 import { compileExpression, type Json } from './expression';
 import { generatedComponent, generatedPlatformManifest } from './generated_components';
 import { generatedNodePropertyType } from './generated_node_properties';
@@ -106,6 +107,8 @@ const pointer = (value: string) => value.replaceAll('~', '~0').replaceAll('/', '
 const dataReads = (reads: Set<string>) => {
   const result = new Set(reads);
   if ([...result].some((path) => path.startsWith('/data/'))) result.delete('/data');
+  for (const ancestor of ['/theme', '/theme/color', '/theme/font'])
+    if ([...result].some((path) => path.startsWith(ancestor + '/'))) result.delete(ancestor);
   result.delete('/item');
   return result;
 };
@@ -207,6 +210,7 @@ function diff(old: TreeNode | null, next: TreeNode): Mutation[] {
 export class DocumentRuntime {
   private definition: Definition | null = null;
   private state: ObjectValue = {};
+  private theme: ThemeTokens = { color: {}, font: {} };
   private root: TreeNode | null = null;
   private compiled = new Map<string, ReturnType<typeof compileExpression>>();
   private customs = new Map<string, { props: Record<string, string>; children: boolean; catalog: boolean }>();
@@ -387,8 +391,28 @@ export class DocumentRuntime {
     const changed = Object.keys(patch)
       .filter((key) => !same(this.state[key], patch[key]))
       .map((key) => '/data/' + pointer(key));
+    return this.updateBindings({ ...this.state, ...clone(patch) }, changed);
+  }
+  updateTheme(snapshot: ThemeTokens): Mutation[] {
+    validateThemeTokens(snapshot);
+    const changed: string[] = [];
+    for (const group of ['color', 'font'] as const) {
+      const keys = new Set([...Object.keys(this.theme[group]), ...Object.keys(snapshot[group])]);
+      for (const key of keys)
+        if (!same(this.theme[group][key], snapshot[group][key])) changed.push('/theme/' + group + '/' + pointer(key));
+    }
+    if (!changed.length) return [];
+    const previous = this.theme;
+    this.theme = clone(snapshot);
+    try {
+      return this.definition ? this.updateBindings(this.state, changed) : [];
+    } catch (error) {
+      this.theme = previous;
+      throw error;
+    }
+  }
+  private updateBindings(nextState: ObjectValue, changed: string[]): Mutation[] {
     const previousState = this.state;
-    const nextState = { ...this.state, ...clone(patch) };
     const affected = this.bindings.filter((binding) =>
       changed.some((path) => [...binding.reads].some((read) => intersects(read, path))),
     );
@@ -545,6 +569,7 @@ export class DocumentRuntime {
   }
   private context(item?: Json, index = 0, props?: ObjectValue, event?: Json): Record<string, Json> {
     const context: Record<string, Json> = props ? { props } : { data: this.state };
+    context.theme = this.theme as unknown as Json;
     if (item !== undefined) {
       context.item = item;
       context.index = index;

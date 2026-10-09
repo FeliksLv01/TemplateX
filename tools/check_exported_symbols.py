@@ -12,6 +12,7 @@ EXPECTED_SYMBOLS = {
     "TemplateXDispatch",
     "TemplateXDispatchEvent",
     "TemplateXUpdateData",
+    "TemplateXUpdateTheme",
     "TemplateXSetListWindow",
     "TemplateXRender",
     "TemplateXRenderWithTextMeasurer",

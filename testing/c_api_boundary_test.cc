@@ -9,6 +9,11 @@ int main() {
   std::unique_ptr<TemplateXEngine, decltype(&TemplateXEngineDestroy)> engine(
       TemplateXEngineCreate(), TemplateXEngineDestroy);
   assert(engine);
+  assert(std::string(TemplateXUpdateTheme(nullptr, "{}")).find("null argument") !=
+         std::string::npos);
+  assert(std::string(TemplateXUpdateTheme(engine.get(), nullptr)).find("null argument") !=
+         std::string::npos);
+  assert(std::string(TemplateXUpdateTheme(engine.get(), R"({"color":{},"font":{}})")) == "{}");
   assert(std::string(TemplateXSetListWindow(nullptr, "missing", 0, 1)).find("null argument") !=
          std::string::npos);
   assert(
@@ -62,6 +67,7 @@ int main() {
     };
     rejected(TemplateXLoad(state.engine, "{}"));
     rejected(TemplateXUpdateData(state.engine, R"({"text":"must not publish"})"));
+    rejected(TemplateXUpdateTheme(state.engine, R"({"color":{},"font":{}})"));
     rejected(TemplateXSetListWindow(state.engine, "text", 0, 1));
     rejected(TemplateXRegisterComponent(state.engine, "{}"));
     rejected(TemplateXDispatch(state.engine, "invalid"));

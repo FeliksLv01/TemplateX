@@ -270,3 +270,7 @@ tests with assemble/lint/Kotlin-only, and Web build/existing browser interaction
 suite passed. Standalone Web package export includes its catalog declarations.
 These gates do not establish Lynx visual equivalence or add missing layout
 semantics. iOS List UI regression passed 3/3: home Scroll/typed List initial cells, horizontal images/complex controls, and long-list scrolling in both directions. Contract generator regressions passed 7/7. No new pixel comparison against Lynx was performed.
+
+## 2026-10-09: Global theme providers
+
+The [theme design](theme-design.md) records Lynx style/text source correspondence and the intentional absence of CSS cascade. Host snapshots enter the existing expression dependency and resolved-property mutation path. Color-only updates retain layout; metric changes invalidate measurement. The provider lives in platform SDKs, not generated component type declarations or Core UI dependencies.

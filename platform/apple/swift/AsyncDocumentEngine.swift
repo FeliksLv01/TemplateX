@@ -84,6 +84,7 @@ private final class Callbacks: NSObject {
 public final class TXAsyncDocumentEngine {
     private let callbacks = Callbacks()
     private var runtime: UnsafeMutableRawPointer?
+    private var themeObserver: UUID?
     public var isClosed: Bool { runtime == nil }
 
     public var onSnapshot: ((TXDocumentSnapshot) -> Void)? {
@@ -134,6 +135,13 @@ public final class TXAsyncDocumentEngine {
                     String(cString: payload))
             })
         callbacks.onFailure = { [weak self] in self?.close() }
+        applyTheme(TXConfiguration.themeJSON)
+        themeObserver = TXConfiguration.observe { [weak self] json in self?.applyTheme(json) }
+    }
+
+    private func applyTheme(_ json: String) {
+        guard let runtime else { return }
+        json.withCString { TemplateXAppleAsyncUpdateTheme(runtime, $0) }
     }
 
     public func load(_ json: String, width: CGFloat) {
@@ -175,6 +183,8 @@ public final class TXAsyncDocumentEngine {
     }
     public func close() {
         guard runtime != nil else { return }
+        TXConfiguration.removeObserver(themeObserver)
+        themeObserver = nil
         callbacks.closed = true
         callbacks.onSnapshot = nil
         callbacks.onBatch = nil

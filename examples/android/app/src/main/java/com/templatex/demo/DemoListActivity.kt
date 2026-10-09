@@ -27,6 +27,7 @@ class DemoListActivity : Activity() {
             Sample("nested-events.json", "嵌套事件", "捕获、冒泡与命中区域"),
             Sample("rounded-card.json", "圆角卡片", "裁剪与阴影"),
             Sample("border-radius.json", "边框与圆角", "四边与四角"),
+            Sample("theme.json", "Hi 主题色与字号", "全局注入、深浅色切换与字体重布局"),
             Sample("shadow-layers.json", "多层阴影", "外阴影与内阴影"),
         )
     }

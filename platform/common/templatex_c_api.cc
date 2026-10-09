@@ -100,6 +100,10 @@ const char* TemplateXUpdateData(TemplateXEngine* engine, const char* json) {
   if (!engine || !json) return "{\"error\":\"null argument\"}";
   return Call(engine, [&] { return engine->document.UpdateData(json); });
 }
+const char* TemplateXUpdateTheme(TemplateXEngine* engine, const char* json) {
+  if (!engine || !json) return "{\"error\":\"null argument\"}";
+  return Call(engine, [&] { return engine->document.UpdateTheme(json); });
+}
 const char* TemplateXSetListWindow(TemplateXEngine* engine, const char* list_id, size_t first,
                                    size_t count) {
   if (!engine || !list_id) return "{\"error\":\"null argument\"}";

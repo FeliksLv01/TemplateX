@@ -12,6 +12,7 @@ namespace {
 struct EngineActor {
   TemplateDocument document;
   float width = 390;
+  bool loaded = false;
 };
 struct LayoutActor {
   std::unique_ptr<TemplateDocument::RenderCache> cache =
@@ -63,7 +64,7 @@ struct Shell::Impl {
       native->Act([seq, error, alive](NativeFacade& facade) {
         if (alive->load() && facade.operation_result) facade.operation_result(seq, error);
       });
-      if (!render_after) return;
+      if (!render_after || !actor.loaded) return;
       // Transfer ordered, owning node operations; never share Engine Elements.
       auto task = actor.document.PrepareRender(actor.width, emit_snapshots);
       layout->Act([task = std::move(task), error = std::move(error), seq, native, alive,
@@ -144,7 +145,10 @@ void Shell::Load(std::string json, float width) {
     if (!std::isfinite(width) || width < 160 || width > 4096)
       return std::string("{\"error\":\"invalid width\"}");
     auto result = actor.document.Load(json);
-    if (result == "{}") actor.width = width;
+    if (result == "{}") {
+      actor.width = width;
+      actor.loaded = true;
+    }
     return result;
   });
 }
@@ -156,6 +160,11 @@ void Shell::RegisterComponent(std::string manifest) {
 void Shell::UpdateData(std::string patch) {
   impl_->Submit(
       [patch = std::move(patch)](EngineActor& actor) { return actor.document.UpdateData(patch); });
+}
+void Shell::UpdateTheme(std::string snapshot) {
+  impl_->Submit([snapshot = std::move(snapshot)](
+                    EngineActor& actor) { return actor.document.UpdateTheme(snapshot); },
+                true);
 }
 void Shell::SetListWindow(std::string list_id, size_t first, size_t count) {
   impl_->Submit([list_id = std::move(list_id), first, count](EngineActor& actor) {

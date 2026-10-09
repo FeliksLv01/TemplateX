@@ -64,6 +64,15 @@ public final class TXDocumentEngine {
     public init() {}
     private var runtime = templatex.Runtime()
     private let decoder = JSONDecoder()
+    private var appliedTheme = ""
+
+    private func synchronizeTheme() throws {
+        let json = TXConfiguration.themeJSON
+        if appliedTheme != json {
+            _ = try checked(runtime.updateTheme(std.string(json)))
+            appliedTheme = json
+        }
+    }
 
     private struct EngineError: Decodable, LocalizedError {
         let error: String
@@ -79,6 +88,7 @@ public final class TXDocumentEngine {
     }
 
     public func load(_ json: String) throws {
+        try synchronizeTheme()
         _ = try checked(runtime.load(std.string(json)))
     }
 
@@ -87,19 +97,23 @@ public final class TXDocumentEngine {
     }
 
     public func updateData(_ patch: String) throws {
+        try synchronizeTheme()
         _ = try checked(runtime.updateData(std.string(patch)))
     }
     public func setListWindow(_ id: String, first: Int, count: Int) throws {
+        try synchronizeTheme()
         guard first >= 0, count >= 0 else { throw EngineError(error: "invalid list window") }
         _ = try checked(runtime.setListWindow(std.string(id), first, count))
     }
 
     public func dispatch(_ handle: String, payload: String = "{}") throws {
+        try synchronizeTheme()
         _ = try checked(runtime.dispatch(std.string(handle), std.string(payload)))
     }
 
     public func render(width: CGFloat) throws -> TXDocumentSnapshot {
-        try decoder.decode(
+        try synchronizeTheme()
+        return try decoder.decode(
             TXDocumentSnapshot.self,
             from: checked(
                 runtime.renderMeasured(

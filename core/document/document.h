@@ -25,6 +25,8 @@ class TemplateDocument final {
   std::string RegisterComponent(std::string_view manifest);
   std::string Load(std::string_view json);
   std::string UpdateData(std::string_view patch);
+  // Host-resolved, read-only color/font environment, independent of business data.
+  std::string UpdateTheme(std::string_view snapshot);
   // Materialize a bounded visible window plus a small adjacent preload range.
   std::string SetListWindow(std::string_view list_id, size_t first, size_t count);
   std::string Dispatch(std::string_view handle, std::string_view payload = "{}");

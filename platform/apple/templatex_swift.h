@@ -16,6 +16,7 @@ class Runtime final {
   std::string registerComponent(const std::string& manifest) noexcept;
   std::string load(const std::string& json) noexcept;
   std::string updateData(const std::string& patch) noexcept;
+  std::string updateTheme(const std::string& snapshot) noexcept;
   std::string setListWindow(const std::string& list_id, size_t first, size_t count) noexcept;
   std::string dispatch(const std::string& handle, const std::string& payload) noexcept;
   std::string render(float width) noexcept;
@@ -56,6 +57,7 @@ void* TemplateXAppleAsyncCreate(void* context, templatex::TextMeasureCallback me
 void TemplateXAppleAsyncLoad(void* handle, const char* json, float width);
 void TemplateXAppleAsyncRegisterComponent(void* handle, const char* manifest);
 void TemplateXAppleAsyncUpdate(void* handle, const char* patch);
+void TemplateXAppleAsyncUpdateTheme(void* handle, const char* snapshot);
 void TemplateXAppleAsyncDispatch(void* handle, const char* event, const char* payload);
 void TemplateXAppleAsyncResize(void* handle, float width);
 void TemplateXAppleAsyncSetListWindow(void* handle, const char* list_id, size_t first,

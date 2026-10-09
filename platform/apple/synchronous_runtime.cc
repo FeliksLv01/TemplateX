@@ -34,6 +34,11 @@ std::string Runtime::updateData(const std::string& value) noexcept {
     return TemplateXUpdateData(document.get(), value.c_str());
   });
 }
+std::string Runtime::updateTheme(const std::string& value) noexcept {
+  return Response([document = document_, &value] {
+    return TemplateXUpdateTheme(document.get(), value.c_str());
+  });
+}
 std::string Runtime::setListWindow(const std::string& list_id, size_t first,
                                    size_t count) noexcept {
   return Response([document = document_, &list_id, first, count] {

@@ -238,6 +238,12 @@ std::set<std::string> DataReads(std::set<std::string> reads) {
       break;
     }
   }
+  for (const auto& ancestor : {"/theme", "/theme/color", "/theme/font"}) {
+    const std::string prefix = std::string(ancestor) + "/";
+    if (std::any_of(reads.begin(), reads.end(),
+                    [&](const auto& read) { return read.starts_with(prefix); }))
+      reads.erase(ancestor);
+  }
   reads.erase("/item");
   return reads;
 }
@@ -277,6 +283,8 @@ std::atomic<uint64_t> next_instance{0};
 struct TemplateDocument::Impl {
   json::Document definition;
   StateStore state;
+  Value theme =
+      Value(Value::Object{{"color", Value(Value::Object{})}, {"font", Value(Value::Object{})}});
   Cache cache;
   Snapshot current;
   ElementManager elements;
@@ -290,6 +298,7 @@ struct TemplateDocument::Impl {
   Value Context(const Value& state, const Value* item, size_t index, const Value* event = nullptr,
                 const Value* component_props = nullptr) {
     Value::Object context;
+    context.emplace("theme", theme);
     if (component_props)
       context.emplace("props", *component_props);
     else
@@ -786,6 +795,10 @@ struct TemplateDocument::Impl {
       auto old = state.ReadTopLevel(String(i->name));
       if (!old || *old != Convert(i->value)) changed.insert("/data/" + Pointer(String(i->name)));
     }
+    RefreshBindings(std::move(next), changed);
+  }
+  void RefreshBindings(Value next, const std::set<std::string>& changed) {
+    auto status = Status::Ok();
     if (changed.empty()) {
       status = state.Replace(std::move(next));
       if (!status.ok()) Fail(status.message());
@@ -821,9 +834,11 @@ struct TemplateDocument::Impl {
     for (auto i : affected) {
       auto& binding = current.bindings[i];
       std::set<std::string> reads;
-      auto value = Evaluate(
-          *binding.source, Context(next, binding.has_item ? &binding.item : nullptr, binding.index),
-          cache, 0, &reads);
+      auto value =
+          Evaluate(*binding.source,
+                   Context(next, binding.has_item ? &binding.item : nullptr, binding.index, nullptr,
+                           binding.component_props.is_null() ? nullptr : &binding.component_props),
+                   cache, 0, &reads);
       std::string error;
       if (!binding.property) {
         if (!MatchesType(value, binding.custom_type))
@@ -886,6 +901,65 @@ ElementManager::Statistics TemplateDocument::NodeStatistics() const {
 }
 size_t TemplateDocument::BindingEvaluations() const { return impl_->cache.evaluations; }
 MutationBatch TemplateDocument::TakeMutations() { return impl_->elements.TakeMutations(); }
+std::string TemplateDocument::UpdateTheme(std::string_view input) {
+  try {
+    auto snapshot = Parse(input);
+    Keys(snapshot, {"color", "font"});
+    for (const auto* group : {"color", "font"}) {
+      auto entries = Field(snapshot, group);
+      if (!entries || !entries->IsObject() || entries->MemberCount() > 256)
+        Fail(std::string("theme.") + group + " must be object (max 256 tokens)");
+      for (auto i = entries->MemberBegin(); i != entries->MemberEnd(); ++i) {
+        if (String(i->name).empty() || String(i->name).size() > 64)
+          Fail("invalid theme token name");
+        if (std::string_view(group) == "color") {
+          auto property = FindProperty(ComponentType::kText, PropertyDomain::kStyle, "color");
+          std::string error;
+          if (!ValidateProperty(*property, Convert(i->value), &error)) Fail("theme.color " + error);
+        } else {
+          Keys(i->value, {"fontSize", "fontWeight", "lineHeight"});
+          if (!Field(i->value, "fontSize") || !Field(i->value, "fontWeight"))
+            Fail("theme.font requires fontSize and fontWeight");
+          for (auto f = i->value.MemberBegin(); f != i->value.MemberEnd(); ++f) {
+            auto property =
+                FindProperty(ComponentType::kText, PropertyDomain::kStyle, String(f->name));
+            std::string error;
+            if (!property || !ValidateProperty(*property, Convert(f->value), &error))
+              Fail("theme.font " + error);
+          }
+        }
+      }
+    }
+    auto next = Convert(snapshot);
+    if (next == impl_->theme) return "{}";
+    std::set<std::string> changed;
+    const auto& old_groups = std::get<Value::Object>(impl_->theme.storage());
+    for (const auto& [group, value] : std::get<Value::Object>(next.storage())) {
+      const auto& old = std::get<Value::Object>(old_groups.at(group).storage());
+      const auto& entries = std::get<Value::Object>(value.storage());
+      for (const auto& [key, token] : entries) {
+        auto prior = old.find(key);
+        if (prior == old.end() || prior->second != token)
+          changed.insert("/theme/" + group + "/" + Pointer(key));
+      }
+      for (const auto& [key, token] : old)
+        if (!entries.contains(key)) changed.insert("/theme/" + group + "/" + Pointer(key));
+    }
+    auto previous = impl_->theme;
+    impl_->theme = std::move(next);
+    try {
+      if (impl_->loaded) impl_->RefreshBindings(impl_->state.root(), changed);
+    } catch (...) {
+      impl_->theme = std::move(previous);
+      throw;
+    }
+    return "{}";
+  } catch (const Failure& f) {
+    return Error(f.message);
+  } catch (...) {
+    return Error("internal theme update failure");
+  }
+}
 std::string TemplateDocument::RegisterComponent(std::string_view input) {
   try {
     if (impl_->loaded) Fail("register components before load");

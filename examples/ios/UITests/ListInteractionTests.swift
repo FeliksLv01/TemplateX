@@ -2,6 +2,32 @@ import XCTest
 
 final class ListInteractionTests: XCTestCase {
     @MainActor
+    func testHiThemeChangesPreserveCounterAndRelayout() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--theme-demo"]
+        app.launch()
+        let title = app.descendants(matching: .any)["theme-title"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        capture("ios-theme-light")
+        let initialHeight = title.frame.height
+        let action = app.buttons["theme-action"]
+        if !action.isHittable { app.swipeUp() }
+        XCTAssertTrue(action.waitForExistence(timeout: 5))
+        action.tap()
+        let counter = app.descendants(matching: .any)["theme-counter"].firstMatch
+        expectation(for: NSPredicate(format: "label == %@", "已点击，状态保留"), evaluatedWith: counter)
+        waitForExpectations(timeout: 5)
+        app.navigationBars.buttons["深浅色"].tap()
+        XCTAssertEqual(counter.label, "已点击，状态保留")
+        capture("ios-theme-dark")
+        app.navigationBars.buttons["字号"].tap()
+        app.swipeDown()
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        XCTAssertGreaterThan(title.frame.height, initialHeight)
+        capture("ios-theme-large")
+    }
+
+    @MainActor
     private func capture(_ name: String) {
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         attachment.name = name

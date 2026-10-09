@@ -25,6 +25,7 @@ class Shell final {
   void Load(std::string json, float width);
   void RegisterComponent(std::string manifest);
   void UpdateData(std::string patch);
+  void UpdateTheme(std::string snapshot);
   void SetListWindow(std::string list_id, size_t first, size_t count);
   void Dispatch(std::string event_handle, std::string payload = "{}");
   void Resize(float width);

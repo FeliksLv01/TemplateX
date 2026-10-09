@@ -1,3 +1,6 @@
+import { currentTheme, observeTheme } from './theme';
+export { TemplateXConfiguration } from './theme';
+export type { ThemeTokenProvider, ThemeTokens, ThemeFont } from './theme';
 import { A2UIDemoSurface } from './a2ui_demo_surface';
 import { generatedPlatformManifest } from './generated_components';
 import { DocumentRuntime } from './document_runtime';
@@ -92,6 +95,7 @@ export class ComponentRegistry<Renderer> {
 }
 export async function createEngine(onCommit: (store: NodeStore) => void, onError: (error: string) => void) {
   const runtime = new DocumentRuntime();
+  runtime.updateTheme(currentTheme());
   const surface = new A2UIDemoSurface();
   const store = new NodeStore();
   let disposed = false,
@@ -108,6 +112,7 @@ export async function createEngine(onCommit: (store: NodeStore) => void, onError
   };
   const dispose = () => {
     outsideLogger();
+    stopObservingTheme();
     disposed = true;
     logger = null;
     operations = [];
@@ -151,6 +156,7 @@ export async function createEngine(onCommit: (store: NodeStore) => void, onError
       report(failure);
     }
   };
+  const stopObservingTheme = observeTheme((tokens) => operate(() => runtime.updateTheme(tokens)));
   return {
     store,
     setLogCallback: (callback: LogCallback | null): boolean => {

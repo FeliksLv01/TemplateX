@@ -309,6 +309,12 @@ extern "C" JNIEXPORT void JNICALL Java_com_templatex_android_Runtime_dispatch(
 } catch (...) {
   ReportFailure(env);
 }
+extern "C" JNIEXPORT void JNICALL Java_com_templatex_android_Runtime_updateTheme(
+    JNIEnv* env, jclass, jlong handle, jbyteArray input) try {
+  Shell(handle)->UpdateTheme(Read(env, input));
+} catch (...) {
+  ReportFailure(env);
+}
 extern "C" JNIEXPORT void JNICALL Java_com_templatex_android_Runtime_update(JNIEnv* env, jclass,
                                                                             jlong handle,
                                                                             jbyteArray input) try {

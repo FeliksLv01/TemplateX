@@ -26,6 +26,7 @@ class Runtime(context: Context, private val debugSnapshots: Boolean = false) : A
         @JvmStatic private external fun registerComponent(handle: Long, manifest: ByteArray)
         @JvmStatic private external fun dispatch(handle: Long, event: ByteArray, payload: ByteArray)
         @JvmStatic private external fun update(handle: Long, json: ByteArray)
+        @JvmStatic private external fun updateTheme(handle: Long, json: ByteArray)
         @JvmStatic private external fun setListWindow(handle: Long, id: ByteArray, first: Int, count: Int)
         @JvmStatic private external fun resize(handle: Long, width: Float)
         @JvmStatic private external fun a2uiCreate(): Long
@@ -51,9 +52,19 @@ class Runtime(context: Context, private val debugSnapshots: Boolean = false) : A
     var onBatch: ((JSONArray) -> Unit)? = null
     var onError: ((String) -> Unit)? = null
     private var handle = 0L
+    private var themeObserver: AutoCloseable? = null
     val isClosed: Boolean get() { ui(); return handle == 0L }
     private var committed = 0L
-    init { ui(); handle = create(this, debugSnapshots); check(handle != 0L) }
+    init {
+        ui(); handle = create(this, debugSnapshots); check(handle != 0L)
+        updateTheme(handle, TemplateXConfiguration.themeJSON.toByteArray())
+        val weak = java.lang.ref.WeakReference(this)
+        themeObserver = TemplateXConfiguration.observe { json ->
+            weak.get()?.let { runtime ->
+                if (runtime.handle != 0L) runtime.nativeCall { updateTheme(runtime.handle, json.toByteArray()) }
+            }
+        }
+    }
     private fun ui() = check(Looper.myLooper() == Looper.getMainLooper()) { "Runtime requires UI thread" }
     private fun alive() { ui(); check(handle != 0L) { "Runtime is closed" } }
     // Called by any native runner. Teardown tasks must still run after close.
@@ -120,6 +131,7 @@ class Runtime(context: Context, private val debugSnapshots: Boolean = false) : A
     fun resize(width: Float) { alive(); nativeCall { resize(handle, width) } }
     override fun close() {
         ui()
+        themeObserver?.close(); themeObserver = null
         val old = handle
         handle = 0L; onSnapshot = null; onBatch = null; onError = null
         if (old != 0L) destroy(old)

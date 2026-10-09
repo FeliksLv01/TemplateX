@@ -19,13 +19,18 @@ int main() {
   }
 #ifndef EXPRESSION_ONLY
   templatex::TemplateDocument document;
+  if (document.UpdateTheme(R"({"color":{},"font":{}})") != "{}") return 8;
   if (document.Load(R"({"template":{"root":{"id":"root","type":"View"}},"data":{}})") != "{}") {
     return 4;
   }
   int errors = 0;
-  if (!TemplateXSetLogCallback(&errors, [](void* context, int level, const char*, size_t length) {
-        if (level == TemplateXLogError && length) ++*static_cast<int*>(context);
-      }, nullptr)) return 5;
+  if (!TemplateXSetLogCallback(
+          &errors,
+          [](void* context, int level, const char*, size_t length) {
+            if (level == TemplateXLogError && length) ++*static_cast<int*>(context);
+          },
+          nullptr))
+    return 5;
   const bool rejected = document.Load("{") != "{}";
   if (!TemplateXSetLogCallback(nullptr, nullptr, nullptr)) return 6;
   if (!rejected || errors != 1) return 7;
