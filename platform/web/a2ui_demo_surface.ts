@@ -1,5 +1,6 @@
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 type RecordValue = Record<string, any>;
+const styledCatalog = 'urn:templatex:a2ui:catalog:styled:v1';
 const catalog = 'https://a2ui.org/specification/v0_9_1/catalogs/basic/catalog.json';
 const object = (value: unknown): value is RecordValue =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -49,8 +50,22 @@ function assign(root: RecordValue, path: string, value: unknown): RecordValue {
   } else current[key] = clone(value);
   return root;
 }
-function validateComponent(value: unknown): asserts value is RecordValue {
+function validateComponent(value: unknown, styled = false): asserts value is RecordValue {
   if (!object(value)) throw Error('expected object');
+  if ('backgroundColor' in value || 'color' in value) {
+    if (!styled) throw Error('color fields require TemplateX Styled Catalog');
+    for (const name of ['backgroundColor', 'color'])
+      if (name in value) {
+        if (name === 'color' && value.component !== 'Text') throw Error('color is supported on Text only');
+        if (typeof value[name] !== 'string' || !/^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(value[name]))
+          throw Error('color must be #RRGGBB or #RRGGBBAA');
+      }
+    const base = { ...value };
+    delete base.backgroundColor;
+    delete base.color;
+    validateComponent(base);
+    return;
+  }
   const id = required(value, 'id'),
     type = required(value, 'component');
   if (id.length > 128 || id.includes('/') || id.startsWith('__a2ui_')) throw Error('invalid component ID');
@@ -84,6 +99,7 @@ function validateComponent(value: unknown): asserts value is RecordValue {
 }
 export class A2UIDemoSurface {
   private id = '';
+  private catalogId = '';
   private components = new Map<string, RecordValue>();
   private data: RecordValue = {};
   private actions = new Map<string, { componentId: string; scopePath: string }>();
@@ -106,6 +122,7 @@ export class A2UIDemoSurface {
     const id = required(body, 'surfaceId');
     const previous = {
       id: this.id,
+      catalogId: this.catalogId,
       components: new Map(this.components),
       data: clone(this.data),
       actions: new Map(this.actions),
@@ -113,10 +130,11 @@ export class A2UIDemoSurface {
     try {
       if (kind === 'createSurface') {
         keys(body, ['surfaceId', 'catalogId', 'sendDataModel']);
-        if (body.catalogId !== catalog) throw Error('demo supports only v0.9.1 Basic Catalog');
+        if (body.catalogId !== catalog && body.catalogId !== styledCatalog) throw Error('unsupported A2UI Catalog');
         if (body.sendDataModel) throw Error('sendDataModel is not supported by this host');
         if (this.id) throw Error('surface already exists');
         this.id = id;
+        this.catalogId = body.catalogId;
         this.components.clear();
         this.actions.clear();
         this.data = {};
@@ -136,7 +154,7 @@ export class A2UIDemoSurface {
             throw Error('invalid components array');
           const seen = new Set<string>();
           for (const component of body.components) {
-            validateComponent(component);
+            validateComponent(component, this.catalogId === styledCatalog);
             if (seen.has(component.id)) throw Error('duplicate component ID in message');
             seen.add(component.id);
             this.components.set(component.id, clone(component));
@@ -149,6 +167,7 @@ export class A2UIDemoSurface {
       return this.snapshot();
     } catch (failure) {
       this.id = previous.id;
+      this.catalogId = previous.catalogId;
       this.components = previous.components;
       this.data = previous.data;
       this.actions = previous.actions;
@@ -234,6 +253,9 @@ export class A2UIDemoSurface {
       const node: RecordValue = { id: renderId, type };
       const props: RecordValue = {},
         style: RecordValue = {};
+      // Match the native Basic Catalog presentation policy. The general document
+      // runtime keeps its own default and explicit overflow semantics.
+      if (['Column', 'Row', 'Card'].includes(type)) style.overflow = 'visible';
       const children: RecordValue[] = [];
       const append = (childId: string, childScope = scope, childPath = scopePath, childPrefix = prefix) => {
         if (!this.components.has(childId)) {
@@ -255,9 +277,25 @@ export class A2UIDemoSurface {
               append(binding.componentId, item, path + '/' + index, `__a2ui_${renderId}_${index}_`),
             );
         }
-        if (type === 'List') type = source.direction === 'horizontal' ? 'Row' : 'Column';
-        style.gap = 10;
-        style.padding = depth === 0 ? 18 : 0;
+        if (type === 'List') {
+          const horizontal = source.direction === 'horizontal';
+          const contentId = '__a2ui_scroll_content_' + renderId;
+          rendered.add(contentId);
+          const content: RecordValue = {
+            id: contentId,
+            type: horizontal ? 'Row' : 'Column',
+            style: { overflow: 'visible', gap: 10, padding: depth === 0 ? 18 : 8 },
+            ...(children.length ? { children: [...children] } : {}),
+          };
+          children.splice(0, children.length, content);
+          type = 'Scroll';
+          props.orientation = horizontal ? 'horizontal' : 'vertical';
+          Object.assign(style, { overflow: 'hidden', minWidth: 0, minHeight: 0, flexShrink: 1 });
+          if (!horizontal) style.maxHeight = 420;
+        } else {
+          style.gap = 10;
+          style.padding = depth === 0 ? 18 : 0;
+        }
       } else if (type === 'Card') append(source.child);
       else if (type === 'Text') {
         props.text = this.text(source.text, scope, scopePath, '…', missing);
@@ -279,6 +317,8 @@ export class A2UIDemoSurface {
           missing.add('event:' + renderId);
         } else actions.set(renderId, { componentId: id, scopePath });
       }
+      if (source.backgroundColor !== undefined) style.backgroundColor = source.backgroundColor;
+      if (source.color !== undefined) style.color = source.color;
       if (source.weight !== undefined) style.flexGrow = source.weight;
       node.type = type;
       if (Object.keys(props).length) node.props = props;

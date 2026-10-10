@@ -17,6 +17,7 @@ namespace {
 namespace json = templatex_rapidjson;
 using J = json::Value;
 using Allocator = json::Document::AllocatorType;
+constexpr std::string_view kStyledCatalog = "urn:templatex:a2ui:catalog:styled:v1";
 constexpr std::string_view kCatalog = "https://a2ui.org/specification/v0_9_1/catalogs/basic/catalog.json";
 
 std::string String(const J& value) { return {value.GetString(), value.GetStringLength()}; }
@@ -70,7 +71,26 @@ void ValidateDynamicString(const J& value) {
   CheckKeys(value, {"path"});
   RequiredString(value, "path");
 }
-void ValidateComponent(const J& value) {
+void ValidateComponent(const J& value, bool styled = false) {
+  if (Field(value, "backgroundColor") || Field(value, "color")) {
+    if (!styled) throw std::runtime_error("color fields require TemplateX Styled Catalog");
+    for (auto name : {"backgroundColor", "color"})
+      if (auto color = Field(value, name)) {
+        if (std::string_view(name) == "color" && RequiredString(value, "component") != "Text")
+          throw std::runtime_error("color is supported on Text only");
+        if (!color->IsString()) throw std::runtime_error("color must be a hex string");
+        auto text = String(*color);
+        if ((text.size() != 7 && text.size() != 9) || text[0] != '#' ||
+            text.find_first_not_of("0123456789abcdefABCDEF", 1) != std::string::npos)
+          throw std::runtime_error("color must be #RRGGBB or #RRGGBBAA");
+      }
+    json::Document base;
+    base.CopyFrom(value, base.GetAllocator());
+    base.RemoveMember("backgroundColor");
+    base.RemoveMember("color");
+    ValidateComponent(base);
+    return;
+  }
   const auto id = RequiredString(value, "id");
   if (!ValidId(id)) throw std::runtime_error("invalid component ID");
   const auto type = RequiredString(value, "component");
@@ -227,6 +247,7 @@ bool BindingsReady(const J& data, const J& value, const J* scope) {
 struct A2UIDemoSurface::Impl {
   struct ActionSource { std::string component_id; std::string scope_path; };
   std::string surface_id;
+  std::string catalog_id;
   std::map<std::string, std::string> components;
   std::map<std::string, ActionSource> actions;
   json::Document data;
@@ -260,6 +281,11 @@ struct A2UIDemoSurface::Impl {
     auto source = Component(id); auto type = RequiredString(source, "component");
     J node(json::kObjectType); AddString(node, "id", render_id, alloc);
     J props(json::kObjectType), style(json::kObjectType), children(json::kArrayType);
+    // The Basic Catalog has no overflow property. Its presentation containers
+    // must preserve nested Card shadows instead of inheriting CARD DSL clipping.
+    if (type == "Column" || type == "Row" || type == "Card") {
+      AddString(style, "overflow", "visible", alloc);
+    }
     if (type == "Column" || type == "Row" || type == "List") {
       auto refs = Field(source, "children");
       if (!refs) throw std::runtime_error(type + " requires children");
@@ -285,11 +311,33 @@ struct A2UIDemoSurface::Impl {
         }
       } else throw std::runtime_error("children must be IDs or dynamic binding");
       if (type == "List") {
-        auto direction = Field(source, "direction");
-        type = direction && String(*direction) == "horizontal" ? "Row" : "Column";
+        const auto direction = Field(source, "direction");
+        const bool horizontal = direction && String(*direction) == "horizontal";
+        // A2UI children are references, not TemplateX List items/cell definitions.
+        // Preserve their identities inside the existing single-content Scroll.
+        J content(json::kObjectType), content_style(json::kObjectType);
+        const auto content_id = "__a2ui_scroll_content_" + render_id;
+        rendered.insert(content_id);
+        AddString(content, "id", content_id, alloc);
+        AddString(content, "type", horizontal ? "Row" : "Column", alloc);
+        AddString(content_style, "overflow", "visible", alloc);
+        content_style.AddMember("gap", 10, alloc);
+        content_style.AddMember("padding", depth == 0 ? 18 : 8, alloc);
+        content.AddMember("style", std::move(content_style), alloc);
+        if (!children.Empty()) content.AddMember("children", std::move(children), alloc);
+        children.SetArray();
+        children.PushBack(std::move(content), alloc);
+        type = "Scroll";
+        AddString(props, "orientation", horizontal ? "horizontal" : "vertical", alloc);
+        AddString(style, "overflow", "hidden", alloc);
+        style.AddMember("minWidth", 0, alloc);
+        style.AddMember("minHeight", 0, alloc);
+        style.AddMember("flexShrink", 1, alloc);
+        if (!horizontal) style.AddMember("maxHeight", 420, alloc);
+      } else {
+        style.AddMember("gap", 10, alloc);
+        style.AddMember("padding", depth == 0 ? 18 : 0, alloc);
       }
-      style.AddMember("gap", 10, alloc);
-      style.AddMember("padding", depth == 0 ? 18 : 0, alloc);
     } else if (type == "Card") {
       auto child = RequiredString(source, "child");
       if (!components.contains(child)) throw std::runtime_error("Card child not yet available: " + child);
@@ -327,6 +375,9 @@ struct A2UIDemoSurface::Impl {
     } else {
       throw std::runtime_error("unsupported A2UI demo component: " + type);
     }
+    for (auto name : {"backgroundColor", "color"})
+      if (auto color = Field(source, name))
+        style.AddMember(J(name, alloc), Copy(*color, alloc), alloc);
     if (auto weight = Field(source, "weight")) style.AddMember("flexGrow", weight->GetDouble(), alloc);
     AddString(node, "type", type, alloc);
     if (!props.ObjectEmpty()) node.AddMember("props", std::move(props), alloc);
@@ -366,6 +417,7 @@ A2UIDemoSurface::~A2UIDemoSurface() = default;
 
 std::string A2UIDemoSurface::Apply(std::string_view message) {
   const auto previous_id = impl_->surface_id;
+  const auto previous_catalog = impl_->catalog_id;
   const auto previous_components = impl_->components;
   const auto previous_actions = impl_->actions;
   const auto previous_data = Encode(impl_->data);
@@ -386,10 +438,13 @@ std::string A2UIDemoSurface::Apply(std::string_view message) {
     auto id = RequiredString(*body, "surfaceId");
     if (kind == "createSurface") {
       CheckKeys(*body, {"surfaceId", "catalogId", "sendDataModel"});
-      if (RequiredString(*body, "catalogId") != kCatalog) throw std::runtime_error("demo supports only v0.9.1 Basic Catalog");
+      auto catalog = RequiredString(*body, "catalogId");
+      if (catalog != kCatalog && catalog != kStyledCatalog)
+        throw std::runtime_error("unsupported A2UI Catalog");
       if (auto send = Field(*body, "sendDataModel"); send && (!send->IsBool() || send->GetBool()))
         throw std::runtime_error("sendDataModel is not supported by this host");
       if (!impl_->surface_id.empty()) throw std::runtime_error("surface already exists");
+      impl_->catalog_id = catalog;
       impl_->surface_id = id; impl_->components.clear(); impl_->actions.clear(); impl_->data.SetObject();
     } else {
       if (id != impl_->surface_id || id.empty()) throw std::runtime_error("unknown surfaceId");
@@ -404,7 +459,7 @@ std::string A2UIDemoSurface::Apply(std::string_view message) {
         if (!values || !values->IsArray() || values->Empty() || values->Size() > 1000) throw std::runtime_error("invalid components array");
         std::set<std::string> ids;
         for (const auto& value : values->GetArray()) {
-          ValidateComponent(value);
+          ValidateComponent(value, impl_->catalog_id == kStyledCatalog);
           auto component_id = RequiredString(value, "id");
           if (!ids.insert(component_id).second) throw std::runtime_error("duplicate component ID in message");
           impl_->components[component_id] = Encode(value);
@@ -437,6 +492,7 @@ std::string A2UIDemoSurface::Apply(std::string_view message) {
     return impl_->Snapshot();
   } catch (const std::exception& error) {
     impl_->surface_id = previous_id;
+    impl_->catalog_id = previous_catalog;
     impl_->components = previous_components;
     impl_->actions = previous_actions;
     impl_->data.Parse(previous_data.c_str());

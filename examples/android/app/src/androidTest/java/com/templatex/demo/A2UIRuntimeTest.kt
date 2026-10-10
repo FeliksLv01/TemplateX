@@ -88,6 +88,104 @@ class A2UIRuntimeTest {
         } finally { instrumentation.runOnMainSync { engine.close(); renderer?.close() } }
     }
 
+    @Test fun styledCatalogKeepsNestedCardShadowsAndRestoresBackground() {
+        lateinit var engine: A2UIRuntime
+        var renderer: NativeRenderer? = null
+        var complete = CountDownLatch(1)
+        val failure = AtomicReference<String>()
+        instrumentation.runOnMainSync {
+            engine = A2UIRuntime(instrumentation.targetContext)
+            val host = FrameLayout(instrumentation.targetContext).apply { clipChildren = false; clipToPadding = false }
+            engine.onError = { failure.set(it); complete.countDown() }
+            engine.onBatch = { runtime, batch ->
+                if (renderer == null) renderer = NativeRenderer(host, runtime, loader, engine::dispatch)
+                renderer!!.apply(batch); complete.countDown()
+            }
+        }
+        fun submit(block: () -> Unit) {
+            complete = CountDownLatch(1)
+            instrumentation.runOnMainSync(block)
+            assertTrue(complete.await(5, TimeUnit.SECONDS)); assertNull(failure.get())
+        }
+        try {
+            submit {
+                engine.applyMessage(create.replace("https://a2ui.org/specification/v0_9_1/catalogs/basic/catalog.json", "urn:templatex:a2ui:catalog:styled:v1"))
+                engine.applyMessage("""{"version":"v0.9.1","updateComponents":{"surfaceId":"android","components":[{"id":"root","component":"Column","children":["outer"]},{"id":"outer","component":"Card","child":"inner"},{"id":"inner","component":"Card","child":"text","backgroundColor":"#245D4C"},{"id":"text","component":"Text","text":"Color","color":"#FFFFFF"}]}}""")
+            }
+            var original: com.templatex.android.NativeCardView? = null
+            instrumentation.runOnMainSync {
+                val outer = renderer!!.viewForId("outer") as com.templatex.android.NativeCardView
+                original = renderer!!.viewForId("inner") as com.templatex.android.NativeCardView
+                assertFalse(outer.contentView.clipsContent)
+                assertFalse(original!!.contentView.clipsContent)
+                val background = original!!.contentView.background as android.graphics.drawable.GradientDrawable
+                assertEquals(android.graphics.Color.rgb(0x24, 0x5d, 0x4c), background.color!!.defaultColor)
+            }
+            submit { engine.applyMessage("""{"version":"v0.9.1","updateComponents":{"surfaceId":"android","components":[{"id":"inner","component":"Card","child":"text"}]}}""") }
+            instrumentation.runOnMainSync {
+                assertSame(original, renderer!!.viewForId("inner"))
+                val background = original!!.contentView.background as android.graphics.drawable.GradientDrawable
+                assertEquals(android.graphics.Color.WHITE, background.color!!.defaultColor)
+            }
+        } finally { instrumentation.runOnMainSync { engine.close(); renderer?.close() } }
+    }
+
+    @Test fun listsScrollBothAxesAndRetainActionsAfterUpdate() {
+        lateinit var engine: A2UIRuntime
+        lateinit var host: FrameLayout
+        var renderer: NativeRenderer? = null
+        var complete = CountDownLatch(1)
+        val failure = AtomicReference<String>()
+        var action: JSONObject? = null
+        val density = instrumentation.targetContext.resources.displayMetrics.density
+        instrumentation.runOnMainSync {
+            host = FrameLayout(instrumentation.targetContext)
+            engine = A2UIRuntime(instrumentation.targetContext)
+            engine.onError = { failure.set(it); complete.countDown() }
+            engine.onAction = { action = JSONObject(it).getJSONObject("action") }
+            engine.onBatch = { runtime, batch ->
+                if (renderer == null) renderer = NativeRenderer(host, runtime, loader, engine::dispatch)
+                renderer!!.apply(batch)
+                host.measure(android.view.View.MeasureSpec.makeMeasureSpec((300 * density).toInt(), android.view.View.MeasureSpec.EXACTLY),
+                    android.view.View.MeasureSpec.makeMeasureSpec((900 * density).toInt(), android.view.View.MeasureSpec.EXACTLY))
+                host.layout(0, 0, host.measuredWidth, host.measuredHeight)
+                complete.countDown()
+            }
+        }
+        fun submit(block: () -> Unit) {
+            complete = CountDownLatch(1)
+            instrumentation.runOnMainSync(block)
+            assertTrue(complete.await(5, TimeUnit.SECONDS)); assertNull(failure.get())
+        }
+        var original: android.view.View? = null
+        try {
+            submit {
+                val messages = org.json.JSONArray(instrumentation.targetContext.assets.open("a2ui-list.json").bufferedReader().use { it.readText() })
+                for (i in 0 until messages.length()) engine.applyMessage(messages.getJSONObject(i).toString(), 300f)
+            }
+            instrumentation.runOnMainSync {
+                original = renderer!!.viewForId("horizontal")!!
+                val horizontal = (original as android.view.ViewGroup).getChildAt(0) as android.widget.HorizontalScrollView
+                val vertical = (renderer!!.viewForId("vertical") as android.view.ViewGroup).getChildAt(0) as android.widget.ScrollView
+                assertTrue(horizontal.getChildAt(0).width > horizontal.width + 300 * density)
+                assertEquals((420 * density).toDouble(), vertical.height.toDouble(), 1.0)
+                horizontal.scrollTo(horizontal.getChildAt(0).width, 0)
+                vertical.scrollTo(0, vertical.getChildAt(0).height)
+                assertTrue(horizontal.scrollX > 300 * density)
+                assertTrue(vertical.scrollY > 100 * density)
+                renderer!!.viewForId("button4")!!.performClick()
+                assertEquals(4, action!!.getJSONObject("context").getInt("index"))
+            }
+            submit { engine.applyMessage("""{"version":"v0.9.1","updateDataModel":{"surfaceId":"scroll-list","path":"/items","value":[{"title":"Only item"}]}}""") }
+            instrumentation.runOnMainSync {
+                assertSame(original, renderer!!.viewForId("horizontal"))
+                val vertical = (renderer!!.viewForId("vertical") as android.view.ViewGroup).getChildAt(0) as android.widget.ScrollView
+                assertTrue(vertical.height < 100 * density)
+                assertEquals(0, vertical.scrollY)
+            }
+        } finally { instrumentation.runOnMainSync { engine.close(); renderer?.close() } }
+    }
+
     @Test fun consumerFailureClosesA2UIEntry() {
         val failed = CountDownLatch(1)
         lateinit var engine: A2UIRuntime

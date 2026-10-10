@@ -102,6 +102,7 @@ def main():
                 backup = Path(tempfile.mkdtemp(prefix="previous-", dir=output))
                 shutil.move(destination, backup / destination.name)
             shutil.move(bundle, destination)
+        shutil.copytree(ROOT / "catalog/a2ui", output / "catalogs", dirs_exist_ok=True)
         (output / "manifest.json").write_text(json.dumps({
             "sourceRevision": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
             "sourceDirty": bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT, text=True).strip()),

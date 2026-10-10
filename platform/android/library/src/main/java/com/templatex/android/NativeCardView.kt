@@ -59,6 +59,10 @@ class NativeCardView(context: Context) : FrameLayout(context) {
         shadowView.layout(-shadowInset, -shadowInset, width + shadowInset, height + shadowInset)
     }
 
+    internal fun setContentColor(color: Int) {
+        shape.setColor(color)
+    }
+
     fun configure(radius: Double, clipsContent: Boolean) {
         val pixels = (radius * density).toFloat()
         val corners = FloatArray(8) { pixels }

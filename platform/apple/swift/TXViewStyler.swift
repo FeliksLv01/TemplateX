@@ -4,12 +4,15 @@ import UIKit
 final class TXViewStyler {
     func apply(_ ui: TXPlatformUI, to view: UIView) {
         let node = ui.node
-        if !node.typed.backgroundColor.isEmpty,
-            let color = UIColor(templateXHex: node.typed.backgroundColor)
-        {
-            view.backgroundColor = color
-        } else if ["View", "Row", "Column", "Text"].contains(node.type) {
-            view.backgroundColor = .clear
+        let backgroundView = (view as? TXNativeCardView)?.contentView ?? view
+        if let color = UIColor(templateXHex: node.typed.backgroundColor) {
+            backgroundView.backgroundColor = color
+        } else if node.type == "Card" {
+            backgroundView.backgroundColor = .white
+        } else if node.type == "Button" {
+            backgroundView.backgroundColor = UIColor(red: 0x24 / 255, green: 0x5d / 255, blue: 0x4c / 255, alpha: 1)
+        } else {
+            backgroundView.backgroundColor = .clear
         }
 
         let radius =

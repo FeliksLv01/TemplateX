@@ -575,6 +575,164 @@ final class NativeRendererTests: XCTestCase {
     }
 
     @MainActor
+    func testA2UIListsScrollBothAxesAndRetainActionsAfterUpdates() async throws {
+        let engine = TXA2UIDocumentEngine()
+        let host = UIView(frame: CGRect(x: 0, y: 0, width: 300, height: 650))
+        host.backgroundColor = .white
+        let renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: RendererImageLoader())
+        defer {
+            renderer.close()
+            engine.close()
+        }
+        var done = expectation(description: "A2UI lists mounted")
+        engine.onError = { XCTFail($0) }
+        engine.onBatch = { operations in
+            try renderer.apply(operations)
+            done.fulfill()
+        }
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "a2ui-list", withExtension: "json"))
+        let messages = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [[String: Any]])
+        for message in messages {
+            try engine.applyMessage(
+                String(decoding: JSONSerialization.data(withJSONObject: message), as: UTF8.self), width: 300)
+        }
+        await fulfillment(of: [done], timeout: 5)
+        let horizontal = try XCTUnwrap(renderer.view(for: "horizontal") as? UIScrollView)
+        let vertical = try XCTUnwrap(renderer.view(for: "vertical") as? UIScrollView)
+        XCTAssertGreaterThan(horizontal.contentSize.width, horizontal.bounds.width + 300)
+        XCTAssertGreaterThan(horizontal.bounds.height, 60)
+        XCTAssertEqual(vertical.bounds.height, 420, accuracy: 1)
+        XCTAssertGreaterThan(vertical.contentSize.height, vertical.bounds.height + 100)
+        XCTAssertTrue(horizontal.clipsToBounds)
+        horizontal.contentOffset.x = horizontal.contentSize.width - horizontal.bounds.width
+        vertical.contentOffset.y = vertical.contentSize.height - vertical.bounds.height
+        XCTAssertGreaterThan(horizontal.contentOffset.x, 300)
+        XCTAssertGreaterThan(vertical.contentOffset.y, 100)
+        var action: String?
+        engine.onAction = { action = $0 }
+        try XCTUnwrap(renderer.view(for: "button4") as? UIButton).sendActions(for: .touchUpInside)
+        XCTAssertTrue(action?.contains("choose") == true)
+        XCTAssertTrue(action?.contains("\"index\":4") == true)
+        let attachment = XCTAttachment(
+            image: UIGraphicsImageRenderer(size: host.bounds.size).image { host.layer.render(in: $0.cgContext) })
+        attachment.name = "A2UI-list-scrolled-to-last-card"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        done = expectation(description: "short list clamps offset")
+        try engine.applyMessage(
+            #"{"version":"v0.9.1","updateDataModel":{"surfaceId":"scroll-list","path":"/items","value":[{"title":"Only item"}]}}"#,
+            width: 300)
+        await fulfillment(of: [done], timeout: 5)
+        XCTAssertTrue(renderer.view(for: "horizontal") === horizontal)
+        XCTAssertTrue(renderer.view(for: "vertical") === vertical)
+        XCTAssertLessThan(vertical.bounds.height, 100)
+        XCTAssertEqual(vertical.contentOffset.y, 0, accuracy: 1)
+        done = expectation(description: "resize list viewport")
+        engine.resize(240)
+        await fulfillment(of: [done], timeout: 5)
+        XCTAssertLessThanOrEqual(horizontal.bounds.width, 240)
+        XCTAssertGreaterThan(horizontal.contentSize.width, horizontal.bounds.width)
+    }
+
+    @MainActor
+    func testStyledA2UINestedShadowsAndCardBackgroundRemoval() async throws {
+        let engine = TXA2UIDocumentEngine()
+        let host = UIView(frame: CGRect(x: 0, y: 0, width: 300, height: 180))
+        host.backgroundColor = .white
+        let renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: RendererImageLoader())
+        defer {
+            renderer.close()
+            engine.close()
+        }
+        var done = expectation(description: "nested styled cards")
+        engine.onError = { XCTFail($0) }
+        engine.onBatch = { operations in
+            try renderer.apply(operations)
+            done.fulfill()
+        }
+        let fixture = #"""
+            [
+              {
+                "version": "v0.9.1",
+                "createSurface": {
+                  "surfaceId": "shadow",
+                  "catalogId": "urn:templatex:a2ui:catalog:styled:v1"
+                }
+              },
+              {
+                "version": "v0.9.1",
+                "updateComponents": {
+                  "surfaceId": "shadow",
+                  "components": [
+                    {
+                      "id": "root",
+                      "component": "Column",
+                      "children": [
+                        "outer"
+                      ],
+                      "backgroundColor": "#F3F6FA"
+                    },
+                    {
+                      "id": "outer",
+                      "component": "Card",
+                      "child": "body"
+                    },
+                    {
+                      "id": "body",
+                      "component": "Column",
+                      "children": [
+                        "inner"
+                      ]
+                    },
+                    {
+                      "id": "inner",
+                      "component": "Card",
+                      "child": "label",
+                      "backgroundColor": "#245D4C"
+                    },
+                    {
+                      "id": "label",
+                      "component": "Text",
+                      "text": "Nested Card shadow",
+                      "color": "#FFFFFF"
+                    }
+                  ]
+                }
+              }
+            ]
+            """#
+        let messages = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(fixture.utf8)) as? [[String: Any]])
+        for message in messages {
+            let data = try JSONSerialization.data(withJSONObject: message)
+            try engine.applyMessage(String(decoding: data, as: UTF8.self), width: 300)
+        }
+        await fulfillment(of: [done], timeout: 5)
+        let root = try XCTUnwrap(renderer.view(for: "root"))
+        let outer = try XCTUnwrap(renderer.view(for: "outer") as? TXNativeCardView)
+        let inner = try XCTUnwrap(renderer.view(for: "inner") as? TXNativeCardView)
+        XCTAssertFalse(root.clipsToBounds)
+        XCTAssertFalse(outer.contentView.clipsToBounds)
+        XCTAssertFalse(inner.contentView.clipsToBounds)
+        XCTAssertNil(outer.contentView.layer.mask)
+        XCTAssertGreaterThan(inner.layer.shadowOpacity, 0)
+        XCTAssertEqual(
+            inner.contentView.backgroundColor, UIColor(red: 0x24 / 255, green: 0x5d / 255, blue: 0x4c / 255, alpha: 1))
+        let image = UIGraphicsImageRenderer(size: host.bounds.size).image { host.layer.render(in: $0.cgContext) }
+        let attachment = XCTAttachment(image: image)
+        attachment.name = "Styled-A2UI-nested-shadow"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        done = expectation(description: "remove color restores card default")
+        try engine.applyMessage(
+            #"{"version":"v0.9.1","updateComponents":{"surfaceId":"shadow","components":[{"id":"inner","component":"Card","child":"label"}]}}"#,
+            width: 300)
+        await fulfillment(of: [done], timeout: 5)
+        XCTAssertTrue(renderer.view(for: "inner") === inner)
+        XCTAssertEqual(inner.contentView.backgroundColor, .white)
+        XCTAssertFalse(outer.contentView.clipsToBounds)
+    }
+
+    @MainActor
     private func mountA2UI(_ engine: TXA2UIDocumentEngine) throws {
         try engine.applyMessage(a2uiCreate, width: 300)
         try engine.applyMessage(a2uiData, width: 300)

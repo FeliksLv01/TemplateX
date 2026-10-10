@@ -1,0 +1,49 @@
+[
+  {
+    "version": "v0.9.1",
+    "createSurface": {
+      "surfaceId": "shadow",
+      "catalogId": "urn:templatex:a2ui:catalog:styled:v1"
+    }
+  },
+  {
+    "version": "v0.9.1",
+    "updateComponents": {
+      "surfaceId": "shadow",
+      "components": [
+        {
+          "id": "root",
+          "component": "Column",
+          "children": [
+            "outer"
+          ],
+          "backgroundColor": "#F3F6FA"
+        },
+        {
+          "id": "outer",
+          "component": "Card",
+          "child": "body"
+        },
+        {
+          "id": "body",
+          "component": "Column",
+          "children": [
+            "inner"
+          ]
+        },
+        {
+          "id": "inner",
+          "component": "Card",
+          "child": "label",
+          "backgroundColor": "#245D4C"
+        },
+        {
+          "id": "label",
+          "component": "Text",
+          "text": "Nested Card shadow",
+          "color": "#FFFFFF"
+        }
+      ]
+    }
+  }
+]

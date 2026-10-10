@@ -2,6 +2,7 @@
 #include "core/document/document.h"
 
 #include <cassert>
+#include <iostream>
 #include <string>
 #include <rapidjson/document.h>
 #include <rapidjson/stringbuffer.h>
@@ -38,7 +39,9 @@ int main() {
   templatex_rapidjson::Writer<templatex_rapidjson::StringBuffer> writer(buffer);
   decoded["document"].Accept(writer);
   templatex::TemplateDocument document;
-  assert(document.Load({buffer.GetString(), buffer.GetSize()}) == "{}");
+  const auto load_result = document.Load({buffer.GetString(), buffer.GetSize()});
+  if (load_result != "{}") std::cerr << load_result << std::endl;
+  assert(load_result == "{}");
   const auto rendered = document.Render(300, [](void*, const char*, float, int, float, int, float* width, float* height) {
     *width = 100; *height = 20;
   });
@@ -63,4 +66,62 @@ int main() {
   assert(scoped.Event("__a2ui_root_1_tap").find("\"selected\":\"Beta\"") != std::string::npos);
   assert(scoped.Apply(R"({"version":"v0.9.1","updateDataModel":{"surfaceId":"scoped","path":"/items/1/name","value":"Gamma"}})").find("\"ready\":true") != std::string::npos);
   assert(scoped.Event("__a2ui_root_1_tap").find("\"selected\":\"Gamma\"") != std::string::npos);
+  templatex_rapidjson::Document list_snapshot;
+  list_snapshot.Parse(scoped_tree.c_str());
+  const auto& list_root = list_snapshot["document"]["template"]["root"];
+  assert(std::string(list_root["type"].GetString()) == "Scroll");
+  assert(std::string(list_root["props"]["orientation"].GetString()) == "vertical");
+  assert(list_root["style"]["maxHeight"].GetInt() == 420);
+  assert(std::string(list_root["children"][0]["id"].GetString()) == "__a2ui_scroll_content_root");
+  auto horizontal_tree = scoped.Apply(
+      R"({"version":"v0.9.1","updateComponents":{"surfaceId":"scoped","components":[{"id":"root","component":"List","direction":"horizontal","children":{"path":"/items","componentId":"entry"}}]}})");
+  list_snapshot.Parse(horizontal_tree.c_str());
+  const auto& horizontal_root = list_snapshot["document"]["template"]["root"];
+  assert(std::string(horizontal_root["props"]["orientation"].GetString()) == "horizontal");
+  assert(std::string(horizontal_root["children"][0]["type"].GetString()) == "Row");
+  assert(!horizontal_root["style"].HasMember("maxHeight"));
+  assert(scoped.Event("__a2ui_root_1_tap").find("Gamma") != std::string::npos);
+  templatex::A2UIDemoSurface shadows;
+  shadows.Apply(
+      R"({"version":"v0.9.1","createSurface":{"surfaceId":"shadow","catalogId":"https://a2ui.org/specification/v0_9_1/catalogs/basic/catalog.json"}})");
+  auto shadow_tree = shadows.Apply(
+      R"({"version":"v0.9.1","updateComponents":{"surfaceId":"shadow","components":[{"id":"root","component":"Column","children":["outer"]},{"id":"outer","component":"Card","child":"body"},{"id":"body","component":"Row","children":["inner"]},{"id":"inner","component":"Card","child":"label"},{"id":"label","component":"Text","text":"Nested shadow"}]}})");
+  templatex_rapidjson::Document shadow_document;
+  shadow_document.Parse(shadow_tree.c_str());
+  const auto* node = &shadow_document["document"]["template"]["root"];
+  for (int depth = 0; depth < 4; ++depth) {
+    assert(std::string((*node)["style"]["overflow"].GetString()) == "visible");
+    node = &(*node)["children"][0];
+  }
+  assert(!node->HasMember("style") || !(*node)["style"].HasMember("overflow"));
+
+  templatex::A2UIDemoSurface styled;
+  assert(
+      styled
+          .Apply(
+              R"({"version":"v0.9.1","createSurface":{"surfaceId":"styled","catalogId":"urn:templatex:a2ui:catalog:styled:v1"}})")
+          .find("error") == std::string::npos);
+  auto colored = styled.Apply(
+      R"({"version":"v0.9.1","updateComponents":{"surfaceId":"styled","components":[{"id":"root","component":"Card","child":"text","backgroundColor":"#245D4C"},{"id":"text","component":"Text","text":"Color","color":"#FFFFFF"}]}})");
+  assert(colored.find("#245D4C") != std::string::npos &&
+         colored.find("#FFFFFF") != std::string::npos);
+  assert(
+      styled
+          .Apply(
+              R"({"version":"v0.9.1","updateComponents":{"surfaceId":"styled","components":[{"id":"text","component":"Text","text":"No","color":"red"}]}})")
+          .find("error") != std::string::npos);
+  assert(
+      styled
+          .Apply(
+              R"({"version":"v0.9.1","updateComponents":{"surfaceId":"styled","components":[{"id":"root","component":"Card","child":"text","style":{"backgroundColor":"#FFFFFF"}}]}})")
+          .find("error") != std::string::npos);
+  auto retained = styled.Apply(
+      R"({"version":"v0.9.1","updateDataModel":{"surfaceId":"styled","path":"/","value":{}}})");
+  assert(retained.find("#245D4C") != std::string::npos &&
+         retained.find("#FFFFFF") != std::string::npos);
+  assert(
+      shadows
+          .Apply(
+              R"({"version":"v0.9.1","updateComponents":{"surfaceId":"shadow","components":[{"id":"label","component":"Text","text":"No","color":"#FFFFFF"}]}})")
+          .find("error") != std::string::npos);
 }
