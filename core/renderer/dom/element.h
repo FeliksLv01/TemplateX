@@ -19,6 +19,7 @@ struct ElementData {
   std::string text, action, load_action, error_action, url, description, fit = "fill", placeholder;
   std::string background_color, color, text_align = "left";
   std::string overflow = "hidden";
+  double opacity = 1;
   std::optional<Value> border_radius;
   std::optional<Value> box_shadow;
   std::array<std::optional<Value>, 4> corner_radius;

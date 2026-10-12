@@ -9,6 +9,13 @@ struct TXGeneratedButtonProperties {
     let padding: CGFloat
     let gap: CGFloat
     let overflow: String
+    let position: String
+    let top: CGFloat?
+    let right: CGFloat?
+    let bottom: CGFloat?
+    let left: CGFloat?
+    let opacity: CGFloat
+    let display: String
     let backgroundColor: String
     let borderRadius: [TXCornerRadius]?
     let borderTopLeftRadius: TXCornerRadius?
@@ -37,6 +44,13 @@ struct TXGeneratedCardProperties {
     let padding: CGFloat
     let gap: CGFloat
     let overflow: String
+    let position: String
+    let top: CGFloat?
+    let right: CGFloat?
+    let bottom: CGFloat?
+    let left: CGFloat?
+    let opacity: CGFloat
+    let display: String
     let backgroundColor: String
     let borderRadius: [TXCornerRadius]?
     let borderTopLeftRadius: TXCornerRadius?
@@ -66,6 +80,13 @@ struct TXGeneratedCatalogBadgeProperties {
     let padding: CGFloat
     let gap: CGFloat
     let overflow: String
+    let position: String
+    let top: CGFloat?
+    let right: CGFloat?
+    let bottom: CGFloat?
+    let left: CGFloat?
+    let opacity: CGFloat
+    let display: String
     let backgroundColor: String
     let borderRadius: [TXCornerRadius]?
     let borderTopLeftRadius: TXCornerRadius?
@@ -98,6 +119,13 @@ struct TXGeneratedCatalogContainerProperties {
     let padding: CGFloat
     let gap: CGFloat
     let overflow: String
+    let position: String
+    let top: CGFloat?
+    let right: CGFloat?
+    let bottom: CGFloat?
+    let left: CGFloat?
+    let opacity: CGFloat
+    let display: String
     let backgroundColor: String
     let borderRadius: [TXCornerRadius]?
     let borderTopLeftRadius: TXCornerRadius?
@@ -129,6 +157,13 @@ struct TXGeneratedColumnProperties {
     let padding: CGFloat
     let gap: CGFloat
     let overflow: String
+    let position: String
+    let top: CGFloat?
+    let right: CGFloat?
+    let bottom: CGFloat?
+    let left: CGFloat?
+    let opacity: CGFloat
+    let display: String
     let backgroundColor: String
     let borderRadius: [TXCornerRadius]?
     let borderTopLeftRadius: TXCornerRadius?
@@ -163,6 +198,13 @@ struct TXGeneratedImageProperties {
     let padding: CGFloat
     let gap: CGFloat
     let overflow: String
+    let position: String
+    let top: CGFloat?
+    let right: CGFloat?
+    let bottom: CGFloat?
+    let left: CGFloat?
+    let opacity: CGFloat
+    let display: String
     let backgroundColor: String
     let borderRadius: [TXCornerRadius]?
     let borderTopLeftRadius: TXCornerRadius?
@@ -192,6 +234,13 @@ struct TXGeneratedListProperties {
     let padding: CGFloat
     let gap: CGFloat
     let overflow: String
+    let position: String
+    let top: CGFloat?
+    let right: CGFloat?
+    let bottom: CGFloat?
+    let left: CGFloat?
+    let opacity: CGFloat
+    let display: String
     let backgroundColor: String
     let borderRadius: [TXCornerRadius]?
     let borderTopLeftRadius: TXCornerRadius?
@@ -220,6 +269,13 @@ struct TXGeneratedRowProperties {
     let padding: CGFloat
     let gap: CGFloat
     let overflow: String
+    let position: String
+    let top: CGFloat?
+    let right: CGFloat?
+    let bottom: CGFloat?
+    let left: CGFloat?
+    let opacity: CGFloat
+    let display: String
     let backgroundColor: String
     let borderRadius: [TXCornerRadius]?
     let borderTopLeftRadius: TXCornerRadius?
@@ -249,6 +305,13 @@ struct TXGeneratedScrollProperties {
     let padding: CGFloat
     let gap: CGFloat
     let overflow: String
+    let position: String
+    let top: CGFloat?
+    let right: CGFloat?
+    let bottom: CGFloat?
+    let left: CGFloat?
+    let opacity: CGFloat
+    let display: String
     let backgroundColor: String
     let borderRadius: [TXCornerRadius]?
     let borderTopLeftRadius: TXCornerRadius?
@@ -285,6 +348,13 @@ struct TXGeneratedTextProperties {
     let padding: CGFloat
     let gap: CGFloat
     let overflow: String
+    let position: String
+    let top: CGFloat?
+    let right: CGFloat?
+    let bottom: CGFloat?
+    let left: CGFloat?
+    let opacity: CGFloat
+    let display: String
     let backgroundColor: String
     let borderRadius: [TXCornerRadius]?
     let borderTopLeftRadius: TXCornerRadius?
@@ -313,6 +383,13 @@ struct TXGeneratedViewProperties {
     let padding: CGFloat
     let gap: CGFloat
     let overflow: String
+    let position: String
+    let top: CGFloat?
+    let right: CGFloat?
+    let bottom: CGFloat?
+    let left: CGFloat?
+    let opacity: CGFloat
+    let display: String
     let backgroundColor: String
     let borderRadius: [TXCornerRadius]?
     let borderTopLeftRadius: TXCornerRadius?

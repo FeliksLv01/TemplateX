@@ -23,6 +23,64 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
 class NativeRendererTest {
+    @Test fun displayNoneHidesMountAndRestoresRetainedSubtree() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync {
+            val runtime = Runtime(instrumentation.targetContext)
+            val renderer = NativeRenderer(FrameLayout(instrumentation.targetContext), runtime, object : ImageLoader {
+                override fun load(url: String, completion: (Drawable?) -> Unit): ImageLoadTask? = null
+            })
+            try {
+                renderer.apply(JSONArray("""[
+                    {"op":"create","id":"root","type":"View"},
+                    {"op":"create","id":"child","type":"Button"},
+                    {"op":"root","id":"root"},
+                    {"op":"insert","parent":"root","child":"child","index":0}
+                ]"""))
+                val root = renderer.viewForId("root")!!
+                val child = renderer.viewForId("child")!!
+                val mount = root.parent as View
+                renderer.apply(JSONArray("""[{"op":"property","remove":false,"id":"root","domain":"style","name":"display","value":"none"}]"""))
+                assertEquals(View.GONE, mount.visibility)
+                renderer.apply(JSONArray("""[{"op":"property","remove":false,"id":"child","domain":"props","name":"text","value":"updated while hidden"}]"""))
+                renderer.apply(JSONArray("""[{"op":"property","remove":true,"id":"root","domain":"style","name":"display"}]"""))
+                assertEquals(View.VISIBLE, mount.visibility)
+                assertSame(root, renderer.viewForId("root"))
+                assertSame(child, renderer.viewForId("child"))
+                assertEquals("updated while hidden", (child as android.widget.Button).text.toString())
+            } finally { renderer.close(); runtime.close() }
+        }
+    }
+
+    @Test fun opacityAndAlphaColorRemainIndependentAndReset() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync {
+            val runtime = Runtime(instrumentation.targetContext)
+            val renderer = NativeRenderer(FrameLayout(instrumentation.targetContext), runtime, object : ImageLoader {
+                override fun load(url: String, completion: (Drawable?) -> Unit): ImageLoadTask? = null
+            })
+            try {
+                renderer.apply(JSONArray("""[
+                    {"op":"create","id":"layer","type":"View"},
+                    {"op":"property","remove":false,"id":"layer","domain":"style","name":"backgroundColor","value":"#FFFFFF80"},
+                    {"op":"property","remove":false,"id":"layer","domain":"style","name":"opacity","value":0.4},
+                    {"op":"root","id":"layer"},
+                    {"op":"layout","id":"layer","x":40,"y":10,"width":140,"height":80}
+                ]"""))
+                val view = renderer.viewForId("layer")!!
+                val mount = view.parent as View
+                assertEquals(0.4f, mount.alpha, 0.0001f)
+                val background = view.background as android.graphics.drawable.GradientDrawable
+                assertEquals(128, android.graphics.Color.alpha(background.color!!.defaultColor))
+                renderer.apply(JSONArray("""[{"op":"property","remove":false,"id":"layer","domain":"style","name":"opacity","value":0.8}]"""))
+                assertSame(view, renderer.viewForId("layer"))
+                assertEquals(0.8f, mount.alpha, 0.0001f)
+                renderer.apply(JSONArray("""[{"op":"property","remove":true,"id":"layer","domain":"style","name":"opacity"}]"""))
+                assertEquals(1f, mount.alpha, 0.0001f)
+            } finally { renderer.close(); runtime.close() }
+        }
+    }
+
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val loader = object : ImageLoader {
         override fun load(url: String, completion: (Drawable?) -> Unit): ImageLoadTask? = null

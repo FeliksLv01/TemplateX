@@ -11,6 +11,8 @@ internal class TXViewStyler(private val density: Float) {
 
     fun apply(ui: TXPlatformUI, view: View) {
         val node = ui.node
+        (ui.mountView ?: view).visibility = if (node.typed.display == "none") View.GONE else View.VISIBLE
+        (ui.mountView ?: view).alpha = node.typed.opacity.toFloat()
         val radius = if (node.type == "Card") 12f else if (node.type == "Button") 10f else 0f
         val clipsContent = node.typed.overflow == "hidden"
         ui.border.configure(node.typed, radius, node.type == "Card")

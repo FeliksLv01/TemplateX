@@ -13,6 +13,13 @@ namespace templatex {
 
 enum class PropertyDomain : uint8_t { kProps, kStyle };
 enum class PropertyId : uint8_t {
+  kDisplay,
+  kPosition,
+  kTop,
+  kRight,
+  kBottom,
+  kLeft,
+  kOpacity,
   kText,
   kDisabled,
   kItems,
@@ -71,6 +78,10 @@ enum class PropertyId : uint8_t {
   kBoxShadow
 };
 enum class PropertyValueType : uint8_t {
+  kDisplay,
+  kPosition,
+  kOffset,
+  kOpacity,
   kString,
   kBoolean,
   kArray,

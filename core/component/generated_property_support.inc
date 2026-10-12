@@ -13,6 +13,48 @@ std::optional<bool> GeneratedSupports(ComponentType component, PropertyId proper
              component == ComponentType::kButton || component == ComponentType::kImage ||
              component == ComponentType::kCard || component == ComponentType::kList ||
              component == ComponentType::kScroll || component == ComponentType::kCustom;
+    case PropertyId::kPosition:
+      return component == ComponentType::kView || component == ComponentType::kRow ||
+             component == ComponentType::kColumn || component == ComponentType::kText ||
+             component == ComponentType::kButton || component == ComponentType::kImage ||
+             component == ComponentType::kCard || component == ComponentType::kList ||
+             component == ComponentType::kScroll || component == ComponentType::kCustom;
+    case PropertyId::kTop:
+      return component == ComponentType::kView || component == ComponentType::kRow ||
+             component == ComponentType::kColumn || component == ComponentType::kText ||
+             component == ComponentType::kButton || component == ComponentType::kImage ||
+             component == ComponentType::kCard || component == ComponentType::kList ||
+             component == ComponentType::kScroll || component == ComponentType::kCustom;
+    case PropertyId::kRight:
+      return component == ComponentType::kView || component == ComponentType::kRow ||
+             component == ComponentType::kColumn || component == ComponentType::kText ||
+             component == ComponentType::kButton || component == ComponentType::kImage ||
+             component == ComponentType::kCard || component == ComponentType::kList ||
+             component == ComponentType::kScroll || component == ComponentType::kCustom;
+    case PropertyId::kBottom:
+      return component == ComponentType::kView || component == ComponentType::kRow ||
+             component == ComponentType::kColumn || component == ComponentType::kText ||
+             component == ComponentType::kButton || component == ComponentType::kImage ||
+             component == ComponentType::kCard || component == ComponentType::kList ||
+             component == ComponentType::kScroll || component == ComponentType::kCustom;
+    case PropertyId::kLeft:
+      return component == ComponentType::kView || component == ComponentType::kRow ||
+             component == ComponentType::kColumn || component == ComponentType::kText ||
+             component == ComponentType::kButton || component == ComponentType::kImage ||
+             component == ComponentType::kCard || component == ComponentType::kList ||
+             component == ComponentType::kScroll || component == ComponentType::kCustom;
+    case PropertyId::kDisplay:
+      return component == ComponentType::kView || component == ComponentType::kRow ||
+             component == ComponentType::kColumn || component == ComponentType::kText ||
+             component == ComponentType::kButton || component == ComponentType::kImage ||
+             component == ComponentType::kCard || component == ComponentType::kList ||
+             component == ComponentType::kScroll || component == ComponentType::kCustom;
+    case PropertyId::kOpacity:
+      return component == ComponentType::kView || component == ComponentType::kRow ||
+             component == ComponentType::kColumn || component == ComponentType::kText ||
+             component == ComponentType::kButton || component == ComponentType::kImage ||
+             component == ComponentType::kCard || component == ComponentType::kList ||
+             component == ComponentType::kScroll || component == ComponentType::kCustom;
     case PropertyId::kOverflow:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||

@@ -18,7 +18,9 @@ class GlideImageLoader(context: Context) : ImageLoader, AutoCloseable {
     override fun load(url: String, completion: (Drawable?) -> Unit): ImageLoadTask? {
         check(Looper.myLooper() == Looper.getMainLooper())
         check(!closed)
-        if (!url.startsWith("https://", ignoreCase = true)) {
+        val assetName = url.removePrefix("asset://")
+        val isAsset = url.startsWith("asset://") && Regex("[a-z0-9-]+\\.png").matches(assetName)
+        if (!url.startsWith("https://", ignoreCase = true) && !isAsset) {
             completion(null)
             return null
         }
@@ -37,7 +39,7 @@ class GlideImageLoader(context: Context) : ImageLoader, AutoCloseable {
             }
         }
         targets.add(target)
-        manager.asDrawable().load(url).into(target)
+        manager.asDrawable().load(if (isAsset) "file:///android_asset/$assetName" else url).into(target)
         return ImageLoadTask {
             check(Looper.myLooper() == Looper.getMainLooper())
             cancelled = true

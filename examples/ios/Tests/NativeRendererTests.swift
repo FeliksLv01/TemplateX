@@ -20,6 +20,66 @@ private final class RendererImageLoader: TXImageLoader {
 
 final class NativeRendererTests: XCTestCase {
     @MainActor
+    func testOpacityAndAlphaColorRemainIndependentAndReset() throws {
+        let engine = TXAsyncDocumentEngine()
+        let renderer = TXNativeRenderer(host: UIView(), engine: engine, imageLoader: RendererImageLoader())
+        defer {
+            renderer.close()
+            engine.close()
+        }
+        try renderer.apply([
+            .create("layer", "View"), .root("layer"),
+            .property("layer", .style, "backgroundColor", .string("#FFFFFF80")),
+            .property("layer", .style, "opacity", .number(0.4)),
+            .layout("layer", CGRect(x: 40, y: 10, width: 140, height: 80)),
+        ])
+        let view = try XCTUnwrap(renderer.view(for: "layer"))
+        XCTAssertEqual(view.layer.opacity, 0.4, accuracy: 0.0001)
+        XCTAssertEqual(try XCTUnwrap(view.backgroundColor?.cgColor.alpha), CGFloat(128) / 255, accuracy: 0.0001)
+        XCTAssertEqual(view.frame, CGRect(x: 40, y: 10, width: 140, height: 80))
+        try renderer.apply([.property("layer", .style, "opacity", .number(0.8))])
+        XCTAssertTrue(renderer.view(for: "layer") === view)
+        XCTAssertEqual(view.layer.opacity, 0.8, accuracy: 0.0001)
+        try renderer.apply([.property("layer", .style, "opacity", nil)])
+        XCTAssertEqual(view.layer.opacity, 1)
+        XCTAssertEqual(try XCTUnwrap(view.backgroundColor?.cgColor.alpha), CGFloat(128) / 255, accuracy: 0.0001)
+    }
+
+    @MainActor
+    func testDisplayNoneHidesSubtreeAndShadowAndRestoresIdentity() throws {
+        let engine = TXAsyncDocumentEngine()
+        let host = UIView(frame: CGRect(x: 0, y: 0, width: 200, height: 200))
+        let renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: RendererImageLoader())
+        defer {
+            renderer.close()
+            engine.close()
+        }
+        try renderer.apply([
+            .create("root", "View"), .create("child", "Button"), .root("root"), .insert("root", "child", 0),
+            .layout("root", CGRect(x: 0, y: 0, width: 100, height: 100)),
+            .layout("child", CGRect(x: 0, y: 0, width: 80, height: 30)),
+            .property(
+                "root", .style, "boxShadow",
+                .array([.array([.number(0), .number(2), .number(4), .number(0), .number(0), .string("#00000080")])])),
+        ])
+        let root = try XCTUnwrap(renderer.view(for: "root"))
+        let child = try XCTUnwrap(renderer.view(for: "child"))
+        XCTAssertFalse(root.isHidden)
+        let shownLayers = host.layer.sublayers?.count ?? 0
+        try renderer.apply([.property("root", .style, "display", .string("none"))])
+        XCTAssertTrue(root.isHidden)
+        XCTAssertNil(root.hitTest(CGPoint(x: 10, y: 10), with: nil))
+        XCTAssertLessThan(host.layer.sublayers?.count ?? 0, shownLayers)
+        try renderer.apply([.property("child", .props, "text", .string("updated while hidden"))])
+        try renderer.apply([.property("root", .style, "display", nil)])
+        XCTAssertFalse(root.isHidden)
+        XCTAssertTrue(renderer.view(for: "root") === root)
+        XCTAssertTrue(renderer.view(for: "child") === child)
+        XCTAssertEqual((child as? UIButton)?.title(for: .normal), "updated while hidden")
+        XCTAssertEqual(host.layer.sublayers?.count ?? 0, shownLayers)
+    }
+
+    @MainActor
     private func displayCell(_ collection: UICollectionView, item: Int) -> UICollectionViewCell? {
         let layout = collection.collectionViewLayout as? UICollectionViewFlowLayout
         collection.scrollToItem(

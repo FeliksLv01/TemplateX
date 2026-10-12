@@ -13,8 +13,16 @@ namespace templatex {
 namespace {
 
 void ApplyStyle(TemplateXYGNodeRef node, const LayoutStyle& style) {
+  TemplateXYGNodeStyleSetDisplay(
+      node, style.display_none ? TemplateXYGDisplayNone : TemplateXYGDisplayFlex);
   TemplateXYGNodeStyleSetOverflow(
       node, style.scroll_container ? TemplateXYGOverflowScroll : TemplateXYGOverflowVisible);
+  TemplateXYGNodeStyleSetPositionType(
+      node, style.absolute ? TemplateXYGPositionTypeAbsolute : TemplateXYGPositionTypeRelative);
+  const TemplateXYGEdge edges[] = {TemplateXYGEdgeTop, TemplateXYGEdgeRight, TemplateXYGEdgeBottom,
+                                   TemplateXYGEdgeLeft};
+  for (size_t i = 0; i < 4; ++i)
+    TemplateXYGNodeStyleSetPosition(node, edges[i], style.inset[i].value_or(NAN));
   // Omitted and explicit auto both use Yoga's default auto dimension.
   if (style.width)
     TemplateXYGNodeStyleSetWidth(node, *style.width);

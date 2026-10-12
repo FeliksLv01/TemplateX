@@ -130,6 +130,12 @@ Value::Object ElementData::Style() const {
   if (box_shadow) values.emplace("boxShadow", *box_shadow);
   for (auto& [name, value] : BorderStyles()) values.emplace(name, value);
   values.emplace("overflow", Value(overflow));
+  values.emplace("display", Value(std::string(layout.display_none ? "none" : "flex")));
+  values.emplace("opacity", Value(opacity));
+  values.emplace("position", Value(std::string(layout.absolute ? "absolute" : "relative")));
+  const char* inset_names[] = {"top", "right", "bottom", "left"};
+  for (size_t i = 0; i < 4; ++i)
+    if (layout.inset[i]) values.emplace(inset_names[i], Value(double(*layout.inset[i])));
   if (!color.empty()) values.emplace("color", Value(color));
   if (type == ComponentType::kText || type == ComponentType::kButton) {
     values.emplace("fontSize", Value(double(font_size)));
@@ -229,6 +235,19 @@ Status ElementData::ApplyProperty(PropertyDomain domain, std::string_view name,
     placeholder = value ? std::get<std::string>(value->storage()) : defaults.placeholder;
   else if (id == PropertyId::kBackgroundColor)
     background_color = value ? std::get<std::string>(value->storage()) : defaults.background_color;
+  else if (id == PropertyId::kDisplay)
+    layout.display_none = value && std::get<std::string>(value->storage()) == "none";
+  else if (id == PropertyId::kPosition)
+    layout.absolute = value && std::get<std::string>(value->storage()) == "absolute";
+  else if (property->type == PropertyValueType::kOffset) {
+    const size_t side = id == PropertyId::kTop      ? 0
+                        : id == PropertyId::kRight  ? 1
+                        : id == PropertyId::kBottom ? 2
+                                                    : 3;
+    layout.inset[side] =
+        value ? std::optional<float>(std::get<double>(value->storage())) : std::nullopt;
+  } else if (id == PropertyId::kOpacity)
+    opacity = value ? std::get<double>(value->storage()) : defaults.opacity;
   else if (id == PropertyId::kOverflow)
     overflow = value ? std::get<std::string>(value->storage()) : defaults.overflow;
   else if (id == PropertyId::kBoxShadow)

@@ -16,14 +16,17 @@ def run(command):
 
 
 def xcode(command):
+    if command[0] == "-create-xcframework":
+        run(["xcodebuild", *command])
+        return
     # Preserve the real xcodebuild exit status, not the formatter's.
     build = subprocess.Popen(["xcodebuild", *map(str, command)], cwd=ROOT,
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    formatter = subprocess.Popen(["xcbeautify"], stdin=build.stdout)
+    formatter = subprocess.Popen(["xcsift", "-f", "toon"], stdin=build.stdout)
     build.stdout.close()
     formatter.wait()
     if build.wait() or formatter.returncode:
-        raise RuntimeError("xcodebuild / xcbeautify failed")
+        raise RuntimeError("xcodebuild / xcsift failed")
 
 
 def main():
@@ -32,7 +35,7 @@ def main():
     args = parser.parse_args()
     output = Path(args.output).resolve()
     output.mkdir(parents=True, exist_ok=True)
-    for tool in ("cmake", "ninja", "xcodegen", "xcbeautify"):
+    for tool in ("cmake", "ninja", "xcodegen", "xcsift"):
         if not shutil.which(tool):
             raise RuntimeError(f"Required tool missing: {tool}")
     run(["python3", "tools/generate_component_properties.py", "--check", "--native-check"])

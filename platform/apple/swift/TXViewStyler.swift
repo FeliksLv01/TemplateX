@@ -4,6 +4,8 @@ import UIKit
 final class TXViewStyler {
     func apply(_ ui: TXPlatformUI, to view: UIView) {
         let node = ui.node
+        view.isHidden = node.typed.display == "none"
+        view.layer.opacity = Float(node.typed.opacity)
         let backgroundView = (view as? TXNativeCardView)?.contentView ?? view
         if let color = UIColor(templateXHex: node.typed.backgroundColor) {
             backgroundView.backgroundColor = color

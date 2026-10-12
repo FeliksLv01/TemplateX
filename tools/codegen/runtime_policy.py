@@ -44,6 +44,13 @@ GROUPS = {
 FIELDS = {
     'style:padding': {'default': 0, 'update': 'component'},
     'style:gap': {'default': 0, 'update': 'component'},
+    'style:position': {'default': 'relative', 'update': 'none'},
+    'style:top': {'update': 'none'},
+    'style:right': {'update': 'none'},
+    'style:bottom': {'update': 'none'},
+    'style:left': {'update': 'none'},
+    'style:display': {'default': 'flex', 'update': 'appearance'},
+    'style:opacity': {'default': 1, 'update': 'appearance'},
     'style:overflow': {'default': 'hidden', 'update': 'appearance'},
     'style:borderRadius': {'update': 'appearance'},
     'style:borderTopLeftRadius': {'update': 'appearance'},

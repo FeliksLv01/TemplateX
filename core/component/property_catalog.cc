@@ -11,6 +11,21 @@ namespace {
 #include "core/component/generated_components.inc"
 #include "core/component/generated_platform_components.inc"
 constexpr std::array properties = {
+    PropertyDefinition{PropertyId::kDisplay, "display", PropertyDomain::kStyle,
+                       PropertyValueType::kDisplay, UpdateScope::kLayout},
+    PropertyDefinition{PropertyId::kPosition, "position", PropertyDomain::kStyle,
+                       PropertyValueType::kPosition, UpdateScope::kLayout},
+    PropertyDefinition{PropertyId::kTop, "top", PropertyDomain::kStyle, PropertyValueType::kOffset,
+                       UpdateScope::kLayout},
+    PropertyDefinition{PropertyId::kRight, "right", PropertyDomain::kStyle,
+                       PropertyValueType::kOffset, UpdateScope::kLayout},
+    PropertyDefinition{PropertyId::kBottom, "bottom", PropertyDomain::kStyle,
+                       PropertyValueType::kOffset, UpdateScope::kLayout},
+    PropertyDefinition{PropertyId::kLeft, "left", PropertyDomain::kStyle,
+                       PropertyValueType::kOffset, UpdateScope::kLayout},
+    PropertyDefinition{PropertyId::kOpacity, "opacity", PropertyDomain::kStyle,
+                       PropertyValueType::kOpacity, UpdateScope::kPaint},
+
     PropertyDefinition{PropertyId::kText, "text", PropertyDomain::kProps,
                        PropertyValueType::kString, UpdateScope::kMeasure},
     PropertyDefinition{PropertyId::kDisabled, "disabled", PropertyDomain::kProps,
@@ -313,6 +328,26 @@ bool ValidateProperty(const PropertyDefinition& property, const Value& value, st
         if (!corner_radius(corner))
           return reject("each corner must be a number or [horizontal, vertical]");
       return true;
+    }
+    case PropertyValueType::kDisplay: {
+      auto keyword = std::get_if<std::string>(&value.storage());
+      return (keyword && (*keyword == "flex" || *keyword == "none")) ||
+             reject("must be flex or none");
+    }
+    case PropertyValueType::kPosition: {
+      auto keyword = std::get_if<std::string>(&value.storage());
+      return (keyword && (*keyword == "relative" || *keyword == "absolute")) ||
+             reject("must be relative or absolute");
+    }
+    case PropertyValueType::kOffset: {
+      auto number = std::get_if<double>(&value.storage());
+      return (number && std::isfinite(*number) && *number >= -10000 && *number <= 10000) ||
+             reject("must be number in [-10000,10000]");
+    }
+    case PropertyValueType::kOpacity: {
+      auto number = std::get_if<double>(&value.storage());
+      return (number && std::isfinite(*number) && *number >= 0 && *number <= 1) ||
+             reject("must be number in [0,1]");
     }
     case PropertyValueType::kString:
       return std::get_if<std::string>(&value.storage()) != nullptr || reject("must be string");

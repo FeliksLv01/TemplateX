@@ -36,6 +36,13 @@ export type { GeneratedCatalogContainerProperties } from '../../catalog/componen
 export interface GeneratedNodeProperties {
   padding: number;
   gap: number;
+  position: string;
+  top: number | null;
+  right: number | null;
+  bottom: number | null;
+  left: number | null;
+  display: string;
+  opacity: number;
   overflow: string;
   backgroundColor: string;
   borderRadius: CornerRadius[] | null;
@@ -82,6 +89,13 @@ export function selectViewProperties(current: GeneratedNodeProperties): Generate
     padding: current.padding,
     gap: current.gap,
     overflow: current.overflow,
+    position: current.position,
+    top: current.top,
+    right: current.right,
+    bottom: current.bottom,
+    left: current.left,
+    opacity: current.opacity,
+    display: current.display,
     backgroundColor: current.backgroundColor,
     borderRadius: current.borderRadius,
     borderTopLeftRadius: current.borderTopLeftRadius,
@@ -111,6 +125,13 @@ export function selectRowProperties(current: GeneratedNodeProperties): Generated
     padding: current.padding,
     gap: current.gap,
     overflow: current.overflow,
+    position: current.position,
+    top: current.top,
+    right: current.right,
+    bottom: current.bottom,
+    left: current.left,
+    opacity: current.opacity,
+    display: current.display,
     backgroundColor: current.backgroundColor,
     borderRadius: current.borderRadius,
     borderTopLeftRadius: current.borderTopLeftRadius,
@@ -140,6 +161,13 @@ export function selectColumnProperties(current: GeneratedNodeProperties): Genera
     padding: current.padding,
     gap: current.gap,
     overflow: current.overflow,
+    position: current.position,
+    top: current.top,
+    right: current.right,
+    bottom: current.bottom,
+    left: current.left,
+    opacity: current.opacity,
+    display: current.display,
     backgroundColor: current.backgroundColor,
     borderRadius: current.borderRadius,
     borderTopLeftRadius: current.borderTopLeftRadius,
@@ -177,6 +205,13 @@ export function selectTextProperties(current: GeneratedNodeProperties): Generate
     padding: current.padding,
     gap: current.gap,
     overflow: current.overflow,
+    position: current.position,
+    top: current.top,
+    right: current.right,
+    bottom: current.bottom,
+    left: current.left,
+    opacity: current.opacity,
+    display: current.display,
     backgroundColor: current.backgroundColor,
     borderRadius: current.borderRadius,
     borderTopLeftRadius: current.borderTopLeftRadius,
@@ -211,6 +246,13 @@ export function selectButtonProperties(current: GeneratedNodeProperties): Genera
     padding: current.padding,
     gap: current.gap,
     overflow: current.overflow,
+    position: current.position,
+    top: current.top,
+    right: current.right,
+    bottom: current.bottom,
+    left: current.left,
+    opacity: current.opacity,
+    display: current.display,
     backgroundColor: current.backgroundColor,
     borderRadius: current.borderRadius,
     borderTopLeftRadius: current.borderTopLeftRadius,
@@ -246,6 +288,13 @@ export function selectImageProperties(current: GeneratedNodeProperties): Generat
     padding: current.padding,
     gap: current.gap,
     overflow: current.overflow,
+    position: current.position,
+    top: current.top,
+    right: current.right,
+    bottom: current.bottom,
+    left: current.left,
+    opacity: current.opacity,
+    display: current.display,
     backgroundColor: current.backgroundColor,
     borderRadius: current.borderRadius,
     borderTopLeftRadius: current.borderTopLeftRadius,
@@ -275,6 +324,13 @@ export function selectCardProperties(current: GeneratedNodeProperties): Generate
     padding: current.padding,
     gap: current.gap,
     overflow: current.overflow,
+    position: current.position,
+    top: current.top,
+    right: current.right,
+    bottom: current.bottom,
+    left: current.left,
+    opacity: current.opacity,
+    display: current.display,
     backgroundColor: current.backgroundColor,
     borderRadius: current.borderRadius,
     borderTopLeftRadius: current.borderTopLeftRadius,
@@ -305,6 +361,13 @@ export function selectListProperties(current: GeneratedNodeProperties): Generate
     padding: current.padding,
     gap: current.gap,
     overflow: current.overflow,
+    position: current.position,
+    top: current.top,
+    right: current.right,
+    bottom: current.bottom,
+    left: current.left,
+    opacity: current.opacity,
+    display: current.display,
     backgroundColor: current.backgroundColor,
     borderRadius: current.borderRadius,
     borderTopLeftRadius: current.borderTopLeftRadius,
@@ -335,6 +398,13 @@ export function selectScrollProperties(current: GeneratedNodeProperties): Genera
     padding: current.padding,
     gap: current.gap,
     overflow: current.overflow,
+    position: current.position,
+    top: current.top,
+    right: current.right,
+    bottom: current.bottom,
+    left: current.left,
+    opacity: current.opacity,
+    display: current.display,
     backgroundColor: current.backgroundColor,
     borderRadius: current.borderRadius,
     borderTopLeftRadius: current.borderTopLeftRadius,
@@ -365,6 +435,13 @@ export function selectCatalogBadgeProperties(current: GeneratedNodeProperties): 
     padding: current.padding,
     gap: current.gap,
     overflow: current.overflow,
+    position: current.position,
+    top: current.top,
+    right: current.right,
+    bottom: current.bottom,
+    left: current.left,
+    opacity: current.opacity,
+    display: current.display,
     backgroundColor: current.backgroundColor,
     borderRadius: current.borderRadius,
     borderTopLeftRadius: current.borderTopLeftRadius,
@@ -396,6 +473,13 @@ export function selectCatalogContainerProperties(
     padding: current.padding,
     gap: current.gap,
     overflow: current.overflow,
+    position: current.position,
+    top: current.top,
+    right: current.right,
+    bottom: current.bottom,
+    left: current.left,
+    opacity: current.opacity,
+    display: current.display,
     backgroundColor: current.backgroundColor,
     borderRadius: current.borderRadius,
     borderTopLeftRadius: current.borderTopLeftRadius,
@@ -424,6 +508,13 @@ export function createGeneratedNodeProperties(): GeneratedNodeProperties {
   return {
     padding: 0,
     gap: 0,
+    position: 'relative',
+    top: null,
+    right: null,
+    bottom: null,
+    left: null,
+    display: 'flex',
+    opacity: 1,
     overflow: 'hidden',
     backgroundColor: '',
     borderRadius: null,
@@ -483,6 +574,104 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CatalogContainer',
       ].includes(component);
     case 'style:gap':
+      return [
+        'View',
+        'Row',
+        'Column',
+        'Text',
+        'Button',
+        'Image',
+        'Card',
+        'List',
+        'Scroll',
+        'CatalogBadge',
+        'CatalogContainer',
+      ].includes(component);
+    case 'style:position':
+      return [
+        'View',
+        'Row',
+        'Column',
+        'Text',
+        'Button',
+        'Image',
+        'Card',
+        'List',
+        'Scroll',
+        'CatalogBadge',
+        'CatalogContainer',
+      ].includes(component);
+    case 'style:top':
+      return [
+        'View',
+        'Row',
+        'Column',
+        'Text',
+        'Button',
+        'Image',
+        'Card',
+        'List',
+        'Scroll',
+        'CatalogBadge',
+        'CatalogContainer',
+      ].includes(component);
+    case 'style:right':
+      return [
+        'View',
+        'Row',
+        'Column',
+        'Text',
+        'Button',
+        'Image',
+        'Card',
+        'List',
+        'Scroll',
+        'CatalogBadge',
+        'CatalogContainer',
+      ].includes(component);
+    case 'style:bottom':
+      return [
+        'View',
+        'Row',
+        'Column',
+        'Text',
+        'Button',
+        'Image',
+        'Card',
+        'List',
+        'Scroll',
+        'CatalogBadge',
+        'CatalogContainer',
+      ].includes(component);
+    case 'style:left':
+      return [
+        'View',
+        'Row',
+        'Column',
+        'Text',
+        'Button',
+        'Image',
+        'Card',
+        'List',
+        'Scroll',
+        'CatalogBadge',
+        'CatalogContainer',
+      ].includes(component);
+    case 'style:display':
+      return [
+        'View',
+        'Row',
+        'Column',
+        'Text',
+        'Button',
+        'Image',
+        'Card',
+        'List',
+        'Scroll',
+        'CatalogBadge',
+        'CatalogContainer',
+      ].includes(component);
+    case 'style:opacity':
       return [
         'View',
         'Row',
@@ -865,6 +1054,20 @@ export function generatedNodePropertyType(component: string, domain: 'props' | '
       return 'number';
     case 'style:gap':
       return 'number';
+    case 'style:position':
+      return 'string';
+    case 'style:top':
+      return 'optionalNumber';
+    case 'style:right':
+      return 'optionalNumber';
+    case 'style:bottom':
+      return 'optionalNumber';
+    case 'style:left':
+      return 'optionalNumber';
+    case 'style:display':
+      return 'string';
+    case 'style:opacity':
+      return 'number';
     case 'style:overflow':
       return 'string';
     case 'style:backgroundColor':
@@ -1003,6 +1206,144 @@ export function applyGeneratedNodeProperty(
       return {
         properties: { ...current, gap: typeof value === 'number' && Number.isFinite(value) ? (value as number) : 0 },
         update: 'component',
+      };
+    case 'style:position':
+      if (
+        ![
+          'View',
+          'Row',
+          'Column',
+          'Text',
+          'Button',
+          'Image',
+          'Card',
+          'List',
+          'Scroll',
+          'CatalogBadge',
+          'CatalogContainer',
+        ].includes(component)
+      )
+        return null;
+      return {
+        properties: { ...current, position: typeof value === 'string' ? (value as string) : 'relative' },
+        update: 'none',
+      };
+    case 'style:top':
+      if (
+        ![
+          'View',
+          'Row',
+          'Column',
+          'Text',
+          'Button',
+          'Image',
+          'Card',
+          'List',
+          'Scroll',
+          'CatalogBadge',
+          'CatalogContainer',
+        ].includes(component)
+      )
+        return null;
+      return { properties: { ...current, top: parseOptionalNumber(value) }, update: 'none' };
+    case 'style:right':
+      if (
+        ![
+          'View',
+          'Row',
+          'Column',
+          'Text',
+          'Button',
+          'Image',
+          'Card',
+          'List',
+          'Scroll',
+          'CatalogBadge',
+          'CatalogContainer',
+        ].includes(component)
+      )
+        return null;
+      return { properties: { ...current, right: parseOptionalNumber(value) }, update: 'none' };
+    case 'style:bottom':
+      if (
+        ![
+          'View',
+          'Row',
+          'Column',
+          'Text',
+          'Button',
+          'Image',
+          'Card',
+          'List',
+          'Scroll',
+          'CatalogBadge',
+          'CatalogContainer',
+        ].includes(component)
+      )
+        return null;
+      return { properties: { ...current, bottom: parseOptionalNumber(value) }, update: 'none' };
+    case 'style:left':
+      if (
+        ![
+          'View',
+          'Row',
+          'Column',
+          'Text',
+          'Button',
+          'Image',
+          'Card',
+          'List',
+          'Scroll',
+          'CatalogBadge',
+          'CatalogContainer',
+        ].includes(component)
+      )
+        return null;
+      return { properties: { ...current, left: parseOptionalNumber(value) }, update: 'none' };
+    case 'style:display':
+      if (
+        ![
+          'View',
+          'Row',
+          'Column',
+          'Text',
+          'Button',
+          'Image',
+          'Card',
+          'List',
+          'Scroll',
+          'CatalogBadge',
+          'CatalogContainer',
+        ].includes(component)
+      )
+        return null;
+      return {
+        properties: { ...current, display: typeof value === 'string' ? (value as string) : 'flex' },
+        update: 'appearance',
+      };
+    case 'style:opacity':
+      if (
+        ![
+          'View',
+          'Row',
+          'Column',
+          'Text',
+          'Button',
+          'Image',
+          'Card',
+          'List',
+          'Scroll',
+          'CatalogBadge',
+          'CatalogContainer',
+        ].includes(component)
+      )
+        return null;
+      return {
+        properties: {
+          ...current,
+          opacity: typeof value === 'number' && Number.isFinite(value) ? (value as number) : 1,
+        },
+        update: 'appearance',
       };
     case 'style:overflow':
       if (

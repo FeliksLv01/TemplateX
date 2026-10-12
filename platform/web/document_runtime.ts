@@ -3,6 +3,7 @@ import { compileExpression, type Json } from './expression';
 import { generatedComponent, generatedPlatformManifest } from './generated_components';
 import { generatedNodePropertyType } from './generated_node_properties';
 import type { Mutation } from './node_store';
+import { validateWebOverlayStyle, webOverlayStyleNames } from './overlay_style';
 
 type ObjectValue = Record<string, Json>;
 type Definition = Record<string, any>;
@@ -42,6 +43,7 @@ type StructuralBinding = { kind: 'structure'; id: string; reads: Set<string> };
 type Binding = PropertyBinding | StructuralBinding;
 const compatibilityProps: Record<string, Set<string>> = { Image: new Set(['src', 'mode']) };
 const styleNames = new Set([
+  ...webOverlayStyleNames,
   'width',
   'height',
   'minWidth',
@@ -541,6 +543,8 @@ export class DocumentRuntime {
       return false;
     };
     if (!find(this.root)) throw Error('event target missing');
+    if (binding.name === 'press' && path.some((node) => node.style.display === 'none'))
+      throw Error('event target is hidden');
     const merged: ObjectValue = {};
     let stopped = false;
     const invoke = (node: TreeNode, capture: boolean, phase: string) => {
@@ -614,7 +618,7 @@ export class DocumentRuntime {
         return clone(current);
       }
     }
-    return this.evaluate(value, context, 0, reads);
+    return validateWebOverlayStyle(name, this.evaluate(value, context, 0, reads));
   }
   private evaluate(value: Json, context: Record<string, Json>, depth = 0, reads?: Set<string>): Json {
     if (depth > 32) throw Error('binding depth exceeded');
@@ -788,6 +792,7 @@ export class DocumentRuntime {
       if (type === 'Image' && typeof props.url !== 'string') throw Error(`${id}.props.url or src is required`);
       if (type === 'Image' && def.props?.url !== undefined && def.props?.src !== undefined)
         throw Error(`${id}.props has duplicate image aliases`);
+      style.position = 'relative';
       style.flexShrink = 0;
       style.flexDirection = type === 'Row' ? 'row' : 'column';
       if (type === 'Button') style.height = 44;

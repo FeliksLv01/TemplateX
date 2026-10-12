@@ -13,6 +13,17 @@ private final class TXSDImageTask: TXImageLoadTask {
 @MainActor
 final class TXSDWebImageLoader: TXImageLoader {
     func load(_ url: String, completion: @escaping @MainActor (UIImage?) -> Void) -> TXImageLoadTask? {
+        if url.hasPrefix("asset://") {
+            let name = String(url.dropFirst(8))
+            guard name.range(of: "^[a-z0-9-]+\\.png$", options: .regularExpression) != nil,
+                let file = Bundle.main.url(forResource: String(name.dropLast(4)), withExtension: "png")
+            else {
+                completion(nil)
+                return nil
+            }
+            completion(UIImage(contentsOfFile: file.path))
+            return nil
+        }
         guard let remote = URL(string: url), remote.scheme?.lowercased() == "https" else {
             completion(nil)
             return nil

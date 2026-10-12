@@ -8,6 +8,7 @@ final class DemoListController: UIViewController, UITableViewDataSource, UITable
     }
 
     static let samples: [Sample] = [
+        .init(name: "meal-pickup", title: "取餐卡 · 新引擎", detail: "JSON 图片、半透明遮罩与状态切换"),
         .init(name: "card", title: "Daily Brief", detail: "状态、表达式与事件更新"),
         .init(name: "list-stress", title: "List 更新与尺寸", detail: "120 行图片、插入、倒序、动态行高"),
         .init(name: "scroll", title: "独立 Scroll", detail: "固定视口、双向滚动与嵌套内容"),

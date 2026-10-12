@@ -7,6 +7,13 @@ enum TXGeneratedUpdate {
 struct TXGeneratedNodeProperties {
     private(set) var padding: CGFloat = 0
     private(set) var gap: CGFloat = 0
+    private(set) var position: String = "relative"
+    private(set) var top: CGFloat? = nil
+    private(set) var right: CGFloat? = nil
+    private(set) var bottom: CGFloat? = nil
+    private(set) var left: CGFloat? = nil
+    private(set) var display: String = "flex"
+    private(set) var opacity: CGFloat = 1
     private(set) var overflow: String = "hidden"
     private(set) var backgroundColor: String = ""
     private(set) var borderRadius: [TXCornerRadius]? = nil
@@ -53,6 +60,13 @@ struct TXGeneratedNodeProperties {
             padding: padding,
             gap: gap,
             overflow: overflow,
+            position: position,
+            top: top,
+            right: right,
+            bottom: bottom,
+            left: left,
+            opacity: opacity,
+            display: display,
             backgroundColor: backgroundColor,
             borderRadius: borderRadius,
             borderTopLeftRadius: borderTopLeftRadius,
@@ -83,6 +97,13 @@ struct TXGeneratedNodeProperties {
             padding: padding,
             gap: gap,
             overflow: overflow,
+            position: position,
+            top: top,
+            right: right,
+            bottom: bottom,
+            left: left,
+            opacity: opacity,
+            display: display,
             backgroundColor: backgroundColor,
             borderRadius: borderRadius,
             borderTopLeftRadius: borderTopLeftRadius,
@@ -113,6 +134,13 @@ struct TXGeneratedNodeProperties {
             padding: padding,
             gap: gap,
             overflow: overflow,
+            position: position,
+            top: top,
+            right: right,
+            bottom: bottom,
+            left: left,
+            opacity: opacity,
+            display: display,
             backgroundColor: backgroundColor,
             borderRadius: borderRadius,
             borderTopLeftRadius: borderTopLeftRadius,
@@ -151,6 +179,13 @@ struct TXGeneratedNodeProperties {
             padding: padding,
             gap: gap,
             overflow: overflow,
+            position: position,
+            top: top,
+            right: right,
+            bottom: bottom,
+            left: left,
+            opacity: opacity,
+            display: display,
             backgroundColor: backgroundColor,
             borderRadius: borderRadius,
             borderTopLeftRadius: borderTopLeftRadius,
@@ -186,6 +221,13 @@ struct TXGeneratedNodeProperties {
             padding: padding,
             gap: gap,
             overflow: overflow,
+            position: position,
+            top: top,
+            right: right,
+            bottom: bottom,
+            left: left,
+            opacity: opacity,
+            display: display,
             backgroundColor: backgroundColor,
             borderRadius: borderRadius,
             borderTopLeftRadius: borderTopLeftRadius,
@@ -222,6 +264,13 @@ struct TXGeneratedNodeProperties {
             padding: padding,
             gap: gap,
             overflow: overflow,
+            position: position,
+            top: top,
+            right: right,
+            bottom: bottom,
+            left: left,
+            opacity: opacity,
+            display: display,
             backgroundColor: backgroundColor,
             borderRadius: borderRadius,
             borderTopLeftRadius: borderTopLeftRadius,
@@ -252,6 +301,13 @@ struct TXGeneratedNodeProperties {
             padding: padding,
             gap: gap,
             overflow: overflow,
+            position: position,
+            top: top,
+            right: right,
+            bottom: bottom,
+            left: left,
+            opacity: opacity,
+            display: display,
             backgroundColor: backgroundColor,
             borderRadius: borderRadius,
             borderTopLeftRadius: borderTopLeftRadius,
@@ -283,6 +339,13 @@ struct TXGeneratedNodeProperties {
             padding: padding,
             gap: gap,
             overflow: overflow,
+            position: position,
+            top: top,
+            right: right,
+            bottom: bottom,
+            left: left,
+            opacity: opacity,
+            display: display,
             backgroundColor: backgroundColor,
             borderRadius: borderRadius,
             borderTopLeftRadius: borderTopLeftRadius,
@@ -314,6 +377,13 @@ struct TXGeneratedNodeProperties {
             padding: padding,
             gap: gap,
             overflow: overflow,
+            position: position,
+            top: top,
+            right: right,
+            bottom: bottom,
+            left: left,
+            opacity: opacity,
+            display: display,
             backgroundColor: backgroundColor,
             borderRadius: borderRadius,
             borderTopLeftRadius: borderTopLeftRadius,
@@ -345,6 +415,13 @@ struct TXGeneratedNodeProperties {
             padding: padding,
             gap: gap,
             overflow: overflow,
+            position: position,
+            top: top,
+            right: right,
+            bottom: bottom,
+            left: left,
+            opacity: opacity,
+            display: display,
             backgroundColor: backgroundColor,
             borderRadius: borderRadius,
             borderTopLeftRadius: borderTopLeftRadius,
@@ -375,6 +452,13 @@ struct TXGeneratedNodeProperties {
             padding: padding,
             gap: gap,
             overflow: overflow,
+            position: position,
+            top: top,
+            right: right,
+            bottom: bottom,
+            left: left,
+            opacity: opacity,
+            display: display,
             backgroundColor: backgroundColor,
             borderRadius: borderRadius,
             borderTopLeftRadius: borderTopLeftRadius,
@@ -426,6 +510,83 @@ struct TXGeneratedNodeProperties {
             }
             if case .number(let typed)? = value { gap = CGFloat(typed) } else { gap = 0 }
             return TXGeneratedUpdate.component
+        case (.style, "position"):
+            guard
+                [
+                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
+                    "CatalogBadge", "CatalogContainer",
+                ].contains(component)
+            else {
+                return nil
+            }
+            if case .string(let typed)? = value { position = typed } else { position = "relative" }
+            return TXGeneratedUpdate.none
+        case (.style, "top"):
+            guard
+                [
+                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
+                    "CatalogBadge", "CatalogContainer",
+                ].contains(component)
+            else {
+                return nil
+            }
+            top = txParseOptionalNumber(value)
+            return TXGeneratedUpdate.none
+        case (.style, "right"):
+            guard
+                [
+                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
+                    "CatalogBadge", "CatalogContainer",
+                ].contains(component)
+            else {
+                return nil
+            }
+            right = txParseOptionalNumber(value)
+            return TXGeneratedUpdate.none
+        case (.style, "bottom"):
+            guard
+                [
+                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
+                    "CatalogBadge", "CatalogContainer",
+                ].contains(component)
+            else {
+                return nil
+            }
+            bottom = txParseOptionalNumber(value)
+            return TXGeneratedUpdate.none
+        case (.style, "left"):
+            guard
+                [
+                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
+                    "CatalogBadge", "CatalogContainer",
+                ].contains(component)
+            else {
+                return nil
+            }
+            left = txParseOptionalNumber(value)
+            return TXGeneratedUpdate.none
+        case (.style, "display"):
+            guard
+                [
+                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
+                    "CatalogBadge", "CatalogContainer",
+                ].contains(component)
+            else {
+                return nil
+            }
+            if case .string(let typed)? = value { display = typed } else { display = "flex" }
+            return TXGeneratedUpdate.appearance
+        case (.style, "opacity"):
+            guard
+                [
+                    "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
+                    "CatalogBadge", "CatalogContainer",
+                ].contains(component)
+            else {
+                return nil
+            }
+            if case .number(let typed)? = value { opacity = CGFloat(typed) } else { opacity = 1 }
+            return TXGeneratedUpdate.appearance
         case (.style, "overflow"):
             guard
                 [

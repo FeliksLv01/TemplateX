@@ -40,6 +40,7 @@ void Element::UpdateResolvedData(ElementData data) {
     MarkDirty(UpdateScope::kPaint);
     if (const auto* property = FindProperty(data.type, domain, name)) MarkDirty(property->scope);
   };
+  property_changed(opacity != data.opacity, PropertyDomain::kStyle, "opacity");
   property_changed(text != data.text, PropertyDomain::kProps, "text");
   property_changed(disabled != data.disabled, PropertyDomain::kProps, "disabled");
   property_changed(url != data.url, PropertyDomain::kProps, "url");

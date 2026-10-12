@@ -7,6 +7,20 @@ class TXGeneratedNodeProperties {
         private set
     var gap: Double = 0.0
         private set
+    var position: String = "relative"
+        private set
+    var top: Double? = null
+        private set
+    var right: Double? = null
+        private set
+    var bottom: Double? = null
+        private set
+    var left: Double? = null
+        private set
+    var display: String = "flex"
+        private set
+    var opacity: Double = 1.0
+        private set
     var overflow: String = "hidden"
         private set
     var backgroundColor: String = ""
@@ -93,6 +107,13 @@ class TXGeneratedNodeProperties {
             padding = padding,
             gap = gap,
             overflow = overflow,
+            position = position,
+            top = top,
+            right = right,
+            bottom = bottom,
+            left = left,
+            opacity = opacity,
+            display = display,
             backgroundColor = backgroundColor,
             borderRadius = borderRadius,
             borderTopLeftRadius = borderTopLeftRadius,
@@ -122,6 +143,13 @@ class TXGeneratedNodeProperties {
             padding = padding,
             gap = gap,
             overflow = overflow,
+            position = position,
+            top = top,
+            right = right,
+            bottom = bottom,
+            left = left,
+            opacity = opacity,
+            display = display,
             backgroundColor = backgroundColor,
             borderRadius = borderRadius,
             borderTopLeftRadius = borderTopLeftRadius,
@@ -151,6 +179,13 @@ class TXGeneratedNodeProperties {
             padding = padding,
             gap = gap,
             overflow = overflow,
+            position = position,
+            top = top,
+            right = right,
+            bottom = bottom,
+            left = left,
+            opacity = opacity,
+            display = display,
             backgroundColor = backgroundColor,
             borderRadius = borderRadius,
             borderTopLeftRadius = borderTopLeftRadius,
@@ -188,6 +223,13 @@ class TXGeneratedNodeProperties {
             padding = padding,
             gap = gap,
             overflow = overflow,
+            position = position,
+            top = top,
+            right = right,
+            bottom = bottom,
+            left = left,
+            opacity = opacity,
+            display = display,
             backgroundColor = backgroundColor,
             borderRadius = borderRadius,
             borderTopLeftRadius = borderTopLeftRadius,
@@ -222,6 +264,13 @@ class TXGeneratedNodeProperties {
             padding = padding,
             gap = gap,
             overflow = overflow,
+            position = position,
+            top = top,
+            right = right,
+            bottom = bottom,
+            left = left,
+            opacity = opacity,
+            display = display,
             backgroundColor = backgroundColor,
             borderRadius = borderRadius,
             borderTopLeftRadius = borderTopLeftRadius,
@@ -257,6 +306,13 @@ class TXGeneratedNodeProperties {
             padding = padding,
             gap = gap,
             overflow = overflow,
+            position = position,
+            top = top,
+            right = right,
+            bottom = bottom,
+            left = left,
+            opacity = opacity,
+            display = display,
             backgroundColor = backgroundColor,
             borderRadius = borderRadius,
             borderTopLeftRadius = borderTopLeftRadius,
@@ -286,6 +342,13 @@ class TXGeneratedNodeProperties {
             padding = padding,
             gap = gap,
             overflow = overflow,
+            position = position,
+            top = top,
+            right = right,
+            bottom = bottom,
+            left = left,
+            opacity = opacity,
+            display = display,
             backgroundColor = backgroundColor,
             borderRadius = borderRadius,
             borderTopLeftRadius = borderTopLeftRadius,
@@ -316,6 +379,13 @@ class TXGeneratedNodeProperties {
             padding = padding,
             gap = gap,
             overflow = overflow,
+            position = position,
+            top = top,
+            right = right,
+            bottom = bottom,
+            left = left,
+            opacity = opacity,
+            display = display,
             backgroundColor = backgroundColor,
             borderRadius = borderRadius,
             borderTopLeftRadius = borderTopLeftRadius,
@@ -346,6 +416,13 @@ class TXGeneratedNodeProperties {
             padding = padding,
             gap = gap,
             overflow = overflow,
+            position = position,
+            top = top,
+            right = right,
+            bottom = bottom,
+            left = left,
+            opacity = opacity,
+            display = display,
             backgroundColor = backgroundColor,
             borderRadius = borderRadius,
             borderTopLeftRadius = borderTopLeftRadius,
@@ -376,6 +453,13 @@ class TXGeneratedNodeProperties {
             padding = padding,
             gap = gap,
             overflow = overflow,
+            position = position,
+            top = top,
+            right = right,
+            bottom = bottom,
+            left = left,
+            opacity = opacity,
+            display = display,
             backgroundColor = backgroundColor,
             borderRadius = borderRadius,
             borderTopLeftRadius = borderTopLeftRadius,
@@ -405,6 +489,13 @@ class TXGeneratedNodeProperties {
             padding = padding,
             gap = gap,
             overflow = overflow,
+            position = position,
+            top = top,
+            right = right,
+            bottom = bottom,
+            left = left,
+            opacity = opacity,
+            display = display,
             backgroundColor = backgroundColor,
             borderRadius = borderRadius,
             borderTopLeftRadius = borderTopLeftRadius,
@@ -432,6 +523,13 @@ class TXGeneratedNodeProperties {
     fun apply(component: String, domain: String, name: String, value: Any?): TXGeneratedUpdate? = when ("$domain:$name") {
         "style:padding" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer")) { padding = (value as? Number)?.toDouble() ?: 0.0; TXGeneratedUpdate.COMPONENT } else null
         "style:gap" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer")) { gap = (value as? Number)?.toDouble() ?: 0.0; TXGeneratedUpdate.COMPONENT } else null
+        "style:position" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer")) { position = (value as? String) ?: "relative"; TXGeneratedUpdate.NONE } else null
+        "style:top" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer")) { top = parseOptionalNumber(value); TXGeneratedUpdate.NONE } else null
+        "style:right" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer")) { right = parseOptionalNumber(value); TXGeneratedUpdate.NONE } else null
+        "style:bottom" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer")) { bottom = parseOptionalNumber(value); TXGeneratedUpdate.NONE } else null
+        "style:left" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer")) { left = parseOptionalNumber(value); TXGeneratedUpdate.NONE } else null
+        "style:display" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer")) { display = (value as? String) ?: "flex"; TXGeneratedUpdate.APPEARANCE } else null
+        "style:opacity" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer")) { opacity = (value as? Number)?.toDouble() ?: 1.0; TXGeneratedUpdate.APPEARANCE } else null
         "style:overflow" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer")) { overflow = (value as? String) ?: "hidden"; TXGeneratedUpdate.APPEARANCE } else null
         "style:backgroundColor" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer")) { backgroundColor = (value as? String) ?: ""; TXGeneratedUpdate.APPEARANCE } else null
         "style:borderRadius" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer")) { borderRadius = parseCornerRadii(value); TXGeneratedUpdate.APPEARANCE } else null

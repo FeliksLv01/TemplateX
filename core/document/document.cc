@@ -1209,7 +1209,11 @@ std::string TemplateDocument::Dispatch(std::string_view handle, std::string_view
     auto* target = impl_->elements.Find(target_binding.target_id);
     if (!target) Fail("event target missing");
     std::vector<const Element*> path;
-    for (auto* node = target; node; node = node->parent) path.push_back(node);
+    for (auto* node = target; node; node = node->parent) {
+      if (target_binding.name == "press" && node->layout.display_none)
+        Fail("event target is hidden");
+      path.push_back(node);
+    }
     Value::Object merged;
     const auto payload_value = Convert(event_payload);
     auto invoke = [&](const Element* node, bool capture, std::string_view phase) {
@@ -1346,6 +1350,14 @@ std::string TemplateDocument::RenderTree() const {
       const auto& style = node.layout;
       writer.Key("style");
       writer.StartObject();
+      writer.Key("display");
+      writer.String(style.display_none ? "none" : "flex");
+      writer.Key("opacity");
+      writer.Double(entry.opacity);
+      writer.Key("position");
+      writer.String(style.absolute ? "absolute" : "relative");
+      const char* inset_names[] = {"top", "right", "bottom", "left"};
+      for (size_t i = 0; i < 4; ++i) optional(inset_names[i], style.inset[i]);
       optional("width", style.width);
       optional("height", style.height);
       optional("minWidth", style.min_width);

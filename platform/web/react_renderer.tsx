@@ -155,7 +155,7 @@ const Paint = memo(function Paint({
     const style: Record<string, unknown> = {
       ...data.style,
       minWidth: data.style.minWidth ?? 0,
-      ...(isContainer(data.type) ? { display: 'flex' } : {}),
+      ...(isContainer(data.type) ? { display: data.style.display ?? 'flex' } : {}),
       ...(data.parent && ['Scroll', 'List'].includes(store.get(data.parent)?.value.type ?? '')
         ? { flexShrink: 0 }
         : {}),
@@ -170,6 +170,7 @@ const Paint = memo(function Paint({
           : { overflowY: 'auto' }
         : {}),
       ...(data.type === 'Text' || data.type === 'Button' ? textStyle(spec) : {}),
+      ...(data.style.display === 'none' ? { display: 'none' } : {}),
       // Button titles match native UIButton / Android Button alignment.
       ...(data.type === 'Button' ? { textAlign: 'center' } : {}),
       ...(data.type === 'Text' && data.style.color === undefined ? { color: '#000000' } : {}),

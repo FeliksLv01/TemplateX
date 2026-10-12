@@ -16,7 +16,7 @@ final class TXShadowPainter {
         defaultRadius: CGFloat
     ) {
         remove()
-        guard view.superview != nil, let items = style.boxShadow, !items.isEmpty,
+        guard !view.isHidden, view.superview != nil, let items = style.boxShadow, !items.isEmpty,
             view.bounds.width > 0, view.bounds.height > 0
         else { return }
         for item in items.reversed() {
@@ -60,6 +60,7 @@ final class TXShadowPainter {
                 shadow.mask = mask
                 view.layer.insertSublayer(shadow, at: 0)
             } else {
+                shadow.opacity = view.layer.opacity
                 shadow.shadowPath = path
                 let mask = CAShapeLayer()
                 let ring = CGMutablePath()
