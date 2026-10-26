@@ -104,6 +104,7 @@ private final class TXButtonUI: TXPlatformUI {
     override func updateComponent(components: TXNativeComponentRegistry) {
         guard let button = view as? UIButton else { return }
         let parameters = node.typed.buttonProperties
+        button.setTitleColor(UIColor(templateXHex: parameters.color) ?? .white, for: .normal)
         let font = UIFont.systemFont(ofSize: parameters.fontSize, weight: .templateX(parameters.fontWeight))
         let titleChanged = button.title(for: .normal) != parameters.text
         let fontChanged = button.titleLabel?.font != font

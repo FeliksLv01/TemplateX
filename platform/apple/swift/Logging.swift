@@ -1,4 +1,4 @@
-import TemplateXCore
+@_implementationOnly import TemplateXCore
 
 public enum TXLogLevel: Sendable {
     case warning

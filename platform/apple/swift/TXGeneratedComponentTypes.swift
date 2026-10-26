@@ -6,6 +6,7 @@ struct TXGeneratedButtonProperties {
     let fontSize: CGFloat
     let fontWeight: Int
     let maxLines: Int
+    let color: String
     let padding: CGFloat
     let gap: CGFloat
     let overflow: String

@@ -208,7 +208,7 @@ std::optional<bool> GeneratedSupports(ComponentType component, PropertyId proper
     case PropertyId::kLetterSpacing:
       return component == ComponentType::kText;
     case PropertyId::kColor:
-      return component == ComponentType::kText;
+      return component == ComponentType::kText || component == ComponentType::kButton;
     case PropertyId::kDisabled:
       return component == ComponentType::kButton;
     case PropertyId::kUrl:

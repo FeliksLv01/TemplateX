@@ -1,7 +1,8 @@
-import CxxStdlib
 import Foundation
-import TemplateXCore
 import UIKit
+
+@_implementationOnly import CxxStdlib
+@_implementationOnly import TemplateXCore
 
 @MainActor
 public final class TXA2UIDocumentEngine {

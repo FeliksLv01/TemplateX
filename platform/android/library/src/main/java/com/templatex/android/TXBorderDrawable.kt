@@ -145,7 +145,12 @@ class TXBorderDrawable(private val density: Float) : Drawable() {
         val styles = styles()
         val ringSave = canvas.save()
         canvas.clipPath(path(box, radius, widths, 0f))
-        canvas.clipOutPath(path(box, radius, widths, 1f))
+        val inner = path(box, radius, widths, 1f)
+        if (android.os.Build.VERSION.SDK_INT >= 26) canvas.clipOutPath(inner)
+        else {
+            @Suppress("DEPRECATION")
+            canvas.clipPath(inner, android.graphics.Region.Op.DIFFERENCE)
+        }
         val w = box.width(); val h = box.height()
         val regions = sideRegions(w, h, radius, widths)
         for (side in 0..3) {

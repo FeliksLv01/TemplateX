@@ -37,6 +37,7 @@ GROUPS = {
     'listInput': {'coreCustom': False},
     'imageInput': {'coreCustom': False},
     'textBase': {'coreCustom': False},
+    'textColor': {'coreCustom': False},
     'textDetail': {'coreCustom': False},
     'listRender': {'coreCustom': False},
 }

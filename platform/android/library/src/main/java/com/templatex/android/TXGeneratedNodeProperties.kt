@@ -261,6 +261,7 @@ class TXGeneratedNodeProperties {
             fontSize = fontSize,
             fontWeight = fontWeight,
             maxLines = maxLines,
+            color = color,
             padding = padding,
             gap = gap,
             overflow = overflow,
@@ -560,7 +561,7 @@ class TXGeneratedNodeProperties {
         "style:textAlign" -> if (component in setOf("Text")) { textAlign = (value as? String) ?: "left"; TXGeneratedUpdate.COMPONENT } else null
         "style:lineHeight" -> if (component in setOf("Text")) { lineHeight = (value as? Number)?.toDouble() ?: 0.0; TXGeneratedUpdate.COMPONENT } else null
         "style:letterSpacing" -> if (component in setOf("Text")) { letterSpacing = (value as? Number)?.toDouble() ?: 0.0; TXGeneratedUpdate.COMPONENT } else null
-        "style:color" -> if (component in setOf("Text")) { color = (value as? String) ?: ""; TXGeneratedUpdate.COMPONENT } else null
+        "style:color" -> if (component in setOf("Text", "Button")) { color = (value as? String) ?: ""; TXGeneratedUpdate.COMPONENT } else null
         "props:disabled" -> if (component in setOf("Button")) { disabled = (value as? Boolean) ?: false; TXGeneratedUpdate.INTERACTION } else null
         "props:url" -> if (component in setOf("Image")) { url = (value as? String) ?: ""; TXGeneratedUpdate.COMPONENT } else null
         "props:placeholder" -> if (component in setOf("Image")) { placeholder = (value as? String) ?: ""; TXGeneratedUpdate.COMPONENT } else null

@@ -89,6 +89,7 @@ public final class TXNativeTextView: UIView {
         let text = parameters.text
         let padding = parameters.padding
         isAccessibilityElement = true
+        accessibilityTraits.insert(.staticText)
         accessibilityLabel = text
         textLayout = NativeTextLayout(
             spec: TextSpec(
@@ -107,6 +108,7 @@ public final class TXNativeTextView: UIView {
 
     public func configure(_ node: TXDocumentSnapshot.Node, border: UIEdgeInsets = .zero) {
         isAccessibilityElement = true
+        accessibilityTraits.insert(.staticText)
         accessibilityLabel = node.text
         backgroundColor = .clear
         clipsToBounds = true

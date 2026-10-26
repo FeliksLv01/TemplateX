@@ -243,6 +243,7 @@ export function selectButtonProperties(current: GeneratedNodeProperties): Genera
     fontSize: current.fontSize,
     fontWeight: current.fontWeight,
     maxLines: current.maxLines,
+    color: current.color,
     padding: current.padding,
     gap: current.gap,
     overflow: current.overflow,
@@ -1022,7 +1023,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
     case 'style:letterSpacing':
       return ['Text'].includes(component);
     case 'style:color':
-      return ['Text'].includes(component);
+      return ['Text', 'Button'].includes(component);
     case 'props:disabled':
       return ['Button'].includes(component);
     case 'props:url':
@@ -1847,7 +1848,7 @@ export function applyGeneratedNodeProperty(
         update: 'component',
       };
     case 'style:color':
-      if (!['Text'].includes(component)) return null;
+      if (!['Text', 'Button'].includes(component)) return null;
       return {
         properties: { ...current, color: typeof value === 'string' ? (value as string) : '' },
         update: 'component',

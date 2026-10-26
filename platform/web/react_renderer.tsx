@@ -154,6 +154,7 @@ const Paint = memo(function Paint({
       (data.id === 'refresh' ? ' secondary' : '');
     const style: Record<string, unknown> = {
       ...data.style,
+      boxSizing: 'border-box',
       minWidth: data.style.minWidth ?? 0,
       ...(isContainer(data.type) ? { display: data.style.display ?? 'flex' } : {}),
       ...(data.parent && ['Scroll', 'List'].includes(store.get(data.parent)?.value.type ?? '')
@@ -172,7 +173,15 @@ const Paint = memo(function Paint({
       ...(data.type === 'Text' || data.type === 'Button' ? textStyle(spec) : {}),
       ...(data.style.display === 'none' ? { display: 'none' } : {}),
       // Button titles match native UIButton / Android Button alignment.
-      ...(data.type === 'Button' ? { textAlign: 'center' } : {}),
+      ...(data.type === 'Button'
+        ? {
+            display: data.style.display === 'none' ? 'none' : 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            boxSizing: 'border-box',
+            textAlign: 'center',
+          }
+        : {}),
       ...(data.type === 'Text' && data.style.color === undefined ? { color: '#000000' } : {}),
     };
     delete style.boxShadow;
@@ -248,6 +257,7 @@ const Paint = memo(function Paint({
 
   useLayoutEffect(() => {
     if (host instanceof HTMLButtonElement) {
+      host.type = 'button';
       host.disabled = spec.disabled || (!data.event && !a2ui);
     }
     host.onclick =

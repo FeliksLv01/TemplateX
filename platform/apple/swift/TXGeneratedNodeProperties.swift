@@ -218,6 +218,7 @@ struct TXGeneratedNodeProperties {
             fontSize: fontSize,
             fontWeight: fontWeight,
             maxLines: maxLines,
+            color: color,
             padding: padding,
             gap: gap,
             overflow: overflow,
@@ -869,7 +870,7 @@ struct TXGeneratedNodeProperties {
             if case .number(let typed)? = value { letterSpacing = CGFloat(typed) } else { letterSpacing = 0 }
             return TXGeneratedUpdate.component
         case (.style, "color"):
-            guard ["Text"].contains(component) else { return nil }
+            guard ["Text", "Button"].contains(component) else { return nil }
             if case .string(let typed)? = value { color = typed } else { color = "" }
             return TXGeneratedUpdate.component
         case (.props, "disabled"):

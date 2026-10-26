@@ -6,6 +6,7 @@
         "textContent",
         "buttonInput",
         "textBase",
+        "textColor",
         "box",
         "containerAppearance",
         "border",
@@ -286,6 +287,13 @@
         }
       }
     },
+    "textColor": {
+      "style": {
+        "color": {
+          "type": "string"
+        }
+      }
+    },
     "textContent": {
       "props": {
         "text": {
@@ -317,6 +325,7 @@
       "fontSize",
       "fontWeight",
       "maxLines",
+      "color",
       "padding",
       "gap",
       "overflow",
@@ -710,7 +719,7 @@
   },
   "inputs": {
     "catalog/components/audioPlayer.ts": "7d7c2b43768d2055e39e73166d287d83f1e7ba8f3bceecd296b0b17cf3332317",
-    "catalog/components/button.ts": "bd73eb813bb822745b0c2b62407d7e0845716e7231e0887a498ac7828346dd6e",
+    "catalog/components/button.ts": "c17f33470cdd739bbeb7c6276d33367f17d96fe24a030a52911723a0b886b14c",
     "catalog/components/card.ts": "f898e043939c4974bf7b8cb71f424c919ef2a3c9333dbf5da3898d07a8ce2c69",
     "catalog/components/catalogBadge.ts": "5917eed921f8beee129adc935bdff6829759ec3559066787ead0aadd1593ba0e",
     "catalog/components/catalogContainer.ts": "8c5722f4ad524af52d24c3a3c3f044b397524e884354b9c2c4e1d7e59b2d2206",
@@ -742,6 +751,7 @@
     "catalog/shared/scrollInput.ts": "eb81526160838300653bef2a463110a49df40ca6190c2d796c9c6ba25e0330ca",
     "catalog/shared/shadow.ts": "440f73608e08213988b80eb1fb8854808b4e1550fc2f0f25cca6af751ae29ac6",
     "catalog/shared/textBase.ts": "f3fadf927fa58751f68a9b10bfb1895e6d701851debdc020be3c8c20c985616e",
+    "catalog/shared/textColor.ts": "6338d0cde5eeb60a4337fef16e90b59d54b4026c40dcbd9e1cf00e8f4d311f14",
     "catalog/shared/textContent.ts": "9440adccad6cec9513bb723c80777d39dbdb2ef8613ed97d3d095f002b5b458e",
     "catalog/shared/textDetail.ts": "8ac9b01480aebd070f1c7b454d9d1979e34a34748d8d5e7afb00e82dc707b12e",
     "catalog/shared/types.ts": "128ff1e5c57e1db07bb263010a1eba4e51f47a95e5839ee29995ec46022fa174",
@@ -753,7 +763,7 @@
     "tools/codegen/swift.mustache": "c94675fe6fbbdbf6cb7710be61e97fb152a06f83bb472f822fa1d8acce3241e3"
   },
   "nativeOutputs": {
-    "platform/apple/swift/TXGeneratedComponentTypes.swift": "a8498f6f656e9f510a5cbbab6a6226e292135f4bd298b8c8b714f30eb33c8e46",
-    "platform/android/library/src/main/java/com/templatex/android/TXGeneratedComponentTypes.kt": "fdc010d8f5300db3de8a05f295fc626d37581077104811205d4eb2af7ff8f1b4"
+    "platform/apple/swift/TXGeneratedComponentTypes.swift": "4e0d89f506ac8378e12228e14ade2ea2c1b54023a642cc3c8bfae9b9e6398298",
+    "platform/android/library/src/main/java/com/templatex/android/TXGeneratedComponentTypes.kt": "284ef84de4d7b6d72128f53533fc0b656d2febc756e43b54b86d1bff9d598188"
   }
 }

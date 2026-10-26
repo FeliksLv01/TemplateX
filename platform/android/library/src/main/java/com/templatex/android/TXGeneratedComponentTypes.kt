@@ -6,6 +6,7 @@ data class TXGeneratedButtonProperties(
     val fontSize: Double,
     val fontWeight: Int,
     val maxLines: Int,
+    val color: String,
     val padding: Double,
     val gap: Double,
     val overflow: String,

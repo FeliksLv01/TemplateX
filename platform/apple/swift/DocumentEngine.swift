@@ -1,6 +1,7 @@
-import CxxStdlib
 import Foundation
-import TemplateXCore
+
+@_implementationOnly import CxxStdlib
+@_implementationOnly import TemplateXCore
 
 public enum TXJSONValue: Decodable {
     case string(String)

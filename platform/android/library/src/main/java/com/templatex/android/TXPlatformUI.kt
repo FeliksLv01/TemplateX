@@ -101,6 +101,7 @@ private class TXButtonUI(node: TXRenderNode, border: TXBorderDrawable, private v
         val parameters = node.typed.buttonProperties
         (view as? Button)?.apply {
             text = parameters.text
+            setTextColor(parameters.color.takeIf { it.isNotEmpty() }?.let(::txColor) ?: Color.WHITE)
             setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, parameters.fontSize.toFloat() * density)
             val weight = parameters.fontWeight
             typeface = if (Build.VERSION.SDK_INT >= 28) Typeface.create(Typeface.DEFAULT, weight, false)
