@@ -24,6 +24,7 @@ final class TXNodeInteraction: NSObject, UIGestureRecognizerDelegate {
 
     func attach(_ view: UIView, to node: TXRenderNode) {
         owners[ObjectIdentifier(view)] = node.id
+        if node.type == "CheckBox" { return }
         if let button = view as? UIButton {
             let id = node.id
             button.addAction(
@@ -71,7 +72,7 @@ final class TXNodeInteraction: NSObject, UIGestureRecognizerDelegate {
         var touched = touch.view
         while let view = touched, view !== hostView {
             if let childID = owners[ObjectIdentifier(view)], let child = lookup(childID),
-                !child.event.isEmpty || (child.type == "Button" && !requiresEventHandle)
+                !child.event.isEmpty || child.type == "CheckBox" || (child.type == "Button" && !requiresEventHandle)
             {
                 return false
             }

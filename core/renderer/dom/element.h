@@ -27,9 +27,16 @@ struct ElementData {
   std::array<std::optional<Value>, 4> side_border_width, side_border_color, side_border_style;
   std::optional<BorderShorthand> border_shorthand;
   std::array<std::optional<BorderShorthand>, 4> side_border_shorthand;
+  bool checked = false, indeterminate = false;
+  std::string shape = "circle", change_action;
+  std::string checked_color = "#3077F1", unchecked_border_color = "#CCCCCC";
+  std::string checkmark_color = "#FFFFFF", disabled_fill_color = "#F2F2F2";
+  std::string value, input_action;
+  bool read_only = false;
   bool disabled = false;
   bool virtual_list = false;
   std::string list_orientation = "vertical";
+  bool scroll_bar_enable = true;
   Value::Array list_items;
   float font_size = 15;
   float line_height = 0, letter_spacing = 0;

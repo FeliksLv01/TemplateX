@@ -76,6 +76,11 @@ internal class TXListUI(node: TXRenderNode, border: TXBorderDrawable, private va
 
     override fun updateComponent(runtime: Runtime) {
         if (isVirtual) {
+            (view as? RecyclerView)?.let {
+                val enabled = node.typed.listProperties.scrollBarEnable
+                it.isHorizontalScrollBarEnabled = enabled && isHorizontal
+                it.isVerticalScrollBarEnabled = enabled && !isHorizontal
+            }
             val metadataChanged = previousItems != items || previousOrientation != node.typed.listProperties.orientation
             val recycler = view as? RecyclerView
             val manager = recycler?.layoutManager as? LinearLayoutManager

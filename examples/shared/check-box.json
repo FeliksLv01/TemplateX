@@ -1,0 +1,396 @@
+{
+  "template": {
+    "root": {
+      "id": "checkbox-demo",
+      "type": "Column",
+      "style": {
+        "padding": 20,
+        "gap": 12,
+        "backgroundColor": "#FFFFFF"
+      },
+      "children": [
+        {
+          "id": "title",
+          "type": "Text",
+          "props": {
+            "text": "CheckBox · 圆形与方形"
+          },
+          "style": {
+            "fontSize": 22,
+            "fontWeight": 600
+          }
+        },
+        {
+          "id": "intro",
+          "type": "Text",
+          "props": {
+            "text": "点击切换勾选，也可以尝试半选、禁用和外部赋值。"
+          },
+          "style": {
+            "fontSize": 14
+          }
+        },
+        {
+          "id": "active-row",
+          "type": "Row",
+          "style": {
+            "gap": 12
+          },
+          "children": [
+            {
+              "id": "circle",
+              "type": "CheckBox",
+              "props": {
+                "checked": "${data.circle}",
+                "shape": "circle",
+                "disabled": "${data.disabled}",
+                "description": "可交互 · 圆形",
+                "indeterminate": false
+              },
+              "style": {
+                "width": 44,
+                "height": 44,
+                "checkedColor": "${theme.color.primaryDefault}"
+              },
+              "events": {
+                "change": {
+                  "action": "set",
+                  "params": {
+                    "circle": "${event.payload.checked}",
+                    "count": "${data.count + 1}"
+                  }
+                }
+              }
+            },
+            {
+              "id": "square",
+              "type": "CheckBox",
+              "props": {
+                "checked": "${data.square}",
+                "shape": "square",
+                "disabled": "${data.disabled}",
+                "description": "可交互 · 方形",
+                "indeterminate": false
+              },
+              "style": {
+                "width": 44,
+                "height": 44,
+                "checkedColor": "${theme.color.primaryDefault}"
+              },
+              "events": {
+                "change": {
+                  "action": "set",
+                  "params": {
+                    "square": "${event.payload.checked}",
+                    "count": "${data.count + 1}"
+                  }
+                }
+              }
+            },
+            {
+              "id": "active-label",
+              "type": "Text",
+              "props": {
+                "text": "可交互"
+              },
+              "style": {
+                "padding": 12,
+                "fontSize": 14
+              }
+            }
+          ]
+        },
+        {
+          "id": "half-row",
+          "type": "Row",
+          "style": {
+            "gap": 12
+          },
+          "children": [
+            {
+              "id": "half-circle",
+              "type": "CheckBox",
+              "props": {
+                "checked": "${data.halfCircleChecked}",
+                "shape": "circle",
+                "disabled": "${data.disabled}",
+                "description": "半选 · 圆形",
+                "indeterminate": "${data.halfCircle}"
+              },
+              "style": {
+                "width": 44,
+                "height": 44,
+                "checkedColor": "${theme.color.primaryDefault}"
+              },
+              "events": {
+                "change": {
+                  "action": "set",
+                  "params": {
+                    "halfCircleChecked": "${event.payload.checked}",
+                    "count": "${data.count + 1}",
+                    "halfCircle": "${event.payload.indeterminate}"
+                  }
+                }
+              }
+            },
+            {
+              "id": "half-square",
+              "type": "CheckBox",
+              "props": {
+                "checked": "${data.halfSquareChecked}",
+                "shape": "square",
+                "disabled": "${data.disabled}",
+                "description": "半选 · 方形",
+                "indeterminate": "${data.halfSquare}"
+              },
+              "style": {
+                "width": 44,
+                "height": 44,
+                "checkedColor": "${theme.color.primaryDefault}"
+              },
+              "events": {
+                "change": {
+                  "action": "set",
+                  "params": {
+                    "halfSquareChecked": "${event.payload.checked}",
+                    "count": "${data.count + 1}",
+                    "halfSquare": "${event.payload.indeterminate}"
+                  }
+                }
+              }
+            },
+            {
+              "id": "half-label",
+              "type": "Text",
+              "props": {
+                "text": "半选"
+              },
+              "style": {
+                "padding": 12,
+                "fontSize": 14
+              }
+            }
+          ]
+        },
+        {
+          "id": "off-disabled-row",
+          "type": "Row",
+          "style": {
+            "gap": 12
+          },
+          "children": [
+            {
+              "id": "off-disabled-circle",
+              "type": "CheckBox",
+              "props": {
+                "checked": false,
+                "shape": "circle",
+                "disabled": true,
+                "description": "禁用 · 未选中 · 圆形",
+                "indeterminate": false
+              },
+              "style": {
+                "width": 44,
+                "height": 44,
+                "checkedColor": "${theme.color.primaryDefault}"
+              }
+            },
+            {
+              "id": "off-disabled-square",
+              "type": "CheckBox",
+              "props": {
+                "checked": false,
+                "shape": "square",
+                "disabled": true,
+                "description": "禁用 · 未选中 · 方形",
+                "indeterminate": false
+              },
+              "style": {
+                "width": 44,
+                "height": 44,
+                "checkedColor": "${theme.color.primaryDefault}"
+              }
+            },
+            {
+              "id": "off-disabled-label",
+              "type": "Text",
+              "props": {
+                "text": "禁用 · 未选中"
+              },
+              "style": {
+                "padding": 12,
+                "fontSize": 14
+              }
+            }
+          ]
+        },
+        {
+          "id": "on-disabled-row",
+          "type": "Row",
+          "style": {
+            "gap": 12
+          },
+          "children": [
+            {
+              "id": "on-disabled-circle",
+              "type": "CheckBox",
+              "props": {
+                "checked": true,
+                "shape": "circle",
+                "disabled": true,
+                "description": "禁用 · 已选中 · 圆形",
+                "indeterminate": false
+              },
+              "style": {
+                "width": 44,
+                "height": 44,
+                "checkedColor": "${theme.color.primaryDefault}"
+              }
+            },
+            {
+              "id": "on-disabled-square",
+              "type": "CheckBox",
+              "props": {
+                "checked": true,
+                "shape": "square",
+                "disabled": true,
+                "description": "禁用 · 已选中 · 方形",
+                "indeterminate": false
+              },
+              "style": {
+                "width": 44,
+                "height": 44,
+                "checkedColor": "${theme.color.primaryDefault}"
+              }
+            },
+            {
+              "id": "on-disabled-label",
+              "type": "Text",
+              "props": {
+                "text": "禁用 · 已选中"
+              },
+              "style": {
+                "padding": 12,
+                "fontSize": 14
+              }
+            }
+          ]
+        },
+        {
+          "id": "half-disabled-row",
+          "type": "Row",
+          "style": {
+            "gap": 12
+          },
+          "children": [
+            {
+              "id": "half-disabled-circle",
+              "type": "CheckBox",
+              "props": {
+                "checked": false,
+                "shape": "circle",
+                "disabled": true,
+                "description": "禁用 · 半选 · 圆形",
+                "indeterminate": true
+              },
+              "style": {
+                "width": 44,
+                "height": 44,
+                "checkedColor": "${theme.color.primaryDefault}"
+              }
+            },
+            {
+              "id": "half-disabled-square",
+              "type": "CheckBox",
+              "props": {
+                "checked": false,
+                "shape": "square",
+                "disabled": true,
+                "description": "禁用 · 半选 · 方形",
+                "indeterminate": true
+              },
+              "style": {
+                "width": 44,
+                "height": 44,
+                "checkedColor": "${theme.color.primaryDefault}"
+              }
+            },
+            {
+              "id": "half-disabled-label",
+              "type": "Text",
+              "props": {
+                "text": "禁用 · 半选"
+              },
+              "style": {
+                "padding": 12,
+                "fontSize": 14
+              }
+            }
+          ]
+        },
+        {
+          "id": "circle-state",
+          "type": "Text",
+          "props": {
+            "text": "${data.circle ? '圆形已选中' : '圆形未选中'}"
+          }
+        },
+        {
+          "id": "square-state",
+          "type": "Text",
+          "props": {
+            "text": "${data.square ? '方形已选中' : '方形未选中'}"
+          }
+        },
+        {
+          "id": "count",
+          "type": "Text",
+          "props": {
+            "text": "${data.count == 0 ? '变更事件：0' : data.count == 1 ? '变更事件：1' : data.count == 2 ? '变更事件：2' : '变更事件：多次'}"
+          }
+        },
+        {
+          "id": "preset",
+          "type": "Button",
+          "props": {
+            "text": "外部全选"
+          },
+          "events": {
+            "press": {
+              "action": "set",
+              "params": {
+                "circle": true,
+                "square": true
+              }
+            }
+          }
+        },
+        {
+          "id": "disable",
+          "type": "Button",
+          "props": {
+            "text": "切换禁用"
+          },
+          "events": {
+            "press": {
+              "action": "set",
+              "params": {
+                "disabled": "${!data.disabled}"
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "data": {
+    "circle": false,
+    "square": true,
+    "halfCircleChecked": false,
+    "halfSquareChecked": false,
+    "halfCircle": true,
+    "halfSquare": true,
+    "count": 0,
+    "disabled": false
+  }
+}

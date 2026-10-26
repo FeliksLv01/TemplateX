@@ -23,8 +23,9 @@ final class TXScrollUI: TXPlatformUI {
         }
         let insets = border.contentInsets(style: node.typed)
         let padding = CGFloat(node.typed.padding)
-        scrollView.showsHorizontalScrollIndicator = horizontal
-        scrollView.showsVerticalScrollIndicator = !horizontal
+        let enabled = node.typed.scrollProperties.scrollBarEnable
+        scrollView.showsHorizontalScrollIndicator = enabled && horizontal
+        scrollView.showsVerticalScrollIndicator = enabled && !horizontal
         scrollView.contentSize = CGSize(
             width: horizontal ? max(node.frame.width, extent.width + padding + insets.right) : node.frame.width,
             height: horizontal ? node.frame.height : max(node.frame.height, extent.height + padding + insets.bottom))

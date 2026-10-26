@@ -38,6 +38,16 @@
         "shadow"
       ]
     },
+    "CheckBox": {
+      "groups": [
+        "checkBoxInput",
+        "checkBoxAppearance",
+        "box",
+        "containerAppearance",
+        "border",
+        "shadow"
+      ]
+    },
     "Column": {
       "groups": [
         "box",
@@ -86,6 +96,16 @@
         "textContent",
         "textBase",
         "textDetail",
+        "box",
+        "containerAppearance",
+        "border",
+        "shadow"
+      ]
+    },
+    "TextField": {
+      "groups": [
+        "textFieldInput",
+        "inputText",
         "box",
         "containerAppearance",
         "border",
@@ -214,6 +234,44 @@
         }
       }
     },
+    "checkBoxAppearance": {
+      "style": {
+        "checkedColor": {
+          "type": "string"
+        },
+        "uncheckedBorderColor": {
+          "type": "string"
+        },
+        "checkmarkColor": {
+          "type": "string"
+        },
+        "disabledFillColor": {
+          "type": "string"
+        }
+      }
+    },
+    "checkBoxInput": {
+      "props": {
+        "checked": {
+          "type": "boolean"
+        },
+        "indeterminate": {
+          "type": "boolean"
+        },
+        "disabled": {
+          "type": "boolean"
+        },
+        "shape": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "changeAction": {
+          "type": "string"
+        }
+      }
+    },
     "containerAppearance": {
       "style": {
         "backgroundColor": {
@@ -243,6 +301,25 @@
         }
       }
     },
+    "inputText": {
+      "style": {
+        "fontSize": {
+          "type": "number"
+        },
+        "fontWeight": {
+          "type": "integer"
+        },
+        "color": {
+          "type": "string"
+        },
+        "textAlign": {
+          "type": "string"
+        },
+        "letterSpacing": {
+          "type": "number"
+        }
+      }
+    },
     "listInput": {
       "props": {
         "items": {
@@ -250,6 +327,9 @@
         },
         "orientation": {
           "type": "string"
+        },
+        "scrollBarEnable": {
+          "type": "boolean"
         }
       }
     },
@@ -257,6 +337,9 @@
       "props": {
         "orientation": {
           "type": "string"
+        },
+        "scrollBarEnable": {
+          "type": "boolean"
         }
       }
     },
@@ -264,6 +347,9 @@
       "props": {
         "orientation": {
           "type": "string"
+        },
+        "scrollBarEnable": {
+          "type": "boolean"
         }
       }
     },
@@ -313,6 +399,25 @@
           "type": "number"
         },
         "color": {
+          "type": "string"
+        }
+      }
+    },
+    "textFieldInput": {
+      "props": {
+        "value": {
+          "type": "string"
+        },
+        "placeholder": {
+          "type": "string"
+        },
+        "disabled": {
+          "type": "boolean"
+        },
+        "readOnly": {
+          "type": "boolean"
+        },
+        "inputAction": {
           "type": "string"
         }
       }
@@ -462,6 +567,50 @@
       "borderLeftStyle",
       "boxShadow"
     ],
+    "CheckBox": [
+      "checked",
+      "indeterminate",
+      "disabled",
+      "shape",
+      "description",
+      "changeAction",
+      "checkedColor",
+      "uncheckedBorderColor",
+      "checkmarkColor",
+      "disabledFillColor",
+      "padding",
+      "gap",
+      "overflow",
+      "position",
+      "top",
+      "right",
+      "bottom",
+      "left",
+      "opacity",
+      "display",
+      "backgroundColor",
+      "borderRadius",
+      "borderTopLeftRadius",
+      "borderTopRightRadius",
+      "borderBottomRightRadius",
+      "borderBottomLeftRadius",
+      "borderWidth",
+      "borderTopWidth",
+      "borderRightWidth",
+      "borderBottomWidth",
+      "borderLeftWidth",
+      "borderColor",
+      "borderTopColor",
+      "borderRightColor",
+      "borderBottomColor",
+      "borderLeftColor",
+      "borderStyle",
+      "borderTopStyle",
+      "borderRightStyle",
+      "borderBottomStyle",
+      "borderLeftStyle",
+      "boxShadow"
+    ],
     "Column": [
       "padding",
       "gap",
@@ -538,6 +687,7 @@
     ],
     "List": [
       "orientation",
+      "scrollBarEnable",
       "padding",
       "gap",
       "overflow",
@@ -607,6 +757,7 @@
     ],
     "Scroll": [
       "orientation",
+      "scrollBarEnable",
       "padding",
       "gap",
       "overflow",
@@ -682,6 +833,50 @@
       "borderLeftStyle",
       "boxShadow"
     ],
+    "TextField": [
+      "value",
+      "placeholder",
+      "disabled",
+      "readOnly",
+      "inputAction",
+      "fontSize",
+      "fontWeight",
+      "color",
+      "textAlign",
+      "letterSpacing",
+      "padding",
+      "gap",
+      "overflow",
+      "position",
+      "top",
+      "right",
+      "bottom",
+      "left",
+      "opacity",
+      "display",
+      "backgroundColor",
+      "borderRadius",
+      "borderTopLeftRadius",
+      "borderTopRightRadius",
+      "borderBottomRightRadius",
+      "borderBottomLeftRadius",
+      "borderWidth",
+      "borderTopWidth",
+      "borderRightWidth",
+      "borderBottomWidth",
+      "borderLeftWidth",
+      "borderColor",
+      "borderTopColor",
+      "borderRightColor",
+      "borderBottomColor",
+      "borderLeftColor",
+      "borderStyle",
+      "borderTopStyle",
+      "borderRightStyle",
+      "borderBottomStyle",
+      "borderLeftStyle",
+      "boxShadow"
+    ],
     "View": [
       "padding",
       "gap",
@@ -723,7 +918,7 @@
     "catalog/components/card.ts": "f898e043939c4974bf7b8cb71f424c919ef2a3c9333dbf5da3898d07a8ce2c69",
     "catalog/components/catalogBadge.ts": "5917eed921f8beee129adc935bdff6829759ec3559066787ead0aadd1593ba0e",
     "catalog/components/catalogContainer.ts": "8c5722f4ad524af52d24c3a3c3f044b397524e884354b9c2c4e1d7e59b2d2206",
-    "catalog/components/checkBox.ts": "25e49f5d2d63c276527b6af02f58454fbf455226fb2d473148c4e65c51ed75e3",
+    "catalog/components/checkBox.ts": "a7285be1a33a9c75f5c9081bb082ef47739707703e3ad2a4aa419aae00940994",
     "catalog/components/choicePicker.ts": "febf832fba937d3404715eaa6c71afeef4c1a5655bb45c86da48bd969239c433",
     "catalog/components/column.ts": "0f8b6458d73ef62232a2ff4e8244895e24adc3de533c47325fa0a97af75f5228",
     "catalog/components/dateTimeInput.ts": "83c1058cdf6361c9b3a63e1cef142dd78d1834468cebd4ebe932a41b40bea5f3",
@@ -737,23 +932,27 @@
     "catalog/components/slider.ts": "cff1f0efa78b4c69b14a815fbcd3472f0314520a6121476bda9362dfcb82b043",
     "catalog/components/tabs.ts": "dec48f9373cbe08f0d4e40746aae2692e34fd3a4645815d5abc559b6c690d138",
     "catalog/components/text.ts": "13e7e6162ed030a756f0764fcfa3ab3cd7d4836bdd16908377fed3f287ca5686",
-    "catalog/components/textField.ts": "3c7bf942627ebee17ace5bad5b75b78c5e4068da64752dd57d681aaf0a821484",
+    "catalog/components/textField.ts": "4c10b517b4f268f7b4656fdc5a34f5042af6aa57aa0559e7d1831ffd6e99834f",
     "catalog/components/video.ts": "55f40f9e823d2d87f7a4f1a3c089476b94790d70b5fb0ff21af914f00fb50c13",
     "catalog/components/view.ts": "dd41b15c27030c7558c045c49acfcfd9c5da3dd7485260f804c1af9a7846b199",
     "catalog/shared/badgeInput.ts": "13d3b188bec79c6985476f417241b3fa2d053e101262985a5f4dace2c350aa67",
     "catalog/shared/border.ts": "b4766095231d5eeb4333046eb4521968131d3843268459df0c45cf987005a8c2",
     "catalog/shared/box.ts": "212d692b970a3a687cace37fadd4bbf923f135e4b5d6c796a5e4ef49243a7a93",
     "catalog/shared/buttonInput.ts": "f12682b676a774ab86e7e79fba2dbeff42b80af84e0101072a4285aa84776a9b",
+    "catalog/shared/checkBoxAppearance.ts": "f8a19797a3bbfc3dac82ca60a6e10af7a232a4908d26f17f2f0fec97ee79d2b2",
+    "catalog/shared/checkBoxInput.ts": "3b1e972ecb15b79389e0e11abb2d07ff0aa66b458c3ff923cd1fd9bec4c40098",
     "catalog/shared/containerAppearance.ts": "8083a6d8a2588d8fad3347ffbdbd6a79ad5b15509b3d9685afc34b70e04b58e7",
     "catalog/shared/imageInput.ts": "f1f3b877027bb64961e1c670e011a27ea7c0a1ad831ce68baf39b20ed26ba73f",
+    "catalog/shared/inputText.ts": "88b1a22fc5811aa87373686bc198757b282e7818eba645aa6451b983c8f9f383",
     "catalog/shared/listInput.ts": "4a3e3a21837a53a24ea7f7fd2d28a647b3c95817bd3b4e199091d568fec2ab77",
-    "catalog/shared/listRender.ts": "89af3f6f674b7462303dc71f8e943aa82e98633cf85e24089de1c0d3819bfed1",
-    "catalog/shared/scrollInput.ts": "eb81526160838300653bef2a463110a49df40ca6190c2d796c9c6ba25e0330ca",
+    "catalog/shared/listRender.ts": "9a4cede3c06619f7bfeba657b190a6f3c405188ed425ef49847ef45cf04c1c2b",
+    "catalog/shared/scrollInput.ts": "44dc794031b82f55b2f0730e8a138b827a3d633aaaf6644dde23a44f09d2310b",
     "catalog/shared/shadow.ts": "440f73608e08213988b80eb1fb8854808b4e1550fc2f0f25cca6af751ae29ac6",
     "catalog/shared/textBase.ts": "f3fadf927fa58751f68a9b10bfb1895e6d701851debdc020be3c8c20c985616e",
     "catalog/shared/textColor.ts": "6338d0cde5eeb60a4337fef16e90b59d54b4026c40dcbd9e1cf00e8f4d311f14",
     "catalog/shared/textContent.ts": "9440adccad6cec9513bb723c80777d39dbdb2ef8613ed97d3d095f002b5b458e",
     "catalog/shared/textDetail.ts": "8ac9b01480aebd070f1c7b454d9d1979e34a34748d8d5e7afb00e82dc707b12e",
+    "catalog/shared/textFieldInput.ts": "bb5e0a8cbe6e5d62834258472dc86031ad8f1160162d214a22eb87b7c16d8a52",
     "catalog/shared/types.ts": "128ff1e5c57e1db07bb263010a1eba4e51f47a95e5839ee29995ec46022fa174",
     "catalog/tsconfig.json": "3fd84810b4955f7bbd0fe2edff5cf964ca325c20b46bd7157c1d19cf2715cc7e",
     "tools/codegen/generate.cjs": "037431d953db852acd58f936b198dfc4de7120a9b1346295ff59d6616cbb23d9",
@@ -763,7 +962,7 @@
     "tools/codegen/swift.mustache": "c94675fe6fbbdbf6cb7710be61e97fb152a06f83bb472f822fa1d8acce3241e3"
   },
   "nativeOutputs": {
-    "platform/apple/swift/TXGeneratedComponentTypes.swift": "4e0d89f506ac8378e12228e14ade2ea2c1b54023a642cc3c8bfae9b9e6398298",
-    "platform/android/library/src/main/java/com/templatex/android/TXGeneratedComponentTypes.kt": "284ef84de4d7b6d72128f53533fc0b656d2febc756e43b54b86d1bff9d598188"
+    "platform/apple/swift/TXGeneratedComponentTypes.swift": "af4e196aaa63698af541db9e6fe250569f087a478ef368474f9f0b594dd3e6f4",
+    "platform/android/library/src/main/java/com/templatex/android/TXGeneratedComponentTypes.kt": "f6698c04d05c9438f02c24c92dfb5cc125c547a25328ddeba2230b0a07156e8d"
   }
 }

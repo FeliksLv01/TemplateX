@@ -292,7 +292,7 @@ std::string LayoutContext::Render(float requested_width, TextMeasureCallback cal
         if (!record.parent.empty() &&
             impl_->nodes.at(record.parent)->data.type == ComponentType::kScroll)
           node.layout.flex_shrink = 0;
-        if (data.type == ComponentType::kText) {
+        if (data.type == ComponentType::kText || data.type == ComponentType::kTextField) {
           if (!callback && !node.layout.height)
             throw Failure{"auto-height Text requires platform text measurer"};
           if (callback) {
@@ -300,13 +300,16 @@ std::string LayoutContext::Render(float requested_width, TextMeasureCallback cal
             Writer w(b);
             w.StartObject();
             w.Key("text");
-            w.String(data.text.data(), data.text.size());
+            if (data.type == ComponentType::kTextField)
+              w.String(" ");
+            else
+              w.String(data.text.data(), data.text.size());
             w.Key("fontSize");
             w.Double(data.font_size);
             w.Key("fontWeight");
             w.Int(data.font_weight);
             w.Key("maxLines");
-            w.Int(data.max_lines);
+            w.Int(data.type == ComponentType::kTextField ? 1 : data.max_lines);
             w.Key("textAlign");
             w.String(data.text_align.data(), data.text_align.size());
             w.Key("lineHeight");

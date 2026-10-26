@@ -30,7 +30,7 @@ internal open class TXPlatformUI(val node: TXRenderNode, val border: TXBorderDra
         updateComponent(runtime)
     }
 
-    fun updateEvent(interaction: TXNodeInteraction, onAction: ((String) -> Unit)?) {
+    open fun updateEvent(interaction: TXNodeInteraction, onAction: ((String) -> Unit)?) {
         val view = view ?: return
         interaction.update(node, view)
         if (view is Button) view.isEnabled = !node.typed.buttonProperties.disabled && (onAction != null || node.event.isNotEmpty())
@@ -49,6 +49,8 @@ internal open class TXPlatformUI(val node: TXRenderNode, val border: TXBorderDra
             return when (node.type) {
                 "Text" -> TXTextUI(node, border)
                 "Image" -> TXImageUI(node, border)
+                "CheckBox" -> TXCheckBoxUI(node, border, density)
+                "TextField" -> TXTextFieldUI(node, border, density)
                 "Button" -> TXButtonUI(node, border, density)
                 "Card" -> TXCardUI(node, border)
                 "List" -> TXListUI(node, border, density)

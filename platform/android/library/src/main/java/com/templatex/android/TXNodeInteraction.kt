@@ -7,6 +7,7 @@ internal class TXNodeInteraction(private val runtime: Runtime, private val onAct
     private val active: () -> Boolean) {
 
     fun update(node: TXRenderNode, view: View) {
+        if (node.type == "CheckBox") return
         val clickable = node.event.isNotEmpty() || (node.type == "Button" && onAction != null)
         view.setOnClickListener(if (clickable) View.OnClickListener { clicked ->
             val current = nodeFor(node.id)

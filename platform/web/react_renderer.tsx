@@ -1,3 +1,6 @@
+import { WebCheckBox } from './web_check_box';
+import { checkBoxColors } from './check_box_spec';
+import { WebTextField } from './web_text_field';
 import { WebList, type ListItem } from './web_list';
 import {
   Component,
@@ -16,6 +19,8 @@ import { browserImageLoader } from './image';
 import { applyBorderStyle, isBorderStyleKey } from './border_style';
 import {
   selectButtonProperties,
+  selectTextFieldProperties,
+  selectCheckBoxProperties,
   selectImageProperties,
   selectTextProperties,
   selectScrollProperties,
@@ -138,20 +143,26 @@ const Paint = memo(function Paint({
     host.dataset.id = data.id;
     host.className =
       'node ' +
-      (data.type === 'Button'
-        ? 'button'
-        : data.type === 'Text'
-          ? 'text'
-          : data.type === 'Image'
-            ? 'image'
-            : data.type === 'Card'
-              ? 'surface-card'
-              : data.id.endsWith('/row')
-                ? 'row'
-                : 'container') +
+      (data.type === 'CheckBox'
+        ? 'tx-checkbox'
+        : data.type === 'Button'
+          ? 'button'
+          : data.type === 'Text'
+            ? 'text'
+            : data.type === 'Image'
+              ? 'image'
+              : data.type === 'Card'
+                ? 'surface-card'
+                : data.id.endsWith('/row')
+                  ? 'row'
+                  : 'container') +
       ' ' +
       data.id.split('/').at(-1) +
-      (data.id === 'refresh' ? ' secondary' : '');
+      (data.id === 'refresh' ? ' secondary' : '') +
+      ((data.type === 'Scroll' && !selectScrollProperties(data.typed).scrollBarEnable) ||
+      (data.type === 'List' && !selectListProperties(data.typed).scrollBarEnable)
+        ? ' tx-hide-scrollbar'
+        : '');
     const style: Record<string, unknown> = {
       ...data.style,
       boxSizing: 'border-box',
@@ -200,6 +211,7 @@ const Paint = memo(function Paint({
         value === undefined ||
         value === null ||
         isBorderStyleKey(key) ||
+        checkBoxColors.has(key) ||
         (['width', 'height', 'minWidth', 'minHeight', 'maxWidth', 'maxHeight'].includes(key) && value === 'auto')
       )
         continue;
@@ -221,6 +233,11 @@ const Paint = memo(function Paint({
     for (const key of paintedStyle.current) if (!currentStyle.has(key)) host.style.removeProperty(key);
     paintedStyle.current = currentStyle;
     applyBorderStyle(host, data.typed);
+    if (host instanceof HTMLInputElement) {
+      host.style.fontFamily = 'inherit';
+      host.style.boxSizing = 'border-box';
+      if (data.style.minHeight === undefined) host.style.minHeight = '0';
+    }
     if (host instanceof HTMLImageElement) {
       host.style.objectFit = spec.fit === 'scaleDown' ? 'scale-down' : (spec.fit ?? '');
       host.style.backgroundImage = spec.placeholder ? `url(${JSON.stringify(spec.placeholder)})` : '';
@@ -256,6 +273,7 @@ const Paint = memo(function Paint({
   }, [list, data.props, data.children, data.typed, childHost]);
 
   useLayoutEffect(() => {
+    if (data.type === 'CheckBox') return;
     if (host instanceof HTMLButtonElement) {
       host.type = 'button';
       host.disabled = spec.disabled || (!data.event && !a2ui);
@@ -299,7 +317,41 @@ const Paint = memo(function Paint({
       cancel();
     };
   }, [host, spec.url, store, node, data.id]);
-  if (data.type === 'Image') return null;
+  const checkbox = useRef<WebCheckBox | null>(null);
+  useLayoutEffect(() => {
+    if (data.type !== 'CheckBox' || !(host instanceof HTMLButtonElement)) return;
+    const field = new WebCheckBox(host, (checked) => {
+      const handle = selectCheckBoxProperties(node.value.typed).changeAction;
+      if (store.get(node.value.id) === node && handle) action.current(handle, { checked, indeterminate: false });
+    });
+    checkbox.current = field;
+    return () => {
+      field.dispose();
+      checkbox.current = null;
+    };
+  }, [host, store, node, data.type]);
+  useLayoutEffect(() => {
+    if (data.type === 'CheckBox') checkbox.current?.configure(selectCheckBoxProperties(data.typed));
+  }, [data.typed, data.type]);
+  const textField = useRef<WebTextField | null>(null);
+  useLayoutEffect(() => {
+    if (!(host instanceof HTMLInputElement)) return;
+    const field = new WebTextField(host, (payload) => {
+      const handle = selectTextFieldProperties(node.value.typed).inputAction;
+      if (store.get(node.value.id) !== node || !handle) return false;
+      action.current(handle, payload);
+      return true;
+    });
+    textField.current = field;
+    return () => {
+      field.dispose();
+      textField.current = null;
+    };
+  }, [host, store, node]);
+  useLayoutEffect(() => {
+    if (data.type === 'TextField') textField.current?.configure(selectTextFieldProperties(data.typed));
+  }, [data.typed]);
+  if (data.type === 'CheckBox' || data.type === 'Image' || data.type === 'TextField') return null;
   return createPortal(
     Custom ? <Custom node={spec} /> : isContainer(data.type) ? null : spec.text,
     Custom && isContainer(data.type) ? customMount : host,
@@ -324,9 +376,21 @@ function NodeRenderer({ store, registry, onAction, onListWindow, a2ui = false }:
     let host = hosts.get(node);
     if (!host) {
       const type = node.value.type;
-      if (!isContainer(type) && !['Text', 'Button', 'Image'].includes(type) && !registry.get(type))
+      if (
+        !isContainer(type) &&
+        !['Text', 'Button', 'Image', 'TextField', 'CheckBox'].includes(type) &&
+        !registry.get(type)
+      )
         throw new Error(`Missing web component: ${type}`);
-      host = document.createElement(type === 'Button' ? 'button' : type === 'Image' ? 'img' : 'div');
+      host = document.createElement(
+        type === 'Button' || type === 'CheckBox'
+          ? 'button'
+          : type === 'Image'
+            ? 'img'
+            : type === 'TextField'
+              ? 'input'
+              : 'div',
+      );
       hosts.set(node, host);
     }
     if (node.value.type === 'List' && node.value.props.virtualList === true && !lists.has(node))

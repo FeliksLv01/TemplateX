@@ -72,6 +72,29 @@ public final class TXNativeRenderer: NSObject {
             list.requestWindow = { [weak self] id, first, count in self?.setListWindow(id, first, count) }
         }
         interaction.attach(view, to: ui.node)
+        if let checkbox = ui as? TXCheckBoxUI {
+            let id = ui.node.id
+            checkbox.onChange = { [weak self, weak checkbox] checked in
+                guard let self, !self.closed, let checkbox, self.uis[id] === checkbox,
+                    !checkbox.node.typed.checkBoxProperties.changeAction.isEmpty,
+                    let data = try? JSONSerialization.data(withJSONObject: ["checked": checked, "indeterminate": false]
+                    ),
+                    let payload = String(data: data, encoding: .utf8)
+                else { return }
+                self.dispatch(id, checkbox.node.typed.checkBoxProperties.changeAction, payload)
+            }
+        }
+        if let input = ui as? TXTextFieldUI {
+            let id = ui.node.id
+            input.onInput = { [weak self, weak input] payload in
+                guard let self, !self.closed, let input, self.uis[id] === input,
+                    !input.node.typed.textFieldProperties.inputAction.isEmpty,
+                    let data = try? JSONSerialization.data(withJSONObject: payload),
+                    let json = String(data: data, encoding: .utf8)
+                else { return }
+                self.dispatch(id, input.node.typed.textFieldProperties.inputAction, json)
+            }
+        }
         if let imageUI = ui as? TXImageUI {
             let id = ui.node.id
             imageUI.onLoad = { [weak self, weak imageUI] url, bitmap in

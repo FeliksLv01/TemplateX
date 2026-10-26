@@ -549,6 +549,21 @@ struct TemplateDocument::Impl {
         if (!ValidateProperty(*property, value, &error))
           Fail(node.id + ".props." + name + " " + error);
         switch (property->id) {
+          case PropertyId::kChecked:
+            entry.checked = std::get<bool>(value.storage());
+            break;
+          case PropertyId::kIndeterminate:
+            entry.indeterminate = std::get<bool>(value.storage());
+            break;
+          case PropertyId::kShape:
+            entry.shape = std::get<std::string>(value.storage());
+            break;
+          case PropertyId::kValue:
+            entry.value = std::get<std::string>(value.storage());
+            break;
+          case PropertyId::kReadOnly:
+            entry.read_only = std::get<bool>(value.storage());
+            break;
           case PropertyId::kText:
             entry.text = std::get<std::string>(value.storage());
             break;
@@ -558,6 +573,9 @@ struct TemplateDocument::Impl {
           case PropertyId::kItems:
             items_value = std::move(value);
             has_items = true;
+            break;
+          case PropertyId::kScrollBarEnable:
+            entry.scroll_bar_enable = std::get<bool>(value.storage());
             break;
           case PropertyId::kOrientation:
             if (std::get<std::string>(value.storage()) != "vertical" &&
@@ -602,6 +620,10 @@ struct TemplateDocument::Impl {
                                              entry.list_orientation == "horizontal")
             ? FlexDirection::kRow
             : FlexDirection::kColumn;
+    if (node.type == ComponentType::kCheckBox) {
+      node.layout.width = 20;
+      node.layout.height = 20;
+    }
     if (button) node.layout.height = 44;
     if (card) node.layout.padding = 16;
     if (auto style = Field(def, "style")) {
@@ -624,7 +646,7 @@ struct TemplateDocument::Impl {
         !node.layout.aspect_ratio)
       Fail(node.id + " custom component requires style.height or style.aspectRatio");
     if (auto events = Field(def, "events")) {
-      Keys(*events, {"press", "load", "error"});
+      Keys(*events, {"press", "load", "error", "input", "change"});
       if (auto press = Field(*events, "press")) {
         if (!FindEvent(node.type, "press") && !(is_custom && custom->second.catalog_component))
           Fail(node.id + ".events.press is unsupported");
@@ -666,7 +688,7 @@ struct TemplateDocument::Impl {
         out.event_templates.emplace(entry.action, event);
         if (!entry.disabled) out.events.emplace(entry.action, event);
       }
-      for (const char* name : {"load", "error"}) {
+      for (const char* name : {"load", "error", "input", "change"}) {
         auto source = Field(*events, name);
         if (!source) continue;
         if (!FindEvent(node.type, name) || is_custom)
@@ -677,7 +699,10 @@ struct TemplateDocument::Impl {
           Fail(std::string(name) + " requires set action and params");
         const auto key = node.id + "#" + name;
         auto old = previous.find(key);
-        auto& handle = std::string_view(name) == "load" ? entry.load_action : entry.error_action;
+        auto& handle = std::string_view(name) == "change"  ? entry.change_action
+                       : std::string_view(name) == "input" ? entry.input_action
+                       : std::string_view(name) == "load"  ? entry.load_action
+                                                           : entry.error_action;
         handle = old == previous.end() ? std::to_string(instance) + ":" + std::to_string(++sequence)
                                        : old->second;
         out.handles.emplace(key, handle);
@@ -1208,9 +1233,25 @@ std::string TemplateDocument::Dispatch(std::string_view handle, std::string_view
     const auto& target_binding = i->second;
     auto* target = impl_->elements.Find(target_binding.target_id);
     if (!target) Fail("event target missing");
+    if (target_binding.name == "change") {
+      if (target->disabled) Fail("change target is disabled");
+      auto checked = Field(event_payload, "checked");
+      auto indeterminate = Field(event_payload, "indeterminate");
+      if (!checked || !checked->IsBool()) Fail("change payload.checked must be boolean");
+      if (indeterminate && !indeterminate->IsBool())
+        Fail("change payload.indeterminate must be boolean");
+    }
+    if (target_binding.name == "input" && (target->disabled || target->read_only))
+      Fail("input target is disabled or read-only");
+    if (target_binding.name == "input") {
+      auto value = Field(event_payload, "value");
+      if (!value || !value->IsString()) Fail("input payload.value must be string");
+    }
     std::vector<const Element*> path;
     for (auto* node = target; node; node = node->parent) {
-      if (target_binding.name == "press" && node->layout.display_none)
+      if ((target_binding.name == "press" || target_binding.name == "input" ||
+           target_binding.name == "change") &&
+          node->layout.display_none)
         Fail("event target is hidden");
       path.push_back(node);
     }

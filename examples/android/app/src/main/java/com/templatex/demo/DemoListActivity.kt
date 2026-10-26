@@ -16,6 +16,9 @@ class DemoListActivity : Activity() {
 
     companion object {
         val samples = listOf(
+            Sample("check-box.json", "CheckBox · 圆形与方形", "勾选、半选、禁用与状态同步"),
+            Sample("text-field.json", "单行输入", "状态同步、中文输入与外部赋值"),
+            Sample("meal-order.json", "订餐推荐 · 新引擎", "JSON 日期选择、横向餐品与预订状态"),
             Sample("meal-pickup.json", "取餐卡 · 新引擎", "JSON 图片、半透明遮罩与状态切换"),
             Sample("card.json", "Daily Brief", "状态、表达式与事件更新"),
             Sample("list-stress.json", "List 更新与尺寸", "120 行图片、插入、倒序、动态行高"),

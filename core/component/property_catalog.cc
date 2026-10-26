@@ -26,12 +26,32 @@ constexpr std::array properties = {
     PropertyDefinition{PropertyId::kOpacity, "opacity", PropertyDomain::kStyle,
                        PropertyValueType::kOpacity, UpdateScope::kPaint},
 
+    PropertyDefinition{PropertyId::kChecked, "checked", PropertyDomain::kProps,
+                       PropertyValueType::kBoolean, UpdateScope::kPaint},
+    PropertyDefinition{PropertyId::kIndeterminate, "indeterminate", PropertyDomain::kProps,
+                       PropertyValueType::kBoolean, UpdateScope::kPaint},
+    PropertyDefinition{PropertyId::kShape, "shape", PropertyDomain::kProps,
+                       PropertyValueType::kString, UpdateScope::kPaint},
+    PropertyDefinition{PropertyId::kCheckedColor, "checkedColor", PropertyDomain::kStyle,
+                       PropertyValueType::kColor, UpdateScope::kPaint},
+    PropertyDefinition{PropertyId::kUncheckedBorderColor, "uncheckedBorderColor",
+                       PropertyDomain::kStyle, PropertyValueType::kColor, UpdateScope::kPaint},
+    PropertyDefinition{PropertyId::kCheckmarkColor, "checkmarkColor", PropertyDomain::kStyle,
+                       PropertyValueType::kColor, UpdateScope::kPaint},
+    PropertyDefinition{PropertyId::kDisabledFillColor, "disabledFillColor", PropertyDomain::kStyle,
+                       PropertyValueType::kColor, UpdateScope::kPaint},
+    PropertyDefinition{PropertyId::kValue, "value", PropertyDomain::kProps,
+                       PropertyValueType::kString, UpdateScope::kPaint},
+    PropertyDefinition{PropertyId::kReadOnly, "readOnly", PropertyDomain::kProps,
+                       PropertyValueType::kBoolean, UpdateScope::kEvent},
     PropertyDefinition{PropertyId::kText, "text", PropertyDomain::kProps,
                        PropertyValueType::kString, UpdateScope::kMeasure},
     PropertyDefinition{PropertyId::kDisabled, "disabled", PropertyDomain::kProps,
                        PropertyValueType::kBoolean, UpdateScope::kEvent},
     PropertyDefinition{PropertyId::kItems, "items", PropertyDomain::kProps,
                        PropertyValueType::kArray, UpdateScope::kStructure},
+    PropertyDefinition{PropertyId::kScrollBarEnable, "scrollBarEnable", PropertyDomain::kProps,
+                       PropertyValueType::kBoolean, UpdateScope::kPaint},
     PropertyDefinition{PropertyId::kOrientation, "orientation", PropertyDomain::kProps,
                        PropertyValueType::kString, UpdateScope::kLayout},
     PropertyDefinition{PropertyId::kUrl, "url", PropertyDomain::kProps, PropertyValueType::kString,
@@ -216,6 +236,10 @@ const EventDefinition* FindEvent(ComponentType component, std::string_view name)
   static constexpr EventDefinition press{"press", EventPayloadType::kObject};
   static constexpr EventDefinition load{"load", EventPayloadType::kObject};
   static constexpr EventDefinition error{"error", EventPayloadType::kObject};
+  static constexpr EventDefinition change{"change", EventPayloadType::kObject};
+  if (component == ComponentType::kCheckBox) return name == change.name ? &change : nullptr;
+  static constexpr EventDefinition input{"input", EventPayloadType::kObject};
+  if (component == ComponentType::kTextField && name == input.name) return &input;
   if (component == ComponentType::kImage) {
     if (name == load.name) return &load;
     if (name == error.name) return &error;
@@ -350,6 +374,16 @@ bool ValidateProperty(const PropertyDefinition& property, const Value& value, st
              reject("must be number in [0,1]");
     }
     case PropertyValueType::kString:
+      if (property.id == PropertyId::kShape) {
+        const auto* shape = std::get_if<std::string>(&value.storage());
+        return (shape && (*shape == "circle" || *shape == "square")) ||
+               reject("must be circle or square");
+      }
+      if (property.id == PropertyId::kValue) {
+        if (const auto* text = std::get_if<std::string>(&value.storage());
+            text && text->find_first_of("\r\n") != std::string::npos)
+          return reject("must be single-line text");
+      }
       return std::get_if<std::string>(&value.storage()) != nullptr || reject("must be string");
     case PropertyValueType::kColor: {
       return border_color(value) || reject("must be #RRGGBB or #RRGGBBAA");

@@ -1,0 +1,73 @@
+{
+  "template": {
+    "root": {
+      "id": "root",
+      "type": "Column",
+      "style": {
+        "gap": 12
+      },
+      "children": [
+        {
+          "id": "toggle",
+          "type": "Button",
+          "props": {
+            "text": "切换滚动条"
+          },
+          "events": {
+            "press": {
+              "action": "set",
+              "params": {
+                "bars": "${!data.bars}"
+              }
+            }
+          }
+        },
+        {
+          "id": "vertical",
+          "type": "Scroll",
+          "props": {
+            "scrollBarEnable": "${data.bars}"
+          },
+          "style": {
+            "height": 100
+          },
+          "children": [
+            {
+              "id": "tall",
+              "type": "View",
+              "style": {
+                "height": 400,
+                "backgroundColor": "#EEF2FF"
+              }
+            }
+          ]
+        },
+        {
+          "id": "horizontal",
+          "type": "Scroll",
+          "props": {
+            "orientation": "horizontal",
+            "scrollBarEnable": "${data.bars}"
+          },
+          "style": {
+            "height": 100
+          },
+          "children": [
+            {
+              "id": "wide",
+              "type": "View",
+              "style": {
+                "width": 800,
+                "height": 100,
+                "backgroundColor": "#FFF3E8"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "data": {
+    "bars": false
+  }
+}

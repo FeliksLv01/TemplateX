@@ -40,6 +40,9 @@ internal class TXScrollUI(node: TXRenderNode, border: TXBorderDrawable) : TXPlat
         val host = view as? FrameLayout ?: return
         val direction = node.typed.scrollProperties.orientation == "horizontal"
         if (horizontal != direction) rebuild(host, direction)
+        val enabled = node.typed.scrollProperties.scrollBarEnable
+        scroller?.isHorizontalScrollBarEnabled = enabled && direction
+        scroller?.isVerticalScrollBarEnabled = enabled && !direction
         val bounds = childBounds?.invoke().orEmpty()
         val padding = (node.typed.padding * host.resources.displayMetrics.density).toInt()
         val widths = border.widths()

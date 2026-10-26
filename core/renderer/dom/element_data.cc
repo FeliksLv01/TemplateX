@@ -93,9 +93,26 @@ Value::Object ElementData::Props() const {
   }
   if (type == ComponentType::kList || type == ComponentType::kScroll)
     values.emplace("orientation", Value(list_orientation));
+  if (type == ComponentType::kList || type == ComponentType::kScroll)
+    values.emplace("scrollBarEnable", Value(scroll_bar_enable));
   if (type == ComponentType::kText || type == ComponentType::kButton)
     values.emplace("text", Value(text));
   if (type == ComponentType::kButton) values.emplace("disabled", Value(disabled));
+  if (type == ComponentType::kCheckBox) {
+    values.emplace("checked", Value(checked));
+    values.emplace("indeterminate", Value(indeterminate));
+    values.emplace("disabled", Value(disabled));
+    values.emplace("shape", Value(shape));
+    values.emplace("description", Value(description));
+    if (!change_action.empty()) values.emplace("changeAction", Value(change_action));
+  }
+  if (type == ComponentType::kTextField) {
+    values.emplace("value", Value(value));
+    values.emplace("placeholder", Value(placeholder));
+    values.emplace("disabled", Value(disabled));
+    values.emplace("readOnly", Value(read_only));
+    if (!input_action.empty()) values.emplace("inputAction", Value(input_action));
+  }
   if (type == ComponentType::kImage) {
     values.emplace("url", Value(url));
     values.emplace("description", Value(description));
@@ -136,15 +153,22 @@ Value::Object ElementData::Style() const {
   const char* inset_names[] = {"top", "right", "bottom", "left"};
   for (size_t i = 0; i < 4; ++i)
     if (layout.inset[i]) values.emplace(inset_names[i], Value(double(*layout.inset[i])));
+  if (type == ComponentType::kCheckBox) {
+    values.emplace("checkedColor", Value(checked_color));
+    values.emplace("uncheckedBorderColor", Value(unchecked_border_color));
+    values.emplace("checkmarkColor", Value(checkmark_color));
+    values.emplace("disabledFillColor", Value(disabled_fill_color));
+  }
   if (!color.empty()) values.emplace("color", Value(color));
-  if (type == ComponentType::kText || type == ComponentType::kButton) {
+  if (type == ComponentType::kText || type == ComponentType::kButton ||
+      type == ComponentType::kTextField) {
     values.emplace("fontSize", Value(double(font_size)));
     values.emplace("fontWeight", Value(double(font_weight)));
-    values.emplace("maxLines", Value(double(max_lines)));
+    if (type != ComponentType::kTextField) values.emplace("maxLines", Value(double(max_lines)));
   }
-  if (type == ComponentType::kText) {
+  if (type == ComponentType::kText || type == ComponentType::kTextField) {
     values.emplace("textAlign", Value(text_align));
-    values.emplace("lineHeight", Value(double(line_height)));
+    if (type == ComponentType::kText) values.emplace("lineHeight", Value(double(line_height)));
     values.emplace("letterSpacing", Value(double(letter_spacing)));
   }
   return values;
@@ -173,6 +197,20 @@ Status ElementData::ApplyProperty(PropertyDomain domain, std::string_view name,
     list_orientation = value ? std::get<std::string>(value->storage()) : "vertical";
     layout.flex_direction =
         list_orientation == "horizontal" ? FlexDirection::kRow : FlexDirection::kColumn;
+    return Status::Ok();
+  }
+  if (domain == PropertyDomain::kProps && type == ComponentType::kTextField &&
+      name == "inputAction") {
+    if (value && !std::get_if<std::string>(&value->storage()))
+      return Status::InvalidArgument("invalid input event handle");
+    input_action = value ? std::get<std::string>(value->storage()) : "";
+    return Status::Ok();
+  }
+  if (domain == PropertyDomain::kProps && type == ComponentType::kCheckBox &&
+      name == "changeAction") {
+    if (value && !std::get_if<std::string>(&value->storage()))
+      return Status::InvalidArgument("invalid change event handle");
+    change_action = value ? std::get<std::string>(value->storage()) : "";
     return Status::Ok();
   }
   // Opaque event handles are emitted by the document runtime, never accepted
@@ -213,7 +251,9 @@ Status ElementData::ApplyProperty(PropertyDomain domain, std::string_view name,
   }
   const ElementData defaults;
   const auto id = property->id;
-  if (id == PropertyId::kText)
+  if (id == PropertyId::kScrollBarEnable)
+    scroll_bar_enable = value ? std::get<bool>(value->storage()) : defaults.scroll_bar_enable;
+  else if (id == PropertyId::kText)
     text = value ? std::get<std::string>(value->storage()) : defaults.text;
   else if (id == PropertyId::kUrl || id == PropertyId::kSrc)
     url = value ? std::get<std::string>(value->storage()) : defaults.url;
@@ -310,15 +350,35 @@ Status ElementData::ApplyProperty(PropertyDomain domain, std::string_view name,
     color = value ? std::get<std::string>(value->storage()) : defaults.color;
   else if (id == PropertyId::kTextAlign)
     text_align = value ? std::get<std::string>(value->storage()) : defaults.text_align;
+  else if (id == PropertyId::kChecked)
+    checked = value ? std::get<bool>(value->storage()) : defaults.checked;
+  else if (id == PropertyId::kIndeterminate)
+    indeterminate = value ? std::get<bool>(value->storage()) : defaults.indeterminate;
+  else if (id == PropertyId::kShape)
+    shape = value ? std::get<std::string>(value->storage()) : defaults.shape;
+  else if (id == PropertyId::kCheckedColor)
+    checked_color = value ? std::get<std::string>(value->storage()) : defaults.checked_color;
+  else if (id == PropertyId::kUncheckedBorderColor)
+    unchecked_border_color =
+        value ? std::get<std::string>(value->storage()) : defaults.unchecked_border_color;
+  else if (id == PropertyId::kCheckmarkColor)
+    checkmark_color = value ? std::get<std::string>(value->storage()) : defaults.checkmark_color;
+  else if (id == PropertyId::kDisabledFillColor)
+    disabled_fill_color =
+        value ? std::get<std::string>(value->storage()) : defaults.disabled_fill_color;
+  else if (id == PropertyId::kValue)
+    this->value = value ? std::get<std::string>(value->storage()) : defaults.value;
+  else if (id == PropertyId::kReadOnly)
+    read_only = value ? std::get<bool>(value->storage()) : defaults.read_only;
   else if (id == PropertyId::kDisabled)
     disabled = value ? std::get<bool>(value->storage()) : defaults.disabled;
   else if (property->type == PropertyValueType::kDimension) {
     if (value)
       ApplyDimensionProperty(id, *value, &layout);
     else if (id == PropertyId::kWidth)
-      layout.width.reset();
+      layout.width = type == ComponentType::kCheckBox ? std::optional<float>(20) : std::nullopt;
     else
-      layout.height.reset();
+      layout.height = type == ComponentType::kCheckBox ? std::optional<float>(20) : std::nullopt;
   } else {
     const float number = value ? static_cast<float>(std::get<double>(value->storage())) : 0;
     switch (id) {

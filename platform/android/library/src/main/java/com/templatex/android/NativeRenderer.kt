@@ -42,6 +42,24 @@ class NativeRenderer(private val host: FrameLayout, private val runtime: Runtime
                 if (!closed && !runtime.isClosed) runtime.setListWindow(id, first, count)
             }
         }
+        if (ui is TXCheckBoxUI) {
+            val id = ui.node.id
+            ui.onChange = { checked ->
+                val handle = ui.node.typed.checkBoxProperties.changeAction
+                if (!closed && !runtime.isClosed && uis[id] === ui && handle.isNotEmpty()) runCatching {
+                    runtime.dispatch(handle, JSONObject().put("checked", checked).put("indeterminate", false).toString())
+                }.onFailure { runtime.onError?.invoke(it.toString()) }
+            }
+        }
+        if (ui is TXTextFieldUI) {
+            val id = ui.node.id
+            ui.onInput = { payload ->
+                val handle = ui.node.typed.textFieldProperties.inputAction
+                if (!closed && !runtime.isClosed && uis[id] === ui && handle.isNotEmpty()) runCatching {
+                    runtime.dispatch(handle, payload.toString())
+                }.onFailure { runtime.onError?.invoke(it.toString()) }
+            }
+        }
         if (ui is TXImageUI) {
             val id = ui.node.id
             ui.onLoad = { url, width, height ->

@@ -39,6 +39,9 @@ final class TXListUI: TXPlatformUI {
 
     override func updateComponent(components: TXNativeComponentRegistry) {
         guard isVirtual, view != nil else { return }
+        let enabled = node.typed.listProperties.scrollBarEnable
+        collectionView.showsHorizontalScrollIndicator = enabled && isHorizontal
+        collectionView.showsVerticalScrollIndicator = enabled && !isHorizontal
         coordinator.isApplying = true
         defer { coordinator.isApplying = false }
         let layout = collectionView.collectionViewLayout as! UICollectionViewFlowLayout

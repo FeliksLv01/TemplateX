@@ -154,6 +154,51 @@ struct TXGeneratedCatalogContainerProperties {
 public struct TXCatalogContainerProps {
 }
 
+struct TXGeneratedCheckBoxProperties {
+    let checked: Bool
+    let indeterminate: Bool
+    let disabled: Bool
+    let shape: String
+    let description: String
+    let changeAction: String
+    let checkedColor: String
+    let uncheckedBorderColor: String
+    let checkmarkColor: String
+    let disabledFillColor: String
+    let padding: CGFloat
+    let gap: CGFloat
+    let overflow: String
+    let position: String
+    let top: CGFloat?
+    let right: CGFloat?
+    let bottom: CGFloat?
+    let left: CGFloat?
+    let opacity: CGFloat
+    let display: String
+    let backgroundColor: String
+    let borderRadius: [TXCornerRadius]?
+    let borderTopLeftRadius: TXCornerRadius?
+    let borderTopRightRadius: TXCornerRadius?
+    let borderBottomRightRadius: TXCornerRadius?
+    let borderBottomLeftRadius: TXCornerRadius?
+    let borderWidth: [CGFloat]?
+    let borderTopWidth: CGFloat?
+    let borderRightWidth: CGFloat?
+    let borderBottomWidth: CGFloat?
+    let borderLeftWidth: CGFloat?
+    let borderColor: [String]?
+    let borderTopColor: String?
+    let borderRightColor: String?
+    let borderBottomColor: String?
+    let borderLeftColor: String?
+    let borderStyle: [String]?
+    let borderTopStyle: String?
+    let borderRightStyle: String?
+    let borderBottomStyle: String?
+    let borderLeftStyle: String?
+    let boxShadow: [TXShadowLayer]?
+}
+
 struct TXGeneratedColumnProperties {
     let padding: CGFloat
     let gap: CGFloat
@@ -232,6 +277,7 @@ struct TXGeneratedImageProperties {
 
 struct TXGeneratedListProperties {
     let orientation: String
+    let scrollBarEnable: Bool
     let padding: CGFloat
     let gap: CGFloat
     let overflow: String
@@ -303,6 +349,7 @@ struct TXGeneratedRowProperties {
 
 struct TXGeneratedScrollProperties {
     let orientation: String
+    let scrollBarEnable: Bool
     let padding: CGFloat
     let gap: CGFloat
     let overflow: String
@@ -346,6 +393,51 @@ struct TXGeneratedTextProperties {
     let lineHeight: CGFloat
     let letterSpacing: CGFloat
     let color: String
+    let padding: CGFloat
+    let gap: CGFloat
+    let overflow: String
+    let position: String
+    let top: CGFloat?
+    let right: CGFloat?
+    let bottom: CGFloat?
+    let left: CGFloat?
+    let opacity: CGFloat
+    let display: String
+    let backgroundColor: String
+    let borderRadius: [TXCornerRadius]?
+    let borderTopLeftRadius: TXCornerRadius?
+    let borderTopRightRadius: TXCornerRadius?
+    let borderBottomRightRadius: TXCornerRadius?
+    let borderBottomLeftRadius: TXCornerRadius?
+    let borderWidth: [CGFloat]?
+    let borderTopWidth: CGFloat?
+    let borderRightWidth: CGFloat?
+    let borderBottomWidth: CGFloat?
+    let borderLeftWidth: CGFloat?
+    let borderColor: [String]?
+    let borderTopColor: String?
+    let borderRightColor: String?
+    let borderBottomColor: String?
+    let borderLeftColor: String?
+    let borderStyle: [String]?
+    let borderTopStyle: String?
+    let borderRightStyle: String?
+    let borderBottomStyle: String?
+    let borderLeftStyle: String?
+    let boxShadow: [TXShadowLayer]?
+}
+
+struct TXGeneratedTextFieldProperties {
+    let value: String
+    let placeholder: String
+    let disabled: Bool
+    let readOnly: Bool
+    let inputAction: String
+    let fontSize: CGFloat
+    let fontWeight: Int
+    let color: String
+    let textAlign: String
+    let letterSpacing: CGFloat
     let padding: CGFloat
     let gap: CGFloat
     let overflow: String

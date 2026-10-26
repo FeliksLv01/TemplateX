@@ -4,3 +4,39 @@
   border-radius: 12px;
   box-shadow: 0 3px 16px #173b3614;
 }
+
+.tx-hide-scrollbar {
+  scrollbar-width: none;
+}
+.tx-hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+input.node {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  border-radius: 0;
+  font: inherit;
+  line-height: normal;
+}
+input.node::placeholder { color: grey; opacity: 1; }
+
+button.node.tx-checkbox {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  appearance: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  width: 20px;
+  height: 20px;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  cursor: pointer;
+}
+button.node.tx-checkbox:disabled { cursor: default; }

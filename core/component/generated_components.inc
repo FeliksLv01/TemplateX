@@ -12,7 +12,7 @@ constexpr std::array components = {
     ComponentDefinition{ComponentType::kAudioPlayer, "AudioPlayer", false,
                         ComponentSupport::kPlaceholder},
     ComponentDefinition{ComponentType::kCheckBox, "CheckBox", false,
-                        ComponentSupport::kPlaceholder},
+                        ComponentSupport::kImplemented},
     ComponentDefinition{ComponentType::kChoicePicker, "ChoicePicker", false,
                         ComponentSupport::kPlaceholder},
     ComponentDefinition{ComponentType::kDateTimeInput, "DateTimeInput", false,
@@ -23,7 +23,7 @@ constexpr std::array components = {
     ComponentDefinition{ComponentType::kSlider, "Slider", false, ComponentSupport::kPlaceholder},
     ComponentDefinition{ComponentType::kTabs, "Tabs", false, ComponentSupport::kPlaceholder},
     ComponentDefinition{ComponentType::kTextField, "TextField", false,
-                        ComponentSupport::kPlaceholder},
+                        ComponentSupport::kImplemented},
     ComponentDefinition{ComponentType::kVideo, "Video", false, ComponentSupport::kPlaceholder},
 };
 

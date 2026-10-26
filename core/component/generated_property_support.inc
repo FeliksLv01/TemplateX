@@ -6,223 +6,279 @@ std::optional<bool> GeneratedSupports(ComponentType component, PropertyId proper
              component == ComponentType::kColumn || component == ComponentType::kText ||
              component == ComponentType::kButton || component == ComponentType::kImage ||
              component == ComponentType::kCard || component == ComponentType::kList ||
-             component == ComponentType::kScroll || component == ComponentType::kCustom;
+             component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
+             component == ComponentType::kTextField || component == ComponentType::kCustom;
     case PropertyId::kGap:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
              component == ComponentType::kButton || component == ComponentType::kImage ||
              component == ComponentType::kCard || component == ComponentType::kList ||
-             component == ComponentType::kScroll || component == ComponentType::kCustom;
+             component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
+             component == ComponentType::kTextField || component == ComponentType::kCustom;
     case PropertyId::kPosition:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
              component == ComponentType::kButton || component == ComponentType::kImage ||
              component == ComponentType::kCard || component == ComponentType::kList ||
-             component == ComponentType::kScroll || component == ComponentType::kCustom;
+             component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
+             component == ComponentType::kTextField || component == ComponentType::kCustom;
     case PropertyId::kTop:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
              component == ComponentType::kButton || component == ComponentType::kImage ||
              component == ComponentType::kCard || component == ComponentType::kList ||
-             component == ComponentType::kScroll || component == ComponentType::kCustom;
+             component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
+             component == ComponentType::kTextField || component == ComponentType::kCustom;
     case PropertyId::kRight:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
              component == ComponentType::kButton || component == ComponentType::kImage ||
              component == ComponentType::kCard || component == ComponentType::kList ||
-             component == ComponentType::kScroll || component == ComponentType::kCustom;
+             component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
+             component == ComponentType::kTextField || component == ComponentType::kCustom;
     case PropertyId::kBottom:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
              component == ComponentType::kButton || component == ComponentType::kImage ||
              component == ComponentType::kCard || component == ComponentType::kList ||
-             component == ComponentType::kScroll || component == ComponentType::kCustom;
+             component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
+             component == ComponentType::kTextField || component == ComponentType::kCustom;
     case PropertyId::kLeft:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
              component == ComponentType::kButton || component == ComponentType::kImage ||
              component == ComponentType::kCard || component == ComponentType::kList ||
-             component == ComponentType::kScroll || component == ComponentType::kCustom;
+             component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
+             component == ComponentType::kTextField || component == ComponentType::kCustom;
     case PropertyId::kDisplay:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
              component == ComponentType::kButton || component == ComponentType::kImage ||
              component == ComponentType::kCard || component == ComponentType::kList ||
-             component == ComponentType::kScroll || component == ComponentType::kCustom;
+             component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
+             component == ComponentType::kTextField || component == ComponentType::kCustom;
     case PropertyId::kOpacity:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
              component == ComponentType::kButton || component == ComponentType::kImage ||
              component == ComponentType::kCard || component == ComponentType::kList ||
-             component == ComponentType::kScroll || component == ComponentType::kCustom;
+             component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
+             component == ComponentType::kTextField || component == ComponentType::kCustom;
     case PropertyId::kOverflow:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
              component == ComponentType::kButton || component == ComponentType::kImage ||
              component == ComponentType::kCard || component == ComponentType::kList ||
-             component == ComponentType::kScroll || component == ComponentType::kCustom;
+             component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
+             component == ComponentType::kTextField || component == ComponentType::kCustom;
     case PropertyId::kBackgroundColor:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
              component == ComponentType::kButton || component == ComponentType::kImage ||
              component == ComponentType::kCard || component == ComponentType::kList ||
-             component == ComponentType::kScroll || component == ComponentType::kCustom;
+             component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
+             component == ComponentType::kTextField || component == ComponentType::kCustom;
     case PropertyId::kBorderRadius:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
              component == ComponentType::kButton || component == ComponentType::kImage ||
              component == ComponentType::kCard || component == ComponentType::kList ||
-             component == ComponentType::kScroll || component == ComponentType::kCustom;
+             component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
+             component == ComponentType::kTextField || component == ComponentType::kCustom;
     case PropertyId::kBorderTopLeftRadius:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
              component == ComponentType::kButton || component == ComponentType::kImage ||
              component == ComponentType::kCard || component == ComponentType::kList ||
-             component == ComponentType::kScroll || component == ComponentType::kCustom;
+             component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
+             component == ComponentType::kTextField || component == ComponentType::kCustom;
     case PropertyId::kBorderTopRightRadius:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
              component == ComponentType::kButton || component == ComponentType::kImage ||
              component == ComponentType::kCard || component == ComponentType::kList ||
-             component == ComponentType::kScroll || component == ComponentType::kCustom;
+             component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
+             component == ComponentType::kTextField || component == ComponentType::kCustom;
     case PropertyId::kBorderBottomRightRadius:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
              component == ComponentType::kButton || component == ComponentType::kImage ||
              component == ComponentType::kCard || component == ComponentType::kList ||
-             component == ComponentType::kScroll || component == ComponentType::kCustom;
+             component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
+             component == ComponentType::kTextField || component == ComponentType::kCustom;
     case PropertyId::kBorderBottomLeftRadius:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
              component == ComponentType::kButton || component == ComponentType::kImage ||
              component == ComponentType::kCard || component == ComponentType::kList ||
-             component == ComponentType::kScroll || component == ComponentType::kCustom;
+             component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
+             component == ComponentType::kTextField || component == ComponentType::kCustom;
     case PropertyId::kBorderWidth:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
              component == ComponentType::kButton || component == ComponentType::kImage ||
              component == ComponentType::kCard || component == ComponentType::kList ||
-             component == ComponentType::kScroll || component == ComponentType::kCustom;
+             component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
+             component == ComponentType::kTextField || component == ComponentType::kCustom;
     case PropertyId::kBorderTopWidth:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
              component == ComponentType::kButton || component == ComponentType::kImage ||
              component == ComponentType::kCard || component == ComponentType::kList ||
-             component == ComponentType::kScroll || component == ComponentType::kCustom;
+             component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
+             component == ComponentType::kTextField || component == ComponentType::kCustom;
     case PropertyId::kBorderRightWidth:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
              component == ComponentType::kButton || component == ComponentType::kImage ||
              component == ComponentType::kCard || component == ComponentType::kList ||
-             component == ComponentType::kScroll || component == ComponentType::kCustom;
+             component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
+             component == ComponentType::kTextField || component == ComponentType::kCustom;
     case PropertyId::kBorderBottomWidth:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
              component == ComponentType::kButton || component == ComponentType::kImage ||
              component == ComponentType::kCard || component == ComponentType::kList ||
-             component == ComponentType::kScroll || component == ComponentType::kCustom;
+             component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
+             component == ComponentType::kTextField || component == ComponentType::kCustom;
     case PropertyId::kBorderLeftWidth:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
              component == ComponentType::kButton || component == ComponentType::kImage ||
              component == ComponentType::kCard || component == ComponentType::kList ||
-             component == ComponentType::kScroll || component == ComponentType::kCustom;
+             component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
+             component == ComponentType::kTextField || component == ComponentType::kCustom;
     case PropertyId::kBorderColor:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
              component == ComponentType::kButton || component == ComponentType::kImage ||
              component == ComponentType::kCard || component == ComponentType::kList ||
-             component == ComponentType::kScroll || component == ComponentType::kCustom;
+             component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
+             component == ComponentType::kTextField || component == ComponentType::kCustom;
     case PropertyId::kBorderTopColor:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
              component == ComponentType::kButton || component == ComponentType::kImage ||
              component == ComponentType::kCard || component == ComponentType::kList ||
-             component == ComponentType::kScroll || component == ComponentType::kCustom;
+             component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
+             component == ComponentType::kTextField || component == ComponentType::kCustom;
     case PropertyId::kBorderRightColor:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
              component == ComponentType::kButton || component == ComponentType::kImage ||
              component == ComponentType::kCard || component == ComponentType::kList ||
-             component == ComponentType::kScroll || component == ComponentType::kCustom;
+             component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
+             component == ComponentType::kTextField || component == ComponentType::kCustom;
     case PropertyId::kBorderBottomColor:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
              component == ComponentType::kButton || component == ComponentType::kImage ||
              component == ComponentType::kCard || component == ComponentType::kList ||
-             component == ComponentType::kScroll || component == ComponentType::kCustom;
+             component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
+             component == ComponentType::kTextField || component == ComponentType::kCustom;
     case PropertyId::kBorderLeftColor:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
              component == ComponentType::kButton || component == ComponentType::kImage ||
              component == ComponentType::kCard || component == ComponentType::kList ||
-             component == ComponentType::kScroll || component == ComponentType::kCustom;
+             component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
+             component == ComponentType::kTextField || component == ComponentType::kCustom;
     case PropertyId::kBorderStyle:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
              component == ComponentType::kButton || component == ComponentType::kImage ||
              component == ComponentType::kCard || component == ComponentType::kList ||
-             component == ComponentType::kScroll || component == ComponentType::kCustom;
+             component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
+             component == ComponentType::kTextField || component == ComponentType::kCustom;
     case PropertyId::kBorderTopStyle:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
              component == ComponentType::kButton || component == ComponentType::kImage ||
              component == ComponentType::kCard || component == ComponentType::kList ||
-             component == ComponentType::kScroll || component == ComponentType::kCustom;
+             component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
+             component == ComponentType::kTextField || component == ComponentType::kCustom;
     case PropertyId::kBorderRightStyle:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
              component == ComponentType::kButton || component == ComponentType::kImage ||
              component == ComponentType::kCard || component == ComponentType::kList ||
-             component == ComponentType::kScroll || component == ComponentType::kCustom;
+             component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
+             component == ComponentType::kTextField || component == ComponentType::kCustom;
     case PropertyId::kBorderBottomStyle:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
              component == ComponentType::kButton || component == ComponentType::kImage ||
              component == ComponentType::kCard || component == ComponentType::kList ||
-             component == ComponentType::kScroll || component == ComponentType::kCustom;
+             component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
+             component == ComponentType::kTextField || component == ComponentType::kCustom;
     case PropertyId::kBorderLeftStyle:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
              component == ComponentType::kButton || component == ComponentType::kImage ||
              component == ComponentType::kCard || component == ComponentType::kList ||
-             component == ComponentType::kScroll || component == ComponentType::kCustom;
+             component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
+             component == ComponentType::kTextField || component == ComponentType::kCustom;
     case PropertyId::kBoxShadow:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
              component == ComponentType::kButton || component == ComponentType::kImage ||
              component == ComponentType::kCard || component == ComponentType::kList ||
-             component == ComponentType::kScroll || component == ComponentType::kCustom;
+             component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
+             component == ComponentType::kTextField || component == ComponentType::kCustom;
     case PropertyId::kText:
       return component == ComponentType::kText || component == ComponentType::kButton;
     case PropertyId::kFontSize:
-      return component == ComponentType::kText || component == ComponentType::kButton;
+      return component == ComponentType::kText || component == ComponentType::kButton ||
+             component == ComponentType::kTextField;
     case PropertyId::kFontWeight:
-      return component == ComponentType::kText || component == ComponentType::kButton;
+      return component == ComponentType::kText || component == ComponentType::kButton ||
+             component == ComponentType::kTextField;
     case PropertyId::kMaxLines:
       return component == ComponentType::kText || component == ComponentType::kButton;
     case PropertyId::kTextAlign:
-      return component == ComponentType::kText;
+      return component == ComponentType::kText || component == ComponentType::kTextField;
     case PropertyId::kLineHeight:
       return component == ComponentType::kText;
     case PropertyId::kLetterSpacing:
-      return component == ComponentType::kText;
+      return component == ComponentType::kText || component == ComponentType::kTextField;
     case PropertyId::kColor:
-      return component == ComponentType::kText || component == ComponentType::kButton;
+      return component == ComponentType::kText || component == ComponentType::kButton ||
+             component == ComponentType::kTextField;
     case PropertyId::kDisabled:
-      return component == ComponentType::kButton;
+      return component == ComponentType::kButton || component == ComponentType::kCheckBox ||
+             component == ComponentType::kTextField;
     case PropertyId::kUrl:
       return component == ComponentType::kImage;
     case PropertyId::kPlaceholder:
-      return component == ComponentType::kImage;
+      return component == ComponentType::kImage || component == ComponentType::kTextField;
     case PropertyId::kDescription:
-      return component == ComponentType::kImage;
+      return component == ComponentType::kImage || component == ComponentType::kCheckBox;
     case PropertyId::kFit:
       return component == ComponentType::kImage;
+    case PropertyId::kScrollBarEnable:
+      return component == ComponentType::kList || component == ComponentType::kScroll;
     case PropertyId::kOrientation:
       return component == ComponentType::kList || component == ComponentType::kScroll;
     case PropertyId::kItems:
       return component == ComponentType::kList;
+    case PropertyId::kChecked:
+      return component == ComponentType::kCheckBox;
+    case PropertyId::kIndeterminate:
+      return component == ComponentType::kCheckBox;
+    case PropertyId::kShape:
+      return component == ComponentType::kCheckBox;
+    case PropertyId::kCheckedColor:
+      return component == ComponentType::kCheckBox;
+    case PropertyId::kUncheckedBorderColor:
+      return component == ComponentType::kCheckBox;
+    case PropertyId::kCheckmarkColor:
+      return component == ComponentType::kCheckBox;
+    case PropertyId::kDisabledFillColor:
+      return component == ComponentType::kCheckBox;
+    case PropertyId::kValue:
+      return component == ComponentType::kTextField;
+    case PropertyId::kReadOnly:
+      return component == ComponentType::kTextField;
     default:
       return std::nullopt;
   }

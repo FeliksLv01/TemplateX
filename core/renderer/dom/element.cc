@@ -40,8 +40,22 @@ void Element::UpdateResolvedData(ElementData data) {
     MarkDirty(UpdateScope::kPaint);
     if (const auto* property = FindProperty(data.type, domain, name)) MarkDirty(property->scope);
   };
+  property_changed(scroll_bar_enable != data.scroll_bar_enable, PropertyDomain::kProps,
+                   "scrollBarEnable");
   property_changed(opacity != data.opacity, PropertyDomain::kStyle, "opacity");
   property_changed(text != data.text, PropertyDomain::kProps, "text");
+  property_changed(checked != data.checked, PropertyDomain::kProps, "checked");
+  property_changed(indeterminate != data.indeterminate, PropertyDomain::kProps, "indeterminate");
+  property_changed(shape != data.shape, PropertyDomain::kProps, "shape");
+  property_changed(checked_color != data.checked_color, PropertyDomain::kStyle, "checkedColor");
+  property_changed(unchecked_border_color != data.unchecked_border_color, PropertyDomain::kStyle,
+                   "uncheckedBorderColor");
+  property_changed(checkmark_color != data.checkmark_color, PropertyDomain::kStyle,
+                   "checkmarkColor");
+  property_changed(disabled_fill_color != data.disabled_fill_color, PropertyDomain::kStyle,
+                   "disabledFillColor");
+  property_changed(value != data.value, PropertyDomain::kProps, "value");
+  property_changed(read_only != data.read_only, PropertyDomain::kProps, "readOnly");
   property_changed(disabled != data.disabled, PropertyDomain::kProps, "disabled");
   property_changed(url != data.url, PropertyDomain::kProps, "url");
   property_changed(description != data.description, PropertyDomain::kProps, "description");
@@ -56,7 +70,9 @@ void Element::UpdateResolvedData(ElementData data) {
   property_changed(font_size != data.font_size, PropertyDomain::kStyle, "fontSize");
   property_changed(font_weight != data.font_weight, PropertyDomain::kStyle, "fontWeight");
   property_changed(max_lines != data.max_lines, PropertyDomain::kStyle, "maxLines");
-  if (action != data.action || load_action != data.load_action || error_action != data.error_action)
+  if (action != data.action || load_action != data.load_action ||
+      error_action != data.error_action || input_action != data.input_action ||
+      change_action != data.change_action)
     MarkDirty(UpdateScope::kEvent);
   if (overflow != data.overflow || border_radius != data.border_radius ||
       corner_radius != data.corner_radius || box_shadow != data.box_shadow ||

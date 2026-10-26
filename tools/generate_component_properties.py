@@ -348,7 +348,13 @@ def swift(properties, catalog_components):
         else:
             pattern = {"string": ".string", "boolean": ".boolean", "number": ".number", "integer": ".number"}[kind]
             converted = "CGFloat(typed)" if kind == "number" else "Int(typed)" if kind == "integer" else "typed"
-            lines.append(f'            if case {pattern}(let typed)? = value {{ {name} = {converted} }} else {{ {name} = {default_literal(prop, "swift")} }}')
+            target = 'self.value' if name == 'value' else name
+            assignment = f'            if case {pattern}(let typed)? = value {{ {target} = {converted} }} else {{ {target} = {default_literal(prop, "swift")} }}'
+            if len(assignment) > 120:
+                lines += [f'            if case {pattern}(let typed)? = value {{', f'                {target} = {converted}',
+                          '            } else {', f'                {target} = {default_literal(prop, "swift")}', '            }']
+            else:
+                lines.append(assignment)
         lines.append(f'            return TXGeneratedUpdate.{prop["update"]}')
     lines += ["        default: return nil", "        }", "    }", "}", ""]
     lines += ["enum TXGeneratedCatalogManifest {", "    static func value(for name: String) -> String? {", "        switch name {"]
@@ -399,7 +405,8 @@ def kotlin(properties, catalog_components):
         }.get(kind, f'{SPECIAL_TYPES[kind][3]}(value)' if kind in SPECIAL_TYPES else '')
         components = ", ".join(literal(value, "kotlin") for value in prop["components"])
         update = "COMPONENT_AND_APPEARANCE" if prop["update"] == "componentAndAppearance" else prop["update"].upper()
-        lines.append(f'        "{prop["domain"]}:{name}" -> if (component in setOf({components})) {{ {name} = {conversion}; TXGeneratedUpdate.{update} }} else null')
+        target = 'this.value' if name == 'value' else name
+        lines.append(f'        "{prop["domain"]}:{name}" -> if (component in setOf({components})) {{ {target} = {conversion}; TXGeneratedUpdate.{update} }} else null')
     lines += ["        else -> null", "    }", "}", ""]
     lines += ["internal object TXGeneratedCatalogManifest {", "    fun value(name: String): String? = when (name) {"]
     for name, entry in catalog_components.items():

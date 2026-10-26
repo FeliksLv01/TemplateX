@@ -45,6 +45,8 @@ class TXPlatformUI {
         switch node.type {
         case "Text": return TXTextUI(node)
         case "Image": return TXImageUI(node)
+        case "CheckBox": return TXCheckBoxUI(node)
+        case "TextField": return TXTextFieldUI(node)
         case "Button": return TXButtonUI(node)
         case "Card": return TXCardUI(node)
         case "List": return TXListUI(node)

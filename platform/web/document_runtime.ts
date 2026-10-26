@@ -1,3 +1,4 @@
+import { checkBoxColors, validateCheckBoxProperty } from './check_box_spec';
 import { validateThemeTokens, type ThemeTokens } from './theme';
 import { compileExpression, type Json } from './expression';
 import { generatedComponent, generatedPlatformManifest } from './generated_components';
@@ -44,6 +45,7 @@ type Binding = PropertyBinding | StructuralBinding;
 const compatibilityProps: Record<string, Set<string>> = { Image: new Set(['src', 'mode']) };
 const styleNames = new Set([
   ...webOverlayStyleNames,
+  ...checkBoxColors,
   'width',
   'height',
   'minWidth',
@@ -104,6 +106,7 @@ const sourceOf = (v: Json) => {
   return v.slice(2, -1);
 };
 const themeColorFields = new Set([
+  ...checkBoxColors,
   'color',
   'backgroundColor',
   'borderColor',
@@ -490,8 +493,17 @@ export class DocumentRuntime {
           binding.domain === 'style'
             ? this.evaluateProperty(binding.name, binding.source, context, reads)
             : this.evaluate(binding.source, context, 0, reads);
+        validateCheckBoxProperty(this.nodes.get(binding.id)?.type ?? '', binding.domain, binding.name, value);
         if (binding.expected && !matches(value, binding.expected))
           throw Error(`${binding.id}.${binding.domain}.${binding.name} must be ${binding.expected}`);
+        if (
+          binding.domain === 'props' &&
+          binding.name === 'value' &&
+          this.nodes.get(binding.id)?.type === 'TextField' &&
+          typeof value === 'string' &&
+          /[\r\n]/.test(value)
+        )
+          throw Error('value must be single-line text');
         if (binding.domain === 'style' && typeof value === 'number' && !Number.isFinite(value))
           throw Error(`${binding.id}.style.${binding.name} invalid number`);
         if (binding.alias === 'mode')
@@ -543,7 +555,17 @@ export class DocumentRuntime {
       return false;
     };
     if (!find(this.root)) throw Error('event target missing');
-    if (binding.name === 'press' && path.some((node) => node.style.display === 'none'))
+    if (binding.name === 'change') {
+      if (path[0].props.disabled) throw Error('change target is disabled');
+      if (typeof payload.checked !== 'boolean') throw Error('change payload.checked must be boolean');
+      if (payload.indeterminate !== undefined && typeof payload.indeterminate !== 'boolean')
+        throw Error('change payload.indeterminate must be boolean');
+    }
+    if (binding.name === 'input') {
+      if (path[0].props.disabled || path[0].props.readOnly) throw Error('input target is disabled or read-only');
+      if (typeof payload.value !== 'string') throw Error('input payload.value must be string');
+    }
+    if (['press', 'input', 'change'].includes(binding.name) && path.some((node) => node.style.display === 'none'))
       throw Error('event target is hidden');
     const merged: ObjectValue = {};
     let stopped = false;
@@ -753,6 +775,8 @@ export class DocumentRuntime {
           } else if (
             key === 'loadAction' ||
             key === 'errorAction' ||
+            key === 'inputAction' ||
+            key === 'changeAction' ||
             (!generated && !compatibilityProps[type]?.has(key))
           )
             throw Error(`${id}.props.${key} is unsupported`);
@@ -776,6 +800,7 @@ export class DocumentRuntime {
                     ...(key === 'mode' ? { alias: 'mode' as const } : {}),
                   },
             );
+          validateCheckBoxProperty(type, 'props', key, value);
           if (expected && !matches(value, expected)) throw Error(`${id}.props.${key} must be ${expected}`);
           if (key === 'items') items = value;
           else if (key === 'mode')
@@ -789,21 +814,33 @@ export class DocumentRuntime {
       }
       if ((type === 'Text' || type === 'Button') && typeof props.text !== 'string')
         throw Error(`${id}.props.text is required`);
+      if (type === 'TextField' && typeof props.value === 'string' && /[\r\n]/.test(props.value))
+        throw Error('value must be single-line text');
       if (type === 'Image' && typeof props.url !== 'string') throw Error(`${id}.props.url or src is required`);
       if (type === 'Image' && def.props?.url !== undefined && def.props?.src !== undefined)
         throw Error(`${id}.props has duplicate image aliases`);
       style.position = 'relative';
       style.flexShrink = 0;
       style.flexDirection = type === 'Row' ? 'row' : 'column';
+      if (type === 'CheckBox') {
+        style.width = 20;
+        style.height = 20;
+      }
       if (type === 'Button') style.height = 44;
       if (type === 'Card') style.padding = 16;
       if (def.style !== undefined) {
         if (!object(def.style)) throw Error(`${id}.style must be object`);
         for (const [key, raw] of Object.entries(def.style)) {
-          if (!styleNames.has(key) || (!['Text', 'Button'].includes(type) && textStyles.has(key)))
+          if (
+            !styleNames.has(key) ||
+            (!['Text', 'Button'].includes(type) &&
+              textStyles.has(key) &&
+              !(type === 'TextField' && generatedNodePropertyType(type, 'style', key)))
+          )
             throw Error(`${id}.style.${key} is unsupported`);
           const reads = new Set<string>();
           const value = this.evaluateProperty(key, raw as Json, context, reads);
+          validateCheckBoxProperty(type, 'style', key, value);
           if (dataReads(reads).size)
             this.bindings.push({
               kind: 'property',
@@ -830,11 +867,14 @@ export class DocumentRuntime {
       let event = '';
       if (def.events !== undefined) {
         if (!object(def.events)) throw Error('expected object');
-        allowed(def.events, ['press', 'load', 'error']);
-        for (const name of ['press', 'load', 'error']) {
+        allowed(def.events, ['press', 'load', 'error', 'input', 'change']);
+        for (const name of ['press', 'load', 'error', 'input', 'change']) {
           const action = def.events[name];
           if (!action) continue;
-          if (name !== 'press' && type !== 'Image') throw Error(`${id}.events.${name} is unsupported`);
+          if ((type === 'CheckBox' && name !== 'change') || (name === 'change' && type !== 'CheckBox'))
+            throw Error(`${id}.events.${name} is unsupported`);
+          if ((name === 'input' && type !== 'TextField') || (['load', 'error'].includes(name) && type !== 'Image'))
+            throw Error(`${id}.events.${name} is unsupported`);
           if (this.customs.has(type) && !this.customs.get(type)?.catalog)
             throw Error(`${id}.events.${name} is unsupported`);
           if (!object(action)) throw Error('expected object');
@@ -858,7 +898,16 @@ export class DocumentRuntime {
           };
           if (!props.disabled || name !== 'press') this.events.set(handle, binding);
           if (name === 'press') event = handle;
-          else props[name === 'load' ? 'loadAction' : 'errorAction'] = handle;
+          else
+            props[
+              name === 'change'
+                ? 'changeAction'
+                : name === 'input'
+                  ? 'inputAction'
+                  : name === 'load'
+                    ? 'loadAction'
+                    : 'errorAction'
+            ] = handle;
         }
       }
       const node: TreeNode = { id, type, props, style, event, children: [] };

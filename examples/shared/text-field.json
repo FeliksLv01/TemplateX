@@ -1,0 +1,133 @@
+{
+  "template": {
+    "root": {
+      "id": "form",
+      "type": "Column",
+      "style": {
+        "padding": 20,
+        "gap": 16,
+        "backgroundColor": "#F1F5F3"
+      },
+      "children": [
+        {
+          "id": "title",
+          "type": "Text",
+          "props": {
+            "text": "单行输入"
+          },
+          "style": {
+            "fontSize": 22
+          }
+        },
+        {
+          "id": "input",
+          "type": "TextField",
+          "props": {
+            "value": "${data.value}",
+            "placeholder": "输入姓名 / Name",
+            "disabled": "${data.disabled}",
+            "readOnly": "${data.readOnly}"
+          },
+          "style": {
+            "height": 48,
+            "padding": 12,
+            "fontSize": 16,
+            "backgroundColor": "#FFFFFF",
+            "border": "1 solid #879B91",
+            "borderRadius": 8,
+            "color": "#173B36"
+          },
+          "events": {
+            "input": {
+              "action": "set",
+              "params": {
+                "value": "${event.payload.value}",
+                "count": "${data.count + 1}"
+              }
+            }
+          }
+        },
+        {
+          "id": "mirror",
+          "type": "Text",
+          "props": {
+            "text": "${concat('当前值：', data.value)}"
+          }
+        },
+        {
+          "id": "count",
+          "type": "Text",
+          "props": {
+            "text": "${data.count == 0 ? '输入事件：0' : data.count == 1 ? '输入事件：1' : data.count == 2 ? '输入事件：2' : '输入事件：多次'}"
+          }
+        },
+        {
+          "id": "preset",
+          "type": "Button",
+          "props": {
+            "text": "外部赋值"
+          },
+          "events": {
+            "press": {
+              "action": "set",
+              "params": {
+                "value": "外部更新"
+              }
+            }
+          }
+        },
+        {
+          "id": "clear",
+          "type": "Button",
+          "props": {
+            "text": "清空"
+          },
+          "events": {
+            "press": {
+              "action": "set",
+              "params": {
+                "value": ""
+              }
+            }
+          }
+        },
+        {
+          "id": "disable",
+          "type": "Button",
+          "props": {
+            "text": "切换禁用"
+          },
+          "events": {
+            "press": {
+              "action": "set",
+              "params": {
+                "disabled": "${!data.disabled}"
+              }
+            }
+          }
+        },
+        {
+          "id": "readonly",
+          "type": "Button",
+          "props": {
+            "text": "切换只读"
+          },
+          "events": {
+            "press": {
+              "action": "set",
+              "params": {
+                "readOnly": "${!data.readOnly}"
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "data": {
+    "value": "",
+    "count": 0,
+    "disabled": false,
+    "readOnly": false
+  }
+}

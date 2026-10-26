@@ -52,8 +52,20 @@ struct TXGeneratedNodeProperties {
     private(set) var fit: String = "fill"
     private(set) var loadAction: String = ""
     private(set) var errorAction: String = ""
+    private(set) var scrollBarEnable: Bool = true
     private(set) var orientation: String = "vertical"
     private(set) var label: String = ""
+    private(set) var checked: Bool = false
+    private(set) var indeterminate: Bool = false
+    private(set) var shape: String = "circle"
+    private(set) var changeAction: String = ""
+    private(set) var checkedColor: String = "#3077F1"
+    private(set) var uncheckedBorderColor: String = "#CCCCCC"
+    private(set) var checkmarkColor: String = "#FFFFFF"
+    private(set) var disabledFillColor: String = "#F2F2F2"
+    private(set) var value: String = ""
+    private(set) var readOnly: Bool = false
+    private(set) var inputAction: String = ""
 
     var viewProperties: TXGeneratedViewProperties {
         TXGeneratedViewProperties(
@@ -337,6 +349,7 @@ struct TXGeneratedNodeProperties {
     var listProperties: TXGeneratedListProperties {
         TXGeneratedListProperties(
             orientation: orientation,
+            scrollBarEnable: scrollBarEnable,
             padding: padding,
             gap: gap,
             overflow: overflow,
@@ -375,6 +388,7 @@ struct TXGeneratedNodeProperties {
     var scrollProperties: TXGeneratedScrollProperties {
         TXGeneratedScrollProperties(
             orientation: orientation,
+            scrollBarEnable: scrollBarEnable,
             padding: padding,
             gap: gap,
             overflow: overflow,
@@ -485,6 +499,100 @@ struct TXGeneratedNodeProperties {
         )
     }
 
+    var checkBoxProperties: TXGeneratedCheckBoxProperties {
+        TXGeneratedCheckBoxProperties(
+            checked: checked,
+            indeterminate: indeterminate,
+            disabled: disabled,
+            shape: shape,
+            description: description,
+            changeAction: changeAction,
+            checkedColor: checkedColor,
+            uncheckedBorderColor: uncheckedBorderColor,
+            checkmarkColor: checkmarkColor,
+            disabledFillColor: disabledFillColor,
+            padding: padding,
+            gap: gap,
+            overflow: overflow,
+            position: position,
+            top: top,
+            right: right,
+            bottom: bottom,
+            left: left,
+            opacity: opacity,
+            display: display,
+            backgroundColor: backgroundColor,
+            borderRadius: borderRadius,
+            borderTopLeftRadius: borderTopLeftRadius,
+            borderTopRightRadius: borderTopRightRadius,
+            borderBottomRightRadius: borderBottomRightRadius,
+            borderBottomLeftRadius: borderBottomLeftRadius,
+            borderWidth: borderWidth,
+            borderTopWidth: borderTopWidth,
+            borderRightWidth: borderRightWidth,
+            borderBottomWidth: borderBottomWidth,
+            borderLeftWidth: borderLeftWidth,
+            borderColor: borderColor,
+            borderTopColor: borderTopColor,
+            borderRightColor: borderRightColor,
+            borderBottomColor: borderBottomColor,
+            borderLeftColor: borderLeftColor,
+            borderStyle: borderStyle,
+            borderTopStyle: borderTopStyle,
+            borderRightStyle: borderRightStyle,
+            borderBottomStyle: borderBottomStyle,
+            borderLeftStyle: borderLeftStyle,
+            boxShadow: boxShadow
+        )
+    }
+
+    var textFieldProperties: TXGeneratedTextFieldProperties {
+        TXGeneratedTextFieldProperties(
+            value: value,
+            placeholder: placeholder,
+            disabled: disabled,
+            readOnly: readOnly,
+            inputAction: inputAction,
+            fontSize: fontSize,
+            fontWeight: fontWeight,
+            color: color,
+            textAlign: textAlign,
+            letterSpacing: letterSpacing,
+            padding: padding,
+            gap: gap,
+            overflow: overflow,
+            position: position,
+            top: top,
+            right: right,
+            bottom: bottom,
+            left: left,
+            opacity: opacity,
+            display: display,
+            backgroundColor: backgroundColor,
+            borderRadius: borderRadius,
+            borderTopLeftRadius: borderTopLeftRadius,
+            borderTopRightRadius: borderTopRightRadius,
+            borderBottomRightRadius: borderBottomRightRadius,
+            borderBottomLeftRadius: borderBottomLeftRadius,
+            borderWidth: borderWidth,
+            borderTopWidth: borderTopWidth,
+            borderRightWidth: borderRightWidth,
+            borderBottomWidth: borderBottomWidth,
+            borderLeftWidth: borderLeftWidth,
+            borderColor: borderColor,
+            borderTopColor: borderTopColor,
+            borderRightColor: borderRightColor,
+            borderBottomColor: borderBottomColor,
+            borderLeftColor: borderLeftColor,
+            borderStyle: borderStyle,
+            borderTopStyle: borderTopStyle,
+            borderRightStyle: borderRightStyle,
+            borderBottomStyle: borderBottomStyle,
+            borderLeftStyle: borderLeftStyle,
+            boxShadow: boxShadow
+        )
+    }
+
     mutating func apply(_ component: String, domain: TXRenderOperation.Domain, name: String, value: TXJSONValue?)
         -> TXGeneratedUpdate?
     {
@@ -493,7 +601,7 @@ struct TXGeneratedNodeProperties {
             guard
                 [
                     "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
-                    "CatalogBadge", "CatalogContainer",
+                    "CatalogBadge", "CatalogContainer", "CheckBox", "TextField",
                 ].contains(component)
             else {
                 return nil
@@ -504,7 +612,7 @@ struct TXGeneratedNodeProperties {
             guard
                 [
                     "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
-                    "CatalogBadge", "CatalogContainer",
+                    "CatalogBadge", "CatalogContainer", "CheckBox", "TextField",
                 ].contains(component)
             else {
                 return nil
@@ -515,7 +623,7 @@ struct TXGeneratedNodeProperties {
             guard
                 [
                     "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
-                    "CatalogBadge", "CatalogContainer",
+                    "CatalogBadge", "CatalogContainer", "CheckBox", "TextField",
                 ].contains(component)
             else {
                 return nil
@@ -526,7 +634,7 @@ struct TXGeneratedNodeProperties {
             guard
                 [
                     "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
-                    "CatalogBadge", "CatalogContainer",
+                    "CatalogBadge", "CatalogContainer", "CheckBox", "TextField",
                 ].contains(component)
             else {
                 return nil
@@ -537,7 +645,7 @@ struct TXGeneratedNodeProperties {
             guard
                 [
                     "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
-                    "CatalogBadge", "CatalogContainer",
+                    "CatalogBadge", "CatalogContainer", "CheckBox", "TextField",
                 ].contains(component)
             else {
                 return nil
@@ -548,7 +656,7 @@ struct TXGeneratedNodeProperties {
             guard
                 [
                     "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
-                    "CatalogBadge", "CatalogContainer",
+                    "CatalogBadge", "CatalogContainer", "CheckBox", "TextField",
                 ].contains(component)
             else {
                 return nil
@@ -559,7 +667,7 @@ struct TXGeneratedNodeProperties {
             guard
                 [
                     "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
-                    "CatalogBadge", "CatalogContainer",
+                    "CatalogBadge", "CatalogContainer", "CheckBox", "TextField",
                 ].contains(component)
             else {
                 return nil
@@ -570,7 +678,7 @@ struct TXGeneratedNodeProperties {
             guard
                 [
                     "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
-                    "CatalogBadge", "CatalogContainer",
+                    "CatalogBadge", "CatalogContainer", "CheckBox", "TextField",
                 ].contains(component)
             else {
                 return nil
@@ -581,7 +689,7 @@ struct TXGeneratedNodeProperties {
             guard
                 [
                     "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
-                    "CatalogBadge", "CatalogContainer",
+                    "CatalogBadge", "CatalogContainer", "CheckBox", "TextField",
                 ].contains(component)
             else {
                 return nil
@@ -592,7 +700,7 @@ struct TXGeneratedNodeProperties {
             guard
                 [
                     "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
-                    "CatalogBadge", "CatalogContainer",
+                    "CatalogBadge", "CatalogContainer", "CheckBox", "TextField",
                 ].contains(component)
             else {
                 return nil
@@ -603,7 +711,7 @@ struct TXGeneratedNodeProperties {
             guard
                 [
                     "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
-                    "CatalogBadge", "CatalogContainer",
+                    "CatalogBadge", "CatalogContainer", "CheckBox", "TextField",
                 ].contains(component)
             else {
                 return nil
@@ -614,7 +722,7 @@ struct TXGeneratedNodeProperties {
             guard
                 [
                     "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
-                    "CatalogBadge", "CatalogContainer",
+                    "CatalogBadge", "CatalogContainer", "CheckBox", "TextField",
                 ].contains(component)
             else {
                 return nil
@@ -625,7 +733,7 @@ struct TXGeneratedNodeProperties {
             guard
                 [
                     "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
-                    "CatalogBadge", "CatalogContainer",
+                    "CatalogBadge", "CatalogContainer", "CheckBox", "TextField",
                 ].contains(component)
             else {
                 return nil
@@ -636,7 +744,7 @@ struct TXGeneratedNodeProperties {
             guard
                 [
                     "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
-                    "CatalogBadge", "CatalogContainer",
+                    "CatalogBadge", "CatalogContainer", "CheckBox", "TextField",
                 ].contains(component)
             else {
                 return nil
@@ -647,7 +755,7 @@ struct TXGeneratedNodeProperties {
             guard
                 [
                     "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
-                    "CatalogBadge", "CatalogContainer",
+                    "CatalogBadge", "CatalogContainer", "CheckBox", "TextField",
                 ].contains(component)
             else {
                 return nil
@@ -658,7 +766,7 @@ struct TXGeneratedNodeProperties {
             guard
                 [
                     "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
-                    "CatalogBadge", "CatalogContainer",
+                    "CatalogBadge", "CatalogContainer", "CheckBox", "TextField",
                 ].contains(component)
             else {
                 return nil
@@ -669,7 +777,7 @@ struct TXGeneratedNodeProperties {
             guard
                 [
                     "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
-                    "CatalogBadge", "CatalogContainer",
+                    "CatalogBadge", "CatalogContainer", "CheckBox", "TextField",
                 ].contains(component)
             else {
                 return nil
@@ -680,7 +788,7 @@ struct TXGeneratedNodeProperties {
             guard
                 [
                     "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
-                    "CatalogBadge", "CatalogContainer",
+                    "CatalogBadge", "CatalogContainer", "CheckBox", "TextField",
                 ].contains(component)
             else {
                 return nil
@@ -691,7 +799,7 @@ struct TXGeneratedNodeProperties {
             guard
                 [
                     "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
-                    "CatalogBadge", "CatalogContainer",
+                    "CatalogBadge", "CatalogContainer", "CheckBox", "TextField",
                 ].contains(component)
             else {
                 return nil
@@ -702,7 +810,7 @@ struct TXGeneratedNodeProperties {
             guard
                 [
                     "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
-                    "CatalogBadge", "CatalogContainer",
+                    "CatalogBadge", "CatalogContainer", "CheckBox", "TextField",
                 ].contains(component)
             else {
                 return nil
@@ -713,7 +821,7 @@ struct TXGeneratedNodeProperties {
             guard
                 [
                     "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
-                    "CatalogBadge", "CatalogContainer",
+                    "CatalogBadge", "CatalogContainer", "CheckBox", "TextField",
                 ].contains(component)
             else {
                 return nil
@@ -724,7 +832,7 @@ struct TXGeneratedNodeProperties {
             guard
                 [
                     "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
-                    "CatalogBadge", "CatalogContainer",
+                    "CatalogBadge", "CatalogContainer", "CheckBox", "TextField",
                 ].contains(component)
             else {
                 return nil
@@ -735,7 +843,7 @@ struct TXGeneratedNodeProperties {
             guard
                 [
                     "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
-                    "CatalogBadge", "CatalogContainer",
+                    "CatalogBadge", "CatalogContainer", "CheckBox", "TextField",
                 ].contains(component)
             else {
                 return nil
@@ -746,7 +854,7 @@ struct TXGeneratedNodeProperties {
             guard
                 [
                     "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
-                    "CatalogBadge", "CatalogContainer",
+                    "CatalogBadge", "CatalogContainer", "CheckBox", "TextField",
                 ].contains(component)
             else {
                 return nil
@@ -757,7 +865,7 @@ struct TXGeneratedNodeProperties {
             guard
                 [
                     "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
-                    "CatalogBadge", "CatalogContainer",
+                    "CatalogBadge", "CatalogContainer", "CheckBox", "TextField",
                 ].contains(component)
             else {
                 return nil
@@ -768,7 +876,7 @@ struct TXGeneratedNodeProperties {
             guard
                 [
                     "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
-                    "CatalogBadge", "CatalogContainer",
+                    "CatalogBadge", "CatalogContainer", "CheckBox", "TextField",
                 ].contains(component)
             else {
                 return nil
@@ -779,7 +887,7 @@ struct TXGeneratedNodeProperties {
             guard
                 [
                     "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
-                    "CatalogBadge", "CatalogContainer",
+                    "CatalogBadge", "CatalogContainer", "CheckBox", "TextField",
                 ].contains(component)
             else {
                 return nil
@@ -790,7 +898,7 @@ struct TXGeneratedNodeProperties {
             guard
                 [
                     "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
-                    "CatalogBadge", "CatalogContainer",
+                    "CatalogBadge", "CatalogContainer", "CheckBox", "TextField",
                 ].contains(component)
             else {
                 return nil
@@ -801,7 +909,7 @@ struct TXGeneratedNodeProperties {
             guard
                 [
                     "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
-                    "CatalogBadge", "CatalogContainer",
+                    "CatalogBadge", "CatalogContainer", "CheckBox", "TextField",
                 ].contains(component)
             else {
                 return nil
@@ -812,7 +920,7 @@ struct TXGeneratedNodeProperties {
             guard
                 [
                     "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
-                    "CatalogBadge", "CatalogContainer",
+                    "CatalogBadge", "CatalogContainer", "CheckBox", "TextField",
                 ].contains(component)
             else {
                 return nil
@@ -823,7 +931,7 @@ struct TXGeneratedNodeProperties {
             guard
                 [
                     "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
-                    "CatalogBadge", "CatalogContainer",
+                    "CatalogBadge", "CatalogContainer", "CheckBox", "TextField",
                 ].contains(component)
             else {
                 return nil
@@ -834,7 +942,7 @@ struct TXGeneratedNodeProperties {
             guard
                 [
                     "View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll",
-                    "CatalogBadge", "CatalogContainer",
+                    "CatalogBadge", "CatalogContainer", "CheckBox", "TextField",
                 ].contains(component)
             else {
                 return nil
@@ -846,11 +954,11 @@ struct TXGeneratedNodeProperties {
             if case .string(let typed)? = value { text = typed } else { text = "" }
             return TXGeneratedUpdate.component
         case (.style, "fontSize"):
-            guard ["Text", "Button"].contains(component) else { return nil }
+            guard ["Text", "Button", "TextField"].contains(component) else { return nil }
             if case .number(let typed)? = value { fontSize = CGFloat(typed) } else { fontSize = 15 }
             return TXGeneratedUpdate.component
         case (.style, "fontWeight"):
-            guard ["Text", "Button"].contains(component) else { return nil }
+            guard ["Text", "Button", "TextField"].contains(component) else { return nil }
             if case .number(let typed)? = value { fontWeight = Int(typed) } else { fontWeight = 400 }
             return TXGeneratedUpdate.component
         case (.style, "maxLines"):
@@ -858,7 +966,7 @@ struct TXGeneratedNodeProperties {
             if case .number(let typed)? = value { maxLines = Int(typed) } else { maxLines = 0 }
             return TXGeneratedUpdate.component
         case (.style, "textAlign"):
-            guard ["Text"].contains(component) else { return nil }
+            guard ["Text", "TextField"].contains(component) else { return nil }
             if case .string(let typed)? = value { textAlign = typed } else { textAlign = "left" }
             return TXGeneratedUpdate.component
         case (.style, "lineHeight"):
@@ -866,15 +974,15 @@ struct TXGeneratedNodeProperties {
             if case .number(let typed)? = value { lineHeight = CGFloat(typed) } else { lineHeight = 0 }
             return TXGeneratedUpdate.component
         case (.style, "letterSpacing"):
-            guard ["Text"].contains(component) else { return nil }
+            guard ["Text", "TextField"].contains(component) else { return nil }
             if case .number(let typed)? = value { letterSpacing = CGFloat(typed) } else { letterSpacing = 0 }
             return TXGeneratedUpdate.component
         case (.style, "color"):
-            guard ["Text", "Button"].contains(component) else { return nil }
+            guard ["Text", "Button", "TextField"].contains(component) else { return nil }
             if case .string(let typed)? = value { color = typed } else { color = "" }
             return TXGeneratedUpdate.component
         case (.props, "disabled"):
-            guard ["Button"].contains(component) else { return nil }
+            guard ["Button", "CheckBox", "TextField"].contains(component) else { return nil }
             if case .boolean(let typed)? = value { disabled = typed } else { disabled = false }
             return TXGeneratedUpdate.interaction
         case (.props, "url"):
@@ -882,11 +990,11 @@ struct TXGeneratedNodeProperties {
             if case .string(let typed)? = value { url = typed } else { url = "" }
             return TXGeneratedUpdate.component
         case (.props, "placeholder"):
-            guard ["Image"].contains(component) else { return nil }
+            guard ["Image", "TextField"].contains(component) else { return nil }
             if case .string(let typed)? = value { placeholder = typed } else { placeholder = "" }
             return TXGeneratedUpdate.component
         case (.props, "description"):
-            guard ["Image"].contains(component) else { return nil }
+            guard ["Image", "CheckBox"].contains(component) else { return nil }
             if case .string(let typed)? = value { description = typed } else { description = "" }
             return TXGeneratedUpdate.component
         case (.props, "fit"):
@@ -901,6 +1009,10 @@ struct TXGeneratedNodeProperties {
             guard ["Image"].contains(component) else { return nil }
             if case .string(let typed)? = value { errorAction = typed } else { errorAction = "" }
             return TXGeneratedUpdate.none
+        case (.props, "scrollBarEnable"):
+            guard ["List", "Scroll"].contains(component) else { return nil }
+            if case .boolean(let typed)? = value { scrollBarEnable = typed } else { scrollBarEnable = true }
+            return TXGeneratedUpdate.component
         case (.props, "orientation"):
             guard ["List", "Scroll"].contains(component) else { return nil }
             if case .string(let typed)? = value { orientation = typed } else { orientation = "vertical" }
@@ -908,6 +1020,54 @@ struct TXGeneratedNodeProperties {
         case (.props, "label"):
             guard ["CatalogBadge"].contains(component) else { return nil }
             if case .string(let typed)? = value { label = typed } else { label = "" }
+            return TXGeneratedUpdate.component
+        case (.props, "checked"):
+            guard ["CheckBox"].contains(component) else { return nil }
+            if case .boolean(let typed)? = value { checked = typed } else { checked = false }
+            return TXGeneratedUpdate.component
+        case (.props, "indeterminate"):
+            guard ["CheckBox"].contains(component) else { return nil }
+            if case .boolean(let typed)? = value { indeterminate = typed } else { indeterminate = false }
+            return TXGeneratedUpdate.component
+        case (.props, "shape"):
+            guard ["CheckBox"].contains(component) else { return nil }
+            if case .string(let typed)? = value { shape = typed } else { shape = "circle" }
+            return TXGeneratedUpdate.component
+        case (.props, "changeAction"):
+            guard ["CheckBox"].contains(component) else { return nil }
+            if case .string(let typed)? = value { changeAction = typed } else { changeAction = "" }
+            return TXGeneratedUpdate.component
+        case (.style, "checkedColor"):
+            guard ["CheckBox"].contains(component) else { return nil }
+            if case .string(let typed)? = value { checkedColor = typed } else { checkedColor = "#3077F1" }
+            return TXGeneratedUpdate.component
+        case (.style, "uncheckedBorderColor"):
+            guard ["CheckBox"].contains(component) else { return nil }
+            if case .string(let typed)? = value {
+                uncheckedBorderColor = typed
+            } else {
+                uncheckedBorderColor = "#CCCCCC"
+            }
+            return TXGeneratedUpdate.component
+        case (.style, "checkmarkColor"):
+            guard ["CheckBox"].contains(component) else { return nil }
+            if case .string(let typed)? = value { checkmarkColor = typed } else { checkmarkColor = "#FFFFFF" }
+            return TXGeneratedUpdate.component
+        case (.style, "disabledFillColor"):
+            guard ["CheckBox"].contains(component) else { return nil }
+            if case .string(let typed)? = value { disabledFillColor = typed } else { disabledFillColor = "#F2F2F2" }
+            return TXGeneratedUpdate.component
+        case (.props, "value"):
+            guard ["TextField"].contains(component) else { return nil }
+            if case .string(let typed)? = value { self.value = typed } else { self.value = "" }
+            return TXGeneratedUpdate.component
+        case (.props, "readOnly"):
+            guard ["TextField"].contains(component) else { return nil }
+            if case .boolean(let typed)? = value { readOnly = typed } else { readOnly = false }
+            return TXGeneratedUpdate.component
+        case (.props, "inputAction"):
+            guard ["TextField"].contains(component) else { return nil }
+            if case .string(let typed)? = value { inputAction = typed } else { inputAction = "" }
             return TXGeneratedUpdate.component
         default: return nil
         }

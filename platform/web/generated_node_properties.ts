@@ -33,6 +33,10 @@ import type { GeneratedCatalogBadgeProperties } from '../../catalog/components/c
 export type { GeneratedCatalogBadgeProperties } from '../../catalog/components/catalogBadge';
 import type { GeneratedCatalogContainerProperties } from '../../catalog/components/catalogContainer';
 export type { GeneratedCatalogContainerProperties } from '../../catalog/components/catalogContainer';
+import type { GeneratedCheckBoxProperties } from '../../catalog/components/checkBox';
+export type { GeneratedCheckBoxProperties } from '../../catalog/components/checkBox';
+import type { GeneratedTextFieldProperties } from '../../catalog/components/textField';
+export type { GeneratedTextFieldProperties } from '../../catalog/components/textField';
 export interface GeneratedNodeProperties {
   padding: number;
   gap: number;
@@ -81,8 +85,20 @@ export interface GeneratedNodeProperties {
   fit: string;
   loadAction: string;
   errorAction: string;
+  scrollBarEnable: boolean;
   orientation: string;
   label: string;
+  checked: boolean;
+  indeterminate: boolean;
+  shape: string;
+  changeAction: string;
+  checkedColor: string;
+  uncheckedBorderColor: string;
+  checkmarkColor: string;
+  disabledFillColor: string;
+  value: string;
+  readOnly: boolean;
+  inputAction: string;
 }
 export function selectViewProperties(current: GeneratedNodeProperties): GeneratedViewProperties {
   return {
@@ -359,6 +375,7 @@ export function selectCardProperties(current: GeneratedNodeProperties): Generate
 export function selectListProperties(current: GeneratedNodeProperties): GeneratedListProperties {
   return {
     orientation: current.orientation,
+    scrollBarEnable: current.scrollBarEnable,
     padding: current.padding,
     gap: current.gap,
     overflow: current.overflow,
@@ -396,6 +413,7 @@ export function selectListProperties(current: GeneratedNodeProperties): Generate
 export function selectScrollProperties(current: GeneratedNodeProperties): GeneratedScrollProperties {
   return {
     orientation: current.orientation,
+    scrollBarEnable: current.scrollBarEnable,
     padding: current.padding,
     gap: current.gap,
     overflow: current.overflow,
@@ -505,6 +523,98 @@ export function selectCatalogContainerProperties(
     boxShadow: current.boxShadow,
   };
 }
+export function selectCheckBoxProperties(current: GeneratedNodeProperties): GeneratedCheckBoxProperties {
+  return {
+    checked: current.checked,
+    indeterminate: current.indeterminate,
+    disabled: current.disabled,
+    shape: current.shape,
+    description: current.description,
+    changeAction: current.changeAction,
+    checkedColor: current.checkedColor,
+    uncheckedBorderColor: current.uncheckedBorderColor,
+    checkmarkColor: current.checkmarkColor,
+    disabledFillColor: current.disabledFillColor,
+    padding: current.padding,
+    gap: current.gap,
+    overflow: current.overflow,
+    position: current.position,
+    top: current.top,
+    right: current.right,
+    bottom: current.bottom,
+    left: current.left,
+    opacity: current.opacity,
+    display: current.display,
+    backgroundColor: current.backgroundColor,
+    borderRadius: current.borderRadius,
+    borderTopLeftRadius: current.borderTopLeftRadius,
+    borderTopRightRadius: current.borderTopRightRadius,
+    borderBottomRightRadius: current.borderBottomRightRadius,
+    borderBottomLeftRadius: current.borderBottomLeftRadius,
+    borderWidth: current.borderWidth,
+    borderTopWidth: current.borderTopWidth,
+    borderRightWidth: current.borderRightWidth,
+    borderBottomWidth: current.borderBottomWidth,
+    borderLeftWidth: current.borderLeftWidth,
+    borderColor: current.borderColor,
+    borderTopColor: current.borderTopColor,
+    borderRightColor: current.borderRightColor,
+    borderBottomColor: current.borderBottomColor,
+    borderLeftColor: current.borderLeftColor,
+    borderStyle: current.borderStyle,
+    borderTopStyle: current.borderTopStyle,
+    borderRightStyle: current.borderRightStyle,
+    borderBottomStyle: current.borderBottomStyle,
+    borderLeftStyle: current.borderLeftStyle,
+    boxShadow: current.boxShadow,
+  };
+}
+export function selectTextFieldProperties(current: GeneratedNodeProperties): GeneratedTextFieldProperties {
+  return {
+    value: current.value,
+    placeholder: current.placeholder,
+    disabled: current.disabled,
+    readOnly: current.readOnly,
+    inputAction: current.inputAction,
+    fontSize: current.fontSize,
+    fontWeight: current.fontWeight,
+    color: current.color,
+    textAlign: current.textAlign,
+    letterSpacing: current.letterSpacing,
+    padding: current.padding,
+    gap: current.gap,
+    overflow: current.overflow,
+    position: current.position,
+    top: current.top,
+    right: current.right,
+    bottom: current.bottom,
+    left: current.left,
+    opacity: current.opacity,
+    display: current.display,
+    backgroundColor: current.backgroundColor,
+    borderRadius: current.borderRadius,
+    borderTopLeftRadius: current.borderTopLeftRadius,
+    borderTopRightRadius: current.borderTopRightRadius,
+    borderBottomRightRadius: current.borderBottomRightRadius,
+    borderBottomLeftRadius: current.borderBottomLeftRadius,
+    borderWidth: current.borderWidth,
+    borderTopWidth: current.borderTopWidth,
+    borderRightWidth: current.borderRightWidth,
+    borderBottomWidth: current.borderBottomWidth,
+    borderLeftWidth: current.borderLeftWidth,
+    borderColor: current.borderColor,
+    borderTopColor: current.borderTopColor,
+    borderRightColor: current.borderRightColor,
+    borderBottomColor: current.borderBottomColor,
+    borderLeftColor: current.borderLeftColor,
+    borderStyle: current.borderStyle,
+    borderTopStyle: current.borderTopStyle,
+    borderRightStyle: current.borderRightStyle,
+    borderBottomStyle: current.borderBottomStyle,
+    borderLeftStyle: current.borderLeftStyle,
+    boxShadow: current.boxShadow,
+  };
+}
 export function createGeneratedNodeProperties(): GeneratedNodeProperties {
   return {
     padding: 0,
@@ -554,8 +664,20 @@ export function createGeneratedNodeProperties(): GeneratedNodeProperties {
     fit: 'fill',
     loadAction: '',
     errorAction: '',
+    scrollBarEnable: true,
     orientation: 'vertical',
     label: '',
+    checked: false,
+    indeterminate: false,
+    shape: 'circle',
+    changeAction: '',
+    checkedColor: '#3077F1',
+    uncheckedBorderColor: '#CCCCCC',
+    checkmarkColor: '#FFFFFF',
+    disabledFillColor: '#F2F2F2',
+    value: '',
+    readOnly: false,
+    inputAction: '',
   };
 }
 export function supportsGeneratedNodeProperty(component: string, domain: 'props' | 'style', name: string): boolean {
@@ -573,6 +695,8 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Scroll',
         'CatalogBadge',
         'CatalogContainer',
+        'CheckBox',
+        'TextField',
       ].includes(component);
     case 'style:gap':
       return [
@@ -587,6 +711,8 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Scroll',
         'CatalogBadge',
         'CatalogContainer',
+        'CheckBox',
+        'TextField',
       ].includes(component);
     case 'style:position':
       return [
@@ -601,6 +727,8 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Scroll',
         'CatalogBadge',
         'CatalogContainer',
+        'CheckBox',
+        'TextField',
       ].includes(component);
     case 'style:top':
       return [
@@ -615,6 +743,8 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Scroll',
         'CatalogBadge',
         'CatalogContainer',
+        'CheckBox',
+        'TextField',
       ].includes(component);
     case 'style:right':
       return [
@@ -629,6 +759,8 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Scroll',
         'CatalogBadge',
         'CatalogContainer',
+        'CheckBox',
+        'TextField',
       ].includes(component);
     case 'style:bottom':
       return [
@@ -643,6 +775,8 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Scroll',
         'CatalogBadge',
         'CatalogContainer',
+        'CheckBox',
+        'TextField',
       ].includes(component);
     case 'style:left':
       return [
@@ -657,6 +791,8 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Scroll',
         'CatalogBadge',
         'CatalogContainer',
+        'CheckBox',
+        'TextField',
       ].includes(component);
     case 'style:display':
       return [
@@ -671,6 +807,8 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Scroll',
         'CatalogBadge',
         'CatalogContainer',
+        'CheckBox',
+        'TextField',
       ].includes(component);
     case 'style:opacity':
       return [
@@ -685,6 +823,8 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Scroll',
         'CatalogBadge',
         'CatalogContainer',
+        'CheckBox',
+        'TextField',
       ].includes(component);
     case 'style:overflow':
       return [
@@ -699,6 +839,8 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Scroll',
         'CatalogBadge',
         'CatalogContainer',
+        'CheckBox',
+        'TextField',
       ].includes(component);
     case 'style:backgroundColor':
       return [
@@ -713,6 +855,8 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Scroll',
         'CatalogBadge',
         'CatalogContainer',
+        'CheckBox',
+        'TextField',
       ].includes(component);
     case 'style:borderRadius':
       return [
@@ -727,6 +871,8 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Scroll',
         'CatalogBadge',
         'CatalogContainer',
+        'CheckBox',
+        'TextField',
       ].includes(component);
     case 'style:borderTopLeftRadius':
       return [
@@ -741,6 +887,8 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Scroll',
         'CatalogBadge',
         'CatalogContainer',
+        'CheckBox',
+        'TextField',
       ].includes(component);
     case 'style:borderTopRightRadius':
       return [
@@ -755,6 +903,8 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Scroll',
         'CatalogBadge',
         'CatalogContainer',
+        'CheckBox',
+        'TextField',
       ].includes(component);
     case 'style:borderBottomRightRadius':
       return [
@@ -769,6 +919,8 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Scroll',
         'CatalogBadge',
         'CatalogContainer',
+        'CheckBox',
+        'TextField',
       ].includes(component);
     case 'style:borderBottomLeftRadius':
       return [
@@ -783,6 +935,8 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Scroll',
         'CatalogBadge',
         'CatalogContainer',
+        'CheckBox',
+        'TextField',
       ].includes(component);
     case 'style:borderWidth':
       return [
@@ -797,6 +951,8 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Scroll',
         'CatalogBadge',
         'CatalogContainer',
+        'CheckBox',
+        'TextField',
       ].includes(component);
     case 'style:borderTopWidth':
       return [
@@ -811,6 +967,8 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Scroll',
         'CatalogBadge',
         'CatalogContainer',
+        'CheckBox',
+        'TextField',
       ].includes(component);
     case 'style:borderRightWidth':
       return [
@@ -825,6 +983,8 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Scroll',
         'CatalogBadge',
         'CatalogContainer',
+        'CheckBox',
+        'TextField',
       ].includes(component);
     case 'style:borderBottomWidth':
       return [
@@ -839,6 +999,8 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Scroll',
         'CatalogBadge',
         'CatalogContainer',
+        'CheckBox',
+        'TextField',
       ].includes(component);
     case 'style:borderLeftWidth':
       return [
@@ -853,6 +1015,8 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Scroll',
         'CatalogBadge',
         'CatalogContainer',
+        'CheckBox',
+        'TextField',
       ].includes(component);
     case 'style:borderColor':
       return [
@@ -867,6 +1031,8 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Scroll',
         'CatalogBadge',
         'CatalogContainer',
+        'CheckBox',
+        'TextField',
       ].includes(component);
     case 'style:borderTopColor':
       return [
@@ -881,6 +1047,8 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Scroll',
         'CatalogBadge',
         'CatalogContainer',
+        'CheckBox',
+        'TextField',
       ].includes(component);
     case 'style:borderRightColor':
       return [
@@ -895,6 +1063,8 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Scroll',
         'CatalogBadge',
         'CatalogContainer',
+        'CheckBox',
+        'TextField',
       ].includes(component);
     case 'style:borderBottomColor':
       return [
@@ -909,6 +1079,8 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Scroll',
         'CatalogBadge',
         'CatalogContainer',
+        'CheckBox',
+        'TextField',
       ].includes(component);
     case 'style:borderLeftColor':
       return [
@@ -923,6 +1095,8 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Scroll',
         'CatalogBadge',
         'CatalogContainer',
+        'CheckBox',
+        'TextField',
       ].includes(component);
     case 'style:borderStyle':
       return [
@@ -937,6 +1111,8 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Scroll',
         'CatalogBadge',
         'CatalogContainer',
+        'CheckBox',
+        'TextField',
       ].includes(component);
     case 'style:borderTopStyle':
       return [
@@ -951,6 +1127,8 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Scroll',
         'CatalogBadge',
         'CatalogContainer',
+        'CheckBox',
+        'TextField',
       ].includes(component);
     case 'style:borderRightStyle':
       return [
@@ -965,6 +1143,8 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Scroll',
         'CatalogBadge',
         'CatalogContainer',
+        'CheckBox',
+        'TextField',
       ].includes(component);
     case 'style:borderBottomStyle':
       return [
@@ -979,6 +1159,8 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Scroll',
         'CatalogBadge',
         'CatalogContainer',
+        'CheckBox',
+        'TextField',
       ].includes(component);
     case 'style:borderLeftStyle':
       return [
@@ -993,6 +1175,8 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Scroll',
         'CatalogBadge',
         'CatalogContainer',
+        'CheckBox',
+        'TextField',
       ].includes(component);
     case 'style:boxShadow':
       return [
@@ -1007,43 +1191,69 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'Scroll',
         'CatalogBadge',
         'CatalogContainer',
+        'CheckBox',
+        'TextField',
       ].includes(component);
     case 'props:text':
       return ['Text', 'Button'].includes(component);
     case 'style:fontSize':
-      return ['Text', 'Button'].includes(component);
+      return ['Text', 'Button', 'TextField'].includes(component);
     case 'style:fontWeight':
-      return ['Text', 'Button'].includes(component);
+      return ['Text', 'Button', 'TextField'].includes(component);
     case 'style:maxLines':
       return ['Text', 'Button'].includes(component);
     case 'style:textAlign':
-      return ['Text'].includes(component);
+      return ['Text', 'TextField'].includes(component);
     case 'style:lineHeight':
       return ['Text'].includes(component);
     case 'style:letterSpacing':
-      return ['Text'].includes(component);
+      return ['Text', 'TextField'].includes(component);
     case 'style:color':
-      return ['Text', 'Button'].includes(component);
+      return ['Text', 'Button', 'TextField'].includes(component);
     case 'props:disabled':
-      return ['Button'].includes(component);
+      return ['Button', 'CheckBox', 'TextField'].includes(component);
     case 'props:url':
       return ['Image'].includes(component);
     case 'props:placeholder':
-      return ['Image'].includes(component);
+      return ['Image', 'TextField'].includes(component);
     case 'props:description':
-      return ['Image'].includes(component);
+      return ['Image', 'CheckBox'].includes(component);
     case 'props:fit':
       return ['Image'].includes(component);
     case 'props:loadAction':
       return ['Image'].includes(component);
     case 'props:errorAction':
       return ['Image'].includes(component);
+    case 'props:scrollBarEnable':
+      return ['List', 'Scroll'].includes(component);
     case 'props:orientation':
       return ['List', 'Scroll'].includes(component);
     case 'props:items':
       return ['List'].includes(component);
     case 'props:label':
       return ['CatalogBadge'].includes(component);
+    case 'props:checked':
+      return ['CheckBox'].includes(component);
+    case 'props:indeterminate':
+      return ['CheckBox'].includes(component);
+    case 'props:shape':
+      return ['CheckBox'].includes(component);
+    case 'props:changeAction':
+      return ['CheckBox'].includes(component);
+    case 'style:checkedColor':
+      return ['CheckBox'].includes(component);
+    case 'style:uncheckedBorderColor':
+      return ['CheckBox'].includes(component);
+    case 'style:checkmarkColor':
+      return ['CheckBox'].includes(component);
+    case 'style:disabledFillColor':
+      return ['CheckBox'].includes(component);
+    case 'props:value':
+      return ['TextField'].includes(component);
+    case 'props:readOnly':
+      return ['TextField'].includes(component);
+    case 'props:inputAction':
+      return ['TextField'].includes(component);
     default:
       return false;
   }
@@ -1145,11 +1355,35 @@ export function generatedNodePropertyType(component: string, domain: 'props' | '
       return 'string';
     case 'props:errorAction':
       return 'string';
+    case 'props:scrollBarEnable':
+      return 'boolean';
     case 'props:orientation':
       return 'string';
     case 'props:items':
       return 'array';
     case 'props:label':
+      return 'string';
+    case 'props:checked':
+      return 'boolean';
+    case 'props:indeterminate':
+      return 'boolean';
+    case 'props:shape':
+      return 'string';
+    case 'props:changeAction':
+      return 'string';
+    case 'style:checkedColor':
+      return 'string';
+    case 'style:uncheckedBorderColor':
+      return 'string';
+    case 'style:checkmarkColor':
+      return 'string';
+    case 'style:disabledFillColor':
+      return 'string';
+    case 'props:value':
+      return 'string';
+    case 'props:readOnly':
+      return 'boolean';
+    case 'props:inputAction':
       return 'string';
     default:
       return null;
@@ -1177,6 +1411,8 @@ export function applyGeneratedNodeProperty(
           'Scroll',
           'CatalogBadge',
           'CatalogContainer',
+          'CheckBox',
+          'TextField',
         ].includes(component)
       )
         return null;
@@ -1201,6 +1437,8 @@ export function applyGeneratedNodeProperty(
           'Scroll',
           'CatalogBadge',
           'CatalogContainer',
+          'CheckBox',
+          'TextField',
         ].includes(component)
       )
         return null;
@@ -1222,6 +1460,8 @@ export function applyGeneratedNodeProperty(
           'Scroll',
           'CatalogBadge',
           'CatalogContainer',
+          'CheckBox',
+          'TextField',
         ].includes(component)
       )
         return null;
@@ -1243,6 +1483,8 @@ export function applyGeneratedNodeProperty(
           'Scroll',
           'CatalogBadge',
           'CatalogContainer',
+          'CheckBox',
+          'TextField',
         ].includes(component)
       )
         return null;
@@ -1261,6 +1503,8 @@ export function applyGeneratedNodeProperty(
           'Scroll',
           'CatalogBadge',
           'CatalogContainer',
+          'CheckBox',
+          'TextField',
         ].includes(component)
       )
         return null;
@@ -1279,6 +1523,8 @@ export function applyGeneratedNodeProperty(
           'Scroll',
           'CatalogBadge',
           'CatalogContainer',
+          'CheckBox',
+          'TextField',
         ].includes(component)
       )
         return null;
@@ -1297,6 +1543,8 @@ export function applyGeneratedNodeProperty(
           'Scroll',
           'CatalogBadge',
           'CatalogContainer',
+          'CheckBox',
+          'TextField',
         ].includes(component)
       )
         return null;
@@ -1315,6 +1563,8 @@ export function applyGeneratedNodeProperty(
           'Scroll',
           'CatalogBadge',
           'CatalogContainer',
+          'CheckBox',
+          'TextField',
         ].includes(component)
       )
         return null;
@@ -1336,6 +1586,8 @@ export function applyGeneratedNodeProperty(
           'Scroll',
           'CatalogBadge',
           'CatalogContainer',
+          'CheckBox',
+          'TextField',
         ].includes(component)
       )
         return null;
@@ -1360,6 +1612,8 @@ export function applyGeneratedNodeProperty(
           'Scroll',
           'CatalogBadge',
           'CatalogContainer',
+          'CheckBox',
+          'TextField',
         ].includes(component)
       )
         return null;
@@ -1381,6 +1635,8 @@ export function applyGeneratedNodeProperty(
           'Scroll',
           'CatalogBadge',
           'CatalogContainer',
+          'CheckBox',
+          'TextField',
         ].includes(component)
       )
         return null;
@@ -1402,6 +1658,8 @@ export function applyGeneratedNodeProperty(
           'Scroll',
           'CatalogBadge',
           'CatalogContainer',
+          'CheckBox',
+          'TextField',
         ].includes(component)
       )
         return null;
@@ -1420,6 +1678,8 @@ export function applyGeneratedNodeProperty(
           'Scroll',
           'CatalogBadge',
           'CatalogContainer',
+          'CheckBox',
+          'TextField',
         ].includes(component)
       )
         return null;
@@ -1438,6 +1698,8 @@ export function applyGeneratedNodeProperty(
           'Scroll',
           'CatalogBadge',
           'CatalogContainer',
+          'CheckBox',
+          'TextField',
         ].includes(component)
       )
         return null;
@@ -1456,6 +1718,8 @@ export function applyGeneratedNodeProperty(
           'Scroll',
           'CatalogBadge',
           'CatalogContainer',
+          'CheckBox',
+          'TextField',
         ].includes(component)
       )
         return null;
@@ -1474,6 +1738,8 @@ export function applyGeneratedNodeProperty(
           'Scroll',
           'CatalogBadge',
           'CatalogContainer',
+          'CheckBox',
+          'TextField',
         ].includes(component)
       )
         return null;
@@ -1492,6 +1758,8 @@ export function applyGeneratedNodeProperty(
           'Scroll',
           'CatalogBadge',
           'CatalogContainer',
+          'CheckBox',
+          'TextField',
         ].includes(component)
       )
         return null;
@@ -1510,6 +1778,8 @@ export function applyGeneratedNodeProperty(
           'Scroll',
           'CatalogBadge',
           'CatalogContainer',
+          'CheckBox',
+          'TextField',
         ].includes(component)
       )
         return null;
@@ -1531,6 +1801,8 @@ export function applyGeneratedNodeProperty(
           'Scroll',
           'CatalogBadge',
           'CatalogContainer',
+          'CheckBox',
+          'TextField',
         ].includes(component)
       )
         return null;
@@ -1552,6 +1824,8 @@ export function applyGeneratedNodeProperty(
           'Scroll',
           'CatalogBadge',
           'CatalogContainer',
+          'CheckBox',
+          'TextField',
         ].includes(component)
       )
         return null;
@@ -1573,6 +1847,8 @@ export function applyGeneratedNodeProperty(
           'Scroll',
           'CatalogBadge',
           'CatalogContainer',
+          'CheckBox',
+          'TextField',
         ].includes(component)
       )
         return null;
@@ -1594,6 +1870,8 @@ export function applyGeneratedNodeProperty(
           'Scroll',
           'CatalogBadge',
           'CatalogContainer',
+          'CheckBox',
+          'TextField',
         ].includes(component)
       )
         return null;
@@ -1612,6 +1890,8 @@ export function applyGeneratedNodeProperty(
           'Scroll',
           'CatalogBadge',
           'CatalogContainer',
+          'CheckBox',
+          'TextField',
         ].includes(component)
       )
         return null;
@@ -1630,6 +1910,8 @@ export function applyGeneratedNodeProperty(
           'Scroll',
           'CatalogBadge',
           'CatalogContainer',
+          'CheckBox',
+          'TextField',
         ].includes(component)
       )
         return null;
@@ -1648,6 +1930,8 @@ export function applyGeneratedNodeProperty(
           'Scroll',
           'CatalogBadge',
           'CatalogContainer',
+          'CheckBox',
+          'TextField',
         ].includes(component)
       )
         return null;
@@ -1666,6 +1950,8 @@ export function applyGeneratedNodeProperty(
           'Scroll',
           'CatalogBadge',
           'CatalogContainer',
+          'CheckBox',
+          'TextField',
         ].includes(component)
       )
         return null;
@@ -1684,6 +1970,8 @@ export function applyGeneratedNodeProperty(
           'Scroll',
           'CatalogBadge',
           'CatalogContainer',
+          'CheckBox',
+          'TextField',
         ].includes(component)
       )
         return null;
@@ -1702,6 +1990,8 @@ export function applyGeneratedNodeProperty(
           'Scroll',
           'CatalogBadge',
           'CatalogContainer',
+          'CheckBox',
+          'TextField',
         ].includes(component)
       )
         return null;
@@ -1723,6 +2013,8 @@ export function applyGeneratedNodeProperty(
           'Scroll',
           'CatalogBadge',
           'CatalogContainer',
+          'CheckBox',
+          'TextField',
         ].includes(component)
       )
         return null;
@@ -1744,6 +2036,8 @@ export function applyGeneratedNodeProperty(
           'Scroll',
           'CatalogBadge',
           'CatalogContainer',
+          'CheckBox',
+          'TextField',
         ].includes(component)
       )
         return null;
@@ -1765,6 +2059,8 @@ export function applyGeneratedNodeProperty(
           'Scroll',
           'CatalogBadge',
           'CatalogContainer',
+          'CheckBox',
+          'TextField',
         ].includes(component)
       )
         return null;
@@ -1786,6 +2082,8 @@ export function applyGeneratedNodeProperty(
           'Scroll',
           'CatalogBadge',
           'CatalogContainer',
+          'CheckBox',
+          'TextField',
         ].includes(component)
       )
         return null;
@@ -1797,7 +2095,7 @@ export function applyGeneratedNodeProperty(
         update: 'component',
       };
     case 'style:fontSize':
-      if (!['Text', 'Button'].includes(component)) return null;
+      if (!['Text', 'Button', 'TextField'].includes(component)) return null;
       return {
         properties: {
           ...current,
@@ -1806,7 +2104,7 @@ export function applyGeneratedNodeProperty(
         update: 'component',
       };
     case 'style:fontWeight':
-      if (!['Text', 'Button'].includes(component)) return null;
+      if (!['Text', 'Button', 'TextField'].includes(component)) return null;
       return {
         properties: {
           ...current,
@@ -1824,7 +2122,7 @@ export function applyGeneratedNodeProperty(
         update: 'component',
       };
     case 'style:textAlign':
-      if (!['Text'].includes(component)) return null;
+      if (!['Text', 'TextField'].includes(component)) return null;
       return {
         properties: { ...current, textAlign: typeof value === 'string' ? (value as string) : 'left' },
         update: 'component',
@@ -1839,7 +2137,7 @@ export function applyGeneratedNodeProperty(
         update: 'component',
       };
     case 'style:letterSpacing':
-      if (!['Text'].includes(component)) return null;
+      if (!['Text', 'TextField'].includes(component)) return null;
       return {
         properties: {
           ...current,
@@ -1848,13 +2146,13 @@ export function applyGeneratedNodeProperty(
         update: 'component',
       };
     case 'style:color':
-      if (!['Text', 'Button'].includes(component)) return null;
+      if (!['Text', 'Button', 'TextField'].includes(component)) return null;
       return {
         properties: { ...current, color: typeof value === 'string' ? (value as string) : '' },
         update: 'component',
       };
     case 'props:disabled':
-      if (!['Button'].includes(component)) return null;
+      if (!['Button', 'CheckBox', 'TextField'].includes(component)) return null;
       return {
         properties: { ...current, disabled: typeof value === 'boolean' ? (value as boolean) : false },
         update: 'interaction',
@@ -1866,13 +2164,13 @@ export function applyGeneratedNodeProperty(
         update: 'component',
       };
     case 'props:placeholder':
-      if (!['Image'].includes(component)) return null;
+      if (!['Image', 'TextField'].includes(component)) return null;
       return {
         properties: { ...current, placeholder: typeof value === 'string' ? (value as string) : '' },
         update: 'component',
       };
     case 'props:description':
-      if (!['Image'].includes(component)) return null;
+      if (!['Image', 'CheckBox'].includes(component)) return null;
       return {
         properties: { ...current, description: typeof value === 'string' ? (value as string) : '' },
         update: 'component',
@@ -1895,6 +2193,12 @@ export function applyGeneratedNodeProperty(
         properties: { ...current, errorAction: typeof value === 'string' ? (value as string) : '' },
         update: 'none',
       };
+    case 'props:scrollBarEnable':
+      if (!['List', 'Scroll'].includes(component)) return null;
+      return {
+        properties: { ...current, scrollBarEnable: typeof value === 'boolean' ? (value as boolean) : true },
+        update: 'component',
+      };
     case 'props:orientation':
       if (!['List', 'Scroll'].includes(component)) return null;
       return {
@@ -1905,6 +2209,72 @@ export function applyGeneratedNodeProperty(
       if (!['CatalogBadge'].includes(component)) return null;
       return {
         properties: { ...current, label: typeof value === 'string' ? (value as string) : '' },
+        update: 'component',
+      };
+    case 'props:checked':
+      if (!['CheckBox'].includes(component)) return null;
+      return {
+        properties: { ...current, checked: typeof value === 'boolean' ? (value as boolean) : false },
+        update: 'component',
+      };
+    case 'props:indeterminate':
+      if (!['CheckBox'].includes(component)) return null;
+      return {
+        properties: { ...current, indeterminate: typeof value === 'boolean' ? (value as boolean) : false },
+        update: 'component',
+      };
+    case 'props:shape':
+      if (!['CheckBox'].includes(component)) return null;
+      return {
+        properties: { ...current, shape: typeof value === 'string' ? (value as string) : 'circle' },
+        update: 'component',
+      };
+    case 'props:changeAction':
+      if (!['CheckBox'].includes(component)) return null;
+      return {
+        properties: { ...current, changeAction: typeof value === 'string' ? (value as string) : '' },
+        update: 'component',
+      };
+    case 'style:checkedColor':
+      if (!['CheckBox'].includes(component)) return null;
+      return {
+        properties: { ...current, checkedColor: typeof value === 'string' ? (value as string) : '#3077F1' },
+        update: 'component',
+      };
+    case 'style:uncheckedBorderColor':
+      if (!['CheckBox'].includes(component)) return null;
+      return {
+        properties: { ...current, uncheckedBorderColor: typeof value === 'string' ? (value as string) : '#CCCCCC' },
+        update: 'component',
+      };
+    case 'style:checkmarkColor':
+      if (!['CheckBox'].includes(component)) return null;
+      return {
+        properties: { ...current, checkmarkColor: typeof value === 'string' ? (value as string) : '#FFFFFF' },
+        update: 'component',
+      };
+    case 'style:disabledFillColor':
+      if (!['CheckBox'].includes(component)) return null;
+      return {
+        properties: { ...current, disabledFillColor: typeof value === 'string' ? (value as string) : '#F2F2F2' },
+        update: 'component',
+      };
+    case 'props:value':
+      if (!['TextField'].includes(component)) return null;
+      return {
+        properties: { ...current, value: typeof value === 'string' ? (value as string) : '' },
+        update: 'component',
+      };
+    case 'props:readOnly':
+      if (!['TextField'].includes(component)) return null;
+      return {
+        properties: { ...current, readOnly: typeof value === 'boolean' ? (value as boolean) : false },
+        update: 'component',
+      };
+    case 'props:inputAction':
+      if (!['TextField'].includes(component)) return null;
+      return {
+        properties: { ...current, inputAction: typeof value === 'string' ? (value as string) : '' },
         update: 'component',
       };
     default:

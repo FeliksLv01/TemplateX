@@ -12,7 +12,7 @@ export const generatedComponents = {
   CatalogBadge: { children: false, support: 'platform', nodeFields: [] },
   CatalogContainer: { children: true, support: 'platform', nodeFields: [] },
   AudioPlayer: { children: false, support: 'placeholder', nodeFields: [] },
-  CheckBox: { children: false, support: 'placeholder', nodeFields: [] },
+  CheckBox: { children: false, support: 'implemented', nodeFields: [] },
   ChoicePicker: { children: false, support: 'placeholder', nodeFields: [] },
   DateTimeInput: { children: false, support: 'placeholder', nodeFields: [] },
   Divider: { children: false, support: 'placeholder', nodeFields: [] },
@@ -20,7 +20,7 @@ export const generatedComponents = {
   Modal: { children: false, support: 'placeholder', nodeFields: [] },
   Slider: { children: false, support: 'placeholder', nodeFields: [] },
   Tabs: { children: false, support: 'placeholder', nodeFields: [] },
-  TextField: { children: false, support: 'placeholder', nodeFields: [] },
+  TextField: { children: false, support: 'implemented', nodeFields: [] },
   Video: { children: false, support: 'placeholder', nodeFields: [] },
 } as const;
 
