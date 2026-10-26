@@ -1,0 +1,64 @@
+{
+  "template": {
+    "root": {
+      "id": "root",
+      "type": "View",
+      "style": { "padding": 12, "gap": 8, "backgroundColor": "#f4f8f6" },
+      "events": {
+        "press": {
+          "action": "set",
+          "params": { "rootHit": "yes" },
+          "capture": { "action": "set", "params": { "rootCapture": "yes" } }
+        }
+      },
+      "children": [
+        {
+          "id": "first",
+          "type": "View",
+          "style": { "padding": 8, "gap": 8, "backgroundColor": "#e9eee9" },
+          "events": { "press": { "action": "set", "params": { "firstHit": "yes" } } },
+          "children": [
+            {
+              "id": "middle",
+              "type": "View",
+              "style": { "padding": 8, "gap": 8, "backgroundColor": "#ffffff" },
+              "events": { "press": { "action": "set", "params": { "middleHit": "yes" } } },
+              "children": [
+                {
+                  "id": "inner-button",
+                  "type": "Button",
+                  "props": { "text": "内部按钮" },
+                  "events": { "press": { "action": "set", "params": { "buttonHit": "yes" }, "stopPropagation": true } }
+                },
+                {
+                  "id": "inner-image",
+                  "type": "Image",
+                  "props": { "src": "https://placehold.co/320x320/d97706/ffffff.png", "mode": "aspectFill" },
+                  "style": { "width": 80, "height": 60 },
+                  "events": { "press": { "action": "set", "params": { "imageHit": "yes" } } }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "second",
+          "type": "View",
+          "style": { "height": 44, "backgroundColor": "#d8e8df" },
+          "events": { "press": { "action": "set", "params": { "secondHit": "yes" } } }
+        },
+        { "id": "root-label", "type": "Text", "props": { "text": "${data.rootHit}" } },
+        { "id": "capture-label", "type": "Text", "props": { "text": "${data.rootCapture}" } },
+        { "id": "first-label", "type": "Text", "props": { "text": "${data.firstHit}" } },
+        { "id": "middle-label", "type": "Text", "props": { "text": "${data.middleHit}" } },
+        { "id": "button-label", "type": "Text", "props": { "text": "${data.buttonHit}" } },
+        { "id": "image-label", "type": "Text", "props": { "text": "${data.imageHit}" } },
+        { "id": "second-label", "type": "Text", "props": { "text": "${data.secondHit}" } }
+      ]
+    }
+  },
+  "data": {
+    "rootHit": "no", "rootCapture": "no", "firstHit": "no", "middleHit": "no",
+    "buttonHit": "no", "imageHit": "no", "secondHit": "no"
+  }
+}

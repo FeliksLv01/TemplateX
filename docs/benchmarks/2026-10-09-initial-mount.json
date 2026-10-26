@@ -1,0 +1,176 @@
+{
+  "date": "2026-10-09",
+  "sourceRevision": "6b64c72f9f23b3957e0885f3e9a39aec55fdfda6",
+  "runtimeModified": true,
+  "fixture": "examples/shared/theme.json",
+  "nodes": 19,
+  "themeReferences": 48,
+  "uniqueThemeExpressions": 21,
+  "width": 390,
+  "initialTheme": "Example dark at 1.25 font scale",
+  "units": "milliseconds",
+  "uiWarmup": 10,
+  "uiSamples": 60,
+  "androidCoreWarmup": 50,
+  "androidCoreSamples": 500,
+  "quantile": "sorted[floor((n-1)*0.95)] for P95; sorted[floor(n/2)] for median",
+  "limits": [
+    "Native tests use detached real UIKit/Android view hierarchies; completion is property application and forced host layout, not GPU presentation.",
+    "Native ready includes worker/main-thread queue and frame batching. apply_layout excludes native batch JSON decoding before the callback.",
+    "Web uses a production bundle, flushSync and offsetHeight; completion excludes compositor presentation and external bundle download.",
+    "These are warm-process, newly created document/view instances; no process cold-start or physical device claim.",
+    "iOS synchronous load includes constructor and initial theme synchronization; Android Core and Web document load preset the theme before timing. Compare expression/literal within a platform, not absolute load values across platforms."
+  ],
+  "environment": {
+    "host": "Apple M5 Pro, arm64 macOS",
+    "ios": "iPhone 18 Pro simulator, iOS 27.0, arm64; Debug XCTest/app harness, prebuilt Release Core/Swift SDK",
+    "android": "sdk_gphone64_arm64 emulator, Android 15/API 35; Debug instrumentation/Kotlin app, Release C++ JNI/Core",
+    "web": "Codex in-app browser Chromium 155; Vite/React production build",
+    "iosSDKManifest": {
+      "sourceRevision": "6b64c72f9f23b3957e0885f3e9a39aec55fdfda6",
+      "sourceDirty": true,
+      "platforms": [
+        "ios-arm64",
+        "ios-arm64-simulator"
+      ],
+      "modules": [
+        "TemplateXCore",
+        "TemplateXApple"
+      ],
+      "xcode": "Xcode 27.0\nBuild version 27A266a"
+    }
+  },
+  "implementation": "initial native UI commit uses a normal asynchronous UI task; subsequent commits retain frame batching",
+  "baseline": "2026-10-09-theme-ast.json",
+  "sourceSHA256": {
+    "core/shell/ui_operation_queue.h": "2bf257479f420937b8d27d098fbf33eb340a1a8cb22b1f6eb405afe1e9d76fde",
+    "core/shell/shell.cc": "cf2abe78c06a59d0c162c4589f175f007b02aef687fe39d7fb268ac52fea475a",
+    "examples/ios/Tests/ThemeBenchmarkTests.swift": "a1e5472ce7a5961a1a0ccf6615f0f765c87d9fbc893132d4305dd84ea6db138f",
+    "examples/android/app/src/androidTest/java/com/templatex/demo/ThemeBenchmarkTest.kt": "2a0c8ca4a3fb6d53a2e02e147c2a845c0cd21a8df3558316a16416a46de349e4"
+  },
+  "ios": {
+    "apply_layout_color": {
+      "mean_ms": 2.147141683846712,
+      "n": 60,
+      "p50_ms": 2.081375002861023,
+      "p95_ms": 2.6499999910593033
+    },
+    "apply_layout_expression": {
+      "mean_ms": 2.776385399947564,
+      "n": 60,
+      "p50_ms": 2.6218750029802322,
+      "p95_ms": 3.23887500166893
+    },
+    "apply_layout_font": {
+      "mean_ms": 2.9149986329178015,
+      "n": 60,
+      "p50_ms": 2.7316249907016754,
+      "p95_ms": 3.9627500027418137
+    },
+    "apply_layout_literal": {
+      "mean_ms": 4.324337533613046,
+      "n": 60,
+      "p50_ms": 2.67841699719429,
+      "p95_ms": 3.2107079923152924
+    },
+    "load_expression": {
+      "mean_ms": 0.2576638507346312,
+      "n": 60,
+      "p50_ms": 0.25474999845027924,
+      "p95_ms": 0.29429100453853607
+    },
+    "load_literal": {
+      "mean_ms": 0.15983401661117871,
+      "n": 60,
+      "p50_ms": 0.14195799827575684,
+      "p95_ms": 0.2744999974966049
+    },
+    "measure_layout_snapshot_expression": {
+      "mean_ms": 0.6169541321694851,
+      "n": 60,
+      "p50_ms": 0.5790829956531525,
+      "p95_ms": 0.6674579977989197
+    },
+    "measure_layout_snapshot_literal": {
+      "mean_ms": 0.6004472012321155,
+      "n": 60,
+      "p50_ms": 0.5816670060157776,
+      "p95_ms": 0.6762910038232803
+    },
+    "ready_color": {
+      "mean_ms": 16.472688882549605,
+      "n": 60,
+      "p50_ms": 16.46491700410843,
+      "p95_ms": 16.85945799946785
+    },
+    "ready_expression": {
+      "mean_ms": 4.696309065818786,
+      "n": 60,
+      "p50_ms": 4.361166998744011,
+      "p95_ms": 6.547333002090454
+    },
+    "ready_font": {
+      "mean_ms": 16.439185399810473,
+      "n": 60,
+      "p50_ms": 16.433874994516373,
+      "p95_ms": 16.966749995946884
+    },
+    "ready_literal": {
+      "mean_ms": 6.421408284207185,
+      "n": 60,
+      "p50_ms": 4.2575840055942535,
+      "p95_ms": 9.637583002448082
+    }
+  },
+  "android": {
+    "apply_layout_expression": {
+      "n": 60,
+      "p50_ms": 4.0656670005992055,
+      "p95_ms": 14.125833000056446,
+      "mean_ms": 6.137074966682121
+    },
+    "ready_expression": {
+      "n": 60,
+      "p50_ms": 9.464332999661565,
+      "p95_ms": 24.42562500014901,
+      "mean_ms": 11.911084683286026
+    },
+    "apply_layout_literal": {
+      "n": 60,
+      "p50_ms": 3.4982909997925162,
+      "p95_ms": 16.15670800022781,
+      "mean_ms": 5.6337131000123915
+    },
+    "ready_literal": {
+      "n": 60,
+      "p50_ms": 6.944458000361919,
+      "p95_ms": 27.633958999998868,
+      "mean_ms": 11.674135366703073
+    },
+    "apply_layout_color": {
+      "n": 60,
+      "p50_ms": 2.0380830001085997,
+      "p95_ms": 2.7952500004321337,
+      "mean_ms": 2.0445736999778696
+    },
+    "ready_color": {
+      "n": 60,
+      "p50_ms": 16.229708000086248,
+      "p95_ms": 18.16195800062269,
+      "mean_ms": 16.22736458332899
+    },
+    "apply_layout_font": {
+      "n": 60,
+      "p50_ms": 2.848666999489069,
+      "p95_ms": 5.0797080006450415,
+      "mean_ms": 2.919997233323132
+    },
+    "ready_font": {
+      "n": 60,
+      "p50_ms": 16.425499999895692,
+      "p95_ms": 21.07162499986589,
+      "mean_ms": 17.00755628331875
+    }
+  },
+  "web": "Unchanged TS runtime; not remeasured. See AST report for prior Web results."
+}

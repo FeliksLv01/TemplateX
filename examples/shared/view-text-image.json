@@ -1,0 +1,85 @@
+{
+  "template": {
+    "root": {
+      "id": "gallery",
+      "type": "View",
+      "style": { "padding": 16, "gap": 12, "backgroundColor": "#f4f8f6" },
+      "children": [
+        {
+          "id": "title",
+          "type": "Text",
+          "props": { "text": "View / Text / Image" },
+          "style": { "fontSize": 20, "fontWeight": 600, "color": "#173b36", "textAlign": "center", "lineHeight": 28, "letterSpacing": 0.5 }
+        },
+        {
+          "id": "image-one",
+          "type": "Image",
+          "props": {
+            "src": "${data.featured}",
+            "mode": "aspectFill",
+            "placeholder": "https://placehold.co/320x320/d97706/ffffff.png",
+            "description": "远程图片一"
+          },
+          "style": { "height": 180 },
+          "events": {
+            "load": { "action": "set", "params": { "imageStatus": "loaded", "lastImageURL": "${event.payload.url}" } },
+            "error": { "action": "set", "params": { "imageStatus": "failed", "lastImageURL": "${event.payload.url}" } }
+          }
+        },
+        {
+          "id": "image-two",
+          "type": "Image",
+          "props": {
+            "src": "https://placehold.co/400x480/059669/ffffff.png",
+            "mode": "aspectFit",
+            "description": "远程图片二"
+          },
+          "style": { "height": 120 }
+        },
+        {
+          "id": "image-three",
+          "type": "Image",
+          "props": {
+            "src": "https://placehold.co/320x320/d97706/ffffff.png",
+            "mode": "center",
+            "description": "远程图片三"
+          },
+          "style": { "height": 120 }
+        },
+        {
+          "id": "image-status",
+          "type": "Text",
+          "props": { "text": "${data.imageStatus}" },
+          "style": { "fontSize": 13, "color": "#245d4c" }
+        },
+        {
+          "id": "switch",
+          "type": "Button",
+          "props": { "text": "替换首张图片" },
+          "events": {
+            "press": {
+              "action": "set",
+              "params": { "featured": "https://placehold.co/400x480/059669/ffffff.png" }
+            }
+          }
+        },
+        {
+          "id": "simulate-error",
+          "type": "Button",
+          "props": { "text": "测试图片错误" },
+          "events": {
+            "press": {
+              "action": "set",
+              "params": { "featured": "https://placehold.co/templatex-missing-image", "imageStatus": "loading" }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "data": {
+    "featured": "https://placehold.co/480x320/2563eb/ffffff.png",
+    "imageStatus": "loading",
+    "lastImageURL": ""
+  }
+}

@@ -39,7 +39,7 @@ iOS `TXViewStyler` applies the typed display to `UIView.isHidden`; `TXShadowPain
 
 TemplateX uses Yoga plus per-node native views rather than Lynx's fragment display-list renderer, so explicit native hiding is required even with zero geometry (especially for overflow and outer shadows). Full Lynx CSS modes, flattening and stacking-context machinery are outside this slice. iOS outer-shadow opacity follows the view's alpha, but separate sibling shadows are not a full compositing-group implementation.
 
-`examples/shared/meal-pickup.json` is used by iOS/Android and displayed only through TemplateX. Its toggle Button is also JSON with a set action. Host image loaders accept a restricted local asset scheme for bundled demo images. Assets reuse the observed Hi product image, original QR canvas pixels and notice icon. The icon screenshot was JPEG bytes with a PNG suffix; it was converted to PNG before packaging, without generating new artwork. Expired historical QR pixels never become a real valid meal credential. Native text measurements/padding differ from browser CSS; this is not a pixel-equivalence claim.
+The standalone examples use synthetic fixtures. Internal business screenshots, credentials and host-specific sample assets are excluded from this repository.
 
 ## Verification
 

@@ -1,0 +1,98 @@
+{
+  "light": {
+    "color": {
+      "textTitle": "#1F2937",
+      "textParagraph": "#374151",
+      "textDescription": "#6B7280",
+      "primaryDefault": "#2563EB",
+      "backgroundBg0": "#F3F4F6",
+      "backgroundBg1": "#FFFFFF",
+      "backgroundBg2": "#F9FAFB",
+      "lineMaskBorder": "#D1D5DB",
+      "successDefault": "#059669",
+      "warningDefault": "#D97706",
+      "dangerDefault": "#DC2626",
+      "infoDefault": "#2563EB"
+    },
+    "font": {
+      "h3": {
+        "fontSize": 24,
+        "fontWeight": 400,
+        "lineHeight": 36
+      },
+      "h5": {
+        "fontSize": 18,
+        "fontWeight": 400,
+        "lineHeight": 26
+      },
+      "h6": {
+        "fontSize": 16,
+        "fontWeight": 400,
+        "lineHeight": 24
+      },
+      "body": {
+        "fontSize": 14,
+        "fontWeight": 400,
+        "lineHeight": 22
+      },
+      "caption": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "lineHeight": 20
+      },
+      "small": {
+        "fontSize": 12,
+        "fontWeight": 400,
+        "lineHeight": 18
+      }
+    }
+  },
+  "dark": {
+    "color": {
+      "textTitle": "#F9FAFB",
+      "textParagraph": "#E5E7EB",
+      "textDescription": "#9CA3AF",
+      "primaryDefault": "#60A5FA",
+      "backgroundBg0": "#111827",
+      "backgroundBg1": "#1F2937",
+      "backgroundBg2": "#374151",
+      "lineMaskBorder": "#4B5563",
+      "successDefault": "#34D399",
+      "warningDefault": "#FBBF24",
+      "dangerDefault": "#F87171",
+      "infoDefault": "#60A5FA"
+    },
+    "font": {
+      "h3": {
+        "fontSize": 24,
+        "fontWeight": 400,
+        "lineHeight": 36
+      },
+      "h5": {
+        "fontSize": 18,
+        "fontWeight": 400,
+        "lineHeight": 26
+      },
+      "h6": {
+        "fontSize": 16,
+        "fontWeight": 400,
+        "lineHeight": 24
+      },
+      "body": {
+        "fontSize": 14,
+        "fontWeight": 400,
+        "lineHeight": 22
+      },
+      "caption": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "lineHeight": 20
+      },
+      "small": {
+        "fontSize": 12,
+        "fontWeight": 400,
+        "lineHeight": 18
+      }
+    }
+  }
+}

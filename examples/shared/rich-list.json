@@ -1,0 +1,378 @@
+{
+  "template": {
+    "components": {
+      "PhotoCell": {
+        "props": {
+          "title": "string",
+          "url": "string",
+          "key": "string"
+        },
+        "root": {
+          "id": "root",
+          "type": "View",
+          "style": {
+            "height": 234,
+            "padding": 10,
+            "backgroundColor": "#fffdf9",
+            "borderWidth": 2,
+            "borderColor": "#245d4c",
+            "borderStyle": "solid",
+            "borderRadius": 16,
+            "boxShadow": [
+              [
+                0,
+                4,
+                8,
+                1,
+                0,
+                "#173b3666"
+              ]
+            ]
+          },
+          "children": [
+            {
+              "id": "header",
+              "type": "Row",
+              "style": {
+                "height": 32,
+                "gap": 6
+              },
+              "children": [
+                {
+                  "id": "badge",
+                  "type": "View",
+                  "style": {
+                    "width": 18,
+                    "height": 18,
+                    "backgroundColor": "#cf8b36",
+                    "borderRadius": 9
+                  }
+                },
+                {
+                  "id": "title",
+                  "type": "Text",
+                  "props": {
+                    "text": "${props.title}"
+                  },
+                  "style": {
+                    "height": 30,
+                    "fontSize": 16,
+                    "color": "#173b36"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "image-frame",
+              "type": "View",
+              "style": {
+                "height": 110,
+                "borderWidth": 1,
+                "borderColor": "#cf8b36",
+                "borderStyle": "solid",
+                "borderRadius": 12,
+                "overflow": "hidden"
+              },
+              "children": [
+                {
+                  "id": "image",
+                  "type": "Image",
+                  "props": {
+                    "src": "${props.url}",
+                    "mode": "aspectFill",
+                    "description": "远端列表图片"
+                  },
+                  "style": {
+                    "height": 108
+                  }
+                }
+              ]
+            },
+            {
+              "id": "footer",
+              "type": "Row",
+              "style": {
+                "height": 56,
+                "gap": 8
+              },
+              "children": [
+                {
+                  "id": "caption",
+                  "type": "Text",
+                  "props": {
+                    "text": "图片、嵌套、边框、阴影"
+                  },
+                  "style": {
+                    "height": 44,
+                    "fontSize": 13,
+                    "color": "#245d4c"
+                  }
+                },
+                {
+                  "id": "tap",
+                  "type": "Button",
+                  "props": {
+                    "text": "点击 cell"
+                  },
+                  "style": {
+                    "width": 108,
+                    "height": 44
+                  },
+                  "events": {
+                    "press": {
+                      "action": "set",
+                      "params": {
+                        "selected": "${props.key}"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "NoteCell": {
+        "props": {
+          "title": "string"
+        },
+        "root": {
+          "id": "root",
+          "type": "View",
+          "style": {
+            "height": 88,
+            "padding": 12,
+            "backgroundColor": "#e9f5f1",
+            "borderWidth": 1,
+            "borderColor": "#245d4c",
+            "borderStyle": "solid",
+            "borderRadius": 12
+          },
+          "children": [
+            {
+              "id": "title",
+              "type": "Text",
+              "props": {
+                "text": "${props.title}"
+              },
+              "style": {
+                "height": 30,
+                "fontSize": 16
+              }
+            },
+            {
+              "id": "nested",
+              "type": "View",
+              "style": {
+                "height": 32,
+                "padding": 4,
+                "backgroundColor": "#d8e8df",
+                "borderRadius": 6
+              },
+              "children": [
+                {
+                  "id": "detail",
+                  "type": "Text",
+                  "props": {
+                    "text": "可复用的嵌套 View"
+                  },
+                  "style": {
+                    "height": 24,
+                    "fontSize": 12
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "root": {
+      "id": "page",
+      "type": "Column",
+      "children": [
+        {
+          "id": "selection",
+          "type": "Text",
+          "props": {
+            "text": "${concat('已选行：', data.selected)}"
+          },
+          "style": {
+            "height": 40,
+            "fontSize": 16,
+            "color": "#173b36"
+          }
+        },
+        {
+          "id": "feed",
+          "type": "List",
+          "props": {
+            "items": "${data.rows}"
+          },
+          "style": {
+            "height": 490,
+            "padding": 8,
+            "backgroundColor": "#f4f8f6"
+          },
+          "cells": {
+            "photo": {
+              "component": "PhotoCell",
+              "props": {
+                "title": "${item.title}",
+                "url": "${item.url}",
+                "key": "${item.key}"
+              }
+            },
+            "note": {
+              "component": "NoteCell",
+              "props": {
+                "title": "${item.title}"
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "data": {
+    "rows": [
+      {
+        "key": "0",
+        "type": "photo",
+        "title": "第 1 行 · 远端图片",
+        "url": "https://placehold.co/480x320/2563eb/ffffff.png"
+      },
+      {
+        "key": "1",
+        "type": "photo",
+        "title": "第 2 行 · 远端图片",
+        "url": "https://placehold.co/400x480/059669/ffffff.png"
+      },
+      {
+        "key": "2",
+        "type": "note",
+        "title": "第 3 行 · 嵌套结构"
+      },
+      {
+        "key": "3",
+        "type": "photo",
+        "title": "第 4 行 · 远端图片",
+        "url": "https://placehold.co/480x320/2563eb/ffffff.png"
+      },
+      {
+        "key": "4",
+        "type": "photo",
+        "title": "第 5 行 · 远端图片",
+        "url": "https://placehold.co/400x480/059669/ffffff.png"
+      },
+      {
+        "key": "5",
+        "type": "note",
+        "title": "第 6 行 · 嵌套结构"
+      },
+      {
+        "key": "6",
+        "type": "photo",
+        "title": "第 7 行 · 远端图片",
+        "url": "https://placehold.co/480x320/2563eb/ffffff.png"
+      },
+      {
+        "key": "7",
+        "type": "photo",
+        "title": "第 8 行 · 远端图片",
+        "url": "https://placehold.co/400x480/059669/ffffff.png"
+      },
+      {
+        "key": "8",
+        "type": "note",
+        "title": "第 9 行 · 嵌套结构"
+      },
+      {
+        "key": "9",
+        "type": "photo",
+        "title": "第 10 行 · 远端图片",
+        "url": "https://placehold.co/480x320/2563eb/ffffff.png"
+      },
+      {
+        "key": "10",
+        "type": "photo",
+        "title": "第 11 行 · 远端图片",
+        "url": "https://placehold.co/400x480/059669/ffffff.png"
+      },
+      {
+        "key": "11",
+        "type": "note",
+        "title": "第 12 行 · 嵌套结构"
+      },
+      {
+        "key": "12",
+        "type": "photo",
+        "title": "第 13 行 · 远端图片",
+        "url": "https://placehold.co/480x320/2563eb/ffffff.png"
+      },
+      {
+        "key": "13",
+        "type": "photo",
+        "title": "第 14 行 · 远端图片",
+        "url": "https://placehold.co/400x480/059669/ffffff.png"
+      },
+      {
+        "key": "14",
+        "type": "note",
+        "title": "第 15 行 · 嵌套结构"
+      },
+      {
+        "key": "15",
+        "type": "photo",
+        "title": "第 16 行 · 远端图片",
+        "url": "https://placehold.co/480x320/2563eb/ffffff.png"
+      },
+      {
+        "key": "16",
+        "type": "photo",
+        "title": "第 17 行 · 远端图片",
+        "url": "https://placehold.co/400x480/059669/ffffff.png"
+      },
+      {
+        "key": "17",
+        "type": "note",
+        "title": "第 18 行 · 嵌套结构"
+      },
+      {
+        "key": "18",
+        "type": "photo",
+        "title": "第 19 行 · 远端图片",
+        "url": "https://placehold.co/480x320/2563eb/ffffff.png"
+      },
+      {
+        "key": "19",
+        "type": "photo",
+        "title": "第 20 行 · 远端图片",
+        "url": "https://placehold.co/400x480/059669/ffffff.png"
+      },
+      {
+        "key": "20",
+        "type": "note",
+        "title": "第 21 行 · 嵌套结构"
+      },
+      {
+        "key": "21",
+        "type": "photo",
+        "title": "第 22 行 · 远端图片",
+        "url": "https://placehold.co/480x320/2563eb/ffffff.png"
+      },
+      {
+        "key": "22",
+        "type": "photo",
+        "title": "第 23 行 · 远端图片",
+        "url": "https://placehold.co/400x480/059669/ffffff.png"
+      },
+      {
+        "key": "23",
+        "type": "note",
+        "title": "第 24 行 · 嵌套结构"
+      }
+    ],
+    "selected": ""
+  }
+}

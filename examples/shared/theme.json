@@ -1,0 +1,247 @@
+{
+  "template": {
+    "root": {
+      "id": "theme-root",
+      "type": "Column",
+      "style": {
+        "padding": 20,
+        "gap": 14,
+        "backgroundColor": "${theme.color.backgroundBg1}",
+        "borderRadius": 12,
+        "borderWidth": 1,
+        "borderColor": "${theme.color.lineMaskBorder}"
+      },
+      "children": [
+        {
+          "id": "theme-title",
+          "type": "Text",
+          "props": {
+            "text": "主题色与字号"
+          },
+          "style": {
+            "fontSize": "${theme.font.h3.fontSize}",
+            "fontWeight": "${theme.font.h3.fontWeight}",
+            "lineHeight": "${theme.font.h3.lineHeight}",
+            "color": "${theme.color.textTitle}"
+          }
+        },
+        {
+          "id": "theme-intro",
+          "type": "Text",
+          "props": {
+            "text": "全局 themeTokenProvider · Example 主题配置"
+          },
+          "style": {
+            "fontSize": "${theme.font.caption.fontSize}",
+            "fontWeight": "${theme.font.caption.fontWeight}",
+            "lineHeight": "${theme.font.caption.lineHeight}",
+            "color": "${theme.color.textDescription}"
+          }
+        },
+        {
+          "id": "swatch-primaryDefault",
+          "type": "Row",
+          "style": {
+            "gap": 12,
+            "padding": 12,
+            "backgroundColor": "${theme.color.backgroundBg2}",
+            "borderRadius": 8
+          },
+          "children": [
+            {
+              "id": "chip-primaryDefault",
+              "type": "View",
+              "style": {
+                "width": 28,
+                "height": 28,
+                "backgroundColor": "${theme.color.primaryDefault}",
+                "borderRadius": 6
+              }
+            },
+            {
+              "id": "label-primaryDefault",
+              "type": "Text",
+              "props": {
+                "text": "品牌色 · primaryDefault"
+              },
+              "style": {
+                "fontSize": "${theme.font.body.fontSize}",
+                "fontWeight": "${theme.font.body.fontWeight}",
+                "lineHeight": "${theme.font.body.lineHeight}",
+                "color": "${theme.color.textTitle}"
+              }
+            }
+          ]
+        },
+        {
+          "id": "swatch-successDefault",
+          "type": "Row",
+          "style": {
+            "gap": 12,
+            "padding": 12,
+            "backgroundColor": "${theme.color.backgroundBg2}",
+            "borderRadius": 8
+          },
+          "children": [
+            {
+              "id": "chip-successDefault",
+              "type": "View",
+              "style": {
+                "width": 28,
+                "height": 28,
+                "backgroundColor": "${theme.color.successDefault}",
+                "borderRadius": 6
+              }
+            },
+            {
+              "id": "label-successDefault",
+              "type": "Text",
+              "props": {
+                "text": "成功 · successDefault"
+              },
+              "style": {
+                "fontSize": "${theme.font.body.fontSize}",
+                "fontWeight": "${theme.font.body.fontWeight}",
+                "lineHeight": "${theme.font.body.lineHeight}",
+                "color": "${theme.color.textTitle}"
+              }
+            }
+          ]
+        },
+        {
+          "id": "swatch-warningDefault",
+          "type": "Row",
+          "style": {
+            "gap": 12,
+            "padding": 12,
+            "backgroundColor": "${theme.color.backgroundBg2}",
+            "borderRadius": 8
+          },
+          "children": [
+            {
+              "id": "chip-warningDefault",
+              "type": "View",
+              "style": {
+                "width": 28,
+                "height": 28,
+                "backgroundColor": "${theme.color.warningDefault}",
+                "borderRadius": 6
+              }
+            },
+            {
+              "id": "label-warningDefault",
+              "type": "Text",
+              "props": {
+                "text": "提醒 · warningDefault"
+              },
+              "style": {
+                "fontSize": "${theme.font.body.fontSize}",
+                "fontWeight": "${theme.font.body.fontWeight}",
+                "lineHeight": "${theme.font.body.lineHeight}",
+                "color": "${theme.color.textTitle}"
+              }
+            }
+          ]
+        },
+        {
+          "id": "swatch-dangerDefault",
+          "type": "Row",
+          "style": {
+            "gap": 12,
+            "padding": 12,
+            "backgroundColor": "${theme.color.backgroundBg2}",
+            "borderRadius": 8
+          },
+          "children": [
+            {
+              "id": "chip-dangerDefault",
+              "type": "View",
+              "style": {
+                "width": 28,
+                "height": 28,
+                "backgroundColor": "${theme.color.dangerDefault}",
+                "borderRadius": 6
+              }
+            },
+            {
+              "id": "label-dangerDefault",
+              "type": "Text",
+              "props": {
+                "text": "错误 · dangerDefault"
+              },
+              "style": {
+                "fontSize": "${theme.font.body.fontSize}",
+                "fontWeight": "${theme.font.body.fontWeight}",
+                "lineHeight": "${theme.font.body.lineHeight}",
+                "color": "${theme.color.textTitle}"
+              }
+            }
+          ]
+        },
+        {
+          "id": "theme-body",
+          "type": "Text",
+          "props": {
+            "text": "正文随宿主字号设置变化，测量与绘制使用同一组字号和行高。这段较长的文字用于观察换行与卡片高度变化。"
+          },
+          "style": {
+            "fontSize": "${theme.font.body.fontSize}",
+            "fontWeight": "${theme.font.body.fontWeight}",
+            "lineHeight": "${theme.font.body.lineHeight}",
+            "color": "${theme.color.textParagraph}"
+          }
+        },
+        {
+          "id": "theme-caption",
+          "type": "Text",
+          "props": {
+            "text": "辅助文字 · caption / textDescription"
+          },
+          "style": {
+            "fontSize": "${theme.font.caption.fontSize}",
+            "fontWeight": "${theme.font.caption.fontWeight}",
+            "lineHeight": "${theme.font.caption.lineHeight}",
+            "color": "${theme.color.textDescription}"
+          }
+        },
+        {
+          "id": "theme-counter",
+          "type": "Text",
+          "props": {
+            "text": "${data.clicks > 0 ? '已点击，状态保留' : '尚未点击'}"
+          },
+          "style": {
+            "fontSize": "${theme.font.h6.fontSize}",
+            "lineHeight": "${theme.font.h6.lineHeight}",
+            "color": "${theme.color.primaryDefault}"
+          }
+        },
+        {
+          "id": "theme-action",
+          "type": "Button",
+          "props": {
+            "text": "点击计数 · 切换主题保留状态"
+          },
+          "style": {
+            "height": 48,
+            "backgroundColor": "${theme.color.primaryDefault}",
+            "fontSize": "${theme.font.body.fontSize}",
+            "fontWeight": "${theme.font.body.fontWeight}",
+            "borderRadius": 8
+          },
+          "events": {
+            "press": {
+              "action": "set",
+              "params": {
+                "clicks": "${data.clicks + 1}"
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "data": {
+    "clicks": 0
+  }
+}

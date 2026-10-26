@@ -1,6 +1,6 @@
 # Field-aware theme token lookup — 2026-10-09
 
-Working base: `6b64c72`, uncommitted Core/TS optimization. Uses the same 19-node View, 48 theme references, 21 unique expressions, dark Hi theme at 125%, width 390, 10 warmups and 60 UI samples as the [baseline](2026-10-09-theme-view.md). Android Core uses 50 warmups and 500 samples. Release Core/SDK/JNI rebuilt before capture; native harnesses remain Debug. Runs were sequenced after all builds completed.
+Working base: `6b64c72`, uncommitted Core/TS optimization. Uses the same 19-node View, 48 theme references, 21 unique expressions, dark Example theme at 125%, width 390, 10 warmups and 60 UI samples as the [baseline](2026-10-09-theme-view.md). Android Core uses 50 warmups and 500 samples. Release Core/SDK/JNI rebuilt before capture; native harnesses remain Debug. Runs were sequenced after all builds completed.
 
 Only known color/font style fields bypass general context validation and AST execution for canonical pure references. Initial expression compilation remains enabled, so malformed syntax and cache-budget rules are unchanged. The isolated compile/evaluate microbenchmarks explicitly call the general expression API; they do **not** measure the new property lookup path.
 

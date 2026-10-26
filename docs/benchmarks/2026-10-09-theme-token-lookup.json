@@ -1,0 +1,263 @@
+{
+  "date": "2026-10-09",
+  "sourceRevision": "6b64c72f9f23b3957e0885f3e9a39aec55fdfda6",
+  "runtimeModified": true,
+  "fixture": "examples/shared/theme.json",
+  "nodes": 19,
+  "themeReferences": 48,
+  "uniqueThemeExpressions": 21,
+  "width": 390,
+  "initialTheme": "Example dark at 1.25 font scale",
+  "units": "milliseconds",
+  "uiWarmup": 10,
+  "uiSamples": 60,
+  "androidCoreWarmup": 50,
+  "androidCoreSamples": 500,
+  "quantile": "sorted[floor((n-1)*0.95)] for P95; sorted[floor(n/2)] for median",
+  "limits": [
+    "Native tests use detached real UIKit/Android view hierarchies; completion is property application and forced host layout, not GPU presentation.",
+    "Native ready includes worker/main-thread queue and frame batching. apply_layout excludes native batch JSON decoding before the callback.",
+    "Web uses a production bundle, flushSync and offsetHeight; completion excludes compositor presentation and external bundle download.",
+    "These are warm-process, newly created document/view instances; no process cold-start or physical device claim.",
+    "iOS synchronous load includes constructor and initial theme synchronization; Android Core and Web document load preset the theme before timing. Compare expression/literal within a platform, not absolute load values across platforms."
+  ],
+  "environment": {
+    "host": "Apple M5 Pro, arm64 macOS",
+    "ios": "iPhone 18 Pro simulator, iOS 27.0, arm64; Debug XCTest/app harness, prebuilt Release Core/Swift SDK",
+    "android": "sdk_gphone64_arm64 emulator, Android 15/API 35; Debug instrumentation/Kotlin app, Release C++ JNI/Core",
+    "web": "Codex in-app browser Chromium 155; Vite/React production build"
+  },
+  "implementation": "field-aware direct token evaluation; initial compilation retained",
+  "baseline": "2026-10-09-theme-view.json",
+  "ios": {
+    "apply_layout_color": {
+      "mean_ms": 2.6977173830072085,
+      "n": 60,
+      "p50_ms": 2.6787500083446503,
+      "p95_ms": 3.4279159903526306
+    },
+    "apply_layout_expression": {
+      "mean_ms": 3.519917415827513,
+      "n": 60,
+      "p50_ms": 3.305665999650955,
+      "p95_ms": 4.208209007978439
+    },
+    "apply_layout_font": {
+      "mean_ms": 3.5391193993389605,
+      "n": 60,
+      "p50_ms": 2.7735420018434525,
+      "p95_ms": 7.5898749977350235
+    },
+    "apply_layout_literal": {
+      "mean_ms": 3.612722950677077,
+      "n": 60,
+      "p50_ms": 3.299249991774559,
+      "p95_ms": 5.932208001613617
+    },
+    "load_expression": {
+      "mean_ms": 0.2931381161014239,
+      "n": 60,
+      "p50_ms": 0.2932499945163727,
+      "p95_ms": 0.3112089931964874
+    },
+    "load_literal": {
+      "mean_ms": 0.17713818276921908,
+      "n": 60,
+      "p50_ms": 0.17504198849201202,
+      "p95_ms": 0.21820800006389618
+    },
+    "measure_layout_snapshot_expression": {
+      "mean_ms": 1.5917583999534448,
+      "n": 60,
+      "p50_ms": 0.7027089893817902,
+      "p95_ms": 0.8304580003023148
+    },
+    "measure_layout_snapshot_literal": {
+      "mean_ms": 0.7071791504820187,
+      "n": 60,
+      "p50_ms": 0.7039579898118973,
+      "p95_ms": 0.8286249935626984
+    },
+    "ready_color": {
+      "mean_ms": 17.35261393363277,
+      "n": 60,
+      "p50_ms": 16.30775000154972,
+      "p95_ms": 17.386666998267174
+    },
+    "ready_expression": {
+      "mean_ms": 32.5202131656309,
+      "n": 60,
+      "p50_ms": 31.789040997624397,
+      "p95_ms": 37.21408300101757
+    },
+    "ready_font": {
+      "mean_ms": 16.854722200334074,
+      "n": 60,
+      "p50_ms": 16.462582990527153,
+      "p95_ms": 23.233625009655952
+    },
+    "ready_literal": {
+      "mean_ms": 33.36482714985808,
+      "n": 60,
+      "p50_ms": 31.932125002145767,
+      "p95_ms": 35.619957998394966
+    }
+  },
+  "android": {
+    "apply_layout_expression": {
+      "n": 60,
+      "p50_ms": 6.94820800004527,
+      "p95_ms": 15.96120799984783,
+      "mean_ms": 8.60622988330045
+    },
+    "ready_expression": {
+      "n": 60,
+      "p50_ms": 22.218249999918044,
+      "p95_ms": 62.86729199998081,
+      "mean_ms": 27.18975418334206
+    },
+    "apply_layout_literal": {
+      "n": 60,
+      "p50_ms": 6.892291999887675,
+      "p95_ms": 15.825416999869049,
+      "mean_ms": 8.26269653326987
+    },
+    "ready_literal": {
+      "n": 60,
+      "p50_ms": 20.16399999987334,
+      "p95_ms": 44.89258300000802,
+      "mean_ms": 24.82549093333073
+    },
+    "apply_layout_color": {
+      "n": 60,
+      "p50_ms": 2.3739589997567236,
+      "p95_ms": 6.758333000354469,
+      "mean_ms": 2.775763166664789
+    },
+    "ready_color": {
+      "n": 60,
+      "p50_ms": 16.245250000152737,
+      "p95_ms": 19.353041999973357,
+      "mean_ms": 16.14107498335652
+    },
+    "apply_layout_font": {
+      "n": 60,
+      "p50_ms": 2.7634580000303686,
+      "p95_ms": 3.8522499999962747,
+      "mean_ms": 2.784506266641741
+    },
+    "ready_font": {
+      "n": 60,
+      "p50_ms": 16.363542000297457,
+      "p95_ms": 21.64483299991116,
+      "mean_ms": 17.285068766687377
+    }
+  },
+  "android-core": {
+    "themeReferences": 48,
+    "uniqueThemeExpressions": 21,
+    "compile_theme_unique": {
+      "n": 500,
+      "p50_ms": 0.225667,
+      "p95_ms": 0.463042,
+      "mean_ms": 0.249747
+    },
+    "evaluate_theme_occurrences": {
+      "n": 500,
+      "p50_ms": 0.131875,
+      "p95_ms": 0.291875,
+      "mean_ms": 0.149073
+    },
+    "load_expression": {
+      "n": 500,
+      "p50_ms": 0.462042,
+      "p95_ms": 1.0385,
+      "mean_ms": 0.541786
+    },
+    "load_literal": {
+      "n": 500,
+      "p50_ms": 0.157084,
+      "p95_ms": 0.383167,
+      "mean_ms": 0.187176
+    }
+  },
+  "web": {
+    "platform": "Codex IAB Chromium 155, Apple M5 Pro, production React 19/Vite build",
+    "themeReferences": 48,
+    "uniqueThemeExpressions": 21,
+    "width": 390,
+    "capture": "DOM #results; rounded to 6 decimals",
+    "compile_theme_unique": {
+      "n": 60,
+      "p50_ms": 0.1,
+      "p95_ms": 0.3,
+      "mean_ms": 0.153333
+    },
+    "evaluate_theme_occurrences": {
+      "n": 60,
+      "p50_ms": 2,
+      "p95_ms": 8.7,
+      "mean_ms": 3.298333
+    },
+    "load_expression": {
+      "n": 60,
+      "p50_ms": 0.4,
+      "p95_ms": 0.7,
+      "mean_ms": 0.428333
+    },
+    "load_literal": {
+      "n": 60,
+      "p50_ms": 0.2,
+      "p95_ms": 0.3,
+      "mean_ms": 0.2
+    },
+    "apply_layout_expression": {
+      "n": 60,
+      "p50_ms": 1,
+      "p95_ms": 1.7,
+      "mean_ms": 1.095
+    },
+    "ready_expression": {
+      "n": 60,
+      "p50_ms": 1.6,
+      "p95_ms": 2.8,
+      "mean_ms": 1.758333
+    },
+    "apply_layout_literal": {
+      "n": 60,
+      "p50_ms": 1,
+      "p95_ms": 1.8,
+      "mean_ms": 1.088333
+    },
+    "ready_literal": {
+      "n": 60,
+      "p50_ms": 1.4,
+      "p95_ms": 2.7,
+      "mean_ms": 1.526667
+    },
+    "apply_layout_color": {
+      "n": 60,
+      "p50_ms": 0.5,
+      "p95_ms": 1.1,
+      "mean_ms": 0.621667
+    },
+    "ready_color": {
+      "n": 60,
+      "p50_ms": 0.7,
+      "p95_ms": 1.5,
+      "mean_ms": 0.883333
+    },
+    "apply_layout_font": {
+      "n": 60,
+      "p50_ms": 0.9,
+      "p95_ms": 1.4,
+      "mean_ms": 0.901667
+    },
+    "ready_font": {
+      "n": 60,
+      "p50_ms": 1.2,
+      "p95_ms": 1.8,
+      "mean_ms": 1.173333
+    }
+  }
+}

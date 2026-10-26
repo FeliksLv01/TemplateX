@@ -1,0 +1,46 @@
+{
+  "template": {
+    "root": {
+      "id": "border-root",
+      "type": "View",
+      "style": {
+        "width": 320, "height": 420, "padding": 12,
+        "backgroundColor": "#fffdf9",
+        "borderWidth": [4, 8, 6, 10],
+        "borderColor": ["#e34f53", "#2f8e6d", "#426fc4", "#cf8b36"],
+        "borderStyle": ["solid", "dashed", "double", "dotted"],
+        "borderRadius": [[32, 18], [16, 38], [30, 12], [8, 28]],
+        "overflow": "hidden"
+      },
+      "children": [
+        {
+          "id": "border-text", "type": "Text", "props": {"text": "四角与四边 · Text"},
+          "style": {
+            "width": 260, "height": 72, "fontSize": 21, "fontWeight": 700,
+            "borderWidth": [2, 5, 3, 6], "borderColor": "#7642b4", "borderStyle": "solid",
+            "borderTopLeftRadius": [22, 9], "borderTopRightRadius": [5, 18],
+            "borderBottomRightRadius": [18, 7], "borderBottomLeftRadius": [9, 20]
+          }
+        },
+        {
+          "id": "border-image", "type": "Image",
+          "props": {"src": "https://placehold.co/480x320/2563eb/ffffff.png", "mode": "aspectFill"},
+          "style": {
+            "width": 260, "height": 170, "border": "7 solid #ffffff",
+            "borderRadius": [[24, 10], [10, 24], [24, 10], [10, 24]]
+          }
+        },
+        {
+          "id": "border-view", "type": "View",
+          "style": {
+            "width": 260, "height": 80, "backgroundColor": "#f3d877",
+            "borderTop": "3 groove #4d5b69", "borderRight": "5 ridge #4d5b69",
+            "borderBottom": "7 inset #4d5b69", "borderLeft": "9 outset #4d5b69",
+            "borderRadius": [4, 18, 10, 26]
+          }
+        }
+      ]
+    }
+  },
+  "data": {}
+}

@@ -2,7 +2,7 @@ import XCTest
 
 final class ListInteractionTests: XCTestCase {
     @MainActor
-    func testHiThemeChangesPreserveCounterAndRelayout() {
+    func testExampleThemeChangesPreserveCounterAndRelayout() {
         let app = XCUIApplication()
         app.launchArguments = ["--theme-demo"]
         app.launch()

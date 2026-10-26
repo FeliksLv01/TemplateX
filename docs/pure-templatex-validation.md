@@ -1,8 +1,10 @@
 # Pure TemplateX consolidation (2026-10-26)
 
-The `component` default branch includes controlled CheckBox and single-line TextField components, input/change event validation and dispatch, Scroll/List scrollbar visibility, generated typed contracts, platform implementations, tests, and the meal-order fixture. The public input remains TemplateX JSON with separate template and data.
+The `component` default branch includes controlled CheckBox and single-line TextField components, input/change event validation and dispatch, Scroll/List scrollbar visibility, generated typed contracts, platform implementations, tests. The public input remains TemplateX JSON with separate template and data.
 
-The independent examples cover template-derived skeletons and local inline-stream playback, plus native comparisons with legacy Hi cards. Legacy comparison requires an explicitly supplied prebuilt simulator host. Its paths are written to ignored `project.local.yml`; generated Xcode projects are ignored. The modern comparison scheme can be generated directly from the checked-in project specification without a legacy host.
+Only portable SDK and synthetic component examples belong in this public repository. Internal host comparison harnesses, business screenshots and business-derived image assets are excluded. Theme tokens are authored synthetic values; image examples use public generated placeholders.
+
+The results below describe validation before the public example cleanup. Later cleanup validation is recorded separately.
 
 ## Checks rerun for this consolidation
 
@@ -17,3 +19,9 @@ The independent examples cover template-derived skeletons and local inline-strea
 The existing host CMake cache referenced a removed Python 3.14 installation. Reconfiguring with the installed Python executable resolved the local build failure; no runtime source change was needed.
 
 Mobile builds, simulator/emulator UI suites, native comparison captures, and inline-stream playback were not rerun for this consolidation. Earlier dated evidence in the focused documents remains historical evidence and is not counted as a new result. No device performance or online service validation is claimed.
+
+## Public example cleanup
+
+Internal host comparison and business-specific playback examples, screenshot-derived assets, business screenshots and extracted theme resources were removed. Portable component examples remain. Theme fixtures now contain synthetic colors, and remote-image fixtures use generic generated placeholders. CheckBox keeps its existing normalized geometry and typed library naming.
+
+After cleanup: 26 host tests, all Web regressions (including theme, image, CheckBox and TextField), the Web production build, generation checks, 7 generator tests, and strict Swift lint passed. The iOS example project was regenerated successfully. Native mobile builds and UI suites were not rerun after the fixture substitutions.

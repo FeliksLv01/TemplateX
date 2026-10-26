@@ -3,6 +3,7 @@
 - Follow `CONTRIBUTING.md` for the complete development contract, ownership boundaries, component extension procedure, and verification gates.
 
 - Write repository documentation in English. Answer the workspace owner in Chinese unless asked otherwise.
+- This is a public repository. Examples and tests must use synthetic or explicitly redistributable content. Do not commit internal application harnesses, extracted company resources, business screenshots, private CDN links, credentials, or machine-specific build paths. Keep local integration evidence outside the repository.
 - TemplateX is a general JSON DSL engine. Core and platform APIs use document, template, node, and runtime terminology; card is only the example application.
 - Use CMake + Ninja. Keep modules in separate `CMakeLists.txt` targets and depend only on direct dependencies.
 - Use C++20, RAII, explicit ownership, and typed component/property definitions. Do not allow C++ exceptions across C, Swift, JNI, or WASM boundaries.

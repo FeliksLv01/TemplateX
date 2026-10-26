@@ -1,0 +1,21 @@
+{
+  "template": {
+    "root": {
+      "id": "shadow-root", "type": "View",
+      "style": {
+        "width": 280, "height": 240, "padding": 20, "backgroundColor": "#fffdf9",
+        "borderRadius": 24,
+        "boxShadow": [[0, 7, 16, 4, 0, "#173b3666"], [0, 0, 12, 6, 1, "#cf8b3680"]]
+      },
+      "children": [
+        {"id": "shadow-title", "type": "Text", "props": {"text": "外阴影 · 内阴影"},
+         "style": {"width": 230, "height": 50, "fontSize": 20, "fontWeight": 700, "color": "#173b36"}},
+        {"id": "shadow-image", "type": "Image",
+         "props": {"src": "https://placehold.co/480x320/2563eb/ffffff.png", "mode": "aspectFill"},
+         "style": {"width": 220, "height": 130, "borderRadius": 18,
+                   "boxShadow": [[6, 5, 8, 2, 0, "#245d4c99"]]}}
+      ]
+    }
+  },
+  "data": {}
+}

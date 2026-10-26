@@ -1,0 +1,257 @@
+{
+  "template": {
+    "components": {
+      "PhotoCell": {
+        "props": {
+          "title": "string",
+          "url": "string",
+          "key": "string",
+          "selected": "boolean"
+        },
+        "root": {
+          "id": "root",
+          "type": "View",
+          "style": {
+            "width": 170,
+            "height": 204,
+            "padding": 10,
+            "backgroundColor": "${props.selected ? '#fff3d6' : '#fffdf9'}",
+            "borderWidth": 2,
+            "borderColor": "${props.selected ? '#d18b29' : '#245d4c'}",
+            "borderStyle": "solid",
+            "borderRadius": 14,
+            "boxShadow": [
+              [
+                2,
+                3,
+                6,
+                1,
+                0,
+                "#173b3666"
+              ]
+            ]
+          },
+          "children": [
+            {
+              "id": "image",
+              "type": "Image",
+              "props": {
+                "src": "${props.url}",
+                "mode": "aspectFill",
+                "description": "横向列表图片"
+              },
+              "style": {
+                "width": 146,
+                "height": 112,
+                "borderRadius": 8
+              }
+            },
+            {
+              "id": "title",
+              "type": "Text",
+              "props": {
+                "text": "${props.title}"
+              },
+              "style": {
+                "height": 34,
+                "fontSize": 14
+              }
+            },
+            {
+              "id": "tap",
+              "type": "Button",
+              "props": {
+                "text": "${props.selected ? '已选中' : '选中'}"
+              },
+              "style": {
+                "width": 140,
+                "height": 40
+              },
+              "events": {
+                "press": {
+                  "action": "set",
+                  "params": {
+                    "selected": "${props.key}"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "root": {
+      "id": "feed",
+      "type": "List",
+      "props": {
+        "items": "${data.rows}",
+        "orientation": "horizontal"
+      },
+      "style": {
+        "height": 224,
+        "padding": 8,
+        "backgroundColor": "#f4f8f6"
+      },
+      "cells": {
+        "photo": {
+          "component": "PhotoCell",
+          "props": {
+            "title": "${item.title}",
+            "url": "${item.url}",
+            "key": "${item.key}",
+            "selected": "${data.selected == item.key}"
+          }
+        }
+      }
+    }
+  },
+  "data": {
+    "rows": [
+      {
+        "key": "0",
+        "type": "photo",
+        "title": "横向第 1 张",
+        "url": "https://placehold.co/480x320/2563eb/ffffff.png"
+      },
+      {
+        "key": "1",
+        "type": "photo",
+        "title": "横向第 2 张",
+        "url": "https://placehold.co/400x480/059669/ffffff.png"
+      },
+      {
+        "key": "2",
+        "type": "photo",
+        "title": "横向第 3 张",
+        "url": "https://placehold.co/320x320/d97706/ffffff.png"
+      },
+      {
+        "key": "3",
+        "type": "photo",
+        "title": "横向第 4 张",
+        "url": "https://placehold.co/480x320/2563eb/ffffff.png"
+      },
+      {
+        "key": "4",
+        "type": "photo",
+        "title": "横向第 5 张",
+        "url": "https://placehold.co/400x480/059669/ffffff.png"
+      },
+      {
+        "key": "5",
+        "type": "photo",
+        "title": "横向第 6 张",
+        "url": "https://placehold.co/320x320/d97706/ffffff.png"
+      },
+      {
+        "key": "6",
+        "type": "photo",
+        "title": "横向第 7 张",
+        "url": "https://placehold.co/480x320/2563eb/ffffff.png"
+      },
+      {
+        "key": "7",
+        "type": "photo",
+        "title": "横向第 8 张",
+        "url": "https://placehold.co/400x480/059669/ffffff.png"
+      },
+      {
+        "key": "8",
+        "type": "photo",
+        "title": "横向第 9 张",
+        "url": "https://placehold.co/320x320/d97706/ffffff.png"
+      },
+      {
+        "key": "9",
+        "type": "photo",
+        "title": "横向第 10 张",
+        "url": "https://placehold.co/480x320/2563eb/ffffff.png"
+      },
+      {
+        "key": "10",
+        "type": "photo",
+        "title": "横向第 11 张",
+        "url": "https://placehold.co/400x480/059669/ffffff.png"
+      },
+      {
+        "key": "11",
+        "type": "photo",
+        "title": "横向第 12 张",
+        "url": "https://placehold.co/320x320/d97706/ffffff.png"
+      },
+      {
+        "key": "12",
+        "type": "photo",
+        "title": "横向第 13 张",
+        "url": "https://placehold.co/480x320/2563eb/ffffff.png"
+      },
+      {
+        "key": "13",
+        "type": "photo",
+        "title": "横向第 14 张",
+        "url": "https://placehold.co/400x480/059669/ffffff.png"
+      },
+      {
+        "key": "14",
+        "type": "photo",
+        "title": "横向第 15 张",
+        "url": "https://placehold.co/320x320/d97706/ffffff.png"
+      },
+      {
+        "key": "15",
+        "type": "photo",
+        "title": "横向第 16 张",
+        "url": "https://placehold.co/480x320/2563eb/ffffff.png"
+      },
+      {
+        "key": "16",
+        "type": "photo",
+        "title": "横向第 17 张",
+        "url": "https://placehold.co/400x480/059669/ffffff.png"
+      },
+      {
+        "key": "17",
+        "type": "photo",
+        "title": "横向第 18 张",
+        "url": "https://placehold.co/320x320/d97706/ffffff.png"
+      },
+      {
+        "key": "18",
+        "type": "photo",
+        "title": "横向第 19 张",
+        "url": "https://placehold.co/480x320/2563eb/ffffff.png"
+      },
+      {
+        "key": "19",
+        "type": "photo",
+        "title": "横向第 20 张",
+        "url": "https://placehold.co/400x480/059669/ffffff.png"
+      },
+      {
+        "key": "20",
+        "type": "photo",
+        "title": "横向第 21 张",
+        "url": "https://placehold.co/320x320/d97706/ffffff.png"
+      },
+      {
+        "key": "21",
+        "type": "photo",
+        "title": "横向第 22 张",
+        "url": "https://placehold.co/480x320/2563eb/ffffff.png"
+      },
+      {
+        "key": "22",
+        "type": "photo",
+        "title": "横向第 23 张",
+        "url": "https://placehold.co/400x480/059669/ffffff.png"
+      },
+      {
+        "key": "23",
+        "type": "photo",
+        "title": "横向第 24 张",
+        "url": "https://placehold.co/320x320/d97706/ffffff.png"
+      }
+    ],
+    "selected": ""
+  }
+}

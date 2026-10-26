@@ -52,6 +52,8 @@ For an ordinary platform component, define a Catalog entry and cross-platform se
 
 ## Verification gate
 
+This repository is public. Review example assets and source provenance before staging: use synthetic or explicitly redistributable fixtures, and exclude private host integration code, business screenshots, extracted company resources, private endpoints and machine-specific paths. A successful dependency or credential scan does not establish permission to redistribute an asset.
+
 Run only the gates affected by the change while iterating; before calling a cross-platform component slice complete, run all relevant consumers. Record the exact command, pass/fail, device/OS, and unverified behavior. A build is evidence of compilation, not evidence of Lynx visual equivalence.
 
 | Area | Gate |
