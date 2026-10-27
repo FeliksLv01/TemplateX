@@ -15,13 +15,13 @@ import kotlin.math.roundToInt
 
 internal class TXCheckBoxUI(node: TXRenderNode, border: TXBorderDrawable, private val density: Float) : TXPlatformUI(node, border) {
     var onChange: ((Boolean) -> Unit)? = null
-    override fun makeView(context: Context, runtime: Runtime, imageLoader: ImageLoader): View = TXNativeCheckBox(context).apply {
+    override fun makeView(context: Context, runtime: TXTemplateEngine, imageLoader: ImageLoader): View = TXNativeCheckBox(context).apply {
         onChange = { checked -> this@TXCheckBoxUI.onChange?.invoke(checked) }
     }
     override fun updateEvent(interaction: TXNodeInteraction, onAction: ((String) -> Unit)?) {
         view?.let { it.isEnabled = !node.typed.checkBoxProperties.disabled; it.invalidate() }
     }
-    override fun updateComponent(runtime: Runtime) {
+    override fun updateComponent(runtime: TXTemplateEngine) {
         (view as? TXNativeCheckBox)?.configure(node.typed.checkBoxProperties, border.widths(), density)
     }
     override fun release() { onChange = null; (view as? TXNativeCheckBox)?.onChange = null; super.release() }

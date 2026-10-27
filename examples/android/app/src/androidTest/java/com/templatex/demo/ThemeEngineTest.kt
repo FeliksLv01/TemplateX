@@ -1,7 +1,7 @@
 package com.templatex.demo
 
 import androidx.test.platform.app.InstrumentationRegistry
-import com.templatex.android.Runtime
+import com.templatex.android.TXTemplateEngine
 import com.templatex.android.TemplateXConfiguration
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -10,7 +10,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
-class ThemeRuntimeTest {
+class ThemeEngineTest {
     @Test fun resolvedFontMetricsUseDeviceDensityOnce() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val density = context.resources.displayMetrics.density
@@ -26,8 +26,8 @@ class ThemeRuntimeTest {
 
     @Test fun globalThemeUpdatesLiveInstancesAndRetainsData() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
-        lateinit var first: Runtime
-        lateinit var second: Runtime
+        lateinit var first: TXTemplateEngine
+        lateinit var second: TXTemplateEngine
         var done = CountDownLatch(2)
         val error = AtomicReference<String>()
         val snapshots = mutableMapOf<Int, JSONObject>()
@@ -47,8 +47,8 @@ class ThemeRuntimeTest {
             ExampleThemeTokenProvider.isDark = false
             ExampleThemeTokenProvider.scale = 1f
             TemplateXConfiguration.configure(ExampleThemeTokenProvider)
-            first = Runtime(instrumentation.targetContext, true)
-            second = Runtime(instrumentation.targetContext, true)
+            first = TXTemplateEngine(instrumentation.targetContext, true)
+            second = TXTemplateEngine(instrumentation.targetContext, true)
             listOf(first, second).forEachIndexed { index, engine ->
                 engine.onError = { error.set(it); done.countDown() }
                 engine.onSnapshot = { snapshots[index] = it; done.countDown() }
@@ -59,20 +59,19 @@ class ThemeRuntimeTest {
             val height = snapshots.getValue(0).getDouble("height")
             submit { first.updateData("""{"clicks":3}"""); second.updateData("""{"clicks":0}""") }
             submit { ExampleThemeTokenProvider.isDark = true; TemplateXConfiguration.refreshTheme() }
-            assertEquals("#F9F9FDE3", node(snapshots.getValue(0), "theme-title").getString("color"))
+            assertEquals("#F9FAFB", node(snapshots.getValue(0), "theme-title").getString("color"))
             assertEquals(node(snapshots.getValue(0), "theme-title").getString("color"), node(snapshots.getValue(1), "theme-title").getString("color"))
             assertEquals("已点击，状态保留", node(snapshots.getValue(0), "theme-counter").getString("text"))
             assertEquals(height, snapshots.getValue(0).getDouble("height"), 0.01)
             submit { ExampleThemeTokenProvider.scale = 1.25f; TemplateXConfiguration.refreshTheme() }
             assertTrue(snapshots.getValue(0).getDouble("height") > height)
             assertEquals(30.0, node(snapshots.getValue(0), "theme-title").getDouble("fontSize"), 0.01)
-            instrumentation.runOnMainSync { first.close(); second.close() }
+        } finally {
             instrumentation.runOnMainSync {
+                first.close(); second.close()
                 ExampleThemeTokenProvider.isDark = false; ExampleThemeTokenProvider.scale = 1f
                 TemplateXConfiguration.refreshTheme()
             }
-        } finally {
-            instrumentation.runOnMainSync { first.close(); second.close() }
         }
     }
 }

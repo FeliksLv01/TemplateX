@@ -15,15 +15,15 @@ internal open class TXPlatformUI(val node: TXRenderNode, val border: TXBorderDra
     var view: View? = null
     var mountView: TXShadowFrameLayout? = null
 
-    open fun makeView(context: Context, runtime: Runtime, imageLoader: ImageLoader): View =
+    open fun makeView(context: Context, runtime: TXTemplateEngine, imageLoader: ImageLoader): View =
         TXClipFrameLayout(context).apply { clipChildren = false; clipToPadding = false }
 
     open val childContainer: android.view.ViewGroup? get() = view as? android.view.ViewGroup
     var childBounds: (() -> List<android.graphics.Rect>)? = null
 
-    open fun updateComponent(runtime: Runtime) {}
+    open fun updateComponent(runtime: TXTemplateEngine) {}
 
-    fun update(runtime: Runtime, styler: TXViewStyler, interaction: TXNodeInteraction, onAction: ((String) -> Unit)?) {
+    fun update(runtime: TXTemplateEngine, styler: TXViewStyler, interaction: TXNodeInteraction, onAction: ((String) -> Unit)?) {
         val view = view ?: return
         updateEvent(interaction, onAction)
         styler.apply(this, view)
@@ -63,10 +63,10 @@ internal open class TXPlatformUI(val node: TXRenderNode, val border: TXBorderDra
 }
 
 private class TXTextUI(node: TXRenderNode, border: TXBorderDrawable) : TXPlatformUI(node, border) {
-    override fun makeView(context: Context, runtime: Runtime, imageLoader: ImageLoader): View =
+    override fun makeView(context: Context, runtime: TXTemplateEngine, imageLoader: ImageLoader): View =
         NativeTextView(context, runtime.textMeasurer)
 
-    override fun updateComponent(runtime: Runtime) {
+    override fun updateComponent(runtime: TXTemplateEngine) {
         (view as? NativeTextView)?.configure(node.typed.textProperties, node.width.toFloat(), border.widths())
     }
 }
@@ -75,10 +75,10 @@ internal class TXImageUI(node: TXRenderNode, border: TXBorderDrawable) : TXPlatf
     var onLoad: ((String, Int, Int) -> Unit)? = null
     var onError: ((String) -> Unit)? = null
 
-    override fun makeView(context: Context, runtime: Runtime, imageLoader: ImageLoader): View =
+    override fun makeView(context: Context, runtime: TXTemplateEngine, imageLoader: ImageLoader): View =
         NativeImageView(context, imageLoader).apply { rendererOwned = true }
 
-    override fun updateComponent(runtime: Runtime) {
+    override fun updateComponent(runtime: TXTemplateEngine) {
         (view as? NativeImageView)?.apply {
             onLoad = { url, width, height -> this@TXImageUI.onLoad?.invoke(url, width, height) }
             onError = { url -> this@TXImageUI.onError?.invoke(url) }
@@ -93,13 +93,13 @@ internal class TXImageUI(node: TXRenderNode, border: TXBorderDrawable) : TXPlatf
 }
 
 private class TXButtonUI(node: TXRenderNode, border: TXBorderDrawable, private val density: Float) : TXPlatformUI(node, border) {
-    override fun makeView(context: Context, runtime: Runtime, imageLoader: ImageLoader): View = Button(context).apply {
+    override fun makeView(context: Context, runtime: TXTemplateEngine, imageLoader: ImageLoader): View = Button(context).apply {
         isAllCaps = false; gravity = Gravity.CENTER; setPadding(0, 0, 0, 0)
         setTextColor(Color.WHITE)
         background = GradientDrawable().apply { setColor(0xff245d4c.toInt()); cornerRadius = (10 * density).roundToInt().toFloat() }
     }
 
-    override fun updateComponent(runtime: Runtime) {
+    override fun updateComponent(runtime: TXTemplateEngine) {
         val parameters = node.typed.buttonProperties
         (view as? Button)?.apply {
             text = parameters.text
@@ -114,14 +114,14 @@ private class TXButtonUI(node: TXRenderNode, border: TXBorderDrawable, private v
 
 private class TXCardUI(node: TXRenderNode, border: TXBorderDrawable) : TXPlatformUI(node, border) {
     override val childContainer get() = (view as? NativeCardView)?.contentView
-    override fun makeView(context: Context, runtime: Runtime, imageLoader: ImageLoader): View = NativeCardView(context)
+    override fun makeView(context: Context, runtime: TXTemplateEngine, imageLoader: ImageLoader): View = NativeCardView(context)
 }
 
 private class TXCustomUI(node: TXRenderNode, border: TXBorderDrawable) : TXPlatformUI(node, border) {
-    override fun makeView(context: Context, runtime: Runtime, imageLoader: ImageLoader): View =
+    override fun makeView(context: Context, runtime: TXTemplateEngine, imageLoader: ImageLoader): View =
         runtime.components.create(context, node) ?: error("Missing native component: ${node.type}")
 
-    override fun updateComponent(runtime: Runtime) {
+    override fun updateComponent(runtime: TXTemplateEngine) {
         view?.let { runtime.components.update(it, node) }
     }
 }

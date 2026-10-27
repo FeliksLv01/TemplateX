@@ -13,7 +13,7 @@ internal class TXScrollUI(node: TXRenderNode, border: TXBorderDrawable) : TXPlat
     private var content: FrameLayout? = null
     override val childContainer: ViewGroup? get() = content
 
-    override fun makeView(context: Context, runtime: Runtime, imageLoader: ImageLoader): View =
+    override fun makeView(context: Context, runtime: TXTemplateEngine, imageLoader: ImageLoader): View =
         TXClipFrameLayout(context).also { rebuild(it, node.typed.scrollProperties.orientation == "horizontal") }
 
     private fun rebuild(host: FrameLayout, direction: Boolean) {
@@ -36,7 +36,7 @@ internal class TXScrollUI(node: TXRenderNode, border: TXBorderDrawable) : TXPlat
         next.post { if (scroller === next) next.scrollTo(if (direction) x else 0, if (direction) 0 else y) }
     }
 
-    override fun updateComponent(runtime: Runtime) {
+    override fun updateComponent(runtime: TXTemplateEngine) {
         val host = view as? FrameLayout ?: return
         val direction = node.typed.scrollProperties.orientation == "horizontal"
         if (horizontal != direction) rebuild(host, direction)

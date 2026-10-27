@@ -5,8 +5,8 @@ import android.widget.FrameLayout
 import androidx.test.platform.app.InstrumentationRegistry
 import com.templatex.android.ImageLoader
 import com.templatex.android.ImageLoadTask
-import com.templatex.android.NativeRenderer
-import com.templatex.android.Runtime
+import com.templatex.android.TXNativeRenderer
+import com.templatex.android.TXTemplateEngine
 import com.templatex.android.TemplateXConfiguration
 import org.json.JSONArray
 import org.json.JSONObject
@@ -51,13 +51,13 @@ class ThemeBenchmarkTest {
             val modes = if (i % 2 == 0) listOf("expression" to expression, "literal" to literal) else listOf("literal" to literal, "expression" to expression)
             for ((name, source) in modes) {
                 val done = CountDownLatch(1)
-                lateinit var runtime: Runtime
-                lateinit var renderer: NativeRenderer
+                lateinit var runtime: TXTemplateEngine
+                lateinit var renderer: TXNativeRenderer
                 instrumentation.runOnMainSync {
                     val start = now()
                     val host = FrameLayout(context)
-                    runtime = Runtime(context)
-                    renderer = NativeRenderer(host, runtime, loader)
+                    runtime = TXTemplateEngine(context)
+                    renderer = TXNativeRenderer(host, runtime, loader)
                     runtime.onError = { failure.set(it); done.countDown() }
                     runtime.onBatch = {
                         val apply = now(); renderer.apply(it); layout(host)
@@ -71,12 +71,12 @@ class ThemeBenchmarkTest {
                 instrumentation.runOnMainSync { assertNotNull(renderer.viewForId("theme-title")); runtime.close(); renderer.close() }
             }
         }
-        lateinit var runtime: Runtime
-        lateinit var renderer: NativeRenderer
+        lateinit var runtime: TXTemplateEngine
+        lateinit var renderer: TXNativeRenderer
         lateinit var host: FrameLayout
         var done = CountDownLatch(1)
         instrumentation.runOnMainSync {
-            host = FrameLayout(context); runtime = Runtime(context); renderer = NativeRenderer(host, runtime, loader)
+            host = FrameLayout(context); runtime = TXTemplateEngine(context); renderer = TXNativeRenderer(host, runtime, loader)
             runtime.onError = { failure.set(it); done.countDown() }
             runtime.onBatch = { renderer.apply(it); layout(host); done.countDown() }
             runtime.load(expression, 390f)

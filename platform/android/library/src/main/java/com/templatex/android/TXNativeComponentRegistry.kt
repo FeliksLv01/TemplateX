@@ -4,7 +4,7 @@ import android.content.Context
 import android.view.View
 import org.json.JSONObject
 
-class NativeComponentRegistry(private val runtime: Runtime) {
+class TXNativeComponentRegistry(private val runtime: TXTemplateEngine) {
     interface Factory {
         fun create(context: Context, node: JSONObject): View
         fun update(view: View, node: JSONObject)

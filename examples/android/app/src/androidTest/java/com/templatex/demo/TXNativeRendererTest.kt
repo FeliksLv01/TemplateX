@@ -12,9 +12,9 @@ import android.widget.FrameLayout
 import androidx.test.platform.app.InstrumentationRegistry
 import com.templatex.android.ImageLoader
 import com.templatex.android.ImageLoadTask
-import com.templatex.android.NativeComponentRegistry
-import com.templatex.android.NativeRenderer
-import com.templatex.android.Runtime
+import com.templatex.android.TXNativeComponentRegistry
+import com.templatex.android.TXNativeRenderer
+import com.templatex.android.TXTemplateEngine
 import org.json.JSONArray
 import org.junit.Assert.*
 import org.junit.Test
@@ -22,16 +22,16 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
-class NativeRendererTest {
+class TXNativeRendererTest {
     @Test fun checkBoxControlledChangeHalfStateAndDisabled() {
-        lateinit var runtime: Runtime
-        lateinit var renderer: NativeRenderer
+        lateinit var runtime: TXTemplateEngine
+        lateinit var renderer: TXNativeRenderer
         val failure = AtomicReference<String>()
         instrumentation.runOnMainSync {
             ExampleThemeTokenProvider.initialize(instrumentation.targetContext.assets)
             com.templatex.android.TemplateXConfiguration.configure(ExampleThemeTokenProvider)
-            runtime = Runtime(instrumentation.targetContext)
-            renderer = NativeRenderer(FrameLayout(instrumentation.targetContext), runtime, loader)
+            runtime = TXTemplateEngine(instrumentation.targetContext)
+            renderer = TXNativeRenderer(FrameLayout(instrumentation.targetContext), runtime, loader)
             runtime.onError = { failure.set(it) }
         }
         fun submit(action: () -> Unit) {
@@ -74,12 +74,12 @@ class NativeRendererTest {
     }
 
     @Test fun textFieldSynchronizesStateWithoutProgrammaticInputLoops() {
-        lateinit var runtime: Runtime
-        lateinit var renderer: NativeRenderer
+        lateinit var runtime: TXTemplateEngine
+        lateinit var renderer: TXNativeRenderer
         val failure = AtomicReference<String>()
         instrumentation.runOnMainSync {
-            runtime = Runtime(instrumentation.targetContext)
-            renderer = NativeRenderer(FrameLayout(instrumentation.targetContext), runtime, loader)
+            runtime = TXTemplateEngine(instrumentation.targetContext)
+            renderer = TXNativeRenderer(FrameLayout(instrumentation.targetContext), runtime, loader)
             runtime.onError = { failure.set(it) }
         }
         fun submit(action: () -> Unit) {
@@ -95,8 +95,8 @@ class NativeRendererTest {
             assertNull(failure.get())
         }
         try {
-            val input = instrumentation.targetContext.assets.open("text-field.json").use { it.readBytes() }
-            submit { runtime.load(input, 320f) }
+            val templateInput = instrumentation.targetContext.assets.open("text-field.json").use { it.readBytes() }
+            submit { runtime.load(templateInput, 320f) }
             lateinit var input: android.widget.EditText
             instrumentation.runOnMainSync {
                 input = renderer.viewForId("input") as android.widget.EditText
@@ -143,8 +143,8 @@ class NativeRendererTest {
     @Test fun scrollBarEnableUpdatesAndResetsWithoutReplacingHosts() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.runOnMainSync {
-            val runtime = Runtime(instrumentation.targetContext)
-            val renderer = NativeRenderer(FrameLayout(instrumentation.targetContext), runtime, object : ImageLoader {
+            val runtime = TXTemplateEngine(instrumentation.targetContext)
+            val renderer = TXNativeRenderer(FrameLayout(instrumentation.targetContext), runtime, object : ImageLoader {
                 override fun load(url: String, completion: (Drawable?) -> Unit): ImageLoadTask? = null
             })
             try {
@@ -172,8 +172,8 @@ class NativeRendererTest {
     @Test fun displayNoneHidesMountAndRestoresRetainedSubtree() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.runOnMainSync {
-            val runtime = Runtime(instrumentation.targetContext)
-            val renderer = NativeRenderer(FrameLayout(instrumentation.targetContext), runtime, object : ImageLoader {
+            val runtime = TXTemplateEngine(instrumentation.targetContext)
+            val renderer = TXNativeRenderer(FrameLayout(instrumentation.targetContext), runtime, object : ImageLoader {
                 override fun load(url: String, completion: (Drawable?) -> Unit): ImageLoadTask? = null
             })
             try {
@@ -201,8 +201,8 @@ class NativeRendererTest {
     @Test fun opacityAndAlphaColorRemainIndependentAndReset() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.runOnMainSync {
-            val runtime = Runtime(instrumentation.targetContext)
-            val renderer = NativeRenderer(FrameLayout(instrumentation.targetContext), runtime, object : ImageLoader {
+            val runtime = TXTemplateEngine(instrumentation.targetContext)
+            val renderer = TXNativeRenderer(FrameLayout(instrumentation.targetContext), runtime, object : ImageLoader {
                 override fun load(url: String, completion: (Drawable?) -> Unit): ImageLoadTask? = null
             })
             try {
@@ -233,13 +233,13 @@ class NativeRendererTest {
     }
 
     @Test fun nestedPressDoesNotLeakToAncestorsOrSibling() {
-        lateinit var runtime: Runtime
-        lateinit var renderer: NativeRenderer
+        lateinit var runtime: TXTemplateEngine
+        lateinit var renderer: TXNativeRenderer
         val failure = AtomicReference<String>()
         val input = instrumentation.targetContext.assets.open("nested-events.json").use { it.readBytes() }
         instrumentation.runOnMainSync {
-            runtime = Runtime(instrumentation.targetContext)
-            renderer = NativeRenderer(FrameLayout(instrumentation.targetContext), runtime, loader)
+            runtime = TXTemplateEngine(instrumentation.targetContext)
+            renderer = TXNativeRenderer(FrameLayout(instrumentation.targetContext), runtime, loader)
             runtime.onError = { failure.set(it) }
         }
         fun submit(action: () -> Unit) {
@@ -279,8 +279,8 @@ class NativeRendererTest {
     }
 
     @Test fun overlappingSiblingReceivesOnlyItsOwnCoordinateTap() {
-        lateinit var runtime: Runtime
-        lateinit var renderer: NativeRenderer
+        lateinit var runtime: TXTemplateEngine
+        lateinit var renderer: TXNativeRenderer
         lateinit var host: FrameLayout
         val failure = AtomicReference<String>()
         val input = instrumentation.targetContext.assets.open("nested-events.json").use { it.readBytes() }
@@ -289,8 +289,8 @@ class NativeRendererTest {
         instrumentation.runOnMainSync {
             host = FrameLayout(activity)
             activity.setContentView(host)
-            runtime = Runtime(activity)
-            renderer = NativeRenderer(host, runtime, loader)
+            runtime = TXTemplateEngine(activity)
+            renderer = TXNativeRenderer(host, runtime, loader)
             runtime.onError = { failure.set(it) }
         }
         fun submit(action: () -> Unit) {
@@ -370,8 +370,8 @@ class NativeRendererTest {
     }
 
     @Test fun imageLoadAndErrorEventsIgnoreStaleCompletions() {
-        lateinit var runtime: Runtime
-        lateinit var renderer: NativeRenderer
+        lateinit var runtime: TXTemplateEngine
+        lateinit var renderer: TXNativeRenderer
         val failure = AtomicReference<String>()
         val completions = mutableListOf<(Drawable?) -> Unit>()
         val imageLoader = object : ImageLoader {
@@ -381,8 +381,8 @@ class NativeRendererTest {
             }
         }
         instrumentation.runOnMainSync {
-            runtime = Runtime(instrumentation.targetContext)
-            renderer = NativeRenderer(FrameLayout(instrumentation.targetContext), runtime, imageLoader)
+            runtime = TXTemplateEngine(instrumentation.targetContext)
+            renderer = TXNativeRenderer(FrameLayout(instrumentation.targetContext), runtime, imageLoader)
             runtime.onError = { failure.set(it) }
         }
         fun submit(action: () -> Unit) {
@@ -418,14 +418,14 @@ class NativeRendererTest {
     }
 
     @Test fun typedRuntimeRetainsHierarchyAndDispatchesCurrentEvent() {
-        lateinit var runtime: Runtime
-        lateinit var renderer: NativeRenderer
+        lateinit var runtime: TXTemplateEngine
+        lateinit var renderer: TXNativeRenderer
         lateinit var host: FrameLayout
         val failure = AtomicReference<String>()
         instrumentation.runOnMainSync {
-            runtime = Runtime(instrumentation.targetContext)
+            runtime = TXTemplateEngine(instrumentation.targetContext)
             host = FrameLayout(instrumentation.targetContext).apply { layoutParams = FrameLayout.LayoutParams(300, 1) }
-            renderer = NativeRenderer(host, runtime, loader)
+            renderer = TXNativeRenderer(host, runtime, loader)
             runtime.onSnapshot = { failure.set("typed runtime emitted a snapshot") }
             runtime.onError = { failure.set(it) }
         }
@@ -488,15 +488,15 @@ class NativeRendererTest {
 
     @Test fun customNullClearAndImageMoveLifetime() {
         instrumentation.runOnMainSync {
-            val runtime = Runtime(instrumentation.targetContext)
+            val runtime = TXTemplateEngine(instrumentation.targetContext)
             val host = FrameLayout(instrumentation.targetContext)
             var loads = 0; var cancellations = 0; var initialLabel = ""; var updatedLabel = ""
-            val renderer = NativeRenderer(host, runtime, object : ImageLoader {
+            val renderer = TXNativeRenderer(host, runtime, object : ImageLoader {
                 override fun load(url: String, completion: (Drawable?) -> Unit): ImageLoadTask {
                     loads++; return ImageLoadTask { cancellations++ }
                 }
             })
-            runtime.components.registerCatalog("CatalogBadge", object : NativeComponentRegistry.CatalogFactory {
+            runtime.components.registerCatalog("CatalogBadge", object : TXNativeComponentRegistry.CatalogFactory {
                 override fun create(context: android.content.Context, props: com.templatex.android.TXCatalogProps): View {
                     initialLabel = (props as com.templatex.android.TXCatalogBadgeProps).label; return View(context)
                 }
@@ -504,7 +504,7 @@ class NativeRendererTest {
                     updatedLabel = (props as com.templatex.android.TXCatalogBadgeProps).label
                 }
             })
-            runtime.components.registerCatalog("CatalogContainer", object : NativeComponentRegistry.CatalogFactory {
+            runtime.components.registerCatalog("CatalogContainer", object : TXNativeComponentRegistry.CatalogFactory {
                 override fun create(context: android.content.Context, props: com.templatex.android.TXCatalogProps): View = FrameLayout(context)
                 override fun update(view: View, props: com.templatex.android.TXCatalogProps) {}
             })

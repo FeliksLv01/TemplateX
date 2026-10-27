@@ -15,3 +15,5 @@ The C ABI retains its existing `TemplateXEngine` functions. Public template JSON
 Lynx correspondence remains Engine/Shell ownership, Element state, typed mutations, layout and platform rendering. This naming change does not add another execution layer or alter scheduling, identity, expression behavior, or rendering ownership. Third-party JSON parser types retain their upstream names.
 
 The source correspondence is Lynx `platform/darwin/ios/lynx/public/LynxView.h`, `platform/darwin/ios/lynx/LynxTemplateRender.mm`, and `core/renderer/template_assembler.h/.cc`. TemplateX reuses its existing Shell and typed renderer rather than introducing Lynx runtime dependencies.
+
+Android exposes the same `TXView` → internal `TXTemplateRender` → `TXTemplateEngine` / `TXNativeRenderer` ownership, with `TXA2UIEngine` as its optional adapter. Kotlin class and file names, JNI exports and shrinker callback rules move together. Android uses main-thread explicit `close()` for permanent disposal; temporary detach does not close the view.

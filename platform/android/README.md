@@ -2,19 +2,49 @@
 
 This directory contains the JNI bridge and Android native renderer. JNI transfers state and render changes in batches per surface instead of making a cross-language call for every property.
 
+## Application entry
+
+```kotlin
+val templateView = TXView(context, imageLoader)
+container.addView(templateView, ViewGroup.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+templateView.onRendered = { size -> /* Size in density-independent pixels. */ }
+templateView.onError = { message -> /* Host error presentation. */ }
+templateView.loadTemplate(templateJSON)
+templateView.updateData(patchJSON)
+// When permanently disposing the instance:
+templateView.close()
+```
+
+`TXView` uses its measured content width, handles pixel/dp conversion, and measures wrap-content height from committed Core layout. A template loaded before positive width waits for measurement/layout; subsequent patches retain order. Byte-array input is copied at submission. Width changes resize the existing engine. The existing Core viewport range remains 160–4096 dp; a positive width outside that range reports a Core validation error. Detaching/reparenting does not close the instance or reset its state. The host must call `close()` on permanent disposal (for example Activity `onDestroy` or a released reusable host); Android garbage collection is not a native-resource teardown contract. Close is terminal and cancels images and pending inputs. All view/engine operations run on the main thread.
+
+Register custom components through `registerComponent` or typed `registerCatalogComponent` before loading. `viewForId` exposes a native node for specialized host integration; `resolvedNode` is diagnostic. `TXTemplateEngine`, `TXNativeRenderer` and `TXNativeComponentRegistry` remain lower-level APIs. Their filenames match their class names. `TXA2UIEngine` is a separate optional protocol adapter. There are no aliases for the previous `Runtime` / `A2UIRuntime` names: rebuild JNI and update imports, callback wiring and consumer rules together.
+
+JNI exports target `com.templatex.android.TXTemplateEngine`; `consumer-rules.pro` preserves native entry points, private callbacks and its `LogSink`. The public view does not introduce a second scheduling layer: the existing Shell, main Handler, engine worker and Choreographer batching remain in use.
+
+Lynx source correspondence: `platform/android/lynx_android/src/main/java/com/lynx/tasm/LynxView.java` owns `LynxTemplateRender`, which routes loading/data/lifecycle work to its native runtime. TemplateX follows that ownership boundary while retaining JSON templates, its existing C++ Shell and typed native mutations; it does not add Lynx JavaScript dependencies.
+
+## Validation (2026-10-27)
+
+- arm64-v8a JNI, Debug application/test APKs, Release AAR, application lint and library lint passed.
+- API 35 arm64 emulator: all 51 instrumentation tests passed, including six TXView tests for load/update/events/resize/wrap-content measurement, deferred width and ordered patches, copied input, custom component identity across reparenting, terminal close, late images and consumer-failure cleanup. Existing A2UI, logger, renderer, theme and real application List/Scroll regressions also passed.
+- Release AAR contains the new class names and updated consumer rules; all 15 exported JNI entry points use TXTemplateEngine, with no previous Runtime exports.
+- A separately built R8-minified Release Demo installed and cold-launched on the same emulator. Actual clicks updated template state and switched to the dark theme while retaining that state. R8 mapping preserves the JNI class and private callbacks. This is a minified application smoke check, separate from the complete Debug instrumentation suite.
+
+Physical-device runs, API 26 execution and performance comparisons were not part of this change.
+
 ## Host logging
 
-Register a process-wide host callback with `Runtime.setLogCallback` before
-loading documents. It returns false on native registration failure, leaving the
+Register a process-wide host callback with `TXTemplateEngine.setLogCallback` before
+loading templates. It returns false on native registration failure, leaving the
 previous callback active. JVM allocation/linkage exceptions can still propagate
-during registration. Pass null to disable; closing an individual Runtime does
+during registration. Pass null to disable; closing an individual TXTemplateEngine does
 not clear the shared logger.
 
 ```kotlin
-Runtime.setLogCallback { level, message ->
+TXTemplateEngine.setLogCallback { level, message ->
     when (level) {
-        Runtime.LogLevel.WARNING -> android.util.Log.w("TemplateX", message)
-        Runtime.LogLevel.ERROR -> android.util.Log.e("TemplateX", message)
+        TXTemplateEngine.LogLevel.WARNING -> android.util.Log.w("TemplateX", message)
+        TXTemplateEngine.LogLevel.ERROR -> android.util.Log.e("TemplateX", message)
     }
 }
 ```
@@ -26,32 +56,27 @@ Activities or Views in this process-wide callback. JNI retains the callback with
 a global reference until replacement/unregistration and all in-flight calls
 finish. Reentrant unregister is supported. The boundary clears Java exceptions
 raised by logging callbacks so they cannot poison later JNI work; it does not
-recover process crashes or replace Runtime.onError. Consumer shrinker rules
+recover process crashes or replace TXTemplateEngine.onError. Consumer shrinker rules
 preserve the native callback entry. TemplateX-owned Yoga configs forward their
 warning/error diagnostics through the same callback with a `[Yoga]` prefix.
 
 ## Incremental path (2026-09-28)
 
-`Runtime(context)` defaults to typed operations. Set `onBatch` before loading and
-pass each received array to `NativeRenderer.apply` on the UI thread. Core retains
+`TXTemplateEngine(context)` defaults to typed operations. Set `onBatch` before loading and
+pass each received array to `TXNativeRenderer.apply` on the UI thread. Core retains
 typed values through the UI queue; `platform/common/render_batch.cc` encodes only
 ordered operations at JNI. Successful renders do not generate tree snapshots or
 call DiffSnapshot. The existing request sequence remains a Shell ordering guard,
 not a rendering revision or acknowledgement.
 
-NativeRenderer owns native nodes, property/style records and actual parent-child
+TXNativeRenderer owns native nodes, property/style records and actual parent-child
 ViewGroups. Moves detach/reinsert existing Views; explicit deletion releases
 images and removes their records. Frame operations use parent-relative positions.
 Container Views no longer flatten into the demo's host. Root-size operations
 update the host height. Component factories receive initialized props at creation,
 followed by resolved updates after the batch. Image loading remains host-injected.
 
-The Demo only creates the runtime/renderer, provides image loading, loads inputs
-and displays diagnostics. `resolvedNode` is a per-node diagnostic copy, not input
-to rendering or a second full tree. On a platform callback/factory exception,
-Runtime closes the stream and reports the error; dependent deltas are not applied
-to partially updated Views. No automatic remount or retry protocol is added.
-The host must close both Runtime and NativeRenderer during teardown.
+The Demo uses `TXView` and injects its image loader. The internal `TXTemplateRender` owns one engine and renderer, applies batches, and forwards render sizes and errors. `resolvedNode` remains an opt-in per-node diagnostic copy. Consumer exceptions close the engine and renderer rather than applying dependent deltas to partially updated views.
 
 `debugSnapshots = true` is an explicit diagnostic path for the preexisting
 snapshot regression tests. Apple and Web also consume typed mutations; Web uses
@@ -59,21 +84,21 @@ CSS layout rather than Yoga frames.
 `onSnapshot` is used only in debug mode. Do not subscribe to it on the
 default typed runtime.
 
-NativeRendererTest covers the real JNI path, hierarchy, identity after reorder,
+TXNativeRendererTest covers the real JNI path, hierarchy, identity after reorder,
 deletion/recreation, root replacement, current events, custom null vs removal and
-image request lifetime. RuntimeTest preserves the previous snapshot coverage.
+image request lifetime. TemplateEngineTest preserves the previous snapshot coverage.
 
 ## A2UI entry
 
-`A2UIRuntime(context)` accepts complete supported v0.9.1 messages after host stream
+`TXA2UIEngine(context)` accepts complete supported v0.9.1 messages after host stream
 framing. It shares the C processor with Apple, then loads/updates the ordinary
-typed Runtime. Its `onBatch(runtime, batch)` supplies the active runtime so the
-host can create a NativeRenderer for that Surface; pass `onAction = entry::dispatch`
+typed TXTemplateEngine. Its `onBatch(runtime, batch)` supplies the active runtime so the
+host can create a TXNativeRenderer for that Surface; pass `onAction = entry::dispatch`
 to the renderer. The processor evaluates action context at click time and
 `onAction` supplies the encoded client action for host authorization/transport.
 
-Close the current NativeRenderer on `onDeleted`; a subsequent Surface gets a new
-Runtime and full initial mount. reset/close cancel queued work before releasing
+Close the current TXNativeRenderer on `onDeleted`; a subsequent Surface gets a new
+TXTemplateEngine and full initial mount. reset/close cancel queued work before releasing
 the old Surface. Consumer failure closes both entries. The standalone screen
-still uses the DSL sample; A2UIRuntimeTest exercises JNI, NativeRenderer reuse,
+still uses the DSL sample; A2UIEngineTest exercises JNI, TXNativeRenderer reuse,
 current action context, invalid input, delete/recreate/reset and callback failure.

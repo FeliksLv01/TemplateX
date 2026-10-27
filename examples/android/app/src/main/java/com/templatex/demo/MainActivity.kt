@@ -7,22 +7,18 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.widget.Button
-import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import org.json.JSONObject
 import kotlin.math.roundToInt
-import com.templatex.android.Runtime
-import com.templatex.android.NativeRenderer
+import com.templatex.android.TXView
 
 class MainActivity : Activity() {
-    private var engine: Runtime? = null
     private var template: ByteArray? = null
     private var sampleName = "card.json"
-    private var renderer: NativeRenderer? = null
     private val imageLoader by lazy { GlideImageLoader(this) }
-    private val card by lazy { FrameLayout(this).apply { background = background(Color.WHITE, 20) } }
+    private val card by lazy { TXView(this, imageLoader).apply { background = background(Color.WHITE, 20) } }
     private val status by lazy {
         TextView(this).apply {
             textSize = 12f
@@ -63,9 +59,8 @@ class MainActivity : Activity() {
                      else if (intent.getBooleanExtra("imageDemo", false)) "view-text-image.json" else "card.json"
         ExampleThemeTokenProvider.initialize(assets)
         com.templatex.android.TemplateXConfiguration.configure(ExampleThemeTokenProvider)
-        engine = Runtime(this).apply {
-            onBatch = { batch ->
-                renderer?.apply(batch)
+        card.apply {
+            onRendered = { _ ->
                 if (sampleName == "check-box.json") {
                     status.text = "点击切换勾选，或尝试外部全选和禁用。"
                     expressions.text = ""
@@ -102,7 +97,6 @@ class MainActivity : Activity() {
             }
             onError = { status.text = it }
         }
-        renderer = NativeRenderer(card, engine!!, imageLoader)
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(0xffeef2ef.toInt())
@@ -148,7 +142,7 @@ class MainActivity : Activity() {
             clipChildren = false
             clipToPadding = false
             setPadding(dp(16), dp(16), dp(16), dp(24))
-            addView(card, LinearLayout.LayoutParams(-1, 1))
+            addView(card, LinearLayout.LayoutParams(-1, -2))
             addView(status)
             addView(expressions, LinearLayout.LayoutParams(-1, -2))
         }
@@ -168,26 +162,11 @@ class MainActivity : Activity() {
             template = assets.open(sampleName).use { it.readBytes() }
             reset()
         } catch (error: Exception) { status.text = error.toString() }
-        card.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
-            if (right - left != oldRight - oldLeft && right > left) renderCard()
-        }
-        card.post { renderCard() }
     }
 
     private fun reset() {
         val json = template ?: return
-        val runtime = engine ?: return
-        try {
-            runtime.load(json, if (card.width > 0) card.width / resources.displayMetrics.density else 390f)
-        } catch (error: Exception) { status.text = error.toString() }
-    }
-
-    private fun renderCard() {
-        val runtime = engine ?: return
-        if (card.width == 0 || template == null) return
-        try {
-            runtime.resize(card.width / resources.displayMetrics.density)
-        } catch (error: Exception) { status.text = error.toString() }
+        try { card.loadTemplate(json) } catch (error: Exception) { status.text = error.toString() }
     }
 
     private fun showExpressions() {
@@ -205,12 +184,12 @@ class MainActivity : Activity() {
 
             文本 / 空值兜底
             $headline
-            → ${renderer?.resolvedNode("headline")?.getString("text")}
+            → ${card.resolvedNode("headline")?.getString("text")}
 
             事件 / 点击时求值
             ${press.getString("clicks")}
             ${press.getString("status")}
-            → ${renderer?.resolvedNode("status")?.getString("text")}
+            → ${card.resolvedNode("status")?.getString("text")}
             连续点击“修改标题”：奇数 / 偶数提示交替。所有参数读取同一次点击前的状态。
 
             布局 / 三元表达式
@@ -220,11 +199,8 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
-        engine?.close()
-        renderer?.close()
-        renderer = null
+        card.close()
         imageLoader.close()
-        engine = null
         super.onDestroy()
     }
 }

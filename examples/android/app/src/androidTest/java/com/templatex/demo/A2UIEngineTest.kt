@@ -3,11 +3,11 @@ package com.templatex.demo
 import android.graphics.drawable.Drawable
 import android.widget.FrameLayout
 import androidx.test.platform.app.InstrumentationRegistry
-import com.templatex.android.A2UIRuntime
+import com.templatex.android.TXA2UIEngine
 import com.templatex.android.ImageLoader
 import com.templatex.android.ImageLoadTask
-import com.templatex.android.NativeRenderer
-import com.templatex.android.Runtime
+import com.templatex.android.TXNativeRenderer
+import com.templatex.android.TXTemplateEngine
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -15,7 +15,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
-class A2UIRuntimeTest {
+class A2UIEngineTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val create = """{"version":"v0.9.1","createSurface":{"surfaceId":"android","catalogId":"https://a2ui.org/specification/v0_9_1/catalogs/basic/catalog.json"}}"""
     private val components = """{"version":"v0.9.1","updateComponents":{"surfaceId":"android","components":[{"id":"root","component":"Column","children":["title","button"]},{"id":"title","component":"Text","text":{"path":"/title"}},{"id":"button","component":"Button","child":"label","action":{"event":{"name":"tap","context":{"count":{"path":"/count"}}}}},{"id":"label","component":"Text","text":"Tap"}]}}"""
@@ -25,23 +25,23 @@ class A2UIRuntimeTest {
     }
 
     @Test fun reuseActionsDeleteResetAndClose() {
-        lateinit var engine: A2UIRuntime
+        lateinit var engine: TXA2UIEngine
         lateinit var host: FrameLayout
-        var renderer: NativeRenderer? = null
-        var runtime: Runtime? = null
+        var renderer: TXNativeRenderer? = null
+        var runtime: TXTemplateEngine? = null
         var complete = CountDownLatch(1)
         val failure = AtomicReference<String>()
         var action: JSONObject? = null
         instrumentation.runOnMainSync {
             host = FrameLayout(instrumentation.targetContext)
-            engine = A2UIRuntime(instrumentation.targetContext)
+            engine = TXA2UIEngine(instrumentation.targetContext)
             engine.onError = { failure.set(it); complete.countDown() }
             engine.onAction = { action = JSONObject(it).getJSONObject("action") }
             engine.onDeleted = { renderer?.close(); renderer = null; runtime = null }
             engine.onBatch = { next, batch ->
                 if (runtime !== next) {
                     renderer?.close(); runtime = next
-                    renderer = NativeRenderer(host, next, loader, engine::dispatch)
+                    renderer = TXNativeRenderer(host, next, loader, engine::dispatch)
                 }
                 renderer!!.apply(batch); complete.countDown()
             }
@@ -89,16 +89,16 @@ class A2UIRuntimeTest {
     }
 
     @Test fun styledCatalogKeepsNestedCardShadowsAndRestoresBackground() {
-        lateinit var engine: A2UIRuntime
-        var renderer: NativeRenderer? = null
+        lateinit var engine: TXA2UIEngine
+        var renderer: TXNativeRenderer? = null
         var complete = CountDownLatch(1)
         val failure = AtomicReference<String>()
         instrumentation.runOnMainSync {
-            engine = A2UIRuntime(instrumentation.targetContext)
+            engine = TXA2UIEngine(instrumentation.targetContext)
             val host = FrameLayout(instrumentation.targetContext).apply { clipChildren = false; clipToPadding = false }
             engine.onError = { failure.set(it); complete.countDown() }
             engine.onBatch = { runtime, batch ->
-                if (renderer == null) renderer = NativeRenderer(host, runtime, loader, engine::dispatch)
+                if (renderer == null) renderer = TXNativeRenderer(host, runtime, loader, engine::dispatch)
                 renderer!!.apply(batch); complete.countDown()
             }
         }
@@ -131,20 +131,20 @@ class A2UIRuntimeTest {
     }
 
     @Test fun listsScrollBothAxesAndRetainActionsAfterUpdate() {
-        lateinit var engine: A2UIRuntime
+        lateinit var engine: TXA2UIEngine
         lateinit var host: FrameLayout
-        var renderer: NativeRenderer? = null
+        var renderer: TXNativeRenderer? = null
         var complete = CountDownLatch(1)
         val failure = AtomicReference<String>()
         var action: JSONObject? = null
         val density = instrumentation.targetContext.resources.displayMetrics.density
         instrumentation.runOnMainSync {
             host = FrameLayout(instrumentation.targetContext)
-            engine = A2UIRuntime(instrumentation.targetContext)
+            engine = TXA2UIEngine(instrumentation.targetContext)
             engine.onError = { failure.set(it); complete.countDown() }
             engine.onAction = { action = JSONObject(it).getJSONObject("action") }
             engine.onBatch = { runtime, batch ->
-                if (renderer == null) renderer = NativeRenderer(host, runtime, loader, engine::dispatch)
+                if (renderer == null) renderer = TXNativeRenderer(host, runtime, loader, engine::dispatch)
                 renderer!!.apply(batch)
                 host.measure(android.view.View.MeasureSpec.makeMeasureSpec((300 * density).toInt(), android.view.View.MeasureSpec.EXACTLY),
                     android.view.View.MeasureSpec.makeMeasureSpec((900 * density).toInt(), android.view.View.MeasureSpec.EXACTLY))
@@ -188,9 +188,9 @@ class A2UIRuntimeTest {
 
     @Test fun consumerFailureClosesA2UIEntry() {
         val failed = CountDownLatch(1)
-        lateinit var engine: A2UIRuntime
+        lateinit var engine: TXA2UIEngine
         instrumentation.runOnMainSync {
-            engine = A2UIRuntime(instrumentation.targetContext)
+            engine = TXA2UIEngine(instrumentation.targetContext)
             engine.onError = { failed.countDown() }
             engine.onBatch = { _, _ -> error("host renderer failed") }
             engine.applyMessage(create); engine.applyMessage(data("initial", 1)); engine.applyMessage(components)

@@ -1,4 +1,4 @@
--keep class com.templatex.android.Runtime {
+-keep class com.templatex.android.TXTemplateEngine {
     native <methods>;
     private boolean postTask(long);
     private boolean postFrameTask(long);
@@ -7,6 +7,6 @@
     private boolean applyBatch(byte[]);
     private void operation(long, byte[]);
 }
--keep class com.templatex.android.Runtime$LogSink {
+-keep class com.templatex.android.TXTemplateEngine$LogSink {
     private void onLog(int, byte[]);
 }

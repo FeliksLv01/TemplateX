@@ -2,7 +2,7 @@ package com.templatex.android
 
 import android.view.View
 
-internal class TXNodeInteraction(private val runtime: Runtime, private val onAction: ((String) -> Unit)?,
+internal class TXNodeInteraction(private val runtime: TXTemplateEngine, private val onAction: ((String) -> Unit)?,
     private val nodeFor: (String) -> TXRenderNode?, private val viewFor: (String) -> View?,
     private val active: () -> Boolean) {
 

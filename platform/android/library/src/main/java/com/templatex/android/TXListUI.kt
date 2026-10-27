@@ -28,7 +28,7 @@ internal class TXListUI(node: TXRenderNode, border: TXBorderDrawable, private va
     private var viewportScheduled = false
     private var scrollDirection = 0
 
-    private fun scheduleViewport(runtime: Runtime) {
+    private fun scheduleViewport(runtime: TXTemplateEngine) {
         val recycler = view as? RecyclerView ?: return
         if (viewportScheduled) return
         viewportScheduled = true
@@ -46,7 +46,7 @@ internal class TXListUI(node: TXRenderNode, border: TXBorderDrawable, private va
         }
     }
 
-    override fun makeView(context: Context, runtime: Runtime, imageLoader: ImageLoader): View =
+    override fun makeView(context: Context, runtime: TXTemplateEngine, imageLoader: ImageLoader): View =
         if (isVirtual) RecyclerView(context).apply {
             layoutManager = LinearLayoutManager(context, if (isHorizontal) RecyclerView.HORIZONTAL else RecyclerView.VERTICAL, false)
                 .apply { isItemPrefetchEnabled = true }
@@ -74,7 +74,7 @@ internal class TXListUI(node: TXRenderNode, border: TXBorderDrawable, private va
             })
         } else super.makeView(context, runtime, imageLoader)
 
-    override fun updateComponent(runtime: Runtime) {
+    override fun updateComponent(runtime: TXTemplateEngine) {
         if (isVirtual) {
             (view as? RecyclerView)?.let {
                 val enabled = node.typed.listProperties.scrollBarEnable

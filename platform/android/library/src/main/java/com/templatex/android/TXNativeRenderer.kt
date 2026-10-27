@@ -9,10 +9,12 @@ import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.roundToInt
 
-class NativeRenderer(private val host: FrameLayout, private val runtime: Runtime, private val imageLoader: ImageLoader,
+class TXNativeRenderer(private val host: FrameLayout, private val runtime: TXTemplateEngine, private val imageLoader: ImageLoader,
                      private val onAction: ((String) -> Unit)? = null) : AutoCloseable {
     init { host.clipChildren = false; host.clipToPadding = false }
     private val uis = linkedMapOf<String, TXPlatformUI>()
+    var renderedSize = android.util.SizeF(0f, 0f)
+        private set
     private var root: String? = null
     private var closed = false
     private val density = host.resources.displayMetrics.density
@@ -208,7 +210,10 @@ class NativeRenderer(private val host: FrameLayout, private val runtime: Runtime
                     if ((node.parent?.let { uis[it] } as? TXListUI)?.isVirtual == true &&
                         (previousWidth != node.width || previousHeight != node.height)) node.parent?.let(contentChanged::add)
                 }
-                "size" -> host.layoutParams?.let { it.height = dp(op.getDouble("height")); host.layoutParams = it }
+                "size" -> {
+                    renderedSize = android.util.SizeF(op.getDouble("width").toFloat(), op.getDouble("height").toFloat())
+                    host.layoutParams?.let { it.height = dp(op.getDouble("height")); host.layoutParams = it }
+                }
                 else -> error("Unknown renderer operation")
             }
         }
@@ -232,5 +237,7 @@ class NativeRenderer(private val host: FrameLayout, private val runtime: Runtime
         closed = true
         uis.values.forEach { it.release() }
         host.removeAllViews(); uis.clear(); root = null
+        renderedSize = android.util.SizeF(0f, 0f)
+        host.layoutParams?.let { it.height = 0; host.layoutParams = it }
     }
 }

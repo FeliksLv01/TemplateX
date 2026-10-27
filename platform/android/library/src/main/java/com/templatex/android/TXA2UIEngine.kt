@@ -6,26 +6,26 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
 
-/** Complete A2UI messages in; the ordinary typed Runtime renders the resulting input. */
-class A2UIRuntime(private val context: Context) : AutoCloseable {
-    var onBatch: ((Runtime, JSONArray) -> Unit)? = null
+/** Complete A2UI messages in; the ordinary typed TXTemplateEngine renders the resulting input. */
+class TXA2UIEngine(private val context: Context) : AutoCloseable {
+    var onBatch: ((TXTemplateEngine, JSONArray) -> Unit)? = null
     var onError: ((String) -> Unit)? = null
     var onAction: ((String) -> Unit)? = null
     var onDeleted: (() -> Unit)? = null
     private var processor = 0L
-    private var renderer: Runtime? = null
+    private var renderer: TXTemplateEngine? = null
     private var template: String? = null
     private var dataKeys = emptySet<String>()
     private var width = 390f
-    init { ui(); processor = Runtime.createA2UIProcessor(); check(processor != 0L) { "A2UI creation failed" } }
-    private fun ui() = check(Looper.myLooper() == Looper.getMainLooper()) { "A2UIRuntime requires UI thread" }
+    init { ui(); processor = TXTemplateEngine.createA2UIProcessor(); check(processor != 0L) { "A2UI creation failed" } }
+    private fun ui() = check(Looper.myLooper() == Looper.getMainLooper()) { "TXA2UIEngine requires UI thread" }
     private fun alive() { ui(); check(processor != 0L) { "A2UI runtime is closed" } }
     private fun objectValue(value: String): JSONObject = JSONObject(value).also {
         if (it.has("error")) error(it.getString("error"))
     }
-    private fun renderEngine(): Runtime {
+    private fun renderEngine(): TXTemplateEngine {
         renderer?.let { return it }
-        return Runtime(context).also { runtime ->
+        return TXTemplateEngine(context).also { runtime ->
             runtime.onBatch = { onBatch?.invoke(runtime, it) }
             runtime.onError = {
                 val report = onError
@@ -37,7 +37,7 @@ class A2UIRuntime(private val context: Context) : AutoCloseable {
     }
     fun applyMessage(message: String, width: Float = this.width) {
         alive(); require(width.isFinite() && width in 160f..4096f) { "Invalid width" }
-        val result = objectValue(Runtime.applyA2UIMessage(processor, message))
+        val result = objectValue(TXTemplateEngine.applyA2UIMessage(processor, message))
         this.width = width
         if (result.optBoolean("deleted")) { deleteSurface(); return }
         val input = result.optJSONObject("templateInput") ?: return
@@ -53,7 +53,7 @@ class A2UIRuntime(private val context: Context) : AutoCloseable {
     }
     fun action(componentId: String): String {
         alive()
-        val action = objectValue(Runtime.getA2UIEvent(processor, componentId))
+        val action = objectValue(TXTemplateEngine.getA2UIEvent(processor, componentId))
         action.put("timestamp", Instant.now().toString())
         return JSONObject().put("version", "v0.9.1").put("action", action).toString()
     }
@@ -72,9 +72,9 @@ class A2UIRuntime(private val context: Context) : AutoCloseable {
     }
     fun reset() {
         alive()
-        val next = Runtime.createA2UIProcessor()
+        val next = TXTemplateEngine.createA2UIProcessor()
         check(next != 0L) { "A2UI creation failed" }
-        Runtime.destroyA2UIProcessor(processor); processor = next
+        TXTemplateEngine.destroyA2UIProcessor(processor); processor = next
         deleteSurface()
     }
     override fun close() {
@@ -82,7 +82,7 @@ class A2UIRuntime(private val context: Context) : AutoCloseable {
         if (processor == 0L) return
         val old = processor; processor = 0L
         renderer?.close(); renderer = null
-        Runtime.destroyA2UIProcessor(old)
+        TXTemplateEngine.destroyA2UIProcessor(old)
         template = null; dataKeys = emptySet()
         onBatch = null; onError = null; onAction = null; onDeleted = null
     }

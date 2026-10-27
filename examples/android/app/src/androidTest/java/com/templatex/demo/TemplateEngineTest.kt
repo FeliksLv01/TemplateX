@@ -5,7 +5,7 @@ import android.content.Intent
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Test
 import org.junit.Assert.*
-import com.templatex.android.Runtime
+import com.templatex.android.TXTemplateEngine
 import com.templatex.android.ImageLoader
 import com.templatex.android.ImageLoadTask
 import com.templatex.android.NativeImageView
@@ -20,7 +20,7 @@ import java.util.concurrent.atomic.AtomicReference
 import org.json.JSONObject
 import kotlin.math.roundToInt
 
-class RuntimeTest {
+class TemplateEngineTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private fun findView(root: android.view.View, predicate: (android.view.View) -> Boolean): android.view.View? {
         if (predicate(root)) return root
@@ -266,12 +266,12 @@ class RuntimeTest {
         val failure = AtomicReference<String>()
         val completions = mutableListOf<(Drawable?) -> Unit>()
         var cancelled = false
-        var runtime: Runtime? = null
-        var renderer: com.templatex.android.NativeRenderer? = null
+        var runtime: TXTemplateEngine? = null
+        var renderer: com.templatex.android.TXNativeRenderer? = null
         val source = instrumentation.targetContext.assets.open("rich-list.json").use { it.readBytes() }
         instrumentation.runOnMainSync {
             val host = android.widget.FrameLayout(instrumentation.targetContext)
-            runtime = Runtime(instrumentation.targetContext).apply {
+            runtime = TXTemplateEngine(instrumentation.targetContext).apply {
                 onError = { failure.set(it); ready.countDown(); recycled.countDown() }
             }
             val loader = object : ImageLoader {
@@ -280,7 +280,7 @@ class RuntimeTest {
                     return ImageLoadTask { cancelled = true }
                 }
             }
-            renderer = com.templatex.android.NativeRenderer(host, runtime!!, loader)
+            renderer = com.templatex.android.TXNativeRenderer(host, runtime!!, loader)
             runtime!!.onBatch = { batch ->
                 renderer!!.apply(batch)
                 if (renderer!!.resolvedNode("feed/0/photo/cell/image") != null) ready.countDown()
@@ -323,16 +323,16 @@ class RuntimeTest {
         val visible = CountDownLatch(1)
         val farVisible = CountDownLatch(1)
         val failure = AtomicReference<String>()
-        var runtime: Runtime? = null
-        var renderer: com.templatex.android.NativeRenderer? = null
+        var runtime: TXTemplateEngine? = null
+        var renderer: com.templatex.android.TXNativeRenderer? = null
         val rows = (0 until 50).joinToString(",") { """{"key":"$it","type":"title","title":"Item $it"}""" }
         val json = """{"template":{"components":{"Cell":{"props":{"title":"string"},"root":{"id":"root","type":"Text","props":{"text":"${'$'}{props.title}"},"style":{"height":44}}}},"root":{"id":"feed","type":"List","props":{"items":"${'$'}{data.rows}"},"style":{"height":120},"cells":{"title":{"component":"Cell","props":{"title":"${'$'}{item.title}"}}}}},"data":{"rows":[$rows]}}"""
         instrumentation.runOnMainSync {
             val host = android.widget.FrameLayout(instrumentation.targetContext)
-            runtime = Runtime(instrumentation.targetContext).apply {
+            runtime = TXTemplateEngine(instrumentation.targetContext).apply {
                 onError = { failure.set(it); mounted.countDown() }
             }
-            renderer = com.templatex.android.NativeRenderer(host, runtime!!, object : ImageLoader {
+            renderer = com.templatex.android.TXNativeRenderer(host, runtime!!, object : ImageLoader {
                 override fun load(url: String, completion: (Drawable?) -> Unit) = ImageLoadTask {}
             })
             runtime!!.onBatch = { batch ->
@@ -385,11 +385,11 @@ class RuntimeTest {
     @Test fun testTypedListSelectsReusableCellComponents() {
         val loaded = CountDownLatch(1)
         val failure = AtomicReference<String>()
-        var runtime: Runtime? = null
+        var runtime: TXTemplateEngine? = null
         var requested = false
         val json = instrumentation.targetContext.assets.open("typed-list.json").use { it.readBytes() }
         instrumentation.runOnMainSync {
-            runtime = Runtime(instrumentation.targetContext, debugSnapshots = true).apply {
+            runtime = TXTemplateEngine(instrumentation.targetContext, debugSnapshots = true).apply {
                 onError = { failure.set(it); loaded.countDown() }
                 onSnapshot = { snapshot ->
                     val nodes = snapshot.getJSONArray("nodes")
@@ -472,10 +472,10 @@ class RuntimeTest {
         val edited = CountDownLatch(1)
         val failure = AtomicReference<String>()
         var action = ""
-        var runtime: Runtime? = null
+        var runtime: TXTemplateEngine? = null
         val json = instrumentation.targetContext.assets.open("card.json").use { it.readBytes() }
         instrumentation.runOnMainSync {
-            runtime = Runtime(instrumentation.targetContext, debugSnapshots = true).apply {
+            runtime = TXTemplateEngine(instrumentation.targetContext, debugSnapshots = true).apply {
                 onError = { failure.set(it); loaded.countDown(); edited.countDown() }
                 onSnapshot = { snapshot ->
                     val nodes = snapshot.getJSONArray("nodes")
@@ -509,9 +509,9 @@ class RuntimeTest {
     @Test fun testReusableCompositionInstances() {
         val committed = CountDownLatch(1)
         val failure = AtomicReference<String>()
-        var runtime: Runtime? = null
+        var runtime: TXTemplateEngine? = null
         instrumentation.runOnMainSync {
-            runtime = Runtime(instrumentation.targetContext, debugSnapshots = true).apply {
+            runtime = TXTemplateEngine(instrumentation.targetContext, debugSnapshots = true).apply {
                 onError = { failure.set(it); committed.countDown() }
                 onSnapshot = { snapshot ->
                     val nodes = snapshot.getJSONArray("nodes")
@@ -535,10 +535,10 @@ class RuntimeTest {
         val initial = CountDownLatch(1)
         val updated = CountDownLatch(1)
         val failure = AtomicReference<String>()
-        var runtime: Runtime? = null
+        var runtime: TXTemplateEngine? = null
         instrumentation.runOnMainSync {
-            runtime = Runtime(instrumentation.targetContext, debugSnapshots = true).apply {
-                components.register("""{"name":"BusinessBadge","props":{"label":"string"}}""", object : com.templatex.android.NativeComponentRegistry.Factory {
+            runtime = TXTemplateEngine(instrumentation.targetContext, debugSnapshots = true).apply {
+                components.register("""{"name":"BusinessBadge","props":{"label":"string"}}""", object : com.templatex.android.TXNativeComponentRegistry.Factory {
                     override fun create(context: android.content.Context, node: JSONObject) = android.widget.TextView(context)
                     override fun update(view: android.view.View, node: JSONObject) {
                         (view as android.widget.TextView).text = node.getJSONObject("props").getString("label")
@@ -571,10 +571,10 @@ class RuntimeTest {
     @Test fun testCardSingleChildLayout() {
         val committed = CountDownLatch(1)
         val failure = AtomicReference<String>()
-        var runtime: Runtime? = null
+        var runtime: TXTemplateEngine? = null
         instrumentation.runOnMainSync {
             assertNotNull(NativeCardView(instrumentation.targetContext).contentView.background)
-            runtime = Runtime(instrumentation.targetContext, debugSnapshots = true).apply {
+            runtime = TXTemplateEngine(instrumentation.targetContext, debugSnapshots = true).apply {
                 onError = { failure.set(it); committed.countDown() }
                 onSnapshot = { snapshot ->
                     val nodes = snapshot.getJSONArray("nodes")
@@ -596,14 +596,14 @@ class RuntimeTest {
         val mounted = CountDownLatch(1)
         val updated = CountDownLatch(1)
         val failure = AtomicReference<String>()
-        var runtime: Runtime? = null
-        var renderer: com.templatex.android.NativeRenderer? = null
+        var runtime: TXTemplateEngine? = null
+        var renderer: com.templatex.android.TXNativeRenderer? = null
         instrumentation.runOnMainSync {
             val host = android.widget.FrameLayout(instrumentation.targetContext)
-            runtime = Runtime(instrumentation.targetContext).apply {
+            runtime = TXTemplateEngine(instrumentation.targetContext).apply {
                 onError = { failure.set(it); mounted.countDown(); updated.countDown() }
             }
-            renderer = com.templatex.android.NativeRenderer(host, runtime!!, object : ImageLoader {
+            renderer = com.templatex.android.TXNativeRenderer(host, runtime!!, object : ImageLoader {
                 override fun load(url: String, completion: (Drawable?) -> Unit) = ImageLoadTask {}
             })
             runtime!!.onBatch = { batch ->
@@ -678,11 +678,11 @@ class RuntimeTest {
                 return ImageLoadTask { if (url.endsWith("old.png")) cancelled = true }
             }
         }
-        var runtime: Runtime? = null
+        var runtime: TXTemplateEngine? = null
         lateinit var view: NativeImageView
         instrumentation.runOnMainSync {
             view = NativeImageView(instrumentation.targetContext, loader)
-            runtime = Runtime(instrumentation.targetContext, debugSnapshots = true).apply {
+            runtime = TXTemplateEngine(instrumentation.targetContext, debugSnapshots = true).apply {
                 onError = { failure.set(it); loaded.countDown(); updated.countDown() }
                 onSnapshot = { snapshot ->
                     val node = snapshot.getJSONArray("nodes").getJSONObject(0)
@@ -716,9 +716,9 @@ class RuntimeTest {
         val failure = AtomicReference<String>()
         var first: JSONObject? = null
         var second: JSONObject? = null
-        var runtime: Runtime? = null
+        var runtime: TXTemplateEngine? = null
         instrumentation.runOnMainSync {
-            runtime = Runtime(instrumentation.targetContext, debugSnapshots = true).apply {
+            runtime = TXTemplateEngine(instrumentation.targetContext, debugSnapshots = true).apply {
                 onError = { failure.set(it); initial.countDown(); updated.countDown() }
                 onSnapshot = { snapshot ->
                     when (snapshot.getLong("revision")) {
@@ -755,10 +755,10 @@ class RuntimeTest {
         val first = CountDownLatch(1)
         val final = CountDownLatch(1)
         val failure = AtomicReference<String>()
-        var runtime: Runtime? = null
+        var runtime: TXTemplateEngine? = null
         var event = ""
         instrumentation.runOnMainSync {
-            runtime = Runtime(instrumentation.targetContext, debugSnapshots = true).apply {
+            runtime = TXTemplateEngine(instrumentation.targetContext, debugSnapshots = true).apply {
                 onError = { failure.set(it); first.countDown(); final.countDown() }
                 onSnapshot = { snapshot ->
                     if (Looper.myLooper() != Looper.getMainLooper()) failure.set("callback is not on UI")
@@ -794,7 +794,7 @@ class RuntimeTest {
         val failure = AtomicReference<String>()
         instrumentation.runOnMainSync {
             repeat(40) {
-                Runtime(instrumentation.targetContext, debugSnapshots = true).apply {
+                TXTemplateEngine(instrumentation.targetContext, debugSnapshots = true).apply {
                     onSnapshot = { failure.set("callback after close") }
                     load(input.toByteArray(), 320f)
                     updateData("""{"title":"cancelled"}""")
@@ -956,9 +956,9 @@ class RuntimeTest {
         val loaded = CountDownLatch(1)
         val failed = CountDownLatch(1)
         val message = AtomicReference<String>()
-        var runtime: Runtime? = null
+        var runtime: TXTemplateEngine? = null
         instrumentation.runOnMainSync {
-            runtime = Runtime(instrumentation.targetContext, debugSnapshots = true).apply {
+            runtime = TXTemplateEngine(instrumentation.targetContext, debugSnapshots = true).apply {
                 onSnapshot = { loaded.countDown() }
                 onError = { message.set(it); failed.countDown() }
                 load(input.toByteArray(), 390f)

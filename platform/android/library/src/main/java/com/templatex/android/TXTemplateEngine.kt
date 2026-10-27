@@ -7,7 +7,7 @@ import android.view.Choreographer
 import org.json.JSONObject
 import org.json.JSONArray
 
-class Runtime(context: Context, private val debugSnapshots: Boolean = false) : AutoCloseable {
+class TXTemplateEngine(context: Context, private val debugSnapshots: Boolean = false) : AutoCloseable {
     companion object {
         init { System.loadLibrary("templatex_jni") }
         @JvmStatic private external fun setLogSink(sink: LogSink?): Boolean
@@ -19,7 +19,7 @@ class Runtime(context: Context, private val debugSnapshots: Boolean = false) : A
          */
         @JvmStatic fun setLogCallback(callback: ((LogLevel, String) -> Unit)?): Boolean =
             setLogSink(callback?.let { LogSink(it) })
-        @JvmStatic private external fun create(runtime: Runtime, debugSnapshots: Boolean): Long
+        @JvmStatic private external fun create(runtime: TXTemplateEngine, debugSnapshots: Boolean): Long
         @JvmStatic private external fun destroy(handle: Long)
         @JvmStatic private external fun runTask(task: Long)
         @JvmStatic private external fun load(handle: Long, json: ByteArray, width: Float)
@@ -47,7 +47,7 @@ class Runtime(context: Context, private val debugSnapshots: Boolean = false) : A
     }
     private val main = Handler(Looper.getMainLooper())
     val textMeasurer = NativeTextMeasurer(context)
-    val components = NativeComponentRegistry(this)
+    val components = TXNativeComponentRegistry(this)
     var onSnapshot: ((JSONObject) -> Unit)? = null
     var onBatch: ((JSONArray) -> Unit)? = null
     var onError: ((String) -> Unit)? = null
@@ -65,8 +65,8 @@ class Runtime(context: Context, private val debugSnapshots: Boolean = false) : A
             }
         }
     }
-    private fun ui() = check(Looper.myLooper() == Looper.getMainLooper()) { "Runtime requires UI thread" }
-    private fun alive() { ui(); check(handle != 0L) { "Runtime is closed" } }
+    private fun ui() = check(Looper.myLooper() == Looper.getMainLooper()) { "TXTemplateEngine requires UI thread" }
+    private fun alive() { ui(); check(handle != 0L) { "TXTemplateEngine is closed" } }
     // Called by any native runner. Teardown tasks must still run after close.
     @Suppress("unused")
     private fun postTask(task: Long): Boolean = main.post { nativeCall { runTask(task) } }
