@@ -7,7 +7,7 @@ import android.view.View
 import android.widget.FrameLayout
 import org.json.JSONObject
 
-class TXView(context: Context, imageLoader: ImageLoader) : FrameLayout(context), AutoCloseable {
+class TXView(context: Context, imageLoader: TXImageLoader) : FrameLayout(context), AutoCloseable {
     private val contentView = FrameLayout(context)
     private val templateRender: TXTemplateRender
     var onRendered: ((SizeF) -> Unit)? = null

@@ -1,16 +1,6 @@
 import UIKit
 
 @MainActor
-public protocol TXImageLoadTask {
-    func cancel()
-}
-
-@MainActor
-public protocol TXImageLoader {
-    func load(_ url: String, completion: @escaping @MainActor (UIImage?) -> Void) -> TXImageLoadTask?
-}
-
-@MainActor
 public final class TXNativeImageView: UIView {
     var rendererOwned = false
     var onLoad: ((String, UIImage) -> Void)?

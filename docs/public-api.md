@@ -1,0 +1,45 @@
+# Public API naming and platform boundaries
+
+The common application contract is loadTemplate / updateData / close, with instance-owned state, host-supplied resources and recoverable input errors. Common responsibilities do not require identical names or representations across languages. Native types use the established TX prefix. Web uses ES module exports and semantic names; a host can alias imports when necessary.
+
+| Responsibility | iOS (module TemplateX) | Android (com.templatex.android) | Web package entry |
+| --- | --- | --- | --- |
+| Application view | TXView | TXView | TemplateView / TemplateViewHandle |
+| Internal assembly | TXTemplateRender | TXTemplateRender | TemplateRender (not exported) |
+| Low-level engine | TXTemplateEngine | TXTemplateEngine | TemplateEngine |
+| Renderer | TXNativeRenderer | TXNativeRenderer | DOMRenderer |
+| Custom registration | TXNativeComponentRegistry | TXNativeComponentRegistry | ComponentRegistry |
+| Theme configuration | TXConfiguration | TXConfiguration | Configuration |
+| Theme values/provider | TXThemeFont / TXThemeTokens / TXThemeTokenProvider | TXThemeFont / TXThemeTokens / TXThemeTokenProvider | ThemeFont / ThemeTokens / ThemeTokenProvider |
+| Image boundary | TXImageLoader / TXImageLoadTask | TXImageLoader / TXImageLoadTask | ImageLoader / browserImageLoader |
+| Logging | TXLogging / TXLogLevel | TXLogging / TXLogLevel | TemplateEngine.setLogCallback / LogCallback / LogLevel |
+| Diagnostic values | TXRenderSnapshot / TXJSONValue | JSONObject | RenderSnapshot / RenderNode / JSONValue |
+| Optional A2UI path | TXA2UIEngine | TXA2UIEngine | A2UIAdapter |
+
+## Intentional differences
+
+- Swift `view(for:)` and Kotlin `viewForId` use platform naming conventions. Web hosts use their DOM ref and scoped queries. UIKit CGSize and Android SizeF report native point/dp sizes; Web onRendered reports committed node count. Browser layout can finish after that callback.
+- UIKit deinitialization closes its engine; Android owners must explicitly close permanently disposed views. React unmount closes its owned engine. Temporary native detach/reparent does not dispose the instance. React StrictMode's discarded setup cannot commit into the replacement.
+- Native layout uses Yoga with a supported viewport range; Web uses CSS width and text reflow. No fake resize work or mobile width thresholds are added to Web.
+- Native logging is process-wide. Web logging is engine-scoped, preserving renderer-process/instance isolation. Its string-literal levels correspond to the native warning/error enum values.
+- Native image tasks expose cancel(); the browser loader returns a cancellation closure associated with an HTMLImageElement. Native resources remain host-injected; browser loading retains its existing default adapter.
+- Native A2UI entries assemble message processing with an engine. The Web A2UIAdapter converts supported complete messages into template input; host delivery/application remains explicit. A converter is not renamed to Engine merely to match another platform.
+- The synchronous iOS regression engine remains Testing SPI. Shared snapshot and JSON types live in TXRenderSnapshot.swift and TXJSONValue.swift, independent of that testing implementation.
+
+## Files and distribution
+
+Native handwritten public types use corresponding TX-prefixed filenames, including TXConfiguration, TXImageLoader, TXLogging, TXNativeRenderer and the native View helpers. Closely related declarations may share the primary owner's file (theme values with configuration, image task with loader). Swift's text view owns its private text layout helper; Android's reusable TXNativeTextMeasurer has its own file. Generated Catalog types remain in their existing generated files.
+
+Web files use snake case and match their primary role: template_view.tsx, template_render.ts, template_engine.ts, dom_renderer.tsx, component_registry.ts, configuration.ts, image_loader.ts and node_store.ts. platform/web/index.ts is the source and package entry; internal assembly is not exported. Lower-camel helper functions such as compileExpression follow JavaScript convention.
+
+The iOS distribution remains a single TemplateX.xcframework with arm64 device/simulator slices; Android remains its independent library/AAR. Web exports JavaScript, declarations and CSS with React peers. The shared TemplateAssembler and exported TemplateX* C ABI retain their established names. No template JSON, Catalog properties, expressions, mutation schemas, scheduling model or drawing behavior changes are implied by this naming pass.
+
+Old public names are removed rather than retained as aliases. Update imports, filenames and host implementations together, then rebuild dependent applications. SDK consumer builds and application regressions are the acceptance evidence; this audit does not claim new platform capability or visual/performance equivalence.
+
+## Audit validation (2026-10-27)
+
+- iOS: rebuilt the single arm64 device/simulator XCFramework; both isolated pure Swift consumers compiled/linked using view, loader, configuration/theme/provider and logging APIs without private Core imports. All 51 hosted unit tests and the two actual Scroll/typed List and theme-switch UI tests passed. Swift strict formatting passed. Existing implementation-only/deprecation/test deployment-target warnings remain.
+- Android: Debug application/test compilation, Release AAR, application/library lint and all 51 API 35 arm64 instrumentation tests passed. AAR inspection confirmed the new configuration/theme/image/logging/native-view classes and absence of their former classes. A separately minified Release application cold-launched, updated state on a real click, and retained state through a dark-theme switch.
+- Web: production build, full Chrome regression (including 22 TemplateView lifecycle assertions), generated contract/format checks, Electron 38.1.2 DSL/A2UI application verification and the isolated exported-package consumer passed. The latter compiles the new configuration, theme, loader, log and diagnostic types with library checking enabled, then bundles and exercises the package in Chrome. Vite retains its existing large-chunk warning.
+
+This pass changes naming, source ownership and an Android logging facade. It does not change shared Core/C ABI, template data, expression behavior or drawing. Physical devices, Android API 26, additional browsers/React versions and performance measurements were not rerun.

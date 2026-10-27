@@ -58,7 +58,7 @@ class MainActivity : Activity() {
                      else if (intent.getBooleanExtra("roundingDemo", false)) "rounded-card.json"
                      else if (intent.getBooleanExtra("imageDemo", false)) "view-text-image.json" else "card.json"
         ExampleThemeTokenProvider.initialize(assets)
-        com.templatex.android.TemplateXConfiguration.configure(ExampleThemeTokenProvider)
+        com.templatex.android.TXConfiguration.configure(ExampleThemeTokenProvider)
         card.apply {
             onRendered = { _ ->
                 if (sampleName == "check-box.json") {
@@ -125,14 +125,14 @@ class MainActivity : Activity() {
                     text = "深浅色"
                     setOnClickListener {
                         ExampleThemeTokenProvider.isDark = !ExampleThemeTokenProvider.isDark
-                        com.templatex.android.TemplateXConfiguration.refreshTheme()
+                        com.templatex.android.TXConfiguration.refreshTheme()
                     }
                 })
                 addView(Button(this@MainActivity).apply {
                     text = "字号"
                     setOnClickListener {
                         ExampleThemeTokenProvider.scale = if (ExampleThemeTokenProvider.scale == 1f) 1.25f else 1f
-                        com.templatex.android.TemplateXConfiguration.refreshTheme()
+                        com.templatex.android.TXConfiguration.refreshTheme()
                     }
                 })
             })

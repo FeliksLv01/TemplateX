@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
-import { TXTemplateEngine, TXComponentRegistry } from './templatex';
-import { TXDOMRenderer } from '../../../platform/web/tx_dom_renderer';
+import { TemplateEngine, ComponentRegistry } from './templatex';
+import { DOMRenderer } from '../../../platform/web/dom_renderer';
 import fixture from '../../shared/a2ui-list.json';
 
 export async function mountA2UIListTest() {
@@ -12,13 +12,13 @@ export async function mountA2UIListTest() {
   const root = createRoot(host);
   const errors: string[] = [];
   let action: unknown;
-  const engine = await new TXTemplateEngine(
+  const engine = await new TemplateEngine(
     (store) => {
       flushSync(() =>
         root.render(
-          <TXDOMRenderer
+          <DOMRenderer
             store={store}
-            registry={new TXComponentRegistry()}
+            registry={new ComponentRegistry()}
             a2ui
             onAction={(id) => {
               action = engine.a2uiEvent(id);

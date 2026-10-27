@@ -4,8 +4,8 @@ import android.graphics.drawable.Drawable
 import android.widget.FrameLayout
 import androidx.test.platform.app.InstrumentationRegistry
 import com.templatex.android.TXA2UIEngine
-import com.templatex.android.ImageLoader
-import com.templatex.android.ImageLoadTask
+import com.templatex.android.TXImageLoader
+import com.templatex.android.TXImageLoadTask
 import com.templatex.android.TXNativeRenderer
 import com.templatex.android.TXTemplateEngine
 import org.json.JSONObject
@@ -20,8 +20,8 @@ class A2UIEngineTest {
     private val create = """{"version":"v0.9.1","createSurface":{"surfaceId":"android","catalogId":"https://a2ui.org/specification/v0_9_1/catalogs/basic/catalog.json"}}"""
     private val components = """{"version":"v0.9.1","updateComponents":{"surfaceId":"android","components":[{"id":"root","component":"Column","children":["title","button"]},{"id":"title","component":"Text","text":{"path":"/title"}},{"id":"button","component":"Button","child":"label","action":{"event":{"name":"tap","context":{"count":{"path":"/count"}}}}},{"id":"label","component":"Text","text":"Tap"}]}}"""
     private fun data(title: String, count: Int) = """{"version":"v0.9.1","updateDataModel":{"surfaceId":"android","path":"/","value":{"title":"$title","count":$count}}}"""
-    private val loader = object : ImageLoader {
-        override fun load(url: String, completion: (Drawable?) -> Unit): ImageLoadTask = ImageLoadTask {}
+    private val loader = object : TXImageLoader {
+        override fun load(url: String, completion: (Drawable?) -> Unit): TXImageLoadTask = TXImageLoadTask {}
     }
 
     @Test fun reuseActionsDeleteResetAndClose() {
@@ -112,10 +112,10 @@ class A2UIEngineTest {
                 engine.applyMessage(create.replace("https://a2ui.org/specification/v0_9_1/catalogs/basic/catalog.json", "urn:templatex:a2ui:catalog:styled:v1"))
                 engine.applyMessage("""{"version":"v0.9.1","updateComponents":{"surfaceId":"android","components":[{"id":"root","component":"Column","children":["outer"]},{"id":"outer","component":"Card","child":"inner"},{"id":"inner","component":"Card","child":"text","backgroundColor":"#245D4C"},{"id":"text","component":"Text","text":"Color","color":"#FFFFFF"}]}}""")
             }
-            var original: com.templatex.android.NativeCardView? = null
+            var original: com.templatex.android.TXNativeCardView? = null
             instrumentation.runOnMainSync {
-                val outer = renderer!!.viewForId("outer") as com.templatex.android.NativeCardView
-                original = renderer!!.viewForId("inner") as com.templatex.android.NativeCardView
+                val outer = renderer!!.viewForId("outer") as com.templatex.android.TXNativeCardView
+                original = renderer!!.viewForId("inner") as com.templatex.android.TXNativeCardView
                 assertFalse(outer.contentView.clipsContent)
                 assertFalse(original!!.contentView.clipsContent)
                 val background = original!!.contentView.background as android.graphics.drawable.GradientDrawable

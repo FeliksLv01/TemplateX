@@ -3,11 +3,11 @@ package com.templatex.demo
 import android.view.View
 import android.widget.FrameLayout
 import androidx.test.platform.app.InstrumentationRegistry
-import com.templatex.android.ImageLoader
-import com.templatex.android.ImageLoadTask
+import com.templatex.android.TXImageLoader
+import com.templatex.android.TXImageLoadTask
 import com.templatex.android.TXNativeRenderer
 import com.templatex.android.TXTemplateEngine
-import com.templatex.android.TemplateXConfiguration
+import com.templatex.android.TXConfiguration
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -36,11 +36,11 @@ class ThemeBenchmarkTest {
         val literal = resolve(JSONObject(input)).toString().toByteArray()
         val expression = input.toByteArray()
         val failure = AtomicReference<String>()
-        val loader = object : ImageLoader { override fun load(url: String, completion: (android.graphics.drawable.Drawable?) -> Unit): ImageLoadTask? = null }
+        val loader = object : TXImageLoader { override fun load(url: String, completion: (android.graphics.drawable.Drawable?) -> Unit): TXImageLoadTask? = null }
         instrumentation.runOnMainSync {
             ExampleThemeTokenProvider.initialize(context.assets)
             ExampleThemeTokenProvider.isDark = true; ExampleThemeTokenProvider.scale = 1.25f
-            TemplateXConfiguration.configure(ExampleThemeTokenProvider)
+            TXConfiguration.configure(ExampleThemeTokenProvider)
         }
         fun layout(host: FrameLayout) {
             val width = (390 * context.resources.displayMetrics.density).toInt()
@@ -94,7 +94,7 @@ class ThemeBenchmarkTest {
                         done.countDown()
                     }
                     if (name == "color") ExampleThemeTokenProvider.isDark = !ExampleThemeTokenProvider.isDark else ExampleThemeTokenProvider.scale = if (ExampleThemeTokenProvider.scale == 1f) 1.25f else 1f
-                    TemplateXConfiguration.refreshTheme()
+                    TXConfiguration.refreshTheme()
                 }
                 assertTrue(done.await(10, TimeUnit.SECONDS)); assertNull(failure.get())
             }

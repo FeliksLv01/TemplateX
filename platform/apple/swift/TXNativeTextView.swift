@@ -1,6 +1,6 @@
 import UIKit
 
-struct TextSpec: Decodable {
+struct TXTextSpec: Decodable {
     let text: String
     let fontSize: CGFloat
     let fontWeight: Int
@@ -40,13 +40,13 @@ extension UIFont.Weight {
     }
 }
 
-final class NativeTextLayout {
+final class TXNativeTextLayout {
     let storage: NSTextStorage
     let manager = NSLayoutManager()
     let container: NSTextContainer
     let size: CGSize
 
-    init(spec: TextSpec, width: CGFloat) {
+    init(spec: TXTextSpec, width: CGFloat) {
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineBreakMode = .byWordWrapping
         paragraph.alignment = spec.textAlign == "center" ? .center : spec.textAlign == "right" ? .right : .left
@@ -83,7 +83,7 @@ final class NativeTextLayout {
 }
 
 public final class TXNativeTextView: UIView {
-    private var textLayout: NativeTextLayout?
+    private var textLayout: TXNativeTextLayout?
 
     func configure(_ parameters: TXGeneratedTextProperties, border: UIEdgeInsets) {
         let text = parameters.text
@@ -91,8 +91,8 @@ public final class TXNativeTextView: UIView {
         isAccessibilityElement = true
         accessibilityTraits.insert(.staticText)
         accessibilityLabel = text
-        textLayout = NativeTextLayout(
-            spec: TextSpec(
+        textLayout = TXNativeTextLayout(
+            spec: TXTextSpec(
                 text: text,
                 fontSize: parameters.fontSize,
                 fontWeight: parameters.fontWeight,
@@ -112,8 +112,8 @@ public final class TXNativeTextView: UIView {
         accessibilityLabel = node.text
         backgroundColor = .clear
         clipsToBounds = true
-        textLayout = NativeTextLayout(
-            spec: TextSpec(
+        textLayout = TXNativeTextLayout(
+            spec: TXTextSpec(
                 text: node.text, fontSize: node.fontSize,
                 fontWeight: node.fontWeight, maxLines: node.maxLines,
                 textAlign: node.textAlign, lineHeight: node.lineHeight,

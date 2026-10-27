@@ -5,8 +5,8 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.test.platform.app.InstrumentationRegistry
-import com.templatex.android.ImageLoadTask
-import com.templatex.android.ImageLoader
+import com.templatex.android.TXImageLoadTask
+import com.templatex.android.TXImageLoader
 import com.templatex.android.TXNativeComponentRegistry
 import com.templatex.android.TXView
 import org.json.JSONObject
@@ -25,8 +25,8 @@ class TXViewTest {
         {"id":"action","type":"Button","props":{"text":"Change"},
          "events":{"press":{"action":"set","params":{"title":"Tapped"}}}}
     ]}},"data":{"title":"Initial"}}"""
-    private val loader = object : ImageLoader {
-        override fun load(url: String, completion: (Drawable?) -> Unit): ImageLoadTask? = null
+    private val loader = object : TXImageLoader {
+        override fun load(url: String, completion: (Drawable?) -> Unit): TXImageLoadTask? = null
     }
     private fun main(action: () -> Unit) = instrumentation.runOnMainSync(action)
     private fun layout(view: TXView, widthDp: Int) {
@@ -156,10 +156,10 @@ class TXViewTest {
         lateinit var view: TXView
         var cancelled = false
         var completion: ((Drawable?) -> Unit)? = null
-        val imageLoader = object : ImageLoader {
-            override fun load(url: String, callback: (Drawable?) -> Unit): ImageLoadTask {
+        val imageLoader = object : TXImageLoader {
+            override fun load(url: String, callback: (Drawable?) -> Unit): TXImageLoadTask {
                 completion = callback
-                return ImageLoadTask { cancelled = true }
+                return TXImageLoadTask { cancelled = true }
             }
         }
         main { view = TXView(context, imageLoader); layout(view, 300) }

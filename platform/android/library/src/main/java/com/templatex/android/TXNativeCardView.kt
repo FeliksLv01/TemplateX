@@ -9,7 +9,7 @@ import android.view.View
 import android.widget.FrameLayout
 import kotlin.math.roundToInt
 
-class NativeCardView(context: Context) : FrameLayout(context) {
+class TXNativeCardView(context: Context) : FrameLayout(context) {
     var shadowEnabled = true
         set(value) { field = value; shadowView.visibility = if (value) View.VISIBLE else View.GONE }
     private val density = resources.displayMetrics.density

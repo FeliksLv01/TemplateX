@@ -107,9 +107,9 @@ public final class TXTemplateEngine {
             retained,
             { _, json, width, mode, _, _, outWidth, outHeight in
                 guard let json, let outWidth, let outHeight,
-                    let spec = try? JSONDecoder().decode(TextSpec.self, from: Data(String(cString: json).utf8))
+                    let spec = try? JSONDecoder().decode(TXTextSpec.self, from: Data(String(cString: json).utf8))
                 else { return }
-                let layout = NativeTextLayout(spec: spec, width: mode == 0 ? 1_000_000 : CGFloat(width))
+                let layout = TXNativeTextLayout(spec: spec, width: mode == 0 ? 1_000_000 : CGFloat(width))
                 outWidth.pointee = Float(layout.size.width)
                 outHeight.pointee = Float(layout.size.height)
             },

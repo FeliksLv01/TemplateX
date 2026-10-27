@@ -1,5 +1,5 @@
 import { generatedPlatformManifest } from './generated_components';
-export class TXComponentRegistry<Renderer> {
+export class ComponentRegistry<Renderer> {
   private readonly renderers = new Map<string, Renderer>();
   private readonly manifests = new Map<string, { name: string; props: Record<string, string>; children?: boolean }>();
   register(
@@ -28,8 +28,8 @@ export class TXComponentRegistry<Renderer> {
   }
   fork(engine: {
     registerComponent: (manifest: { name: string; props: Record<string, string>; children?: boolean }) => void;
-  }): TXComponentRegistry<Renderer> {
-    const registry = new TXComponentRegistry<Renderer>();
+  }): ComponentRegistry<Renderer> {
+    const registry = new ComponentRegistry<Renderer>();
     for (const [name, manifest] of this.manifests)
       registry.register(engine, structuredClone(manifest), this.renderers.get(name)!);
     return registry;

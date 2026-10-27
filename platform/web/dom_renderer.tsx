@@ -13,9 +13,9 @@ import {
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { TXComponentRegistry, textStyle, type FrameNode } from './tx_template_engine';
+import { ComponentRegistry, textStyle, type RenderNode } from './template_engine';
 import { NodeStore, StoredNode, type NodeData } from './node_store';
-import { browserImageLoader } from './image';
+import { browserImageLoader } from './image_loader';
 import { applyBorderStyle, isBorderStyleKey } from './border_style';
 import {
   selectButtonProperties,
@@ -28,7 +28,7 @@ import {
 } from './generated_node_properties';
 import { generatedComponent } from './generated_components';
 
-type Registry = TXComponentRegistry<ComponentType<{ node: FrameNode }>>;
+type Registry = ComponentRegistry<ComponentType<{ node: RenderNode }>>;
 type RendererProps = {
   store: NodeStore;
   registry: Registry;
@@ -49,7 +49,7 @@ class RenderBoundary extends Component<{ onError: (error: Error) => void; childr
     return this.state.failed ? null : this.props.children;
   }
 }
-export function TXDOMRenderer(props: RendererProps) {
+export function DOMRenderer(props: RendererProps) {
   return (
     <RenderBoundary onError={props.onError}>
       <NodeRenderer {...props} />
@@ -57,8 +57,8 @@ export function TXDOMRenderer(props: RendererProps) {
   );
 }
 const isContainer = (type: string) => type === 'List' || !!generatedComponent(type)?.children;
-function resolved(data: NodeData): FrameNode {
-  const base: FrameNode = {
+function resolved(data: NodeData): RenderNode {
+  const base: RenderNode = {
     id: data.id,
     type: data.type,
     props: data.props,
@@ -69,7 +69,7 @@ function resolved(data: NodeData): FrameNode {
     fontSize: 15,
     fontWeight: 400,
     maxLines: 0,
-    style: data.style as unknown as FrameNode['style'],
+    style: data.style as unknown as RenderNode['style'],
     children: [],
   };
   if (data.type === 'Text') {

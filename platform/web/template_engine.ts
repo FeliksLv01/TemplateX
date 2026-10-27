@@ -1,12 +1,13 @@
-import { currentTheme, observeTheme } from './theme';
-export { TemplateXConfiguration } from './theme';
-export type { ThemeTokenProvider, ThemeTokens, ThemeFont } from './theme';
-import { TXA2UIAdapter } from './tx_a2ui_adapter';
+import { currentTheme, observeTheme } from './configuration';
+export { Configuration } from './configuration';
+export type { ThemeTokenProvider, ThemeTokens, ThemeFont } from './configuration';
+import { A2UIAdapter } from './a2ui_adapter';
 import { TemplateAssembler } from './template_assembler';
 import { NodeStore, type Mutation } from './node_store';
 import type { GeneratedNodeProperties } from './generated_node_properties';
 
-export type LogCallback = (level: 'warning' | 'error', message: string) => void;
+export type LogLevel = 'warning' | 'error';
+export type LogCallback = (level: LogLevel, message: string) => void;
 export interface NodeStyle {
   width?: number;
   height?: number;
@@ -24,7 +25,7 @@ export interface NodeStyle {
   lineHeight?: number;
   letterSpacing?: number;
 }
-export interface FrameNode {
+export interface RenderNode {
   id: string;
   type: string;
   text: string;
@@ -34,7 +35,7 @@ export interface FrameNode {
   fontWeight: number;
   maxLines: number;
   style: NodeStyle;
-  children: FrameNode[];
+  children: RenderNode[];
   url?: string;
   description?: string;
   fit?: string;
@@ -42,12 +43,12 @@ export interface FrameNode {
   props?: Record<string, unknown>;
   typed?: GeneratedNodeProperties;
 }
-export interface Snapshot {
+export interface RenderSnapshot {
   revision: number;
-  root: FrameNode;
-  nodes: FrameNode[];
+  root: RenderNode;
+  nodes: RenderNode[];
 }
-export function textStyle(spec: Pick<FrameNode, 'fontSize' | 'fontWeight' | 'maxLines' | 'style'>) {
+export function textStyle(spec: Pick<RenderNode, 'fontSize' | 'fontWeight' | 'maxLines' | 'style'>) {
   return {
     fontFamily: 'system-ui, sans-serif',
     fontSize: spec.fontSize + 'px',
@@ -63,9 +64,9 @@ export function textStyle(spec: Pick<FrameNode, 'fontSize' | 'fontWeight' | 'max
     WebkitLineClamp: spec.maxLines > 0 ? String(spec.maxLines) : 'unset',
   } as const;
 }
-export class TXTemplateEngine {
+export class TemplateEngine {
   private readonly runtime = new TemplateAssembler();
-  private readonly surface = new TXA2UIAdapter();
+  private readonly surface = new A2UIAdapter();
   readonly store = new NodeStore();
   private closed = false;
   private pending = false;
@@ -143,9 +144,9 @@ export class TXTemplateEngine {
     this.logger = callback;
     return true;
   }
-  debugSnapshot(): Snapshot {
+  debugSnapshot(): RenderSnapshot {
     this.alive();
-    return this.runtime.snapshot() as Snapshot;
+    return this.runtime.snapshot() as RenderSnapshot;
   }
   applyA2UI(message: unknown) {
     this.alive();
@@ -183,4 +184,4 @@ export class TXTemplateEngine {
   }
 }
 export { NodeStore } from './node_store';
-export { TXComponentRegistry } from './tx_component_registry';
+export { ComponentRegistry } from './component_registry';

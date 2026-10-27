@@ -1,26 +1,26 @@
 import type { ComponentType } from 'react';
-import { TXTemplateEngine, type FrameNode, type NodeStore } from './tx_template_engine';
-import { TXComponentRegistry } from './tx_component_registry';
+import { TemplateEngine, type RenderNode, type NodeStore } from './template_engine';
+import { ComponentRegistry } from './component_registry';
 
-export type TXCustomRenderer = ComponentType<{ node: FrameNode }>;
+export type CustomRenderer = ComponentType<{ node: RenderNode }>;
 
-// Internal assembly; application hosts use TXView.
-export class TXTemplateRender {
-  readonly engine: TXTemplateEngine;
-  readonly registry: TXComponentRegistry<TXCustomRenderer>;
+// Internal assembly; application hosts use TemplateView.
+export class TemplateRender {
+  readonly engine: TemplateEngine;
+  readonly registry: ComponentRegistry<CustomRenderer>;
   constructor(
-    registry: TXComponentRegistry<TXCustomRenderer> | undefined,
+    registry: ComponentRegistry<CustomRenderer> | undefined,
     onRendered: (store: NodeStore) => void,
     onError: (message: string) => void,
   ) {
     let starting = true;
     let startupError: string | undefined;
-    this.engine = new TXTemplateEngine(onRendered, (message) => {
+    this.engine = new TemplateEngine(onRendered, (message) => {
       if (starting) startupError = message;
       else onError(message);
     });
     try {
-      this.registry = registry?.fork(this.engine) ?? new TXComponentRegistry<TXCustomRenderer>();
+      this.registry = registry?.fork(this.engine) ?? new ComponentRegistry<CustomRenderer>();
       if (startupError) throw new Error(startupError);
       starting = false;
     } catch (failure) {
@@ -42,12 +42,12 @@ export class TXTemplateRender {
   }
   registerComponent(
     manifest: { name: string; props: Record<string, string>; children?: boolean },
-    renderer: TXCustomRenderer,
+    renderer: CustomRenderer,
   ) {
     if (this.isClosed) throw new Error('Template render is closed');
     this.registry.register(this.engine, manifest, renderer);
   }
-  registerCatalogComponent(name: string, renderer: TXCustomRenderer) {
+  registerCatalogComponent(name: string, renderer: CustomRenderer) {
     if (this.isClosed) throw new Error('Template render is closed');
     this.registry.registerCatalog(this.engine, name, renderer);
   }

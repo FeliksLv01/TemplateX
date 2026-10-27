@@ -10,8 +10,8 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.test.platform.app.InstrumentationRegistry
-import com.templatex.android.ImageLoader
-import com.templatex.android.ImageLoadTask
+import com.templatex.android.TXImageLoader
+import com.templatex.android.TXImageLoadTask
 import com.templatex.android.TXNativeComponentRegistry
 import com.templatex.android.TXNativeRenderer
 import com.templatex.android.TXTemplateEngine
@@ -29,7 +29,7 @@ class TXNativeRendererTest {
         val failure = AtomicReference<String>()
         instrumentation.runOnMainSync {
             ExampleThemeTokenProvider.initialize(instrumentation.targetContext.assets)
-            com.templatex.android.TemplateXConfiguration.configure(ExampleThemeTokenProvider)
+            com.templatex.android.TXConfiguration.configure(ExampleThemeTokenProvider)
             runtime = TXTemplateEngine(instrumentation.targetContext)
             renderer = TXNativeRenderer(FrameLayout(instrumentation.targetContext), runtime, loader)
             runtime.onError = { failure.set(it) }
@@ -144,8 +144,8 @@ class TXNativeRendererTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.runOnMainSync {
             val runtime = TXTemplateEngine(instrumentation.targetContext)
-            val renderer = TXNativeRenderer(FrameLayout(instrumentation.targetContext), runtime, object : ImageLoader {
-                override fun load(url: String, completion: (Drawable?) -> Unit): ImageLoadTask? = null
+            val renderer = TXNativeRenderer(FrameLayout(instrumentation.targetContext), runtime, object : TXImageLoader {
+                override fun load(url: String, completion: (Drawable?) -> Unit): TXImageLoadTask? = null
             })
             try {
                 for (type in listOf("Scroll", "List")) {
@@ -173,8 +173,8 @@ class TXNativeRendererTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.runOnMainSync {
             val runtime = TXTemplateEngine(instrumentation.targetContext)
-            val renderer = TXNativeRenderer(FrameLayout(instrumentation.targetContext), runtime, object : ImageLoader {
-                override fun load(url: String, completion: (Drawable?) -> Unit): ImageLoadTask? = null
+            val renderer = TXNativeRenderer(FrameLayout(instrumentation.targetContext), runtime, object : TXImageLoader {
+                override fun load(url: String, completion: (Drawable?) -> Unit): TXImageLoadTask? = null
             })
             try {
                 renderer.apply(JSONArray("""[
@@ -202,8 +202,8 @@ class TXNativeRendererTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.runOnMainSync {
             val runtime = TXTemplateEngine(instrumentation.targetContext)
-            val renderer = TXNativeRenderer(FrameLayout(instrumentation.targetContext), runtime, object : ImageLoader {
-                override fun load(url: String, completion: (Drawable?) -> Unit): ImageLoadTask? = null
+            val renderer = TXNativeRenderer(FrameLayout(instrumentation.targetContext), runtime, object : TXImageLoader {
+                override fun load(url: String, completion: (Drawable?) -> Unit): TXImageLoadTask? = null
             })
             try {
                 renderer.apply(JSONArray("""[
@@ -228,8 +228,8 @@ class TXNativeRendererTest {
     }
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
-    private val loader = object : ImageLoader {
-        override fun load(url: String, completion: (Drawable?) -> Unit): ImageLoadTask? = null
+    private val loader = object : TXImageLoader {
+        override fun load(url: String, completion: (Drawable?) -> Unit): TXImageLoadTask? = null
     }
 
     @Test fun nestedPressDoesNotLeakToAncestorsOrSibling() {
@@ -374,10 +374,10 @@ class TXNativeRendererTest {
         lateinit var renderer: TXNativeRenderer
         val failure = AtomicReference<String>()
         val completions = mutableListOf<(Drawable?) -> Unit>()
-        val imageLoader = object : ImageLoader {
-            override fun load(url: String, completion: (Drawable?) -> Unit): ImageLoadTask {
+        val imageLoader = object : TXImageLoader {
+            override fun load(url: String, completion: (Drawable?) -> Unit): TXImageLoadTask {
                 completions.add(completion)
-                return ImageLoadTask {}
+                return TXImageLoadTask {}
             }
         }
         instrumentation.runOnMainSync {
@@ -491,9 +491,9 @@ class TXNativeRendererTest {
             val runtime = TXTemplateEngine(instrumentation.targetContext)
             val host = FrameLayout(instrumentation.targetContext)
             var loads = 0; var cancellations = 0; var initialLabel = ""; var updatedLabel = ""
-            val renderer = TXNativeRenderer(host, runtime, object : ImageLoader {
-                override fun load(url: String, completion: (Drawable?) -> Unit): ImageLoadTask {
-                    loads++; return ImageLoadTask { cancellations++ }
+            val renderer = TXNativeRenderer(host, runtime, object : TXImageLoader {
+                override fun load(url: String, completion: (Drawable?) -> Unit): TXImageLoadTask {
+                    loads++; return TXImageLoadTask { cancellations++ }
                 }
             })
             runtime.components.registerCatalog("CatalogBadge", object : TXNativeComponentRegistry.CatalogFactory {

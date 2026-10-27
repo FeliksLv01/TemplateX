@@ -1,10 +1,10 @@
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
-import { TXTemplateEngine, TXComponentRegistry, type FrameNode } from '../../../platform/web/tx_template_engine';
-import { TXDOMRenderer } from '../../../platform/web/tx_dom_renderer';
+import { TemplateEngine, ComponentRegistry, type RenderNode } from '../../../platform/web/template_engine';
+import { DOMRenderer } from '../../../platform/web/dom_renderer';
 import { TemplateAssembler } from '../../../platform/web/template_assembler';
-import { compileExpression, type Json } from '../../../platform/web/expression';
-import { TemplateXConfiguration } from '../../../platform/web/theme';
+import { compileExpression, type JSONValue } from '../../../platform/web/expression';
+import { Configuration } from '../../../platform/web/configuration';
 import { exampleThemeTokenProvider as provider } from './example-theme';
 import fixture from '../../shared/theme.json';
 import type { ComponentType } from 'react';
@@ -18,13 +18,13 @@ const record = (name: string, elapsed: number, i: number) => {
 };
 const host = window.document.getElementById('preview')!;
 const result = window.document.getElementById('results')!;
-const registry = new TXComponentRegistry<ComponentType<{ node: FrameNode }>>();
+const registry = new ComponentRegistry<ComponentType<{ node: RenderNode }>>();
 const expressions: string[] = [];
 
 async function run() {
   provider.dark = true;
   provider.scale = 1.25;
-  TemplateXConfiguration.refreshTheme();
+  Configuration.refreshTheme();
   const tokens = provider.snapshot();
   function resolve(value: unknown): unknown {
     if (typeof value === 'string' && value.startsWith('${theme.') && value.endsWith('}')) {
@@ -48,7 +48,7 @@ async function run() {
     record('compile_theme_unique', now() - start, i);
     if (functions.length !== unique.length) throw Error('compile mismatch');
     const evaluateStart = now();
-    for (const evaluate of compiled) evaluate({ theme: tokens as unknown as Json, data: fixture.data });
+    for (const evaluate of compiled) evaluate({ theme: tokens as unknown as JSONValue, data: fixture.data });
     record('evaluate_theme_occurrences', now() - evaluateStart, i);
   }
   for (let i = 0; i < 70; i++) {
@@ -71,12 +71,12 @@ async function run() {
       const start = now();
       let complete = () => {};
       let failure: string | undefined;
-      const engine = await new TXTemplateEngine(
+      const engine = await new TemplateEngine(
         (store) => {
           const applyStart = now();
           flushSync(() =>
             root.render(
-              <TXDOMRenderer
+              <DOMRenderer
                 store={store}
                 registry={registry}
                 onAction={() => {}}
@@ -111,13 +111,13 @@ async function run() {
   let start = 0,
     iteration = -1,
     phase = '';
-  let engine: TXTemplateEngine;
-  engine = await new TXTemplateEngine(
+  let engine: TemplateEngine;
+  engine = await new TemplateEngine(
     (store) => {
       const apply = now();
       flushSync(() =>
         root.render(
-          <TXDOMRenderer
+          <DOMRenderer
             store={store}
             registry={registry}
             onAction={(handle) => engine.dispatch(handle)}
@@ -157,7 +157,7 @@ async function run() {
         start = now();
         if (name === 'color') provider.dark = !provider.dark;
         else provider.scale = provider.scale === 1 ? 1.25 : 1;
-        TemplateXConfiguration.refreshTheme();
+        Configuration.refreshTheme();
       });
     }
   }

@@ -2,6 +2,8 @@ package com.templatex.demo
 
 import android.os.Looper
 import androidx.test.platform.app.InstrumentationRegistry
+import com.templatex.android.TXLogging
+import com.templatex.android.TXLogLevel
 import com.templatex.android.TXTemplateEngine
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -17,7 +19,7 @@ class LoggingTest {
         lateinit var runtime: TXTemplateEngine
         instrumentation.runOnMainSync { runtime = TXTemplateEngine(instrumentation.targetContext) }
         try { block(runtime) } finally {
-            TXTemplateEngine.setLogCallback(null)
+            TXLogging.setLogCallback(null)
             instrumentation.runOnMainSync { runtime.close() }
         }
     }
@@ -33,10 +35,10 @@ class LoggingTest {
 
     @Test fun throwingLoggerDoesNotInterruptOperationsOrLaterLogs() = withRuntime { runtime ->
         val count = AtomicInteger()
-        val level = AtomicReference<TXTemplateEngine.LogLevel>()
+        val level = AtomicReference<TXLogLevel>()
         val message = AtomicReference<String>()
         val onMain = AtomicReference<Boolean>()
-        assertTrue(TXTemplateEngine.setLogCallback { severity, text ->
+        assertTrue(TXLogging.setLogCallback { severity, text ->
             level.set(severity)
             message.set(text)
             onMain.set(Looper.myLooper() == Looper.getMainLooper())
@@ -45,7 +47,7 @@ class LoggingTest {
         })
         repeat(2) { assertTrue(invalidRegistration(runtime).await(5, TimeUnit.SECONDS)) }
         assertEquals(2, count.get())
-        assertEquals(TXTemplateEngine.LogLevel.ERROR, level.get())
+        assertEquals(TXLogLevel.ERROR, level.get())
         assertTrue(message.get().contains("invalid JSON"))
         assertEquals(false, onMain.get())
         val committed = CountDownLatch(1)
@@ -62,7 +64,7 @@ class LoggingTest {
         val finished = CountDownLatch(1)
         val oldCount = AtomicInteger()
         val newCount = AtomicInteger()
-        assertTrue(TXTemplateEngine.setLogCallback { _, _ ->
+        assertTrue(TXLogging.setLogCallback { _, _ ->
             oldCount.incrementAndGet()
             entered.countDown()
             // Deliberately block only in this lifetime regression test.
@@ -71,14 +73,14 @@ class LoggingTest {
         val operation = invalidRegistration(runtime)
         try {
             assertTrue(entered.await(5, TimeUnit.SECONDS))
-            assertTrue(TXTemplateEngine.setLogCallback { _, _ -> newCount.incrementAndGet() })
+            assertTrue(TXLogging.setLogCallback { _, _ -> newCount.incrementAndGet() })
         } finally { resume.countDown() }
         assertTrue(finished.await(5, TimeUnit.SECONDS))
         assertTrue(operation.await(5, TimeUnit.SECONDS))
         assertTrue(invalidRegistration(runtime).await(5, TimeUnit.SECONDS))
         assertEquals(1, oldCount.get())
         assertEquals(1, newCount.get())
-        assertTrue(TXTemplateEngine.setLogCallback(null))
+        assertTrue(TXLogging.setLogCallback(null))
         assertTrue(invalidRegistration(runtime).await(5, TimeUnit.SECONDS))
         assertEquals(1, newCount.get())
     }
@@ -86,9 +88,9 @@ class LoggingTest {
     @Test fun loggerCanUnregisterItself() = withRuntime { runtime ->
         val count = AtomicInteger()
         val disabled = AtomicReference<Boolean>()
-        assertTrue(TXTemplateEngine.setLogCallback { _, _ ->
+        assertTrue(TXLogging.setLogCallback { _, _ ->
             count.incrementAndGet()
-            disabled.set(TXTemplateEngine.setLogCallback(null))
+            disabled.set(TXLogging.setLogCallback(null))
         })
         repeat(2) { assertTrue(invalidRegistration(runtime).await(5, TimeUnit.SECONDS)) }
         assertEquals(true, disabled.get())

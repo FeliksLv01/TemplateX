@@ -1,2 +1,2 @@
 export * from '../../../platform/web';
-export { textStyle } from '../../../platform/web/tx_template_engine';
+export { textStyle } from '../../../platform/web/template_engine';

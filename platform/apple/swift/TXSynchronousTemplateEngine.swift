@@ -3,63 +3,6 @@ import Foundation
 @_implementationOnly import CxxStdlib
 @_implementationOnly import TemplateXCore
 
-public enum TXJSONValue: Decodable {
-    case string(String)
-    case number(Double)
-    case boolean(Bool)
-    case object([String: TXJSONValue])
-    case array([TXJSONValue])
-    case null
-
-    public init(from decoder: Decoder) throws {
-        let value = try decoder.singleValueContainer()
-        if value.decodeNil() {
-            self = .null
-        } else if let bool = try? value.decode(Bool.self) {
-            self = .boolean(bool)
-        } else if let number = try? value.decode(Double.self) {
-            self = .number(number)
-        } else if let string = try? value.decode(String.self) {
-            self = .string(string)
-        } else if let object = try? value.decode([String: TXJSONValue].self) {
-            self = .object(object)
-        } else {
-            self = .array(try value.decode([TXJSONValue].self))
-        }
-    }
-}
-
-public struct TXRenderSnapshot: Decodable {
-    public struct Node: Decodable {
-        public let id: String
-        public let type: String
-        public let text: String
-        public let action: String
-        public let disabled: Bool
-        public let fontSize: CGFloat
-        public let fontWeight: Int
-        public let maxLines: Int
-        public let textAlign: String?
-        public let lineHeight: CGFloat?
-        public let letterSpacing: CGFloat?
-        public let padding: CGFloat
-        public let url: String?
-        public let description: String?
-        public let fit: String?
-        public let placeholder: String?
-        public let backgroundColor: String?
-        public let color: String?
-        public let props: [String: TXJSONValue]?
-        public let x: CGFloat
-        public let y: CGFloat
-        public let width: CGFloat
-        public let height: CGFloat
-    }
-    public let revision: UInt64
-    public let height: CGFloat
-    public let nodes: [Node]
-}
-
 @_spi(Testing)
 @MainActor
 public final class TXSynchronousTemplateEngine {
@@ -122,9 +65,10 @@ public final class TXSynchronousTemplateEngine {
                     Float(width),
                     { _, json, width, mode, _, _, outWidth, outHeight in
                         guard let json, let outWidth, let outHeight,
-                            let spec = try? JSONDecoder().decode(TextSpec.self, from: Data(String(cString: json).utf8))
+                            let spec = try? JSONDecoder().decode(
+                                TXTextSpec.self, from: Data(String(cString: json).utf8))
                         else { return }
-                        let layout = NativeTextLayout(spec: spec, width: mode == 0 ? 1_000_000 : CGFloat(width))
+                        let layout = TXNativeTextLayout(spec: spec, width: mode == 0 ? 1_000_000 : CGFloat(width))
                         outWidth.pointee = Float(layout.size.width)
                         outHeight.pointee = Float(layout.size.height)
                     })))

@@ -17,7 +17,7 @@ internal class TXViewStyler(private val density: Float) {
         val clipsContent = node.typed.overflow == "hidden"
         ui.border.configure(node.typed, radius, node.type == "Card")
         ui.mountView?.configure(node.typed, ui.border)
-        if (view is NativeCardView) {
+        if (view is TXNativeCardView) {
             view.setContentColor(if (node.typed.backgroundColor.isNotEmpty()) txColor(node.typed.backgroundColor) else Color.WHITE)
             view.shadowEnabled = node.typed.boxShadow == null
             view.configure(ui.border, clipsContent)
@@ -31,8 +31,8 @@ internal class TXViewStyler(private val density: Float) {
             cornerRadii = ui.border.radii(dp(node.width).toFloat(), dp(node.height).toFloat())
         }
         (view as? TXClipFrameLayout)?.apply { borderDrawable = ui.border; this.clipsContent = clipsContent }
-        (view as? NativeTextView)?.apply { borderDrawable = ui.border; this.clipsContent = clipsContent }
-        (view as? NativeImageView)?.apply {
+        (view as? TXNativeTextView)?.apply { borderDrawable = ui.border; this.clipsContent = clipsContent }
+        (view as? TXNativeImageView)?.apply {
             borderDrawable = ui.border; this.clipsContent = clipsContent
             val widths = ui.border.widths()
             setPadding(widths[3].toInt(), widths[0].toInt(), widths[1].toInt(), widths[2].toInt())

@@ -5,15 +5,15 @@ import android.graphics.Canvas
 import android.widget.ImageView
 import org.json.JSONObject
 
-class NativeImageView(context: Context, private val loader: ImageLoader) : ImageView(context) {
+class TXNativeImageView(context: Context, private val loader: TXImageLoader) : ImageView(context) {
     internal var borderDrawable: TXBorderDrawable? = null
     internal var clipsContent = true
     internal var rendererOwned = false
     internal var onLoad: ((String, Int, Int) -> Unit)? = null
     internal var onError: ((String) -> Unit)? = null
     private var currentUrl: String? = null
-    private var task: ImageLoadTask? = null
-    private var placeholderTask: ImageLoadTask? = null
+    private var task: TXImageLoadTask? = null
+    private var placeholderTask: TXImageLoadTask? = null
     private var currentPlaceholder: String? = null
     private var generation = 0
     private var fit = "fill"

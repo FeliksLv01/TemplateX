@@ -1,51 +1,51 @@
 import { forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState, type HTMLAttributes } from 'react';
-import { TXDOMRenderer } from './tx_dom_renderer';
-import { TXTemplateRender, type TXCustomRenderer } from './tx_template_render';
-import type { TXComponentRegistry } from './tx_component_registry';
-import type { TXTemplateEngine } from './tx_template_engine';
+import { DOMRenderer } from './dom_renderer';
+import { TemplateRender, type CustomRenderer } from './template_render';
+import type { ComponentRegistry } from './component_registry';
+import type { TemplateEngine } from './template_engine';
 
-export interface TXViewHandle {
+export interface TemplateViewHandle {
   readonly isClosed: boolean;
   loadTemplate(input: unknown): void;
   updateData(patch: unknown): void;
   dispatch(handle: string, payload?: unknown): void;
   registerComponent(
     manifest: { name: string; props: Record<string, string>; children?: boolean },
-    renderer: TXCustomRenderer,
+    renderer: CustomRenderer,
   ): void;
-  registerCatalogComponent(name: string, renderer: TXCustomRenderer): void;
-  debugSnapshot(): ReturnType<TXTemplateEngine['debugSnapshot']>;
-  applyA2UI(message: unknown): ReturnType<TXTemplateEngine['applyA2UI']>;
-  a2uiEvent(id: string): ReturnType<TXTemplateEngine['a2uiEvent']>;
+  registerCatalogComponent(name: string, renderer: CustomRenderer): void;
+  debugSnapshot(): ReturnType<TemplateEngine['debugSnapshot']>;
+  applyA2UI(message: unknown): ReturnType<TemplateEngine['applyA2UI']>;
+  a2uiEvent(id: string): ReturnType<TemplateEngine['a2uiEvent']>;
   close(): void;
 }
-export interface TXViewProps extends Omit<HTMLAttributes<HTMLDivElement>, 'onError' | 'onLoad' | 'children'> {
+export interface TemplateViewProps extends Omit<HTMLAttributes<HTMLDivElement>, 'onError' | 'onLoad' | 'children'> {
   template?: unknown;
-  registry?: TXComponentRegistry<TXCustomRenderer>;
-  onReady?: (view: TXViewHandle) => void;
+  registry?: ComponentRegistry<CustomRenderer>;
+  onReady?: (view: TemplateViewHandle) => void;
   onRendered?: (result: { nodeCount: number }) => void;
   onError?: (message: string) => void;
   onAction?: (handle: string, payload?: unknown) => void;
   a2ui?: boolean;
   visible?: boolean;
 }
-export const TXView = forwardRef<TXViewHandle, TXViewProps>(function TXView(
+export const TemplateView = forwardRef<TemplateViewHandle, TemplateViewProps>(function TemplateView(
   { template, registry, onReady, onRendered, onError, onAction, a2ui = false, visible = true, ...attributes },
   ref,
 ) {
-  const current = useRef<TXTemplateRender | null>(null);
+  const current = useRef<TemplateRender | null>(null);
   const callbacks = useRef({ onReady, onRendered, onError, onAction });
   callbacks.current = { onReady, onRendered, onError, onAction };
-  const [render, setRender] = useState<TXTemplateRender | null>(null);
+  const [render, setRender] = useState<TemplateRender | null>(null);
   const active = () => {
-    if (!current.current) throw new Error('TXView is not mounted');
+    if (!current.current) throw new Error('TemplateView is not mounted');
     return current.current;
   };
   const close = () => {
     current.current?.close();
     setRender(null);
   };
-  const handle = useRef<TXViewHandle>({
+  const handle = useRef<TemplateViewHandle>({
     get isClosed() {
       return !current.current || current.current.isClosed;
     },
@@ -61,9 +61,9 @@ export const TXView = forwardRef<TXViewHandle, TXViewProps>(function TXView(
   });
   useImperativeHandle(ref, () => handle.current, []);
   useLayoutEffect(() => {
-    let session: TXTemplateRender;
+    let session: TemplateRender;
     try {
-      session = new TXTemplateRender(
+      session = new TemplateRender(
         registry,
         (store) => {
           if (current.current === session) callbacks.current.onRendered?.({ nodeCount: store.size });
@@ -99,7 +99,7 @@ export const TXView = forwardRef<TXViewHandle, TXViewProps>(function TXView(
   return (
     <div {...attributes}>
       {render && !render.isClosed && visible && (
-        <TXDOMRenderer
+        <DOMRenderer
           store={render.engine.store}
           registry={render.registry}
           onAction={(event, payload) => {

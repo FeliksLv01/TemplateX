@@ -1,4 +1,4 @@
-type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
+type JSONValue = null | boolean | number | string | JSONValue[] | { [key: string]: JSONValue };
 type RecordValue = Record<string, any>;
 const styledCatalog = 'urn:templatex:a2ui:catalog:styled:v1';
 const catalog = 'https://a2ui.org/specification/v0_9_1/catalogs/basic/catalog.json';
@@ -97,7 +97,7 @@ function validateComponent(value: unknown, styled = false): asserts value is Rec
     required(value.action.event, 'name');
   }
 }
-export class TXA2UIAdapter {
+export class A2UIAdapter {
   private id = '';
   private catalogId = '';
   private components = new Map<string, RecordValue>();

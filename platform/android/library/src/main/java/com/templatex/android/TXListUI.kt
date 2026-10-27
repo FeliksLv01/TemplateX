@@ -46,7 +46,7 @@ internal class TXListUI(node: TXRenderNode, border: TXBorderDrawable, private va
         }
     }
 
-    override fun makeView(context: Context, runtime: TXTemplateEngine, imageLoader: ImageLoader): View =
+    override fun makeView(context: Context, runtime: TXTemplateEngine, imageLoader: TXImageLoader): View =
         if (isVirtual) RecyclerView(context).apply {
             layoutManager = LinearLayoutManager(context, if (isHorizontal) RecyclerView.HORIZONTAL else RecyclerView.VERTICAL, false)
                 .apply { isItemPrefetchEnabled = true }

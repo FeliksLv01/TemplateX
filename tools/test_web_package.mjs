@@ -30,17 +30,28 @@ try {
     `
 import { StrictMode, createRef } from 'react';
 import { createRoot } from 'react-dom/client';
-import { TXView, TXTemplateEngine, TXA2UIAdapter, TXComponentRegistry, type TXViewHandle } from '@templatex/web-runtime';
+import { TemplateView, TemplateEngine, A2UIAdapter, ComponentRegistry, Configuration, browserImageLoader, type TemplateViewHandle, type ThemeTokenProvider, type ImageLoader, type LogCallback, type RenderNode, type RenderSnapshot } from '@templatex/web-runtime';
+import { compileExpression, type JSONValue, type ExpressionResult } from '@templatex/web-runtime/expression';
 import '@templatex/web-runtime/style.css';
-const view = createRef<TXViewHandle>();
+const theme: ThemeTokenProvider = {snapshot:()=>({color:{},font:{body:{fontSize:14,fontWeight:400}}})};
+Configuration.configure({themeTokenProvider:theme});
+const loader: ImageLoader = browserImageLoader;
+const logger: LogCallback = () => {};
+const inspect = (snapshot: RenderSnapshot): RenderNode => snapshot.root;
+const value: JSONValue = {data:{title:'Expression'}};
+const evaluated: ExpressionResult = compileExpression('data.title')(value as Record<string,JSONValue>);
+const isolated = new TemplateEngine(()=>{},message=>{throw Error(message);});
+isolated.setLogCallback(logger); isolated.close();
+void loader; void inspect; void evaluated;
+const view = createRef<TemplateViewHandle>();
 const template = {template:{root:{id:'root',type:'Column',children:[
   {id:'title',type:'Text',props:{text:'\u0024{data.title}'}},
   {id:'button',type:'Button',props:{text:'Change'},events:{press:{action:'set',params:{title:'Tapped'}}}}
 ]}},data:{title:'Standalone'}};
-createRoot(document.getElementById('root')!).render(<StrictMode><TXView ref={view} template={template}
+createRoot(document.getElementById('root')!).render(<StrictMode><TemplateView ref={view} template={template}
   onError={message=>{document.body.dataset.error=message;}} /></StrictMode>);
 Object.assign(window,{view});
-void TXTemplateEngine; void TXA2UIAdapter; void TXComponentRegistry;
+void TemplateEngine; void A2UIAdapter; void ComponentRegistry;
 `,
   );
   await writeFile(
@@ -64,9 +75,18 @@ void TXTemplateEngine; void TXA2UIAdapter; void TXComponentRegistry;
     stdio: 'inherit',
   });
   const entry = await import(pathToFileURL(resolve(modules, '@templatex/web-runtime/index.js')));
-  for (const key of ['TXView', 'TXTemplateEngine', 'TXDOMRenderer', 'TXA2UIAdapter', 'TXComponentRegistry'])
+  for (const key of ['TemplateView', 'TemplateEngine', 'DOMRenderer', 'A2UIAdapter', 'ComponentRegistry'])
     assert.ok(key in entry, key);
-  for (const key of ['createEngine', 'Engine', 'DOMRenderer', 'ComponentRegistry', 'TXTemplateRender'])
+  for (const key of [
+    'createEngine',
+    'Engine',
+    'TXView',
+    'TXTemplateEngine',
+    'TXDOMRenderer',
+    'TXComponentRegistry',
+    'TXConfiguration',
+    'TemplateRender',
+  ])
     assert.ok(!(key in entry), key);
   const manifest = JSON.parse(await readFile(resolve(modules, '@templatex/web-runtime/package.json'), 'utf8'));
   assert.ok(manifest.exports['.'].types.includes('platform/web/index.d.ts'));

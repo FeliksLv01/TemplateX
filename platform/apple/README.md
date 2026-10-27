@@ -116,12 +116,12 @@ still reach the instance's existing error interface independently of logging.
 The internal layout coordinator is `templatex::LayoutRuntime`, distinct from the public Runtime. `testing/runtime_interop_test.cc` references both interfaces and checks type distinction, shared ownership, and destruction. It passed host and ASan/UBSan tests, guarding against same-named types across translation units causing ODR or destruction errors.
 
 The iOS screen lives in `examples/ios/App.swift`; persistent UIKit rendering lives
-in the platform library's `swift/NativeRenderer.swift`. The synchronous bridge and
-debug/compatibility snapshot models remain in `swift/TXSynchronousTemplateEngine.swift`.
+in the platform library's `swift/TXNativeRenderer.swift`. The synchronous bridge remains in `swift/TXSynchronousTemplateEngine.swift` under Testing SPI.
+Public diagnostic models live independently in `swift/TXRenderSnapshot.swift` and `swift/TXJSONValue.swift`.
 
 `swift/TXA2UIEngine.swift` is the iOS A2UI entry point for hosts such as a chat cell. Its `applyMessage` method accepts one complete v0.9.1 message after the host has handled SSE/JSONL framing. It maps the generated template to `TXTemplateEngine`, using `updateData` when the template is unchanged, and exposes click-time action context for the host to authorize and deliver. It does not open a model connection or parse raw stream fragments. The standalone iOS demo screen still uses the DSL sample; the A2UI entry point is covered by XCTest.
 
-`TXImageLoader` is a Swift platform protocol in `swift/NativeImageView.swift`. A host supplies URL resolution, network/cache/decoding, and a cancellable load task. `TXNativeImageView` applies the resolved fit and accessibility description, cancels stale requests, and never asks C++ to fetch an image. The demo supplies `TXSDWebImageLoader` backed by SDWebImage for HTTPS images; it reports main-image load/error through the template event handles.
+`TXImageLoader` is a Swift platform protocol in `swift/TXImageLoader.swift`. A host supplies URL resolution, network/cache/decoding, and a cancellable load task. `TXNativeImageView` applies the resolved fit and accessibility description, cancels stale requests, and never asks C++ to fetch an image. The demo supplies `TXSDWebImageLoader` backed by SDWebImage for HTTPS images; it reports main-image load/error through the template event handles.
 
 `TXNativeCardView` owns Card's default rounded surface, outline, and shadow. Its
 content is now a real child UIView with a parent-relative Yoga frame.

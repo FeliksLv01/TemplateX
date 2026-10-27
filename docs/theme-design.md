@@ -9,13 +9,13 @@ try TXConfiguration.refreshTheme()
 ```
 
 ```kotlin
-TemplateXConfiguration.configure(hiProvider)
-TemplateXConfiguration.refreshTheme() // Main thread
+TXConfiguration.configure(hiProvider)
+TXConfiguration.refreshTheme() // Main thread
 ```
 
 ```ts
-TemplateXConfiguration.configure({ themeTokenProvider: hiProvider });
-TemplateXConfiguration.refreshTheme();
+TXConfiguration.configure({ themeTokenProvider: hiProvider });
+TXConfiguration.refreshTheme();
 ```
 
 Swift configuration is `@MainActor`; Android configuration requires the main thread. Web/Electron configuration is local to each renderer realm: the host must forward changes through its existing IPC mechanism. No native UI objects or business theme SDK dependencies cross into Core. Hosts resolve dynamic UIColor, Android resources or CSS variables into snapshot values before returning them.
@@ -42,7 +42,7 @@ Reference: Lynx `core/renderer/css/css_variable_handler.cc::GetCSSVariableByRule
 
 ## Example theme and host adapters
 
-The shared `examples/shared/example-theme.json` contains synthetic light/dark colors and typography for the standalone demos. It is authored for this repository and does not extract resources from a host application. The theme fixture demonstrates semantic colors, state retention, dark/light switching and font scaling on all three platforms. Host applications may supply their own `ThemeTokenProvider` through the public API.
+The shared `examples/shared/example-theme.json` contains synthetic light/dark colors and typography for the standalone demos. It is authored for this repository and does not extract resources from a host application. The theme fixture demonstrates semantic colors, state retention, dark/light switching and font scaling on all three platforms. Host applications may supply their own `TXThemeTokenProvider` through the public API.
 
 ## Reference design
 

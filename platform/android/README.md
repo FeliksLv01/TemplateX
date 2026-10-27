@@ -23,6 +23,8 @@ JNI exports target `com.templatex.android.TXTemplateEngine`; `consumer-rules.pro
 
 Lynx source correspondence: `platform/android/lynx_android/src/main/java/com/lynx/tasm/LynxView.java` owns `LynxTemplateRender`, which routes loading/data/lifecycle work to its native runtime. TemplateX follows that ownership boundary while retaining JSON templates, its existing C++ Shell and typed native mutations; it does not add Lynx JavaScript dependencies.
 
+Public naming migration: `TemplateXConfiguration` is now `TXConfiguration`; theme values/provider and image loader/task use `TXTheme*` and `TXImage*` names. Native view helpers also use TX-prefixed class and file names. Process-wide logging moves from `TXTemplateEngine.setLogCallback` / nested `LogLevel` to `TXLogging.setLogCallback` / `TXLogLevel`. JNI callback ownership and its protected native class/method names are unchanged. See [the platform API matrix](../../docs/public-api.md) for the complete contract and deliberate differences.
+
 ## Validation (2026-10-27)
 
 - arm64-v8a JNI, Debug application/test APKs, Release AAR, application lint and library lint passed.
@@ -34,17 +36,17 @@ Physical-device runs, API 26 execution and performance comparisons were not part
 
 ## Host logging
 
-Register a process-wide host callback with `TXTemplateEngine.setLogCallback` before
+Register a process-wide host callback with `TXLogging.setLogCallback` before
 loading templates. It returns false on native registration failure, leaving the
 previous callback active. JVM allocation/linkage exceptions can still propagate
 during registration. Pass null to disable; closing an individual TXTemplateEngine does
 not clear the shared logger.
 
 ```kotlin
-TXTemplateEngine.setLogCallback { level, message ->
+TXLogging.setLogCallback { level, message ->
     when (level) {
-        TXTemplateEngine.LogLevel.WARNING -> android.util.Log.w("TemplateX", message)
-        TXTemplateEngine.LogLevel.ERROR -> android.util.Log.e("TemplateX", message)
+        TXLogLevel.WARNING -> android.util.Log.w("TemplateX", message)
+        TXLogLevel.ERROR -> android.util.Log.e("TemplateX", message)
     }
 }
 ```

@@ -1,10 +1,10 @@
 import { StrictMode, createRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
-import { TXView, TXTemplateEngine, TXComponentRegistry, type TXViewHandle, type FrameNode } from './templatex';
+import { TemplateView, TemplateEngine, ComponentRegistry, type TemplateViewHandle, type RenderNode } from './templatex';
 import type { ComponentType } from 'react';
 
-export async function runTXViewTests() {
+export async function runTemplateViewTests() {
   let assertions = 0;
   const check = (value: unknown, message: string) => {
     assertions++;
@@ -35,14 +35,14 @@ export async function runTXViewTests() {
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);
-  const view = createRef<TXViewHandle>();
+  const view = createRef<TemplateViewHandle>();
   const errors: string[] = [];
   let commits = 0;
   const show = (width: number) =>
     flushSync(() =>
       root.render(
         <StrictMode>
-          <TXView
+          <TemplateView
             ref={view}
             template={source}
             style={{ width }}
@@ -111,8 +111,8 @@ export async function runTXViewTests() {
     host.remove();
   }
 
-  const registry = new TXComponentRegistry<ComponentType<{ node: FrameNode }>>();
-  const seed = new TXTemplateEngine(
+  const registry = new ComponentRegistry<ComponentType<{ node: RenderNode }>>();
+  const seed = new TemplateEngine(
     () => {},
     (message) => {
       throw Error(message);
@@ -131,12 +131,17 @@ export async function runTXViewTests() {
   const customHost = document.createElement('div');
   document.body.append(customHost);
   const customRoot = createRoot(customHost);
-  const customView = createRef<TXViewHandle>();
+  const customView = createRef<TemplateViewHandle>();
   try {
     flushSync(() =>
       customRoot.render(
         <StrictMode>
-          <TXView ref={customView} template={custom} registry={registry} onError={(message) => errors.push(message)} />
+          <TemplateView
+            ref={customView}
+            template={custom}
+            registry={registry}
+            onError={(message) => errors.push(message)}
+          />
         </StrictMode>,
       ),
     );
@@ -160,12 +165,12 @@ export async function runTXViewTests() {
   const failureHost = document.createElement('div');
   document.body.append(failureHost);
   const failureRoot = createRoot(failureHost);
-  const failureView = createRef<TXViewHandle>();
+  const failureView = createRef<TemplateViewHandle>();
   let failure = '';
   try {
     flushSync(() =>
       failureRoot.render(
-        <TXView
+        <TemplateView
           ref={failureView}
           template={source}
           onRendered={() => {
@@ -190,12 +195,12 @@ export async function runTXViewTests() {
   const actionHost = document.createElement('div');
   document.body.append(actionHost);
   const actionRoot = createRoot(actionHost);
-  const actionView = createRef<TXViewHandle>();
+  const actionView = createRef<TemplateViewHandle>();
   let actionFailure = '';
   try {
     flushSync(() =>
       actionRoot.render(
-        <TXView
+        <TemplateView
           ref={actionView}
           template={source}
           onAction={() => {
@@ -219,8 +224,8 @@ export async function runTXViewTests() {
     flushSync(() => actionRoot.unmount());
     actionHost.remove();
   }
-  const invalidRegistry = new TXComponentRegistry<ComponentType<{ node: FrameNode }>>();
-  const invalidSeed = new TXTemplateEngine(
+  const invalidRegistry = new ComponentRegistry<ComponentType<{ node: RenderNode }>>();
+  const invalidSeed = new TemplateEngine(
     () => {},
     () => {},
   );
@@ -229,12 +234,12 @@ export async function runTXViewTests() {
   const invalidHost = document.createElement('div');
   document.body.append(invalidHost);
   const invalidRoot = createRoot(invalidHost);
-  const invalidView = createRef<TXViewHandle>();
+  const invalidView = createRef<TemplateViewHandle>();
   let startupError = '';
   try {
     flushSync(() =>
       invalidRoot.render(
-        <TXView
+        <TemplateView
           ref={invalidView}
           registry={invalidRegistry}
           template={source}

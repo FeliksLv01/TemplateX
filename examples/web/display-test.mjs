@@ -1,13 +1,13 @@
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
-import { TXTemplateEngine, TXComponentRegistry } from './src/templatex';
-import { TXDOMRenderer } from '../../platform/web/tx_dom_renderer';
+import { TemplateEngine, ComponentRegistry } from './src/templatex';
+import { DOMRenderer } from '../../platform/web/dom_renderer';
 
 export async function verifyDisplay() {
   const host = document.createElement('div');
   document.body.append(host);
   const failures = [];
-  const engine = await new TXTemplateEngine(
+  const engine = await new TemplateEngine(
     () => {},
     (e) => failures.push(String(e)),
   );
@@ -43,9 +43,9 @@ export async function verifyDisplay() {
   );
   const root = createRoot(host);
   root.render(
-    createElement(TXDOMRenderer, {
+    createElement(DOMRenderer, {
       store: engine.store,
-      registry: new TXComponentRegistry(),
+      registry: new ComponentRegistry(),
       onAction: (h) => engine.dispatch(h),
       onError: (e) => failures.push(String(e)),
     }),

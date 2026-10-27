@@ -33,7 +33,7 @@ The background's alpha leaves child text opaque. `opacity` remains independently
 
 Types are authored in `catalog/shared/box.ts`; defaults/platform update effects are in `tools/codegen/runtime_policy.py`, followed by generated projections. Core validation and layout projection remain explicit. Display changes dirty layout and publish typed style mutations; Yoga receives `YGDisplayNone/Flex` and skips measurement through its native algorithm. Normalized logical data stays present.
 
-Web `template_assembler.ts` validates display and rejects press dispatch from hidden ancestors. `tx_dom_renderer.tsx` preserves CSS display-none even on Text, whose internal text formatter also sets display. The browser owns layout/painting/accessibility pruning; DOM hosts remain mounted.
+Web `template_assembler.ts` validates display and rejects press dispatch from hidden ancestors. `dom_renderer.tsx` preserves CSS display-none even on Text, whose internal text formatter also sets display. The browser owns layout/painting/accessibility pruning; DOM hosts remain mounted.
 
 iOS `TXViewStyler` applies the typed display to `UIView.isHidden`; `TXShadowPainter` removes and suppresses sibling outer-shadow layers while hidden. Android `TXViewStyler` sets GONE/VISIBLE on the mount wrapper, covering both component content and its shadow. Neither platform decodes raw JSON style dictionaries during painting. Core press dispatch also rejects hidden target/ancestor paths; resource load/error events remain allowed.
 

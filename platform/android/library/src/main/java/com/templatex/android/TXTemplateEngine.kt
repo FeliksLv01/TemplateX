@@ -17,7 +17,7 @@ class TXTemplateEngine(context: Context, private val debugSnapshots: Boolean = f
          * block or touch UI. Replacement does not wait for in-flight callbacks.
          * Returns false on native registration failure; the old logger stays active.
          */
-        @JvmStatic fun setLogCallback(callback: ((LogLevel, String) -> Unit)?): Boolean =
+        internal fun setLogCallback(callback: ((TXLogLevel, String) -> Unit)?): Boolean =
             setLogSink(callback?.let { LogSink(it) })
         @JvmStatic private external fun create(runtime: TXTemplateEngine, debugSnapshots: Boolean): Long
         @JvmStatic private external fun destroy(handle: Long)
@@ -38,15 +38,14 @@ class TXTemplateEngine(context: Context, private val debugSnapshots: Boolean = f
         internal fun applyA2UIMessage(handle: Long, message: String) = a2uiApply(handle, message.toByteArray()).toString(Charsets.UTF_8)
         internal fun getA2UIEvent(handle: Long, id: String) = a2uiEvent(handle, id.toByteArray()).toString(Charsets.UTF_8)
     }
-    enum class LogLevel { WARNING, ERROR }
-    private class LogSink(private val callback: (LogLevel, String) -> Unit) {
+    private class LogSink(private val callback: (TXLogLevel, String) -> Unit) {
         @Suppress("unused") // Called by JNI; kept by consumer-rules.pro.
         private fun onLog(level: Int, message: ByteArray) {
-            callback(if (level == 1) LogLevel.WARNING else LogLevel.ERROR, message.toString(Charsets.UTF_8))
+            callback(if (level == 1) TXLogLevel.WARNING else TXLogLevel.ERROR, message.toString(Charsets.UTF_8))
         }
     }
     private val main = Handler(Looper.getMainLooper())
-    val textMeasurer = NativeTextMeasurer(context)
+    val textMeasurer = TXNativeTextMeasurer(context)
     val components = TXNativeComponentRegistry(this)
     var onSnapshot: ((JSONObject) -> Unit)? = null
     var onBatch: ((JSONArray) -> Unit)? = null
@@ -57,9 +56,9 @@ class TXTemplateEngine(context: Context, private val debugSnapshots: Boolean = f
     private var committed = 0L
     init {
         ui(); handle = create(this, debugSnapshots); check(handle != 0L)
-        updateTheme(handle, TemplateXConfiguration.themeJSON.toByteArray())
+        updateTheme(handle, TXConfiguration.themeJSON.toByteArray())
         val weak = java.lang.ref.WeakReference(this)
-        themeObserver = TemplateXConfiguration.observe { json ->
+        themeObserver = TXConfiguration.observe { json ->
             weak.get()?.let { runtime ->
                 if (runtime.handle != 0L) runtime.nativeCall { updateTheme(runtime.handle, json.toByteArray()) }
             }

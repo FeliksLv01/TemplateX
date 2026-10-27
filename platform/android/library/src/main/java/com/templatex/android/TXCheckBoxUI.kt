@@ -15,7 +15,7 @@ import kotlin.math.roundToInt
 
 internal class TXCheckBoxUI(node: TXRenderNode, border: TXBorderDrawable, private val density: Float) : TXPlatformUI(node, border) {
     var onChange: ((Boolean) -> Unit)? = null
-    override fun makeView(context: Context, runtime: TXTemplateEngine, imageLoader: ImageLoader): View = TXNativeCheckBox(context).apply {
+    override fun makeView(context: Context, runtime: TXTemplateEngine, imageLoader: TXImageLoader): View = TXNativeCheckBox(context).apply {
         onChange = { checked -> this@TXCheckBoxUI.onChange?.invoke(checked) }
     }
     override fun updateEvent(interaction: TXNodeInteraction, onAction: ((String) -> Unit)?) {

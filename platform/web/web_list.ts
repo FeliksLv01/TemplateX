@@ -7,7 +7,7 @@ export interface ListItem {
 }
 
 // The List component owns viewport geometry, keyed measurements and idle work.
-// TXDOMRenderer only supplies typed items and retained child hosts.
+// DOMRenderer only supplies typed items and retained child hosts.
 export class WebList {
   private items: readonly ListItem[] = [];
   private children = new Map<string, HTMLElement>();

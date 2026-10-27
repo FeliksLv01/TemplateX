@@ -6,10 +6,10 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Test
 import org.junit.Assert.*
 import com.templatex.android.TXTemplateEngine
-import com.templatex.android.ImageLoader
-import com.templatex.android.ImageLoadTask
-import com.templatex.android.NativeImageView
-import com.templatex.android.NativeCardView
+import com.templatex.android.TXImageLoader
+import com.templatex.android.TXImageLoadTask
+import com.templatex.android.TXNativeImageView
+import com.templatex.android.TXNativeCardView
 import com.templatex.android.TXBorderDrawable
 import com.templatex.android.TXGeneratedNodeProperties
 import android.graphics.drawable.ColorDrawable
@@ -231,7 +231,7 @@ class TemplateEngineTest {
                     val first = manager.findFirstVisibleItemPosition()
                     val last = manager.findLastVisibleItemPosition()
                     val complete = first >= 0 && (first..last).all { index ->
-                        manager.findViewByPosition(index)?.let { row -> findView(row) { it is com.templatex.android.NativeTextView || it is android.widget.TextView } } != null
+                        manager.findViewByPosition(index)?.let { row -> findView(row) { it is com.templatex.android.TXNativeTextView || it is android.widget.TextView } } != null
                     }
                     complete
                 }
@@ -251,7 +251,7 @@ class TemplateEngineTest {
                         // heights arrive; inspect the actual viewport rather than the target.
                         val complete = first >= 0 && (first..last).all { index ->
                             val row = manager.findViewByPosition(index)
-                            row != null && findView(row) { it is com.templatex.android.NativeTextView || it is android.widget.TextView } != null
+                            row != null && findView(row) { it is com.templatex.android.TXNativeTextView || it is android.widget.TextView } != null
                         }
                         complete
                     }
@@ -274,10 +274,10 @@ class TemplateEngineTest {
             runtime = TXTemplateEngine(instrumentation.targetContext).apply {
                 onError = { failure.set(it); ready.countDown(); recycled.countDown() }
             }
-            val loader = object : ImageLoader {
-                override fun load(url: String, completion: (Drawable?) -> Unit): ImageLoadTask {
+            val loader = object : TXImageLoader {
+                override fun load(url: String, completion: (Drawable?) -> Unit): TXImageLoadTask {
                     completions.add(completion)
-                    return ImageLoadTask { cancelled = true }
+                    return TXImageLoadTask { cancelled = true }
                 }
             }
             renderer = com.templatex.android.TXNativeRenderer(host, runtime!!, loader)
@@ -291,14 +291,14 @@ class TemplateEngineTest {
         try {
             assertTrue(ready.await(5, TimeUnit.SECONDS))
             assertNull(failure.get())
-            lateinit var image: NativeImageView
+            lateinit var image: TXNativeImageView
             instrumentation.runOnMainSync {
                 val recycler = renderer!!.viewForId("feed") as androidx.recyclerview.widget.RecyclerView
                 @Suppress("UNCHECKED_CAST")
                 val adapter = recycler.adapter as androidx.recyclerview.widget.RecyclerView.Adapter<androidx.recyclerview.widget.RecyclerView.ViewHolder>
                 val holder = adapter.createViewHolder(recycler, adapter.getItemViewType(0))
                 adapter.bindViewHolder(holder, 0)
-                image = renderer!!.viewForId("feed/0/photo/cell/image") as NativeImageView
+                image = renderer!!.viewForId("feed/0/photo/cell/image") as TXNativeImageView
                 assertEquals(1, completions.size)
                 adapter.onViewRecycled(holder)
                 assertSame(image, renderer!!.viewForId("feed/0/photo/cell/image"))
@@ -332,8 +332,8 @@ class TemplateEngineTest {
             runtime = TXTemplateEngine(instrumentation.targetContext).apply {
                 onError = { failure.set(it); mounted.countDown() }
             }
-            renderer = com.templatex.android.TXNativeRenderer(host, runtime!!, object : ImageLoader {
-                override fun load(url: String, completion: (Drawable?) -> Unit) = ImageLoadTask {}
+            renderer = com.templatex.android.TXNativeRenderer(host, runtime!!, object : TXImageLoader {
+                override fun load(url: String, completion: (Drawable?) -> Unit) = TXImageLoadTask {}
             })
             runtime!!.onBatch = { batch ->
                 renderer!!.apply(batch)
@@ -573,7 +573,7 @@ class TemplateEngineTest {
         val failure = AtomicReference<String>()
         var runtime: TXTemplateEngine? = null
         instrumentation.runOnMainSync {
-            assertNotNull(NativeCardView(instrumentation.targetContext).contentView.background)
+            assertNotNull(TXNativeCardView(instrumentation.targetContext).contentView.background)
             runtime = TXTemplateEngine(instrumentation.targetContext, debugSnapshots = true).apply {
                 onError = { failure.set(it); committed.countDown() }
                 onSnapshot = { snapshot ->
@@ -603,8 +603,8 @@ class TemplateEngineTest {
             runtime = TXTemplateEngine(instrumentation.targetContext).apply {
                 onError = { failure.set(it); mounted.countDown(); updated.countDown() }
             }
-            renderer = com.templatex.android.TXNativeRenderer(host, runtime!!, object : ImageLoader {
-                override fun load(url: String, completion: (Drawable?) -> Unit) = ImageLoadTask {}
+            renderer = com.templatex.android.TXNativeRenderer(host, runtime!!, object : TXImageLoader {
+                override fun load(url: String, completion: (Drawable?) -> Unit) = TXImageLoadTask {}
             })
             runtime!!.onBatch = { batch ->
                 renderer!!.apply(batch)
@@ -620,7 +620,7 @@ class TemplateEngineTest {
             assertTrue(mounted.await(5, TimeUnit.SECONDS))
             assertNull(failure.get())
             instrumentation.runOnMainSync {
-                val card = renderer!!.viewForId("card") as NativeCardView
+                val card = renderer!!.viewForId("card") as TXNativeCardView
                 val body = renderer!!.viewForId("body") as android.widget.FrameLayout
                 assertSame(card.contentView, body.parent.parent)
                 assertTrue(card.contentView.clipsContent)
@@ -633,7 +633,7 @@ class TemplateEngineTest {
             assertTrue(updated.await(5, TimeUnit.SECONDS))
             assertNull(failure.get())
             instrumentation.runOnMainSync {
-                val card = renderer!!.viewForId("card") as NativeCardView
+                val card = renderer!!.viewForId("card") as TXNativeCardView
                 assertFalse(card.contentView.clipsContent)
                 assertEquals(0f, card.elevation)
             }
@@ -649,7 +649,7 @@ class TemplateEngineTest {
                 clipChildren = false
                 clipToPadding = false
             }
-            host.addView(NativeCardView(context), android.widget.FrameLayout.LayoutParams(px(120), px(80)).apply {
+            host.addView(TXNativeCardView(context), android.widget.FrameLayout.LayoutParams(px(120), px(80)).apply {
                 leftMargin = px(30)
                 topMargin = px(30)
             })
@@ -672,16 +672,16 @@ class TemplateEngineTest {
         val failure = AtomicReference<String>()
         val completions = mutableListOf<(Drawable?) -> Unit>()
         var cancelled = false
-        val loader = object : ImageLoader {
-            override fun load(url: String, completion: (Drawable?) -> Unit): ImageLoadTask {
+        val loader = object : TXImageLoader {
+            override fun load(url: String, completion: (Drawable?) -> Unit): TXImageLoadTask {
                 completions.add(completion)
-                return ImageLoadTask { if (url.endsWith("old.png")) cancelled = true }
+                return TXImageLoadTask { if (url.endsWith("old.png")) cancelled = true }
             }
         }
         var runtime: TXTemplateEngine? = null
-        lateinit var view: NativeImageView
+        lateinit var view: TXNativeImageView
         instrumentation.runOnMainSync {
-            view = NativeImageView(instrumentation.targetContext, loader)
+            view = TXNativeImageView(instrumentation.targetContext, loader)
             runtime = TXTemplateEngine(instrumentation.targetContext, debugSnapshots = true).apply {
                 onError = { failure.set(it); loaded.countDown(); updated.countDown() }
                 onSnapshot = { snapshot ->
@@ -887,7 +887,7 @@ class TemplateEngineTest {
                 override fun run() {
                     val root = activity.window.decorView
                     val list = find(root) { it is androidx.recyclerview.widget.RecyclerView } as? androidx.recyclerview.widget.RecyclerView
-                    val image = find(root) { it is NativeImageView }
+                    val image = find(root) { it is TXNativeImageView }
                     val button = find(root) { it is android.widget.Button && it.text == "点击 cell" }
                     if (list?.adapter?.itemCount == 24 && image != null && button != null) buttonReady.countDown()
                     else if (android.os.SystemClock.uptimeMillis() < deadline) handler.postDelayed(this, 50)

@@ -2,7 +2,7 @@ package com.templatex.demo
 
 import androidx.test.platform.app.InstrumentationRegistry
 import com.templatex.android.TXTemplateEngine
-import com.templatex.android.TemplateXConfiguration
+import com.templatex.android.TXConfiguration
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -19,7 +19,7 @@ class ThemeEngineTest {
             typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, 400, false)
         }
         val input = """{"text":"MMMM","fontSize":24,"fontWeight":400,"maxLines":0}""".toByteArray()
-        val measured = com.templatex.android.NativeTextMeasurer(context).measure(input, 320f, 1, 0f, 0)
+        val measured = com.templatex.android.TXNativeTextMeasurer(context).measure(input, 320f, 1, 0f, 0)
         val expected = kotlin.math.ceil(paint.measureText("MMMM")) / density
         assertEquals(expected, measured[0], 1f / density)
     }
@@ -46,7 +46,7 @@ class ThemeEngineTest {
             ExampleThemeTokenProvider.initialize(instrumentation.targetContext.assets)
             ExampleThemeTokenProvider.isDark = false
             ExampleThemeTokenProvider.scale = 1f
-            TemplateXConfiguration.configure(ExampleThemeTokenProvider)
+            TXConfiguration.configure(ExampleThemeTokenProvider)
             first = TXTemplateEngine(instrumentation.targetContext, true)
             second = TXTemplateEngine(instrumentation.targetContext, true)
             listOf(first, second).forEachIndexed { index, engine ->
@@ -58,19 +58,19 @@ class ThemeEngineTest {
             submit { first.load(input, 320f); second.load(input, 320f) }
             val height = snapshots.getValue(0).getDouble("height")
             submit { first.updateData("""{"clicks":3}"""); second.updateData("""{"clicks":0}""") }
-            submit { ExampleThemeTokenProvider.isDark = true; TemplateXConfiguration.refreshTheme() }
+            submit { ExampleThemeTokenProvider.isDark = true; TXConfiguration.refreshTheme() }
             assertEquals("#F9FAFB", node(snapshots.getValue(0), "theme-title").getString("color"))
             assertEquals(node(snapshots.getValue(0), "theme-title").getString("color"), node(snapshots.getValue(1), "theme-title").getString("color"))
             assertEquals("已点击，状态保留", node(snapshots.getValue(0), "theme-counter").getString("text"))
             assertEquals(height, snapshots.getValue(0).getDouble("height"), 0.01)
-            submit { ExampleThemeTokenProvider.scale = 1.25f; TemplateXConfiguration.refreshTheme() }
+            submit { ExampleThemeTokenProvider.scale = 1.25f; TXConfiguration.refreshTheme() }
             assertTrue(snapshots.getValue(0).getDouble("height") > height)
             assertEquals(30.0, node(snapshots.getValue(0), "theme-title").getDouble("fontSize"), 0.01)
         } finally {
             instrumentation.runOnMainSync {
                 first.close(); second.close()
                 ExampleThemeTokenProvider.isDark = false; ExampleThemeTokenProvider.scale = 1f
-                TemplateXConfiguration.refreshTheme()
+                TXConfiguration.refreshTheme()
             }
         }
     }

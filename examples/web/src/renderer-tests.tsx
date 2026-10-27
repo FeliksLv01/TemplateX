@@ -1,8 +1,8 @@
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
-import { TXTemplateEngine, TXComponentRegistry, type FrameNode } from './templatex';
+import { TemplateEngine, ComponentRegistry, type RenderNode } from './templatex';
 import { selectCatalogBadgeProperties } from '../../../platform/web/generated_node_properties';
-import { TXDOMRenderer } from '../../../platform/web/tx_dom_renderer';
+import { DOMRenderer } from '../../../platform/web/dom_renderer';
 import { NodeStore } from '../../../platform/web/node_store';
 import type { ComponentType } from 'react';
 
@@ -60,11 +60,11 @@ export async function runRendererTests() {
 
   const errors: string[] = [],
     commits: number[] = [];
-  const instance = await new TXTemplateEngine(
+  const instance = await new TemplateEngine(
     (value) => commits.push(value.size),
     (error) => errors.push(error),
   );
-  const registry = new TXComponentRegistry<ComponentType<{ node: FrameNode }>>();
+  const registry = new ComponentRegistry<ComponentType<{ node: RenderNode }>>();
   let customPaints = 0;
   registry.register(instance, { name: 'Badge', props: { label: 'string' } }, ({ node }) => {
     customPaints++;
@@ -122,7 +122,7 @@ export async function runRendererTests() {
     await settle();
     flushSync(() =>
       root.render(
-        <TXDOMRenderer
+        <DOMRenderer
           store={instance.store}
           registry={registry}
           onAction={onAction}
@@ -392,7 +392,7 @@ export async function runRendererTests() {
     container.remove();
   }
   let failed = false;
-  const failing = await new TXTemplateEngine(
+  const failing = await new TemplateEngine(
     () => {
       throw new Error('consumer failed');
     },
@@ -409,7 +409,7 @@ export async function runRendererTests() {
     closed = true;
   }
   check(failed && closed, 'consumer failure stops dependent submissions');
-  const broken = await new TXTemplateEngine(
+  const broken = await new TemplateEngine(
     () => {},
     () => {},
   );
@@ -423,7 +423,7 @@ export async function runRendererTests() {
   try {
     flushSync(() =>
       errorRoot.render(
-        <TXDOMRenderer
+        <DOMRenderer
           store={broken.store}
           registry={registry}
           onAction={onAction}

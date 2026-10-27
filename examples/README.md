@@ -42,7 +42,7 @@ The sync script pins and verifies dependency archive hashes. Mobile Core and the
 
 ## Web / Electron
 
-The Demo renders through the public React `TXView` entry, using the same `platform/web/index.ts` exports as an independent package consumer. It no longer wires an engine callback to a renderer. The view owns engine setup/teardown; the host retains its application modes and A2UI delivery policy.
+The Demo renders through the public React `TemplateView` entry, using the same `platform/web/index.ts` exports as an independent package consumer. It no longer wires an engine callback to a renderer. The view owns engine setup/teardown; the host retains its application modes and A2UI delivery policy.
 
 Requires Node.js 22.12+, npm, Java 17, and the pinned ANTLR tool from dependency sync. Emscripten is only needed for optional WASM comparisons.
 

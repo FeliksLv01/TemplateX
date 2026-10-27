@@ -39,11 +39,11 @@ async function verify(page, platform) {
   assert.equal(errors.length,0,errors.join('\n'));
   if (platform === 'web') {
     const logging = await page.evaluate(async () => {
-      const {TXTemplateEngine} = await import('/src/templatex.ts');
+      const {TemplateEngine} = await import('/src/templatex.ts');
       const logs=[], failures=[];
       let commits=0, replacement=0, otherLogs=0, reentryRejected=false;
-      const instance=await new TXTemplateEngine(()=>commits++, error=>failures.push(error));
-      const other=await new TXTemplateEngine(()=>{}, ()=>{});
+      const instance=await new TemplateEngine(()=>commits++, error=>failures.push(error));
+      const other=await new TemplateEngine(()=>{}, ()=>{});
       const invalid=()=>instance.registerComponent({name:'',props:{}});
       try {
         invalid(); // No logger is required for operation errors.
@@ -69,8 +69,8 @@ async function verify(page, platform) {
     assert.ok(logging.logs.every(([level,message])=>level==='error' && message.length>0));
     assert.deepEqual({...logging,logs:undefined},{logs:undefined,errors:7,replacement:1,otherLogs:1,reentryRejected:true,commits:1,closed:true});
     console.log('PASS web host logging: errors, throwing callback, replacement, disable, isolation, safe close');
-    const viewAssertions=await page.evaluate(async()=> (await import('/src/tx-view-tests.tsx')).runTXViewTests());
-    console.log(`PASS web TXView lifecycle: ${viewAssertions} assertions`);
+    const viewAssertions=await page.evaluate(async()=> (await import('/src/template-view-tests.tsx')).runTemplateViewTests());
+    console.log(`PASS web TemplateView lifecycle: ${viewAssertions} assertions`);
     const assertions=await page.evaluate(async()=> (await import('/src/renderer-tests.tsx')).runRendererTests());
     console.log(`PASS web typed renderer: ${assertions} assertions`);
     const expressions=await page.evaluate(async()=> (await import('/src/expression-tests.ts')).runExpressionTests());
@@ -78,9 +78,9 @@ async function verify(page, platform) {
     const incremental=await page.evaluate(async()=> (await import('/src/incremental-tests.ts')).runIncrementalTests());
     console.log(`PASS web dependency updates and subtree reuse: ${incremental} assertions`);
     const generatedProps=await page.evaluate(async()=>{
-      const {TXTemplateEngine}=await import('/src/templatex.ts');
+      const {TemplateEngine}=await import('/src/templatex.ts');
       const errors=[];
-      const instance=await new TXTemplateEngine(()=>{},error=>errors.push(error));
+      const instance=await new TemplateEngine(()=>{},error=>errors.push(error));
       instance.load({template:{root:{id:'text',type:'Text',props:{text:'hello',disabled:true}}},data:{}},320);
       instance.load({template:{root:{id:'button',type:'Button',props:{text:'go',disabled:'true'}}},data:{}},320);
       instance.close();return errors;
@@ -90,10 +90,10 @@ async function verify(page, platform) {
     assert.ok(generatedProps[1].includes('boolean'));
     console.log('PASS web generated component prop applicability and primitive type');
     const composition = await page.evaluate(async () => {
-      const {TXTemplateEngine} = await import('/src/templatex.ts');
+      const {TemplateEngine} = await import('/src/templatex.ts');
       let resolve, reject;
       const ready = new Promise((yes,no) => {resolve=yes; reject=no;});
-      const instance = await new TXTemplateEngine(() => resolve(instance.debugSnapshot()), reject);
+      const instance = await new TemplateEngine(() => resolve(instance.debugSnapshot()), reject);
       instance.load({template:{components:{Label:{props:{value:'string'},root:{id:'root',type:'Text',props:{text:'${props.value}'},style:{height:20}}}},root:{id:'page',type:'Column',children:[{id:'left',type:'Component',component:'Label',props:{value:'${data.left}'}},{id:'right',type:'Component',component:'Label',props:{value:'${data.right}'}}]}},data:{left:'One',right:'Two'}},200);
       const frame = await ready;
       instance.close();
@@ -101,11 +101,11 @@ async function verify(page, platform) {
     });
     assert.deepEqual(composition,[['left/root','One'],['right/root','Two']]);
     const custom = await page.evaluate(async () => {
-      const {TXTemplateEngine, TXComponentRegistry} = await import('/src/templatex.ts');
+      const {TemplateEngine, ComponentRegistry} = await import('/src/templatex.ts');
       const frames = [];
       const errors = [];
-      const instance = await new TXTemplateEngine(() => frames.push(instance.debugSnapshot()), error => errors.push(error));
-      const registry = new TXComponentRegistry();
+      const instance = await new TemplateEngine(() => frames.push(instance.debugSnapshot()), error => errors.push(error));
+      const registry = new ComponentRegistry();
       registry.register(instance, {name:'BusinessBadge',props:{label:'string'}}, node => node.props.label);
       instance.load({template:{root:{id:'badge',type:'BusinessBadge',props:{label:'${data.label}'},style:{height:24}}},data:{label:'Draft'}},200);
       await new Promise((resolve,reject) => {const start=Date.now();const poll=()=>frames.length?resolve():Date.now()-start>3000?reject(new Error('custom load timeout')):setTimeout(poll,10);poll();});
@@ -117,10 +117,10 @@ async function verify(page, platform) {
     });
     assert.deepEqual(custom,{type:'BusinessBadge',height:24,label:'Published',errors:[]});
     const card = await page.evaluate(async () => {
-      const {TXTemplateEngine} = await import('/src/templatex.ts');
+      const {TemplateEngine} = await import('/src/templatex.ts');
       let resolveSnapshot;
       const snapshot = new Promise(resolve => {resolveSnapshot = resolve;});
-      const instance = await new TXTemplateEngine(() => resolveSnapshot(instance.debugSnapshot()), error => {throw new Error(error);});
+      const instance = await new TemplateEngine(() => resolveSnapshot(instance.debugSnapshot()), error => {throw new Error(error);});
       instance.load({template:{root:{id:'surface',type:'Card',children:[{id:'body',type:'View',style:{height:20}}]}},data:{}},200);
       const frame = await snapshot;
       instance.close();
@@ -140,11 +140,11 @@ async function verify(page, platform) {
     assert.equal(cardPaint.border,'1px');
     assert.notEqual(cardPaint.shadow,'none');
     const image = await page.evaluate(async () => {
-      const {TXTemplateEngine, browserImageLoader} = await import('/src/templatex.ts');
+      const {TemplateEngine, browserImageLoader} = await import('/src/templatex.ts');
       const url = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="2" height="1"/%3E';
       let resolveSnapshot;
       const snapshot = new Promise(resolve => {resolveSnapshot = resolve;});
-      const instance = await new TXTemplateEngine(() => resolveSnapshot(instance.debugSnapshot()), error => {throw new Error(error);});
+      const instance = await new TemplateEngine(() => resolveSnapshot(instance.debugSnapshot()), error => {throw new Error(error);});
       instance.load({template:{root:{id:'image',type:'Image',props:{url,description:'test image',fit:'contain'},style:{aspectRatio:2}}},data:{}},200);
       const frame = (await snapshot).nodes[0];
       const element = document.createElement('img');
@@ -156,11 +156,11 @@ async function verify(page, platform) {
     });
     assert.deepEqual(image,{aspectRatio:2,alt:'test image',naturalWidth:2});
     const delivered = await page.evaluate(async () => {
-      const {TXTemplateEngine} = await import('/src/templatex.ts');
+      const {TemplateEngine} = await import('/src/templatex.ts');
       let loaded;
       const ready = new Promise(resolve => {loaded = resolve;});
       const errors = [];
-      const instance = await new TXTemplateEngine(() => loaded(), error => errors.push(error));
+      const instance = await new TemplateEngine(() => loaded(), error => errors.push(error));
       instance.load({template:{root:{id:'text',type:'Text',props:{text:'ready'}}},data:{}},390);
       await ready;
       instance.dispatch('invalid'); instance.resize(320);
@@ -171,9 +171,9 @@ async function verify(page, platform) {
     assert.equal(delivered.length,1,'operation error must survive visual coalescing');
     assert.ok(delivered[0].includes('event handle'));
     const cancelled = await page.evaluate(async () => {
-      const {TXTemplateEngine} = await import('/src/templatex.ts');
+      const {TemplateEngine} = await import('/src/templatex.ts');
       let commits = 0;
-      const instance = await new TXTemplateEngine(() => {commits++;}, () => {commits++;});
+      const instance = await new TemplateEngine(() => {commits++;}, () => {commits++;});
       instance.load({template:{root:{id:'text',type:'Text',props:{text:'pending'}}},data:{}},390);
       instance.close();
       await new Promise(resolve => setTimeout(resolve,60));
@@ -470,20 +470,20 @@ if(process.argv.includes('--electron')) {
     assert.ok(await page.locator('[data-id="theme-root"]').evaluate(node=>node.clientHeight)>themeHeight);
     await page.screenshot({path:new URL('web-theme-large.png',evidence).pathname,fullPage:true});
     const globalTheme=await page.evaluate(async()=>{
-      const {TXTemplateEngine,TemplateXConfiguration}=await import('/src/templatex.ts');
+      const {TemplateEngine,Configuration}=await import('/src/templatex.ts');
       const {exampleThemeTokenProvider}=await import('/src/example-theme.ts');
       const {default:sample}=await import('/src/theme-fixture.ts');
       const failures=[];let firstCommits=0,secondCommits=0;
-      const first=await new TXTemplateEngine(()=>firstCommits++,e=>failures.push(e));
-      const second=await new TXTemplateEngine(()=>secondCommits++,e=>failures.push(e));
+      const first=await new TemplateEngine(()=>firstCommits++,e=>failures.push(e));
+      const second=await new TemplateEngine(()=>secondCommits++,e=>failures.push(e));
       first.load(sample,320);second.load(sample,320);
       await new Promise(resolve=>queueMicrotask(resolve));
-      exampleThemeTokenProvider.dark=false;TemplateXConfiguration.refreshTheme();
+      exampleThemeTokenProvider.dark=false;Configuration.refreshTheme();
       await new Promise(resolve=>queueMicrotask(resolve));
       const firstColor=first.debugSnapshot().nodes.find(n=>n.id==='theme-title').style.color;
       const secondColor=second.debugSnapshot().nodes.find(n=>n.id==='theme-title').style.color;
       first.close();const closedCommits=firstCommits;
-      exampleThemeTokenProvider.dark=true;TemplateXConfiguration.refreshTheme();
+      exampleThemeTokenProvider.dark=true;Configuration.refreshTheme();
       await new Promise(resolve=>queueMicrotask(resolve));
       const result={failures,firstColor,secondColor,closedStable:firstCommits===closedCommits,secondUpdated:secondCommits===3};
       second.close();return result;

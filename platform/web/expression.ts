@@ -2,7 +2,7 @@ import { CharStream, CommonTokenStream } from 'antlr4';
 import HiExpressionLexer from './generated_expression/HiExpressionLexer';
 import HiExpressionParser from './generated_expression/HiExpressionParser';
 
-export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
+export type JSONValue = null | boolean | number | string | JSONValue[] | { [key: string]: JSONValue };
 type Kind =
   | 'literal'
   | 'identifier'
@@ -17,21 +17,21 @@ type Kind =
 type Ast = {
   kind: Kind;
   name?: string;
-  literal?: Json;
+  literal?: JSONValue;
   children: Ast[];
   keys?: string[];
   optional?: boolean;
   line: number;
   column: number;
 };
-type Read = { value: Json; missing: boolean; path?: string; short?: boolean };
+type Read = { value: JSONValue; missing: boolean; path?: string; short?: boolean };
 const missing = Symbol('missing');
-type RuntimeValue = Json | typeof missing;
+type RuntimeValue = JSONValue | typeof missing;
 const encoder = new TextEncoder();
 const pointer = (value: string) => value.replaceAll('~', '~0').replaceAll('/', '~1');
 const rules = (context: any, index: number): any[] =>
   (context?.children ?? []).filter((child: any) => child.ruleIndex === index);
-const isObject = (value: unknown): value is Record<string, Json> =>
+const isObject = (value: unknown): value is Record<string, JSONValue> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 const kindOf = (value: unknown) =>
   value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value === 'object' ? 'object' : typeof value;
@@ -214,11 +214,11 @@ function infer(node: Ast): string {
   }
 }
 export interface ExpressionResult {
-  value: Json;
+  value: JSONValue;
   reads: Set<string>;
   steps: number;
 }
-export type CompiledExpression = ((context: Record<string, Json>) => ExpressionResult) & {
+export type CompiledExpression = ((context: Record<string, JSONValue>) => ExpressionResult) & {
   /** Non-optional member chain with literal string keys; empty for computed expressions. */
   readonly staticMemberPath: readonly string[];
 };
@@ -269,12 +269,12 @@ export function compileExpression(source: string): CompiledExpression {
     n.children.forEach((child) => checkDepth(child, depth + 1));
   };
   checkDepth(ast);
-  const evaluate = (context: Record<string, Json>): ExpressionResult => {
+  const evaluate = (context: Record<string, JSONValue>): ExpressionResult => {
     const reads = new Set<string>();
     let steps = 0,
       nodes = 0,
       bytes = 0;
-    const scan = (value: Json, depth = 0): void => {
+    const scan = (value: JSONValue, depth = 0): void => {
       if (++nodes > 10000 || depth > 64) fail('BudgetError: value nodes/depth');
       if (typeof value === 'number') numberPolicy(value);
       if (typeof value === 'string') {
@@ -306,7 +306,7 @@ export function compileExpression(source: string): CompiledExpression {
       if (typeof x !== 'boolean') fail('TypeError: expected bool');
       return x;
     };
-    const equal = (a: Json, b: Json): boolean => {
+    const equal = (a: JSONValue, b: JSONValue): boolean => {
       if (++steps > 10000) fail('BudgetError: comparison steps');
       if (kindOf(a) !== kindOf(b)) return false;
       if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((v, i) => equal(v, b[i]));
@@ -320,7 +320,7 @@ export function compileExpression(source: string): CompiledExpression {
     const run = (n: Ast, depth = 0): Read => {
       if (++steps > 10000 || depth > 64) fail('BudgetError: evaluation steps/depth', n.line, n.column);
       const child = (i: number) => run(n.children[i], depth + 1),
-        value = (v: Json): Read => ({ value: v, missing: false });
+        value = (v: JSONValue): Read => ({ value: v, missing: false });
       let result: Read;
       switch (n.kind) {
         case 'literal':
@@ -349,7 +349,7 @@ export function compileExpression(source: string): CompiledExpression {
           const target = present(base),
             k = present(key);
           let found = false,
-            v: Json = null,
+            v: JSONValue = null,
             segment = '';
           if (isObject(target)) {
             if (typeof k !== 'string') fail('TypeError: object key must be string');

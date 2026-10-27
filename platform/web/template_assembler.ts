@@ -1,12 +1,12 @@
 import { checkBoxColors, validateCheckBoxProperty } from './check_box_spec';
-import { validateThemeTokens, type ThemeTokens } from './theme';
-import { compileExpression, type Json } from './expression';
+import { validateThemeTokens, type ThemeTokens } from './configuration';
+import { compileExpression, type JSONValue } from './expression';
 import { generatedComponent, generatedPlatformManifest } from './generated_components';
 import { generatedNodePropertyType } from './generated_node_properties';
 import type { Mutation } from './node_store';
 import { validateWebOverlayStyle, webOverlayStyleNames } from './overlay_style';
 
-type ObjectValue = Record<string, Json>;
+type ObjectValue = Record<string, JSONValue>;
 type Definition = Record<string, any>;
 type TreeNode = {
   id: string;
@@ -19,11 +19,11 @@ type TreeNode = {
 type EventBinding = {
   id: string;
   name: string;
-  params?: Json;
-  capture?: Json;
+  params?: JSONValue;
+  capture?: JSONValue;
   stop: boolean;
   captureStop: boolean;
-  item?: Json;
+  item?: JSONValue;
   index: number;
   props?: ObjectValue;
 };
@@ -32,9 +32,9 @@ type PropertyBinding = {
   id: string;
   domain: 'props' | 'style';
   name: string;
-  source: Json;
+  source: JSONValue;
   reads: Set<string>;
-  item?: Json;
+  item?: JSONValue;
   index: number;
   componentProps?: ObjectValue;
   expected?: string;
@@ -100,7 +100,7 @@ const allowed = (v: Definition, names: string[]) => {
 const matches = (value: unknown, type: string) =>
   type === 'array' ? Array.isArray(value) : type === 'object' ? object(value) : typeof value === type;
 const validName = (s: string) => /^[A-Za-z_][A-Za-z_0-9]{0,63}$/.test(s);
-const sourceOf = (v: Json) => {
+const sourceOf = (v: JSONValue) => {
   if (typeof v !== 'string' || !v.startsWith('${')) return '';
   if (!v.endsWith('}') || v.length <= 3) throw Error('expression must occupy the entire value');
   return v.slice(2, -1);
@@ -294,7 +294,7 @@ export class TemplateAssembler {
     const compile = (v: unknown, depth = 0): void => {
       if (depth > 32) throw Error('binding depth exceeded');
       if (typeof v === 'string') {
-        const source = sourceOf(v as Json);
+        const source = sourceOf(v as JSONValue);
         if (source && !compiled.has(source)) {
           if (compiled.size >= 256) throw Error('expression cache budget exceeded');
           const expression = compileExpression(source);
@@ -484,7 +484,7 @@ export class TemplateAssembler {
     }
     this.state = nextState;
     try {
-      const updates: { binding: PropertyBinding; value: Json; reads: Set<string> }[] = [];
+      const updates: { binding: PropertyBinding; value: JSONValue; reads: Set<string> }[] = [];
       for (const binding of affected) {
         if (binding.kind !== 'property') continue;
         const reads = new Set<string>();
@@ -576,12 +576,12 @@ export class TemplateAssembler {
       if (params) {
         const event = {
           type: listener.name,
-          payload: payload as Json,
+          payload: payload as JSONValue,
           target: binding.id,
           currentTarget: node.id,
           phase,
         };
-        const context = this.context(listener.item, listener.index, listener.props, event as Json);
+        const context = this.context(listener.item, listener.index, listener.props, event as JSONValue);
         const value = this.evaluate(params, context);
         if (!object(value)) throw Error('event params must evaluate to object');
         Object.assign(merged, value);
@@ -598,14 +598,14 @@ export class TemplateAssembler {
     } else {
       const event = {
         type: binding.name,
-        payload: payload as Json,
+        payload: payload as JSONValue,
         target: binding.id,
         currentTarget: binding.id,
         phase: 'target',
       };
       const value = this.evaluate(
         binding.params!,
-        this.context(binding.item, binding.index, binding.props, event as Json),
+        this.context(binding.item, binding.index, binding.props, event as JSONValue),
       );
       if (!object(value)) throw Error('event params must evaluate to object');
       Object.assign(merged, value);
@@ -616,9 +616,9 @@ export class TemplateAssembler {
     if (!this.root) throw Error('no template loaded');
     return { revision: this.revision, root: frame(this.root), nodes: flatten(this.root).map(frame) };
   }
-  private context(item?: Json, index = 0, props?: ObjectValue, event?: Json): Record<string, Json> {
-    const context: Record<string, Json> = props ? { props } : { data: this.state };
-    context.theme = this.theme as unknown as Json;
+  private context(item?: JSONValue, index = 0, props?: ObjectValue, event?: JSONValue): Record<string, JSONValue> {
+    const context: Record<string, JSONValue> = props ? { props } : { data: this.state };
+    context.theme = this.theme as unknown as JSONValue;
     if (item !== undefined) {
       context.item = item;
       context.index = index;
@@ -626,12 +626,17 @@ export class TemplateAssembler {
     if (event !== undefined) context.event = event;
     return context;
   }
-  private evaluateProperty(name: string, value: Json, context: Record<string, Json>, reads: Set<string>): Json {
+  private evaluateProperty(
+    name: string,
+    value: JSONValue,
+    context: Record<string, JSONValue>,
+    reads: Set<string>,
+  ): JSONValue {
     const color = themeColorFields.has(name);
     if (color || themeFontFields.has(name)) {
       const reference = this.themeReferences.get(sourceOf(value));
       if (reference && reference.keys[1] === (color ? 'color' : 'font')) {
-        let current: Json = context;
+        let current: JSONValue = context;
         for (const key of reference.keys) {
           if (!object(current) || !Object.hasOwn(current, key)) throw Error(`MissingError: ${reference.path}`);
           current = (current as ObjectValue)[key];
@@ -642,7 +647,7 @@ export class TemplateAssembler {
     }
     return validateWebOverlayStyle(name, this.evaluate(value, context, 0, reads));
   }
-  private evaluate(value: Json, context: Record<string, Json>, depth = 0, reads?: Set<string>): Json {
+  private evaluate(value: JSONValue, context: Record<string, JSONValue>, depth = 0, reads?: Set<string>): JSONValue {
     if (depth > 32) throw Error('binding depth exceeded');
     const source = sourceOf(value);
     if (source) {
@@ -699,7 +704,7 @@ export class TemplateAssembler {
     const build = (
       def: Definition,
       prefix = '',
-      item?: Json,
+      item?: JSONValue,
       index = 0,
       componentProps?: ObjectValue,
       stack: string[] = [],
@@ -739,7 +744,12 @@ export class TemplateAssembler {
           for (const [key, raw] of Object.entries(def.style)) {
             if (!styleNames.has(key)) throw Error(`component root style.${key} is unsupported`);
             const reads = new Set<string>();
-            root.style[key] = this.evaluateProperty(key, raw as Json, this.context(item, index, componentProps), reads);
+            root.style[key] = this.evaluateProperty(
+              key,
+              raw as JSONValue,
+              this.context(item, index, componentProps),
+              reads,
+            );
             if (dataReads(reads).size) this.bindings.push({ kind: 'structure', id: root.id, reads: dataReads(reads) });
           }
         }
@@ -761,7 +771,7 @@ export class TemplateAssembler {
       const props: ObjectValue = {},
         style: ObjectValue = {},
         context = this.context(item, index, componentProps);
-      let items: Json | undefined;
+      let items: JSONValue | undefined;
       if (def.props !== undefined) {
         if (!object(def.props)) throw Error(`${id}.props must be object`);
         for (const [key, raw] of Object.entries(def.props)) {
@@ -781,7 +791,7 @@ export class TemplateAssembler {
           )
             throw Error(`${id}.props.${key} is unsupported`);
           const reads = new Set<string>();
-          const value = this.evaluate(raw as Json, context, 0, reads);
+          const value = this.evaluate(raw as JSONValue, context, 0, reads);
           if (dataReads(reads).size)
             this.bindings.push(
               key === 'items' || key === 'disabled'
@@ -791,7 +801,7 @@ export class TemplateAssembler {
                     id,
                     domain: 'props',
                     name: key === 'src' ? 'url' : key === 'mode' ? 'fit' : key,
-                    source: raw as Json,
+                    source: raw as JSONValue,
                     reads: dataReads(reads),
                     item,
                     index,
@@ -839,7 +849,7 @@ export class TemplateAssembler {
           )
             throw Error(`${id}.style.${key} is unsupported`);
           const reads = new Set<string>();
-          const value = this.evaluateProperty(key, raw as Json, context, reads);
+          const value = this.evaluateProperty(key, raw as JSONValue, context, reads);
           validateCheckBoxProperty(type, 'style', key, value);
           if (dataReads(reads).size)
             this.bindings.push({
@@ -847,7 +857,7 @@ export class TemplateAssembler {
               id,
               domain: 'style',
               name: key,
-              source: raw as Json,
+              source: raw as JSONValue,
               reads: dataReads(reads),
               item,
               index,
@@ -941,7 +951,7 @@ export class TemplateAssembler {
         for (let i = 0; i < items.length; i++) {
           const row = items[i];
           if (!object(row)) throw Error('list item must be object');
-          const key = (row as Record<string, Json>)[hasCells ? 'key' : 'id'];
+          const key = (row as Record<string, JSONValue>)[hasCells ? 'key' : 'id'];
           if (typeof key !== 'string' || !key || key.includes('/'))
             throw Error('item key must be nonempty string without slash');
           if (keys.has(key)) throw Error(`duplicate list item key: ${key}`);
@@ -960,7 +970,7 @@ export class TemplateAssembler {
           const source = components?.[componentName];
           if (!object(source)) throw Error(`unknown composite component: ${componentName}`);
           const cellPrefix = id + '/' + key + '/' + cellType + '/cell/';
-          const listItems = (node.props.listItems ??= []) as Json[];
+          const listItems = (node.props.listItems ??= []) as JSONValue[];
           listItems.push({
             id: cellPrefix + source.root?.id,
             key,

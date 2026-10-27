@@ -154,7 +154,12 @@ def validate_consumer(framework, sdk_path, simulator, staging):
         binary_module.unlink()
     source = consumer / "Consumer.swift"
     source.write_text('import TemplateX\nimport UIKit\n'
+                      '@MainActor private struct ConsumerTheme: TXThemeTokenProvider {\n'
+                      '  func snapshot() throws -> TXThemeTokens { TXThemeTokens(font: ["body": TXThemeFont(fontSize: 14)]) }\n}\n'
                       '@MainActor public func makeView(loader: TXImageLoader) -> TXView {\n'
+                      '  try? TXConfiguration.configure(themeTokenProvider: ConsumerTheme())\n'
+                      '  _ = TXLogging.setLogCallback(nil)\n'
+                      '  let _: TXLogLevel = .warning\n'
                       '  let view = TXView(frame: CGRect(x: 0, y: 0, width: 320, height: 100), imageLoader: loader)\n'
                       '  view.loadTemplate(#"{"template":{"root":{"id":"root","type":"Text","props":{"text":"Sample"}}},"data":{}}"#)\n'
                       '  view.updateData("{}")\n'

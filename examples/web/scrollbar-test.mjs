@@ -1,18 +1,18 @@
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
-import { TXTemplateEngine, TXComponentRegistry } from './src/templatex';
-import { TXDOMRenderer } from '../../platform/web/tx_dom_renderer';
+import { TemplateEngine, ComponentRegistry } from './src/templatex';
+import { DOMRenderer } from '../../platform/web/dom_renderer';
 
 export async function verifyScrollbars() {
   const host = document.createElement('div');
   host.style.width = '200px';
   document.body.append(host);
   const failures = [];
-  const engine = await new TXTemplateEngine(() => {}, e => failures.push(String(e)));
+  const engine = await new TemplateEngine(() => {}, e => failures.push(String(e)));
   const source = (await import('../shared/scrollbar.json')).default;
   engine.load(source, 200);
   const root = createRoot(host);
-  root.render(createElement(TXDOMRenderer, {store: engine.store, registry: new TXComponentRegistry()}));
+  root.render(createElement(DOMRenderer, {store: engine.store, registry: new ComponentRegistry()}));
   const tick = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   await tick();
   const horizontal = host.querySelector('[data-id="horizontal"]');

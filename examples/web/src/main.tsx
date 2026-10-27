@@ -2,7 +2,7 @@ import { toggleExampleTheme, toggleExampleFontSize } from './example-theme';
 import themeTemplate from '../../shared/theme.json';
 import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
 import { createRoot } from 'react-dom/client';
-import { TXView, TXComponentRegistry, type TXViewHandle, type FrameNode } from './templatex';
+import { TemplateView, ComponentRegistry, type TemplateViewHandle, type RenderNode } from './templatex';
 import template from '../../shared/card.json';
 import checkBoxTemplate from '../../shared/check-box.json';
 import textFieldTemplate from '../../shared/text-field.json';
@@ -22,7 +22,7 @@ import { A2UIJsonlFramer } from './a2ui-jsonl';
 import '../style.css';
 import '../../../platform/web/card.css';
 
-const customComponents = new TXComponentRegistry<ComponentType<{ node: FrameNode }>>();
+const customComponents = new ComponentRegistry<ComponentType<{ node: RenderNode }>>();
 type ModelMessage = { role: 'user' | 'assistant'; content: string };
 declare global {
   interface Window {
@@ -39,7 +39,7 @@ function App() {
   const roundedDemo = new URLSearchParams(location.search).has('rounded');
   const borderDemo = new URLSearchParams(location.search).has('border');
   const shadowDemo = new URLSearchParams(location.search).has('shadow');
-  const engine = useRef<TXViewHandle | null>(null);
+  const engine = useRef<TemplateViewHandle | null>(null);
   const [ready, setReady] = useState(false);
   const [nodeCount, setNodeCount] = useState(0);
   const [width, setWidth] = useState(390);
@@ -367,7 +367,7 @@ function App() {
           <div className="caption">
             {mode === 'a2ui' ? 'A2UI LIVE PREVIEW' : 'LIVE PREVIEW'} <span>INCREMENTAL</span>
           </div>
-          <TXView
+          <TemplateView
             ref={engine}
             id="card"
             aria-label="TemplateX 预览"

@@ -3,8 +3,8 @@ package com.templatex.android
 import android.os.Looper
 import org.json.JSONObject
 
-data class ThemeFont(val fontSize: Float, val fontWeight: Int = 400, val lineHeight: Float? = null)
-data class ThemeTokens(val color: Map<String, String> = emptyMap(), val font: Map<String, ThemeFont> = emptyMap()) {
+data class TXThemeFont(val fontSize: Float, val fontWeight: Int = 400, val lineHeight: Float? = null)
+data class TXThemeTokens(val color: Map<String, String> = emptyMap(), val font: Map<String, TXThemeFont> = emptyMap()) {
     internal fun encode(): String {
         require(color.size <= 256 && font.size <= 256)
         val colors = JSONObject()
@@ -24,18 +24,18 @@ data class ThemeTokens(val color: Map<String, String> = emptyMap(), val font: Ma
         return JSONObject().put("color", colors).put("font", fonts).toString()
     }
 }
-fun interface ThemeTokenProvider { fun snapshot(): ThemeTokens }
+fun interface TXThemeTokenProvider { fun snapshot(): TXThemeTokens }
 
 /** Process-wide host configuration. All access requires the main thread. */
-object TemplateXConfiguration {
-    var themeTokenProvider: ThemeTokenProvider? = null
+object TXConfiguration {
+    var themeTokenProvider: TXThemeTokenProvider? = null
         private set
-    internal var themeJSON = ThemeTokens().encode()
+    internal var themeJSON = TXThemeTokens().encode()
         private set
     private val observers = mutableMapOf<Any, (String) -> Unit>()
-    fun configure(themeTokenProvider: ThemeTokenProvider?) {
+    fun configure(themeTokenProvider: TXThemeTokenProvider?) {
         check(Looper.myLooper() == Looper.getMainLooper())
-        val next = (themeTokenProvider?.snapshot() ?: ThemeTokens()).encode()
+        val next = (themeTokenProvider?.snapshot() ?: TXThemeTokens()).encode()
         this.themeTokenProvider = themeTokenProvider
         themeJSON = next
         observers.values.toList().forEach { it(next) }

@@ -1,8 +1,8 @@
-import type { Json } from './expression';
+import type { JSONValue } from './expression';
 
 export const webOverlayStyleNames = ['display', 'position', 'top', 'right', 'bottom', 'left', 'opacity'];
 
-export function validateWebOverlayStyle(name: string, value: Json): Json {
+export function validateWebOverlayStyle(name: string, value: JSONValue): JSONValue {
   if (!webOverlayStyleNames.includes(name)) return value;
   const valid =
     name === 'display'

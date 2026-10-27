@@ -19,7 +19,7 @@ import kotlin.math.roundToInt
 
 internal class TXTextFieldUI(node: TXRenderNode, border: TXBorderDrawable, private val density: Float) : TXPlatformUI(node, border) {
     var onInput: ((JSONObject) -> Unit)? = null
-    override fun makeView(context: Context, runtime: TXTemplateEngine, imageLoader: ImageLoader): View =
+    override fun makeView(context: Context, runtime: TXTemplateEngine, imageLoader: TXImageLoader): View =
         TXSingleLineInput(context).apply { onInput = { this@TXTextFieldUI.onInput?.invoke(it) } }
 
     override fun updateEvent(interaction: TXNodeInteraction, onAction: ((String) -> Unit)?) {

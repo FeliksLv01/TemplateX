@@ -44,9 +44,11 @@ For an ordinary platform component, define a Catalog entry and cross-platform se
 
 ## Code and format
 
+Public API ownership and platform naming are defined in [public-api.md](docs/public-api.md). Native public types use TX-prefixed filenames; Web uses module-scoped names without a TX prefix. Match source filenames to their primary owner, keep internal assembly out of package exports, and preserve language conventions and deliberate platform differences.
+
 - C++: C++20, RAII, explicit ownership, direct CMake target dependencies, and repository `.clang-format`. Keep modules in separate `CMakeLists.txt` targets.
 - Swift: UIKit with Swift/C++ interop; use repository `.swift-format` through Xcode's `swift-format`. New files have no file-header comment. Prefer `lazy var` configuration closures for UI properties. Keep SceneDelegate as window owner.
-- Android: first-party app/library/tests are Kotlin only. The Gradle `checkKotlinOnly` task is a build gate. JNI C++ and third-party generated sources are outside that check. Native entry points belong to the library Runtime.
+- Android: first-party app/library/tests are Kotlin only. The Gradle `checkKotlinOnly` task is a build gate. JNI C++ and third-party generated sources are outside that check. Native entry points belong to the library TXTemplateEngine.
 - Web/Electron: the TypeScript runtime produces mutations consumed by React. Regenerate the TypeScript parser from the shared ANTLR grammar, and use the same TS component type declarations used to generate mobile types. Install `tools/codegen` and `examples/web` dependencies before running the component generator; it uses the pinned Prettier to format generated TypeScript deterministically. Run `npm run format` for touched TypeScript and `npm run format:check` before build/test. Keep DOM host identity stable and avoid resetting all CSS for event-only updates. Electron uses the same renderer, not a second component implementation.
 - Commit messages, when a commit is requested, use English `feat/fix/chore/refactor(scope): ...`. This is a standalone repository; no monorepo prefix. Never clean or overwrite unrelated working-tree changes.
 
@@ -61,7 +63,7 @@ Run only the gates affected by the change while iterating; before calling a cros
 | Generated contract | `npm ci --prefix tools/codegen` and `npm ci --prefix examples/web`, then `python3 tools/generate_component_properties.py --check`; native builds use `--check --native-check`. |
 | Core | `cmake --build out/cmake/host` and `ctest --test-dir out/cmake/host --output-on-failure` |
 | C++ format | Format edited C++ with `.clang-format`; check generated C++ output too. |
-| iOS | `xcrun swift-format lint --strict --configuration .swift-format platform/apple/swift/*.swift`; regenerate `examples/ios` with `xcodegen generate`; run `xcodebuild test` for an available simulator with `set -o pipefail` and pipe its output through `xcbeautify`. Rebuild the iOS Core archive first if Core changed. |
+| iOS | `xcrun swift-format lint --strict --configuration .swift-format platform/apple/swift/*.swift`; regenerate `examples/ios` with `xcodegen generate`; run `xcodebuild test` for an available simulator with `set -o pipefail` and pipe its output through `xcsift -f toon -w`. Rebuild the iOS Core archive first if Core changed. |
 | Android | Build the matching JNI artifact after Core changes; run `:app:assembleDebug :templatex:lintDebug :app:connectedDebugAndroidTest`. Gradle includes generated-code and Kotlin-only checks. |
 | Web/Electron | Run `npm ci --prefix platform/web` and `npm ci --prefix examples/web`; generated parser and property checks run before build/test. From `examples/web`, start `npm run web`, then run `npm test` and `npm run build`. Run the Electron test when host behavior changes. |
 | Drawing and interaction | Use the same fixture on the affected platforms; capture simulator/emulator output and compare with a valid baseline. Do not infer pixel equality from a passing build or from different platform screenshot dimensions. |

@@ -9,7 +9,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.roundToInt
 
-class TXNativeRenderer(private val host: FrameLayout, private val runtime: TXTemplateEngine, private val imageLoader: ImageLoader,
+class TXNativeRenderer(private val host: FrameLayout, private val runtime: TXTemplateEngine, private val imageLoader: TXImageLoader,
                      private val onAction: ((String) -> Unit)? = null) : AutoCloseable {
     init { host.clipChildren = false; host.clipToPadding = false }
     private val uis = linkedMapOf<String, TXPlatformUI>()
@@ -30,7 +30,7 @@ class TXNativeRenderer(private val host: FrameLayout, private val runtime: TXTem
     private fun materialize(ui: TXPlatformUI): View {
         ui.view?.let { return it }
         val view = ui.makeView(host.context, runtime, imageLoader)
-        if (view is NativeCardView) view.contentView.foreground = ui.border else view.foreground = ui.border
+        if (view is TXNativeCardView) view.contentView.foreground = ui.border else view.foreground = ui.border
         ui.view = view
         ui.childBounds = { ui.node.children.mapNotNull { id -> uis[id]?.node?.let { node ->
             android.graphics.Rect(dp(node.x), dp(node.y), dp(node.x + node.width), dp(node.y + node.height))
