@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
-import { createEngine, ComponentRegistry, type FrameNode, type Engine } from '../../../platform/web/dom_runtime';
-import { DOMRenderer } from '../../../platform/web/react_renderer';
+import { TXTemplateEngine, TXComponentRegistry, type FrameNode } from '../../../platform/web/tx_template_engine';
+import { TXDOMRenderer } from '../../../platform/web/tx_dom_renderer';
 import { TemplateAssembler } from '../../../platform/web/template_assembler';
 import { compileExpression, type Json } from '../../../platform/web/expression';
 import { TemplateXConfiguration } from '../../../platform/web/theme';
@@ -18,7 +18,7 @@ const record = (name: string, elapsed: number, i: number) => {
 };
 const host = window.document.getElementById('preview')!;
 const result = window.document.getElementById('results')!;
-const registry = new ComponentRegistry<ComponentType<{ node: FrameNode }>>();
+const registry = new TXComponentRegistry<ComponentType<{ node: FrameNode }>>();
 const expressions: string[] = [];
 
 async function run() {
@@ -71,12 +71,12 @@ async function run() {
       const start = now();
       let complete = () => {};
       let failure: string | undefined;
-      const engine = await createEngine(
+      const engine = await new TXTemplateEngine(
         (store) => {
           const applyStart = now();
           flushSync(() =>
             root.render(
-              <DOMRenderer
+              <TXDOMRenderer
                 store={store}
                 registry={registry}
                 onAction={() => {}}
@@ -102,7 +102,7 @@ async function run() {
         engine.load(source, 390);
       });
       if (failure || !host.querySelector('[data-id="theme-title"]')) throw Error(failure ?? 'missing title');
-      engine.dispose();
+      engine.close();
       flushSync(() => root.unmount());
     }
   }
@@ -111,13 +111,13 @@ async function run() {
   let start = 0,
     iteration = -1,
     phase = '';
-  let engine: Engine;
-  engine = await createEngine(
+  let engine: TXTemplateEngine;
+  engine = await new TXTemplateEngine(
     (store) => {
       const apply = now();
       flushSync(() =>
         root.render(
-          <DOMRenderer
+          <TXDOMRenderer
             store={store}
             registry={registry}
             onAction={(handle) => engine.dispatch(handle)}

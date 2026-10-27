@@ -1,7 +1,7 @@
-import { A2UIDemoSurface } from '../../../platform/web/a2ui_demo_surface';
+import { TXA2UIAdapter } from '../../../platform/web/tx_a2ui_adapter';
 
 export function verifyStyledCatalog() {
-  const surface = new A2UIDemoSurface();
+  const surface = new TXA2UIAdapter();
   surface.apply({
     version: 'v0.9.1',
     createSurface: { surfaceId: 'styled', catalogId: 'urn:templatex:a2ui:catalog:styled:v1' },
@@ -31,7 +31,7 @@ export function verifyStyledCatalog() {
   } catch {
     invalid = true;
   }
-  const basic = new A2UIDemoSurface();
+  const basic = new TXA2UIAdapter();
   basic.apply({
     version: 'v0.9.1',
     createSurface: {

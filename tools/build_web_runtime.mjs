@@ -22,7 +22,7 @@ try {
       minify: true,
       lib: {
         entry: {
-          index: resolve(root, 'tools/web-runtime-entry.ts'),
+          index: resolve(root, 'platform/web/index.ts'),
           expression: resolve(root, 'platform/web/expression.ts'),
         },
         formats: ['es'],
@@ -33,7 +33,7 @@ try {
     },
     esbuild: { jsx: 'automatic' },
   });
-  const program = ts.createProgram([resolve(root, 'tools/web-runtime-entry.ts')], {
+  const program = ts.createProgram([resolve(root, 'platform/web/index.ts')], {
     target: ts.ScriptTarget.ES2022,
     module: ts.ModuleKind.ESNext,
     moduleResolution: ts.ModuleResolutionKind.Bundler,
@@ -71,9 +71,9 @@ try {
         private: true,
         type: 'module',
         main: './index.js',
-        types: './types/tools/web-runtime-entry.d.ts',
+        types: './types/platform/web/index.d.ts',
         exports: {
-          '.': { types: './types/tools/web-runtime-entry.d.ts', import: './index.js' },
+          '.': { types: './types/platform/web/index.d.ts', import: './index.js' },
           './expression': { types: './types/platform/web/expression.d.ts', import: './expression.js' },
           './style.css': './style.css',
           './examples/*': './examples/*',
@@ -81,7 +81,7 @@ try {
         peerDependencies: { react: '>=18', 'react-dom': '>=18' },
         templatexSourceRevision: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(),
         templatexSourceDirty:
-          execFileSync('git', ['status', '--porcelain', '--', 'platform/web', 'tools/web-runtime-entry.ts'], {
+          execFileSync('git', ['status', '--porcelain', '--', 'platform/web', 'tools/build_web_runtime.mjs'], {
             cwd: root,
             encoding: 'utf8',
           }).trim().length > 0,

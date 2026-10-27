@@ -32,8 +32,8 @@ of equivalent rendering.
    root attachment, frame assignment, and teardown. `TXPlatformUI` owns native
    view creation and component updates, while `TXViewStyler` and painters draw
    shared appearance. Web `template_assembler.ts` evaluates JSON and expressions
-   in TypeScript; `dom_runtime.ts` batches mutations into `NodeStore`, and
-   `react_renderer.tsx` owns DOM hosts, maps style to CSS, and
+   in TypeScript; `tx_template_engine.ts` batches mutations into `NodeStore`, and
+   `tx_dom_renderer.tsx` owns DOM hosts, maps style to CSS, and
    renders content. Web deliberately uses browser flex layout, not Yoga.
 
 | Stage | Local Lynx path and observed responsibility | TemplateX alignment / gap |

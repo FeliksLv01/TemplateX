@@ -1,13 +1,13 @@
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createEngine, ComponentRegistry } from './src/engine';
-import { DOMRenderer } from '../../platform/web/react_renderer';
+import { TXTemplateEngine, TXComponentRegistry } from './src/templatex';
+import { TXDOMRenderer } from '../../platform/web/tx_dom_renderer';
 
 export async function verifyDisplay() {
   const host = document.createElement('div');
   document.body.append(host);
   const failures = [];
-  const engine = await createEngine(
+  const engine = await new TXTemplateEngine(
     () => {},
     (e) => failures.push(String(e)),
   );
@@ -43,9 +43,9 @@ export async function verifyDisplay() {
   );
   const root = createRoot(host);
   root.render(
-    createElement(DOMRenderer, {
+    createElement(TXDOMRenderer, {
       store: engine.store,
-      registry: new ComponentRegistry(),
+      registry: new TXComponentRegistry(),
       onAction: (h) => engine.dispatch(h),
       onError: (e) => failures.push(String(e)),
     }),
@@ -77,7 +77,7 @@ export async function verifyDisplay() {
     offset: following.getBoundingClientRect().top - first.getBoundingClientRect().top,
   };
   root.unmount();
-  engine.dispose();
+  engine.close();
   host.remove();
   return { initialOffset, leafHidden, hidden, restored, failures };
 }

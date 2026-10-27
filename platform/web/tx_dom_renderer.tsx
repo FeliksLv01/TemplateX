@@ -13,7 +13,7 @@ import {
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { ComponentRegistry, textStyle, type FrameNode } from './dom_runtime';
+import { TXComponentRegistry, textStyle, type FrameNode } from './tx_template_engine';
 import { NodeStore, StoredNode, type NodeData } from './node_store';
 import { browserImageLoader } from './image';
 import { applyBorderStyle, isBorderStyleKey } from './border_style';
@@ -28,7 +28,7 @@ import {
 } from './generated_node_properties';
 import { generatedComponent } from './generated_components';
 
-type Registry = ComponentRegistry<ComponentType<{ node: FrameNode }>>;
+type Registry = TXComponentRegistry<ComponentType<{ node: FrameNode }>>;
 type RendererProps = {
   store: NodeStore;
   registry: Registry;
@@ -49,7 +49,7 @@ class RenderBoundary extends Component<{ onError: (error: Error) => void; childr
     return this.state.failed ? null : this.props.children;
   }
 }
-export function DOMRenderer(props: RendererProps) {
+export function TXDOMRenderer(props: RendererProps) {
   return (
     <RenderBoundary onError={props.onError}>
       <NodeRenderer {...props} />

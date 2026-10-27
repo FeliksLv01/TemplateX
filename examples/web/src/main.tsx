@@ -2,8 +2,7 @@ import { toggleExampleTheme, toggleExampleFontSize } from './example-theme';
 import themeTemplate from '../../shared/theme.json';
 import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createEngine, ComponentRegistry, type Engine, type FrameNode, type NodeStore } from './engine';
-import { DOMRenderer } from '../../../platform/web/react_renderer';
+import { TXView, TXComponentRegistry, type TXViewHandle, type FrameNode } from './templatex';
 import template from '../../shared/card.json';
 import checkBoxTemplate from '../../shared/check-box.json';
 import textFieldTemplate from '../../shared/text-field.json';
@@ -23,7 +22,7 @@ import { A2UIJsonlFramer } from './a2ui-jsonl';
 import '../style.css';
 import '../../../platform/web/card.css';
 
-const customComponents = new ComponentRegistry<ComponentType<{ node: FrameNode }>>();
+const customComponents = new TXComponentRegistry<ComponentType<{ node: FrameNode }>>();
 type ModelMessage = { role: 'user' | 'assistant'; content: string };
 declare global {
   interface Window {
@@ -40,8 +39,8 @@ function App() {
   const roundedDemo = new URLSearchParams(location.search).has('rounded');
   const borderDemo = new URLSearchParams(location.search).has('border');
   const shadowDemo = new URLSearchParams(location.search).has('shadow');
-  const engine = useRef<Engine | null>(null);
-  const [store, setStore] = useState<NodeStore | null>(null);
+  const engine = useRef<TXViewHandle | null>(null);
+  const [ready, setReady] = useState(false);
   const [nodeCount, setNodeCount] = useState(0);
   const [width, setWidth] = useState(390);
   const [viewport, setViewport] = useState(window.innerWidth);
@@ -60,85 +59,36 @@ function App() {
   const [liveText, setLiveText] = useState('');
   const [liveBusy, setLiveBusy] = useState(false);
   const actualWidth = Math.max(160, Math.min(width, viewport - 32));
-  const widthRef = useRef(actualWidth);
-  widthRef.current = actualWidth;
-  const refresh = () => {
-    engine.current?.resize(widthRef.current);
-  };
-  useEffect(() => {
-    let disposed = false;
-    createEngine((value) => {
-      setStore(value);
-      setNodeCount(value.size);
-    }, setError)
-      .then((instance) => {
-        if (disposed) {
-          instance.dispose();
-          return;
-        }
-        engine.current = instance;
-        const query = new URLSearchParams(location.search);
-        instance.load(
-          query.has('check-box')
-            ? checkBoxTemplate
-            : query.has('text-field')
-              ? textFieldTemplate
-              : query.has('theme')
-                ? themeTemplate
-                : query.has('list-stress')
-                  ? listStressTemplate
-                  : query.has('scroll')
-                    ? scrollTemplate
-                    : query.has('rich-list')
-                      ? richListTemplate
-                      : query.has('horizontal-list')
-                        ? horizontalListTemplate
-                        : query.has('virtual-list')
-                          ? virtualListTemplate
-                          : query.has('typed-list')
-                            ? typedListTemplate
-                            : query.has('events')
-                              ? nestedEventsTemplate
-                              : query.has('images')
-                                ? imageTemplate
-                                : borderDemo
-                                  ? borderRadiusTemplate
-                                  : shadowDemo
-                                    ? shadowLayersTemplate
-                                    : roundedDemo
-                                      ? roundedCardTemplate
-                                      : template,
-          widthRef.current,
-        );
-        document.fonts.ready.then(() => {
-          if (!disposed) refresh();
-        });
-      })
-      .catch((e) => setError(String(e)));
-    return () => {
-      disposed = true;
-      engine.current?.dispose();
-      engine.current = null;
-    };
-  }, []);
-  useEffect(() => {
-    try {
-      refresh();
-    } catch (e) {
-      setError(String(e));
-    }
-  }, [actualWidth]);
-  useEffect(() => {
-    const changed = () => {
-      try {
-        refresh();
-      } catch (e) {
-        setError(String(e));
-      }
-    };
-    document.fonts.addEventListener('loadingdone', changed);
-    return () => document.fonts.removeEventListener('loadingdone', changed);
-  }, []);
+  const query = new URLSearchParams(location.search);
+  const initialTemplate = query.has('check-box')
+    ? checkBoxTemplate
+    : query.has('text-field')
+      ? textFieldTemplate
+      : query.has('theme')
+        ? themeTemplate
+        : query.has('list-stress')
+          ? listStressTemplate
+          : query.has('scroll')
+            ? scrollTemplate
+            : query.has('rich-list')
+              ? richListTemplate
+              : query.has('horizontal-list')
+                ? horizontalListTemplate
+                : query.has('virtual-list')
+                  ? virtualListTemplate
+                  : query.has('typed-list')
+                    ? typedListTemplate
+                    : query.has('events')
+                      ? nestedEventsTemplate
+                      : query.has('images')
+                        ? imageTemplate
+                        : borderDemo
+                          ? borderRadiusTemplate
+                          : shadowDemo
+                            ? shadowLayersTemplate
+                            : roundedDemo
+                              ? roundedCardTemplate
+                              : template;
   useEffect(() => {
     const resize = () => setViewport(window.innerWidth);
     window.addEventListener('resize', resize);
@@ -157,14 +107,14 @@ function App() {
           a2uiData.current &&
           Object.keys(a2uiData.current).every((key) => Object.hasOwn(input.data, key));
         if (canPatch) instance.updateData(input.data);
-        else instance.load(input, widthRef.current);
+        else instance.loadTemplate(input);
         a2uiTemplate.current = structure;
         a2uiData.current = input.data;
       }
       if (result.deleted) {
         a2uiTemplate.current = '';
         a2uiData.current = null;
-        setStore(null);
+        setReady(false);
       }
     }
   };
@@ -239,9 +189,9 @@ function App() {
       } else if (next === 'live') {
         if (a2uiStarted.current) applyA2UI([{ version: 'v0.9.1', deleteSurface: { surfaceId: a2uiDemo.surfaceId } }]);
         a2uiStarted.current = false;
-        setStore(null);
+        setReady(false);
         setLiveText('');
-      } else engine.current.load(template, widthRef.current);
+      } else engine.current.loadTemplate(template);
     } catch (e) {
       setError(String(e));
     }
@@ -283,9 +233,8 @@ function App() {
         ]);
       } else if (id) engine.current?.dispatch(id, payload);
       else
-        engine.current?.load(
+        engine.current?.loadTemplate(
           new URLSearchParams(location.search).has('text-field') ? textFieldTemplate : template,
-          widthRef.current,
         );
       setError('');
     } catch (e) {
@@ -395,11 +344,11 @@ function App() {
             value={width}
             onChange={(e) => setWidth(Number(e.target.value))}
           />
-          <button id="reset" disabled={mode === 'live' ? liveBusy : !store} onClick={() => act()}>
+          <button id="reset" disabled={mode === 'live' ? liveBusy : !ready} onClick={() => act()}>
             {mode === 'live' ? '重新生成 ↗' : mode === 'a2ui' ? '重置 Surface ↗' : '重置卡片 ↗'}
           </button>
           <p id="diagnostic" role="status">
-            {error || (store ? '引擎已就绪 · 增量渲染' : '正在加载引擎…')}
+            {error || (ready ? '引擎已就绪 · 增量渲染' : '正在加载引擎…')}
           </p>
           {mode !== 'dsl' && (
             <p id="a2ui-event" role="status">
@@ -418,31 +367,28 @@ function App() {
           <div className="caption">
             {mode === 'a2ui' ? 'A2UI LIVE PREVIEW' : 'LIVE PREVIEW'} <span>INCREMENTAL</span>
           </div>
-          <div
+          <TXView
+            ref={engine}
             id="card"
             aria-label="TemplateX 预览"
+            template={initialTemplate}
+            registry={customComponents}
+            visible={ready}
+            onRendered={({ nodeCount }) => {
+              setNodeCount(nodeCount);
+              setReady(true);
+            }}
+            onAction={act}
+            a2ui={mode !== 'dsl'}
+            onError={setError}
             style={{
               width: actualWidth,
               ...(roundedDemo || borderDemo || shadowDemo
                 ? { background: 'transparent', boxShadow: 'none', overflow: 'visible' }
                 : {}),
             }}
-          >
-            {store && (
-              <DOMRenderer
-                store={store}
-                registry={customComponents}
-                onAction={act}
-                onListWindow={(id, first, count) => engine.current?.setListWindow(id, first, count)}
-                a2ui={mode !== 'dsl'}
-                onError={(failure) => {
-                  engine.current?.dispose();
-                  setError(String(failure));
-                }}
-              />
-            )}
-          </div>
-          <div id="metrics">{store && nodeCount + ' nodes · ' + actualWidth + ' px · React + Vite'}</div>
+          />
+          <div id="metrics">{ready && nodeCount + ' nodes · ' + actualWidth + ' px · React + Vite'}</div>
         </section>
       </main>
     </>

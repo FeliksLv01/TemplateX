@@ -1,18 +1,18 @@
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createEngine, ComponentRegistry } from './src/engine';
-import { DOMRenderer } from '../../platform/web/react_renderer';
+import { TXTemplateEngine, TXComponentRegistry } from './src/templatex';
+import { TXDOMRenderer } from '../../platform/web/tx_dom_renderer';
 
 export async function verifyScrollbars() {
   const host = document.createElement('div');
   host.style.width = '200px';
   document.body.append(host);
   const failures = [];
-  const engine = await createEngine(() => {}, e => failures.push(String(e)));
+  const engine = await new TXTemplateEngine(() => {}, e => failures.push(String(e)));
   const source = (await import('../shared/scrollbar.json')).default;
   engine.load(source, 200);
   const root = createRoot(host);
-  root.render(createElement(DOMRenderer, {store: engine.store, registry: new ComponentRegistry()}));
+  root.render(createElement(TXDOMRenderer, {store: engine.store, registry: new TXComponentRegistry()}));
   const tick = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   await tick();
   const horizontal = host.querySelector('[data-id="horizontal"]');
@@ -44,6 +44,6 @@ export async function verifyScrollbars() {
   await tick();
   const listShown = getComputedStyle(list).scrollbarWidth === 'auto';
   const listRetained = list === host.querySelector('[data-id="feed"]') && list.scrollLeft === 90;
-  root.unmount(); engine.dispose(); host.remove();
+  root.unmount(); engine.close(); host.remove();
   return {hidden, shown, retained, rollback, defaults, listHidden, listShown, listRetained, failures};
 }

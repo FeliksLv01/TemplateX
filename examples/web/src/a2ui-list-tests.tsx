@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
-import { createEngine, ComponentRegistry } from './engine';
-import { DOMRenderer } from '../../../platform/web/react_renderer';
+import { TXTemplateEngine, TXComponentRegistry } from './templatex';
+import { TXDOMRenderer } from '../../../platform/web/tx_dom_renderer';
 import fixture from '../../shared/a2ui-list.json';
 
 export async function mountA2UIListTest() {
@@ -12,13 +12,13 @@ export async function mountA2UIListTest() {
   const root = createRoot(host);
   const errors: string[] = [];
   let action: unknown;
-  const engine = await createEngine(
+  const engine = await new TXTemplateEngine(
     (store) => {
       flushSync(() =>
         root.render(
-          <DOMRenderer
+          <TXDOMRenderer
             store={store}
-            registry={new ComponentRegistry()}
+            registry={new TXComponentRegistry()}
             a2ui
             onAction={(id) => {
               action = engine.a2uiEvent(id);
@@ -44,7 +44,7 @@ export async function mountA2UIListTest() {
         updateDataModel: { surfaceId: 'scroll-list', path: '/items', value: [{ title: 'Only item' }] },
       }),
     close: () => {
-      engine.dispose();
+      engine.close();
       root.unmount();
       host.remove();
     },

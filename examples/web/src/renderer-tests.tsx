@@ -1,8 +1,8 @@
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
-import { createEngine, ComponentRegistry, type FrameNode } from './engine';
+import { TXTemplateEngine, TXComponentRegistry, type FrameNode } from './templatex';
 import { selectCatalogBadgeProperties } from '../../../platform/web/generated_node_properties';
-import { DOMRenderer } from '../../../platform/web/react_renderer';
+import { TXDOMRenderer } from '../../../platform/web/tx_dom_renderer';
 import { NodeStore } from '../../../platform/web/node_store';
 import type { ComponentType } from 'react';
 
@@ -60,11 +60,11 @@ export async function runRendererTests() {
 
   const errors: string[] = [],
     commits: number[] = [];
-  const instance = await createEngine(
+  const instance = await new TXTemplateEngine(
     (value) => commits.push(value.size),
     (error) => errors.push(error),
   );
-  const registry = new ComponentRegistry<ComponentType<{ node: FrameNode }>>();
+  const registry = new TXComponentRegistry<ComponentType<{ node: FrameNode }>>();
   let customPaints = 0;
   registry.register(instance, { name: 'Badge', props: { label: 'string' } }, ({ node }) => {
     customPaints++;
@@ -122,12 +122,12 @@ export async function runRendererTests() {
     await settle();
     flushSync(() =>
       root.render(
-        <DOMRenderer
+        <TXDOMRenderer
           store={instance.store}
           registry={registry}
           onAction={onAction}
           onError={(error) => {
-            instance.dispose();
+            instance.close();
             errors.push(String(error));
           }}
         />,
@@ -379,7 +379,7 @@ export async function runRendererTests() {
     await settle();
     check(getComputedStyle(find('shadow-card')).boxShadow === 'none', 'empty shadow array clears Card default');
     let rejected = false;
-    instance.dispose();
+    instance.close();
     try {
       instance.updateData({ title: 'late' });
     } catch {
@@ -387,12 +387,12 @@ export async function runRendererTests() {
     }
     check(rejected, 'closed runtime rejects operations');
   } finally {
-    instance.dispose();
+    instance.close();
     flushSync(() => root.unmount());
     container.remove();
   }
   let failed = false;
-  const failing = await createEngine(
+  const failing = await new TXTemplateEngine(
     () => {
       throw new Error('consumer failed');
     },
@@ -409,7 +409,7 @@ export async function runRendererTests() {
     closed = true;
   }
   check(failed && closed, 'consumer failure stops dependent submissions');
-  const broken = await createEngine(
+  const broken = await new TXTemplateEngine(
     () => {},
     () => {},
   );
@@ -423,13 +423,13 @@ export async function runRendererTests() {
   try {
     flushSync(() =>
       errorRoot.render(
-        <DOMRenderer
+        <TXDOMRenderer
           store={broken.store}
           registry={registry}
           onAction={onAction}
           onError={() => {
             renderFailed = true;
-            broken.dispose();
+            broken.close();
           }}
         />,
       ),
@@ -445,7 +445,7 @@ export async function runRendererTests() {
       'React renderer failure closes runtime and tears down UI',
     );
   } finally {
-    broken.dispose();
+    broken.close();
     flushSync(() => errorRoot.unmount());
     errorHost.remove();
   }

@@ -97,7 +97,7 @@ function validateComponent(value: unknown, styled = false): asserts value is Rec
     required(value.action.event, 'name');
   }
 }
-export class A2UIDemoSurface {
+export class TXA2UIAdapter {
   private id = '';
   private catalogId = '';
   private components = new Map<string, RecordValue>();
