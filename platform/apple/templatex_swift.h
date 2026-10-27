@@ -4,11 +4,11 @@
 #include <memory>
 #include <string>
 
-#include "core/document/text_measure.h"
+#include "core/layout/text_measure.h"
 #include "platform/common/templatex_c_api.h"
 
 namespace templatex {
-// Swift imports this small value facade; copies retain the same document instance.
+// Swift imports this small value facade; copies retain the same template instance.
 // Callers serialize access. Internal parsers and Yoga are not exposed to Swift.
 class Runtime final {
  public:
@@ -23,7 +23,7 @@ class Runtime final {
   std::string renderMeasured(float width, TextMeasureCallback measure) noexcept;
 
  private:
-  std::shared_ptr<TemplateXEngine> document_;
+  std::shared_ptr<TemplateXEngine> instance_;
 };
 
 // iOS hosts pass complete A2UI messages here after handling transport framing.

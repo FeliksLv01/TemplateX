@@ -29,7 +29,7 @@ public enum TXJSONValue: Decodable {
     }
 }
 
-public struct TXDocumentSnapshot: Decodable {
+public struct TXRenderSnapshot: Decodable {
     public struct Node: Decodable {
         public let id: String
         public let type: String
@@ -60,8 +60,9 @@ public struct TXDocumentSnapshot: Decodable {
     public let nodes: [Node]
 }
 
+@_spi(Testing)
 @MainActor
-public final class TXDocumentEngine {
+public final class TXSynchronousTemplateEngine {
     public init() {}
     private var runtime = templatex.Runtime()
     private let decoder = JSONDecoder()
@@ -112,10 +113,10 @@ public final class TXDocumentEngine {
         _ = try checked(runtime.dispatch(std.string(handle), std.string(payload)))
     }
 
-    public func render(width: CGFloat) throws -> TXDocumentSnapshot {
+    public func render(width: CGFloat) throws -> TXRenderSnapshot {
         try synchronizeTheme()
         return try decoder.decode(
-            TXDocumentSnapshot.self,
+            TXRenderSnapshot.self,
             from: checked(
                 runtime.renderMeasured(
                     Float(width),

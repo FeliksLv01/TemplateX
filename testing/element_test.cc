@@ -1,4 +1,4 @@
-#include "core/document/document.h"
+#include "core/renderer/template_assembler.h"
 #include "core/renderer/dom/element_manager.h"
 
 #include <cassert>
@@ -79,38 +79,38 @@ int main() {
   assert(manager.Find("custom") == custom_b.get());
   assert(manager.Find("custom") != custom_a.get());
 
-  TemplateDocument document;
+  TemplateAssembler instance;
   const char* input = R"({"template":{"root":{"id":"list","type":"List","props":{"items":"${data.items}"},"template":{"id":"button","type":"Button","props":{"text":"${item.label}"},"events":{"press":{"action":"set","params":{"selected":"${item.id}"}}}}}},"data":{"items":[{"id":"a","label":"A"},{"id":"b","label":"B"}]}})";
-  assert(document.Load(input) == "{}");
-  auto* first = document.FindElement("list/a/button");
-  auto* second = document.FindElement("list/b/button");
+  assert(instance.Load(input) == "{}");
+  auto* first = instance.FindElement("list/a/button");
+  auto* second = instance.FindElement("list/b/button");
   auto first_handle = first->action;
-  assert(document.NodeStatistics().created == 3);
-  assert(document.UpdateData(R"({"items":[{"id":"b","label":"B2"},{"id":"a","label":"A2"}]})") == "{}");
-  assert(document.FindElement("list/a/button") == first && first->text == "A2");
-  assert(document.FindElement("list/b/button") == second && second->text == "B2");
-  assert(document.FindElement("list")->children.front().get() == second);
-  assert(first->action == first_handle && document.Dispatch(first_handle) == "{}");
-  assert(document.NodeStatistics().created == 3 && document.NodeStatistics().removed == 0);
-  auto stable = document.RenderTree();
-  assert(document.UpdateData(R"({"items":[{"id":"b","label":"valid"},{"id":"a","label":12}]})") != "{}");
-  assert(document.RenderTree() == stable && document.FindElement("list/a/button") == first);
-  assert(document.UpdateData(R"({"items":[{"id":"b","label":"B"}]})") == "{}");
-  assert(document.FindElement("list/a/button") == nullptr);
-  assert(document.Dispatch(first_handle) != "{}");
-  assert(document.UpdateData(R"({"items":[{"id":"a","label":"new"},{"id":"b","label":"B"}]})") == "{}");
-  assert(document.FindElement("list/a/button")->action != first_handle);
-  assert(document.Dispatch(first_handle) != "{}");
-  assert(document.NodeStatistics().created == 4 && document.NodeStatistics().removed == 1);
+  assert(instance.NodeStatistics().created == 3);
+  assert(instance.UpdateData(R"({"items":[{"id":"b","label":"B2"},{"id":"a","label":"A2"}]})") == "{}");
+  assert(instance.FindElement("list/a/button") == first && first->text == "A2");
+  assert(instance.FindElement("list/b/button") == second && second->text == "B2");
+  assert(instance.FindElement("list")->children.front().get() == second);
+  assert(first->action == first_handle && instance.Dispatch(first_handle) == "{}");
+  assert(instance.NodeStatistics().created == 3 && instance.NodeStatistics().removed == 0);
+  auto stable = instance.RenderTree();
+  assert(instance.UpdateData(R"({"items":[{"id":"b","label":"valid"},{"id":"a","label":12}]})") != "{}");
+  assert(instance.RenderTree() == stable && instance.FindElement("list/a/button") == first);
+  assert(instance.UpdateData(R"({"items":[{"id":"b","label":"B"}]})") == "{}");
+  assert(instance.FindElement("list/a/button") == nullptr);
+  assert(instance.Dispatch(first_handle) != "{}");
+  assert(instance.UpdateData(R"({"items":[{"id":"a","label":"new"},{"id":"b","label":"B"}]})") == "{}");
+  assert(instance.FindElement("list/a/button")->action != first_handle);
+  assert(instance.Dispatch(first_handle) != "{}");
+  assert(instance.NodeStatistics().created == 4 && instance.NodeStatistics().removed == 1);
 
-  TemplateDocument composed;
+  TemplateAssembler composed;
   assert(composed.Load(R"({"template":{"components":{"Label":{"props":{"value":"string"},"root":{"id":"text","type":"Text","props":{"text":"${props.value}"},"style":{"height":20}}}},"root":{"id":"instance","type":"Component","component":"Label","props":{"value":"${data.value}"}}},"data":{"value":"before"}})") == "{}");
   auto* text = composed.FindElement("instance/text");
   assert(composed.UpdateData(R"({"value":"after"})") == "{}");
   assert(composed.FindElement("instance/text") == text && text->text == "after");
   assert(composed.NodeStatistics().created == 1);
 
-  TemplateDocument reloaded;
+  TemplateAssembler reloaded;
   assert(reloaded.Load(R"({"template":{"root":{"id":"root","type":"Column","style":{"padding":12},"children":[{"id":"left","type":"View","children":[{"id":"child","type":"View","style":{"width":80}}]},{"id":"right","type":"View"}]}},"data":{}})") == "{}");
   auto* child = reloaded.FindElement("child");
   auto* root = reloaded.FindElement("root");
@@ -121,16 +121,16 @@ int main() {
   assert(reloaded.NodeStatistics().created == 4 && reloaded.NodeStatistics().removed == 0);
 
 #ifndef TEMPLATEX_NO_YOGA
-  TemplateDocument::RenderTask delayed;
+  TemplateAssembler::RenderTask delayed;
   {
-    TemplateDocument pending;
+    TemplateAssembler pending;
     assert(pending.Load(R"({"template":{"root":{"id":"text","type":"Text","props":{"text":"${data.value}"},"style":{"height":20}}},"data":{"value":"old"}})") == "{}");
     delayed = pending.PrepareRender(200);
     auto* identity = pending.FindElement("text");
     assert(pending.UpdateData(R"({"value":"new"})") == "{}");
     assert(pending.FindElement("text") == identity);
   }
-  TemplateDocument::RenderCache delayed_cache;
+  TemplateAssembler::RenderCache delayed_cache;
   auto old_render = delayed(nullptr, nullptr, delayed_cache);
   assert(old_render.find("\"text\":\"old\"") != std::string::npos);
 #endif

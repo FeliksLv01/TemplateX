@@ -5,7 +5,7 @@
 #include <string>
 
 #include "core/base/threading/task_runner.h"
-#include "core/document/text_measure.h"
+#include "core/layout/text_measure.h"
 #include "core/shell/ui_operation_queue.h"
 
 namespace templatex {

@@ -1,10 +1,10 @@
 #include <cassert>
 #include <string>
 
-#include "core/document/document.h"
+#include "core/renderer/template_assembler.h"
 using namespace templatex;
 int main() {
-  TemplateDocument d;
+  TemplateAssembler d;
   const std::string source =
       R"({"template":{"root":{"id":"check","type":"CheckBox","props":{"checked":"${data.checked}","indeterminate":"${data.half}","disabled":"${data.disabled}","shape":"${data.shape}"},"style":{"checkedColor":"${data.tint}"},"events":{"change":{"action":"set","params":{"checked":"${event.payload.checked}","half":"${event.payload.indeterminate}"}}}}},"data":{"checked":false,"half":true,"disabled":false,"shape":"circle","tint":"#3077F1"}})";
   assert(d.Load(source) == "{}");
@@ -12,7 +12,7 @@ int main() {
   assert(node && !node->checked && node->indeterminate);
   const auto handle = node->change_action;
   assert(!handle.empty() && node->layout.width == 20 && node->layout.height == 20);
-  TemplateDocument::RenderCache cache;
+  TemplateAssembler::RenderCache cache;
   auto render = [&] { return d.PrepareRender(200)(nullptr, nullptr, cache); };
   render();
   const auto layouts = cache.layout_requests;

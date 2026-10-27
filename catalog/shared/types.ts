@@ -1,6 +1,6 @@
 export type Float64 = number;
 export type Int32 = number;
-export type DocumentArray = unknown[];
+export type InputArray = unknown[];
 export interface RadiusLength {
   value: number;
   percent: boolean;

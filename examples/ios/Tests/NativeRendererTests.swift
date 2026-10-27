@@ -1,4 +1,4 @@
-import TemplateXApple
+@_spi(Testing) import TemplateX
 import UIKit
 import XCTest
 
@@ -21,7 +21,7 @@ private final class RendererImageLoader: TXImageLoader {
 final class NativeRendererTests: XCTestCase {
     @MainActor
     func testCheckBoxControlledChangeAndShapes() async throws {
-        let engine = TXAsyncDocumentEngine()
+        let engine = TXTemplateEngine()
         let host = UIView(frame: CGRect(x: 0, y: 0, width: 390, height: 1000))
         let renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: RendererImageLoader())
         defer {
@@ -76,7 +76,7 @@ final class NativeRendererTests: XCTestCase {
 
     @MainActor
     func testTextFieldStateSyncAndInputLifecycle() async throws {
-        let engine = TXAsyncDocumentEngine()
+        let engine = TXTemplateEngine()
         let renderer = TXNativeRenderer(host: UIView(), engine: engine, imageLoader: RendererImageLoader())
         defer {
             renderer.close()
@@ -126,7 +126,7 @@ final class NativeRendererTests: XCTestCase {
 
     @MainActor
     func testScrollBarEnableUpdatesAndResetsWithoutReplacingViews() throws {
-        let engine = TXAsyncDocumentEngine()
+        let engine = TXTemplateEngine()
         let renderer = TXNativeRenderer(host: UIView(), engine: engine, imageLoader: RendererImageLoader())
         defer {
             renderer.close()
@@ -155,7 +155,7 @@ final class NativeRendererTests: XCTestCase {
 
     @MainActor
     func testOpacityAndAlphaColorRemainIndependentAndReset() throws {
-        let engine = TXAsyncDocumentEngine()
+        let engine = TXTemplateEngine()
         let renderer = TXNativeRenderer(host: UIView(), engine: engine, imageLoader: RendererImageLoader())
         defer {
             renderer.close()
@@ -181,7 +181,7 @@ final class NativeRendererTests: XCTestCase {
 
     @MainActor
     func testDisplayNoneHidesSubtreeAndShadowAndRestoresIdentity() throws {
-        let engine = TXAsyncDocumentEngine()
+        let engine = TXTemplateEngine()
         let host = UIView(frame: CGRect(x: 0, y: 0, width: 200, height: 200))
         let renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: RendererImageLoader())
         defer {
@@ -225,7 +225,7 @@ final class NativeRendererTests: XCTestCase {
 
     @MainActor
     func testVariableListKeepsAnchorAcrossDataChanges() async throws {
-        let engine = TXAsyncDocumentEngine()
+        let engine = TXTemplateEngine()
         let host = UIView(frame: CGRect(x: 0, y: 0, width: 390, height: 600))
         let renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: RendererImageLoader())
         defer {
@@ -290,7 +290,7 @@ final class NativeRendererTests: XCTestCase {
 
     @MainActor
     func testScrollViewportContentAndBothAxes() async throws {
-        let engine = TXAsyncDocumentEngine()
+        let engine = TXTemplateEngine()
         let host = UIView(frame: CGRect(x: 0, y: 0, width: 390, height: 600))
         let renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: RendererImageLoader())
         defer {
@@ -328,7 +328,7 @@ final class NativeRendererTests: XCTestCase {
 
     @MainActor
     func testListImageCompletionAfterWindowRecycleIsIgnored() async throws {
-        let engine = TXAsyncDocumentEngine()
+        let engine = TXTemplateEngine()
         let host = UIView(frame: CGRect(x: 0, y: 0, width: 390, height: 600))
         let loader = RendererImageLoader()
         let renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: loader)
@@ -383,7 +383,7 @@ final class NativeRendererTests: XCTestCase {
 
     @MainActor
     func testRichListImageNestedViewsAndCellButton() async throws {
-        let engine = TXAsyncDocumentEngine()
+        let engine = TXTemplateEngine()
         let host = UIView(frame: CGRect(x: 0, y: 0, width: 390, height: 600))
         let loader = RendererImageLoader()
         let renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: loader)
@@ -415,7 +415,7 @@ final class NativeRendererTests: XCTestCase {
         XCTAssertGreaterThan(loader.requests.count, 0)
         for completion in loader.completions { completion(UIImage(systemName: "photo")) }
         XCTAssertNotNil(image.image)
-        let selected = expectation(description: "cell press reaches document state")
+        let selected = expectation(description: "cell press reaches instance state")
         engine.onBatch = { operations in
             try renderer.apply(operations)
             if renderer.resolvedNode("selection")?.text == "已选行：0" { selected.fulfill() }
@@ -427,7 +427,7 @@ final class NativeRendererTests: XCTestCase {
 
     @MainActor
     func testHorizontalListUsesHorizontalCollectionAndFarWindow() async throws {
-        let engine = TXAsyncDocumentEngine()
+        let engine = TXTemplateEngine()
         let host = UIView(frame: CGRect(x: 0, y: 0, width: 390, height: 240))
         let renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: RendererImageLoader())
         defer {
@@ -471,7 +471,7 @@ final class NativeRendererTests: XCTestCase {
 
     @MainActor
     func testVirtualListMovesCoreWindowAndResetsOnReload() async throws {
-        let engine = TXAsyncDocumentEngine()
+        let engine = TXTemplateEngine()
         let host = UIView(frame: CGRect(x: 0, y: 0, width: 200, height: 120))
         let renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: RendererImageLoader())
         defer {
@@ -533,7 +533,7 @@ final class NativeRendererTests: XCTestCase {
 
     @MainActor
     func testVirtualListCreatesVisibleCellsAndPrefetchesNearbyCells() async throws {
-        let engine = TXAsyncDocumentEngine()
+        let engine = TXTemplateEngine()
         let host = UIView(frame: CGRect(x: 0, y: 0, width: 200, height: 120))
         let renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: RendererImageLoader())
         defer {
@@ -587,7 +587,7 @@ final class NativeRendererTests: XCTestCase {
 
     @MainActor
     func testTextContentUpdateKeepsAppearance() throws {
-        let engine = TXAsyncDocumentEngine()
+        let engine = TXTemplateEngine()
         let renderer = TXNativeRenderer(
             host: UIView(frame: CGRect(x: 0, y: 0, width: 200, height: 100)),
             engine: engine, imageLoader: RendererImageLoader())
@@ -612,7 +612,7 @@ final class NativeRendererTests: XCTestCase {
 
     @MainActor
     func testButtonTitleUpdateDoesNotAnimateOrReplaceLabel() async throws {
-        let engine = TXAsyncDocumentEngine()
+        let engine = TXTemplateEngine()
         let controller = UIViewController()
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 240))
         let previousWindow = UIApplication.shared.windows.first { $0.isKeyWindow }
@@ -657,7 +657,7 @@ final class NativeRendererTests: XCTestCase {
 
     @MainActor
     func testBorderSidesAndIndependentCornerRadius() async throws {
-        let engine = TXAsyncDocumentEngine()
+        let engine = TXTemplateEngine()
         let host = UIView(frame: CGRect(x: 0, y: 0, width: 200, height: 200))
         let renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: RendererImageLoader())
         defer {
@@ -696,7 +696,7 @@ final class NativeRendererTests: XCTestCase {
 
     @MainActor
     func testMultipleOuterAndInsetShadowsFollowView() async throws {
-        let engine = TXAsyncDocumentEngine()
+        let engine = TXTemplateEngine()
         let host = UIView(frame: CGRect(x: 0, y: 0, width: 200, height: 200))
         let renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: RendererImageLoader())
         defer {
@@ -726,7 +726,7 @@ final class NativeRendererTests: XCTestCase {
 
     @MainActor
     func testRoundedCardClipsContentWithoutClippingShadow() async throws {
-        let engine = TXAsyncDocumentEngine()
+        let engine = TXTemplateEngine()
         let host = UIView(frame: CGRect(x: 0, y: 0, width: 200, height: 200))
         let renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: RendererImageLoader())
         defer {
@@ -770,7 +770,7 @@ final class NativeRendererTests: XCTestCase {
 
     @MainActor
     func testA2UIListsScrollBothAxesAndRetainActionsAfterUpdates() async throws {
-        let engine = TXA2UIDocumentEngine()
+        let engine = TXA2UIEngine()
         let host = UIView(frame: CGRect(x: 0, y: 0, width: 300, height: 650))
         host.backgroundColor = .white
         let renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: RendererImageLoader())
@@ -830,7 +830,7 @@ final class NativeRendererTests: XCTestCase {
 
     @MainActor
     func testStyledA2UINestedShadowsAndCardBackgroundRemoval() async throws {
-        let engine = TXA2UIDocumentEngine()
+        let engine = TXA2UIEngine()
         let host = UIView(frame: CGRect(x: 0, y: 0, width: 300, height: 180))
         host.backgroundColor = .white
         let renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: RendererImageLoader())
@@ -927,7 +927,7 @@ final class NativeRendererTests: XCTestCase {
     }
 
     @MainActor
-    private func mountA2UI(_ engine: TXA2UIDocumentEngine) throws {
+    private func mountA2UI(_ engine: TXA2UIEngine) throws {
         try engine.applyMessage(a2uiCreate, width: 300)
         try engine.applyMessage(a2uiData, width: 300)
         try engine.applyMessage(a2uiComponents, width: 300)
@@ -935,7 +935,7 @@ final class NativeRendererTests: XCTestCase {
 
     @MainActor
     func testA2UITypedUIKitReuseActionsAndRecreation() async throws {
-        let engine = TXA2UIDocumentEngine()
+        let engine = TXA2UIEngine()
         let host = UIView()
         let loader = RendererImageLoader()
         var renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: loader)
@@ -1007,7 +1007,7 @@ final class NativeRendererTests: XCTestCase {
 
     @MainActor
     func testA2UIDeleteResetAndCloseDiscardInFlightWork() async throws {
-        let engine = TXA2UIDocumentEngine()
+        let engine = TXA2UIEngine()
         let host = UIView()
         let loader = RendererImageLoader()
         var renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: loader)
@@ -1059,7 +1059,7 @@ final class NativeRendererTests: XCTestCase {
 
     @MainActor
     func testA2UIConsumerFailureClosesEntryPoint() async throws {
-        let engine = TXA2UIDocumentEngine()
+        let engine = TXA2UIEngine()
         defer { engine.close() }
         let failed = expectation(description: "consumer failed")
         engine.onBatch = { _ in throw NSError(domain: "A2UIConsumer", code: 1) }
@@ -1072,7 +1072,7 @@ final class NativeRendererTests: XCTestCase {
 
     @MainActor
     func testTypedShellHierarchyReuseAndEvent() async throws {
-        let engine = TXAsyncDocumentEngine()
+        let engine = TXTemplateEngine()
         let host = UIView()
         let loader = RendererImageLoader()
         let renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: loader)
@@ -1142,7 +1142,7 @@ final class NativeRendererTests: XCTestCase {
 
     @MainActor
     func testNullClearCustomAndImageLifetime() throws {
-        let engine = TXAsyncDocumentEngine()
+        let engine = TXTemplateEngine()
         let host = UIView()
         let loader = RendererImageLoader()
         let registry = TXNativeComponentRegistry()
@@ -1198,7 +1198,7 @@ final class NativeRendererTests: XCTestCase {
 
     @MainActor
     func testConsumerFailureClosesStream() async {
-        let engine = TXAsyncDocumentEngine()
+        let engine = TXTemplateEngine()
         let failed = expectation(description: "consumer error")
         let unexpected = expectation(description: "callback after failure")
         unexpected.isInverted = true
@@ -1214,7 +1214,7 @@ final class NativeRendererTests: XCTestCase {
 
     @MainActor
     func testNestedPressTargetAndSiblingIsolation() async throws {
-        let engine = TXAsyncDocumentEngine()
+        let engine = TXTemplateEngine()
         let host = UIView()
         let loader = RendererImageLoader()
         let renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: loader)
@@ -1224,7 +1224,7 @@ final class NativeRendererTests: XCTestCase {
         }
         engine.onError = { XCTFail($0) }
         let url = try XCTUnwrap(Bundle.main.url(forResource: "nested-events", withExtension: "json"))
-        let document = try String(contentsOf: url, encoding: .utf8)
+        let instance = try String(contentsOf: url, encoding: .utf8)
         func commit(_ action: () -> Void) async {
             let done = expectation(description: "nested event commit")
             engine.onBatch = { operations in
@@ -1242,21 +1242,21 @@ final class NativeRendererTests: XCTestCase {
             }
             _ = (gesture.delegate as? NSObject)?.perform(NSSelectorFromString("handleTap:"), with: gesture)
         }
-        await commit { engine.load(document, width: 300) }
+        await commit { engine.load(instance, width: 300) }
         await commit { (renderer.view(for: "inner-button") as? UIButton)?.sendActions(for: .touchUpInside) }
         XCTAssertEqual(label("button-label"), "yes")
         XCTAssertEqual(label("capture-label"), "yes")
         for id in ["root-label", "first-label", "middle-label", "image-label", "second-label"] {
             XCTAssertEqual(label(id), "no", "\(id) received intercepted click")
         }
-        await commit { engine.load(document, width: 300) }
+        await commit { engine.load(instance, width: 300) }
         await commit { tap("inner-image") }
         for id in ["root-label", "capture-label", "first-label", "middle-label", "image-label"] {
             XCTAssertEqual(label(id), "yes", "\(id) missed image click")
         }
         XCTAssertEqual(label("button-label"), "no")
         XCTAssertEqual(label("second-label"), "no")
-        await commit { engine.load(document, width: 300) }
+        await commit { engine.load(instance, width: 300) }
         await commit { tap("second") }
         XCTAssertEqual(label("second-label"), "yes")
         XCTAssertEqual(label("root-label"), "yes")
@@ -1267,7 +1267,7 @@ final class NativeRendererTests: XCTestCase {
 
     @MainActor
     func testOverlappingSiblingHitTestUsesTopmostTarget() async throws {
-        let engine = TXAsyncDocumentEngine()
+        let engine = TXTemplateEngine()
         let host = UIView()
         let loader = RendererImageLoader()
         let renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: loader)
@@ -1277,7 +1277,7 @@ final class NativeRendererTests: XCTestCase {
         }
         engine.onError = { XCTFail($0) }
         let url = try XCTUnwrap(Bundle.main.url(forResource: "nested-events", withExtension: "json"))
-        let document = try String(contentsOf: url, encoding: .utf8)
+        let instance = try String(contentsOf: url, encoding: .utf8)
         func commit(_ action: () -> Void) async {
             let done = expectation(description: "overlap event commit")
             engine.onBatch = { operations in
@@ -1288,7 +1288,7 @@ final class NativeRendererTests: XCTestCase {
             await fulfillment(of: [done], timeout: 5)
         }
         func label(_ id: String) -> String? { renderer.view(for: id)?.accessibilityLabel }
-        await commit { engine.load(document, width: 300) }
+        await commit { engine.load(instance, width: 300) }
         let root = try XCTUnwrap(renderer.view(for: "root"))
         let button = try XCTUnwrap(renderer.view(for: "inner-button") as? UIButton)
         let sibling = try XCTUnwrap(renderer.view(for: "second"))
@@ -1311,7 +1311,7 @@ final class NativeRendererTests: XCTestCase {
         for id in ["first-label", "middle-label", "button-label", "image-label"] {
             XCTAssertEqual(label(id), "no", "\(id) received overlapping sibling click")
         }
-        await commit { engine.load(document, width: 300) }
+        await commit { engine.load(instance, width: 300) }
         let currentRoot = try XCTUnwrap(renderer.view(for: "root"))
         let currentButton = try XCTUnwrap(renderer.view(for: "inner-button") as? UIButton)
         let currentSibling = try XCTUnwrap(renderer.view(for: "second"))
@@ -1331,7 +1331,7 @@ final class NativeRendererTests: XCTestCase {
 
     @MainActor
     func testImageLoadAndErrorEventsIgnoreStaleCompletions() async throws {
-        let engine = TXAsyncDocumentEngine()
+        let engine = TXTemplateEngine()
         let host = UIView()
         let loader = RendererImageLoader()
         let renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: loader)
@@ -1349,9 +1349,9 @@ final class NativeRendererTests: XCTestCase {
             action()
             await fulfillment(of: [done], timeout: 5)
         }
-        let document =
+        let instance =
             #"{"template":{"root":{"id":"root","type":"View","children":[{"id":"image","type":"Image","props":{"src":"${data.url}"},"style":{"width":80,"height":60},"events":{"load":{"action":"set","params":{"status":"loaded"}},"error":{"action":"set","params":{"status":"failed"}}}},{"id":"status","type":"Text","props":{"text":"${data.status}"}}]}},"data":{"url":"https://example.com/a.png","status":"pending"}}"#
-        await commit { engine.load(document, width: 300) }
+        await commit { engine.load(instance, width: 300) }
         XCTAssertEqual(loader.completions.count, 1)
         await commit { loader.completions[0](UIImage()) }
         XCTAssertEqual(renderer.view(for: "status")?.accessibilityLabel, "loaded")

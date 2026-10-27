@@ -35,7 +35,7 @@ class NativeContractGateTests(unittest.TestCase):
         components, fields = projection.catalog()
         self.assertIn("List", components)
         items = next(field for field in fields if field["name"] == "items")
-        self.assertEqual(items["projection"], "document")
+        self.assertEqual(items["projection"], "input")
 
     def test_added_contract_requires_regeneration(self):
         (self.root / "catalog/components/new.ts").write_text("export interface NewProps {}")

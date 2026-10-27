@@ -4,7 +4,7 @@
 #include <cassert>
 #include <iostream>
 
-#include "core/document/document.h"
+#include "core/renderer/template_assembler.h"
 
 using namespace templatex;
 
@@ -13,12 +13,12 @@ int main() {
   assert(Value() != Value(Value::Object{}));
   assert(Value(Value::Object{{"a", Value(1.0)}, {"b", Value(true)}}) ==
          Value(Value::Object{{"b", Value(true)}, {"a", Value(1.0)}}));
-  TemplateDocument unchanged;
+  TemplateAssembler unchanged;
   assert(
       unchanged.Load(
           R"({"template":{"root":{"id":"text","type":"Text","props":{"text":"same"},"style":{"fontSize":"${data.a ? 16 : data.b}","width":"${data.size.width}"}}},"data":{"a":true,"b":16,"size":{"width":200,"height":20}}})") ==
       "{}");
-  TemplateDocument::RenderCache layout_cache;
+  TemplateAssembler::RenderCache layout_cache;
   int measurements = 0;
   auto render = [&] {
     return unchanged.PrepareRender(390)(
@@ -133,7 +133,7 @@ int main() {
   ApplyDimensionProperty(view_width->id, Value(std::string("auto")), &layout);
   assert(!layout.width);
 
-  TemplateDocument auto_document;
+  TemplateAssembler auto_document;
   assert(
       auto_document.Load(
           R"({"template":{"root":{"id":"root","type":"View","style":{"width":200},"children":[{"id":"child","type":"View","style":{"width":"${data.width}","height":"${data.height}"},"children":[{"id":"label","type":"Text","props":{"text":"Hello"},"style":{"width":"auto","height":"auto"}}]}]}},"data":{"width":80,"height":80}})") ==
@@ -148,7 +148,7 @@ int main() {
   assert(auto_document.UpdateData(R"({"width":60,"height":40})") == "{}");
   assert(auto_document.RenderTree().find("\"width\":60") != std::string::npos);
 
-  TemplateDocument view_ratio;
+  TemplateAssembler view_ratio;
   assert(
       view_ratio.Load(
           R"({"template":{"root":{"id":"view","type":"View","style":{"width":200,"aspectRatio":"${data.ratio}"},"children":[{"id":"label","type":"Text","props":{"text":"ratio"},"style":{"width":80,"aspectRatio":2}}]}},"data":{"ratio":2}})") ==
@@ -159,7 +159,7 @@ int main() {
   auto stable_ratio_tree = view_ratio.RenderTree();
   assert(view_ratio.UpdateData(R"({"ratio":0})").find("must be positive") != std::string::npos);
   assert(view_ratio.RenderTree() == stable_ratio_tree);
-  TemplateDocument rounded;
+  TemplateAssembler rounded;
   assert(
       rounded.Load(
           R"({"template":{"root":{"id":"outer","type":"View","style":{"width":120,"height":80,"borderRadius":"${data.radius}","overflow":"${data.overflow}"},"children":[{"id":"image","type":"Image","props":{"url":"asset://cover"},"style":{"width":120,"height":80}}]}},"data":{"radius":16,"overflow":"hidden"}})") ==
@@ -174,7 +174,7 @@ int main() {
          std::string::npos);
   assert(rounded.RenderTree() == visible_tree);
 
-  TemplateDocument bordered;
+  TemplateAssembler bordered;
   assert(
       bordered.Load(
           R"({"template":{"root":{"id":"root","type":"View","style":{"width":200,"borderWidth":[2,4,6,8],"borderColor":["#ff0000","#00ff0080","#0000ff","#ffffff"],"borderStyle":"solid","borderLeftStyle":"none","borderRadius":[[14,8],10,6,2],"borderTopRightRadius":"${data.corner}"},"children":[{"id":"child","type":"View","style":{"width":20,"height":20}}]}},"data":{"corner":[12,5]}})") ==
@@ -196,7 +196,7 @@ int main() {
   assert(bordered.UpdateData(R"({"corner":["-20%","30%"]})").find("nonnegative") !=
          std::string::npos);
   assert(bordered.RenderTree() == percent_stable);
-  TemplateDocument shorthand;
+  TemplateAssembler shorthand;
   assert(
       shorthand.Load(
           R"({"template":{"root":{"id":"box","type":"View","style":{"width":100,"height":80,"border":"${data.border}","borderLeft":"6 solid #ff0000"}}},"data":{"border":"2 dashed #112233"}})") ==
@@ -217,50 +217,50 @@ int main() {
               R"({"template":{"root":{"id":"box","type":"View","style":{"border":"red solid 2"}}},"data":{}})")
           .find("width, style") != std::string::npos);
 
-  TemplateDocument document;
+  TemplateAssembler instance;
   auto placeholder_error =
-      document.Load(R"({"template":{"root":{"id":"root","type":"Icon"}},"data":{}})");
+      instance.Load(R"({"template":{"root":{"id":"root","type":"Icon"}},"data":{}})");
   assert(placeholder_error.find("component not implemented: Icon") != std::string::npos);
-  assert(document.Render(390).find("no template loaded") != std::string::npos);
+  assert(instance.Render(390).find("no template loaded") != std::string::npos);
   assert(
-      document.Load(
+      instance.Load(
           R"({"template":{"root":{"id":"image","type":"Image","props":{"url":"${data.url}","description":"cover image","fit":"cover"},"style":{"width":200,"aspectRatio":"${data.ratio}"}}},"data":{"url":"asset://cover","ratio":2}})") ==
       "{}");
-  auto image_render = document.Render(200);
+  auto image_render = instance.Render(200);
   assert(image_render.find("\"url\":\"asset://cover\"") != std::string::npos);
   assert(image_render.find("\"height\":100") != std::string::npos);
-  assert(document.UpdateData(R"({"url":"asset://next"})") == "{}");
-  assert(document.Render(200).find("\"url\":\"asset://next\"") != std::string::npos);
-  assert(document.UpdateData(R"({"ratio":4})") == "{}");
-  assert(document.Render(200).find("\"height\":50") != std::string::npos);
-  assert(document.UpdateData(R"({"ratio":0})").find("must be positive") != std::string::npos);
-  assert(document.Render(200).find("\"height\":50") != std::string::npos);
+  assert(instance.UpdateData(R"({"url":"asset://next"})") == "{}");
+  assert(instance.Render(200).find("\"url\":\"asset://next\"") != std::string::npos);
+  assert(instance.UpdateData(R"({"ratio":4})") == "{}");
+  assert(instance.Render(200).find("\"height\":50") != std::string::npos);
+  assert(instance.UpdateData(R"({"ratio":0})").find("must be positive") != std::string::npos);
+  assert(instance.Render(200).find("\"height\":50") != std::string::npos);
   assert(
-      document
+      instance
           .Load(
               R"({"template":{"root":{"id":"image","type":"Image","props":{"url":"x","fit":"stretch"}}},"data":{}})")
           .find("must be fill, contain") != std::string::npos);
   assert(
-      document
+      instance
           .Load(
               R"({"template":{"root":{"id":"image","type":"Image","style":{"width":200,"aspectRatio":2}}},"data":{}})")
           .find("props.url or src is required") != std::string::npos);
   assert(
-      document.Load(
+      instance.Load(
           R"({"template":{"root":{"id":"image","type":"Image","props":{"src":"${data.src}","mode":"aspectFill","placeholder":"https://placehold.co/320x320/d97706/ffffff.png"},"style":{"width":200,"aspectRatio":2}}},"data":{"src":"https://placehold.co/480x320/2563eb/ffffff.png"}})") ==
       "{}");
-  auto remote_image = document.Render(200);
+  auto remote_image = instance.Render(200);
   assert(remote_image.find("\"fit\":\"cover\"") != std::string::npos);
   assert(remote_image.find("480x320/2563eb") != std::string::npos);
   assert(remote_image.find("320x320/d97706") != std::string::npos);
-  assert(document.UpdateData(
+  assert(instance.UpdateData(
              R"({"src":"https://placehold.co/400x480/059669/ffffff.png"})") == "{}");
-  assert(document.Render(200).find("400x480/059669") != std::string::npos);
+  assert(instance.Render(200).find("400x480/059669") != std::string::npos);
   assert(
-      document.Load(
+      instance.Load(
           R"({"template":{"root":{"id":"view","type":"View","style":{"backgroundColor":"#245d4c"},"children":[{"id":"text","type":"Text","props":{"text":"Hello"},"style":{"height":24,"backgroundColor":"#abcdef","color":"#173b36","fontSize":18,"fontWeight":600,"textAlign":"center","lineHeight":26,"letterSpacing":0.5}}]}},"data":{}})") ==
       "{}");
-  auto styled_tree = document.RenderTree();
+  auto styled_tree = instance.RenderTree();
   assert(styled_tree.find("\"backgroundColor\":\"#245d4c\"") != std::string::npos);
   assert(styled_tree.find("\"backgroundColor\":\"#abcdef\"") != std::string::npos);
   assert(styled_tree.find("\"color\":\"#173b36\"") != std::string::npos);
@@ -268,67 +268,67 @@ int main() {
   assert(styled_tree.find("\"lineHeight\":26") != std::string::npos);
   assert(styled_tree.find("\"letterSpacing\":0.5") != std::string::npos);
   assert(
-      document
+      instance
           .Load(
               R"({"template":{"root":{"id":"view","type":"View","style":{"backgroundColor":"red"}}},"data":{}})")
           .find("must be #RRGGBB") != std::string::npos);
   assert(
-      document.Load(
+      instance.Load(
           R"({"template":{"root":{"id":"view","type":"View","style":{"backgroundColor":"${data.background}"},"children":[{"id":"text","type":"Text","props":{"text":"Hello"},"style":{"height":24,"color":"${data.foreground}"}}]}},"data":{"background":"#f4f8f6","foreground":"#173b36"}})") ==
       "{}");
-  assert(document.UpdateData(R"({"background":"#245d4c","foreground":"#ffffff"})") == "{}");
-  auto updated_style = document.RenderTree();
+  assert(instance.UpdateData(R"({"background":"#245d4c","foreground":"#ffffff"})") == "{}");
+  auto updated_style = instance.RenderTree();
   assert(updated_style.find("\"backgroundColor\":\"#245d4c\"") != std::string::npos);
   assert(updated_style.find("\"color\":\"#ffffff\"") != std::string::npos);
-  assert(document.UpdateData(R"({"foreground":"bad"})").find("must be #RRGGBB") !=
+  assert(instance.UpdateData(R"({"foreground":"bad"})").find("must be #RRGGBB") !=
          std::string::npos);
-  assert(document.RenderTree() == updated_style);
+  assert(instance.RenderTree() == updated_style);
   assert(
-      document.Load(
+      instance.Load(
           R"({"template":{"root":{"id":"root","type":"Column","children":[{"id":"image","type":"Image","props":{"url":"asset://cover"},"style":{"width":200,"aspectRatio":2}}]}},"data":{}})") ==
       "{}");
-  auto nested_image = document.Render(390);
+  auto nested_image = instance.Render(390);
   assert(nested_image.find("\"height\":100") != std::string::npos);
   assert(
-      document.Load(
+      instance.Load(
           R"({"template":{"root":{"id":"surface","type":"Card","children":[{"id":"body","type":"View","style":{"height":20}}]}},"data":{}})") ==
       "{}");
-  auto card_render = document.Render(200);
+  auto card_render = instance.Render(200);
   assert(card_render.find("\"type\":\"Card\"") != std::string::npos);
   assert(card_render.find("\"padding\":16") != std::string::npos);
   assert(card_render.find("\"height\":52") != std::string::npos);
   assert(card_render.find("\"x\":16") != std::string::npos);
-  assert(document.Load(R"({"template":{"root":{"id":"surface","type":"Card"}},"data":{}})")
+  assert(instance.Load(R"({"template":{"root":{"id":"surface","type":"Card"}},"data":{}})")
              .find("requires exactly one child") != std::string::npos);
   assert(
-      document
+      instance
           .Load(
               R"({"template":{"root":{"id":"surface","type":"Card","children":[{"id":"one","type":"View"},{"id":"two","type":"View"}]}},"data":{}})")
           .find("requires exactly one child") != std::string::npos);
   assert(
-      document
+      instance
           .Load(
               R"({"template":{"root":{"id":"root","type":"View","props":{"text":"bad"}}},"data":{}})")
           .find("unsupported") != std::string::npos);
   assert(
-      document
+      instance
           .Load(
               R"({"template":{"root":{"id":"root","type":"View","style":{"fontSize":16}}},"data":{}})")
           .find("unsupported") != std::string::npos);
   assert(
-      document.Load(
+      instance.Load(
           R"({"template":{"root":{"id":"root","type":"View","style":{"minWidth":180,"maxWidth":200,"flexShrink":1}}},"data":{}})") ==
       "{}");
-  auto rendered = document.Render(160);
+  auto rendered = instance.Render(160);
   assert(rendered.find("\"width\":180") != std::string::npos);
   assert(
-      document.Load(
+      instance.Load(
           R"({"template":{"root":{"id":"root","type":"View","style":{"gap":"${data.spacing}"}}},"data":{"spacing":4}})") ==
       "{}");
-  auto before_invalid_patch = document.Render(390);
-  assert(document.UpdateData(R"({"spacing":"wrong"})").find("must be number") != std::string::npos);
-  assert(document.Render(390) == before_invalid_patch);
-  TemplateDocument custom;
+  auto before_invalid_patch = instance.Render(390);
+  assert(instance.UpdateData(R"({"spacing":"wrong"})").find("must be number") != std::string::npos);
+  assert(instance.Render(390) == before_invalid_patch);
+  TemplateAssembler custom;
   assert(
       custom.RegisterComponent(
           R"({"name":"BusinessBadge","props":{"label":"string","count":"number","active":"boolean"}})") ==
@@ -350,7 +350,7 @@ int main() {
   assert(custom.Render(390) == stable);
   assert(custom.RegisterComponent(R"({"name":"Late","props":{}})").find("before load") !=
          std::string::npos);
-  TemplateDocument catalog_badge;
+  TemplateAssembler catalog_badge;
   assert(IsCatalogPlatformComponent("CatalogBadge"));
   assert(CatalogPlatformPropType("CatalogBadge", "label") ==
          std::optional<std::string_view>("string"));
@@ -373,7 +373,7 @@ int main() {
   auto catalog_stable = catalog_badge.RenderTree();
   assert(catalog_badge.UpdateData(R"({"label":5})").find("must be string") != std::string::npos);
   assert(catalog_badge.RenderTree() == catalog_stable);
-  TemplateDocument catalog_container;
+  TemplateAssembler catalog_container;
   assert(IsCatalogPlatformComponent("CatalogContainer"));
   assert(CatalogPlatformChildren("CatalogContainer"));
   assert(catalog_container.RegisterComponent(R"({"name":"CatalogContainer","props":{}})")
@@ -385,7 +385,7 @@ int main() {
           R"({"template":{"root":{"id":"container","type":"CatalogContainer","children":[{"id":"child","type":"Text","props":{"text":"Nested"},"style":{"height":20}}]}},"data":{}})") ==
       "{}");
   assert(catalog_container.RenderTree().find("\"id\":\"child\"") != std::string::npos);
-  TemplateDocument composed;
+  TemplateAssembler composed;
   const char* reusable =
       R"({"template":{"components":{"HeadingBlock":{"props":{"label":"string","next":"string"},"root":{"id":"root","type":"Column","children":[{"id":"title","type":"Text","props":{"text":"${props.label}"},"style":{"height":20}},{"id":"button","type":"Button","props":{"text":"Change"},"events":{"press":{"action":"set","params":{"a":"${props.next}"}}}}]}}},"root":{"id":"page","type":"Column","children":[{"id":"first","type":"Component","component":"HeadingBlock","props":{"label":"${data.a}","next":"Updated"},"style":{"padding":4}},{"id":"second","type":"Component","component":"HeadingBlock","props":{"label":"${data.b}","next":"Other"}}]}},"data":{"a":"First","b":"Second"}})";
   assert(composed.Load(reusable) == "{}");
@@ -409,13 +409,13 @@ int main() {
   auto stable_composition = composed.Render(390);
   assert(composed.UpdateData(R"({"a":12})").find("must be string") != std::string::npos);
   assert(composed.Render(390) == stable_composition);
-  TemplateDocument recursive;
+  TemplateAssembler recursive;
   assert(
       recursive
           .Load(
               R"({"template":{"components":{"Loop":{"root":{"id":"inner","type":"Component","component":"Loop"}}},"root":{"id":"outer","type":"Component","component":"Loop"}},"data":{}})")
           .find("recursive composite") != std::string::npos);
-  TemplateDocument nested;
+  TemplateAssembler nested;
   assert(
       nested.Load(
           R"({"template":{"components":{"Inner":{"props":{"label":"string"},"root":{"id":"root","type":"Text","props":{"text":"${props.label}"},"style":{"height":20}}},"Outer":{"props":{"label":"string"},"root":{"id":"root","type":"Column","children":[{"id":"inner","type":"Component","component":"Inner","props":{"label":"${props.label}"}}]}}},"root":{"id":"outer","type":"Component","component":"Outer","props":{"label":"${data.label}"}}},"data":{"label":"Nested"}})") ==

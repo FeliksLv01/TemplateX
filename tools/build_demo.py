@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 from build_expression_wasm import find_java_home
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,7 +25,7 @@ def main():
     parser.add_argument("--android-abi", choices=["arm64-v8a", "x86_64"], default="arm64-v8a")
     parser.add_argument("--android-api", type=int, default=26)
     args = parser.parse_args()
-    options = [f"-DCMAKE_BUILD_TYPE={args.config}",
+    options = [f"-DCMAKE_BUILD_TYPE={args.config}", f"-DPython3_EXECUTABLE={sys.executable}",
                "-DTEMPLATEX_BUILD_TESTS=" + ("ON" if args.platform == "host" else "OFF")]
     configure = ["cmake"]
     output = ROOT / "out/cmake" / args.platform

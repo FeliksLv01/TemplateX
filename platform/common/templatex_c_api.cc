@@ -3,10 +3,10 @@
 #include <memory>
 
 #include "core/a2ui/demo_surface.h"
-#include "core/document/document.h"
+#include "core/renderer/template_assembler.h"
 
 struct TemplateXEngine {
-  templatex::TemplateDocument document;
+  templatex::TemplateAssembler assembler;
   std::string response;
   bool active = false;
 };
@@ -75,41 +75,41 @@ void TemplateXEngineDestroy(TemplateXEngine* engine) {
 
 const char* TemplateXLoad(TemplateXEngine* engine, const char* json) {
   if (!engine || !json) return "{\"error\":\"null argument\"}";
-  return Call(engine, [&] { return engine->document.Load(json); });
+  return Call(engine, [&] { return engine->assembler.Load(json); });
 }
 const char* TemplateXRegisterComponent(TemplateXEngine* engine, const char* manifest_json) {
   if (!engine || !manifest_json) return "{\"error\":\"null argument\"}";
-  return Call(engine, [&] { return engine->document.RegisterComponent(manifest_json); });
+  return Call(engine, [&] { return engine->assembler.RegisterComponent(manifest_json); });
 }
 const char* TemplateXDispatch(TemplateXEngine* engine, const char* id) {
   if (!engine || !id) return "{\"error\":\"null argument\"}";
-  return Call(engine, [&] { return engine->document.Dispatch(id); });
+  return Call(engine, [&] { return engine->assembler.Dispatch(id); });
 }
 const char* TemplateXRender(TemplateXEngine* engine, float width) {
   if (!engine) return "{\"error\":\"null argument\"}";
-  return Call(engine, [&] { return engine->document.Render(width); });
+  return Call(engine, [&] { return engine->assembler.Render(width); });
 }
 
 const char* TemplateXRenderWithTextMeasurer(TemplateXEngine* engine, float width,
                                             TemplateXTextMeasurer measure, void* context) {
   if (!engine || !measure) return "{\"error\":\"null engine or text measurer\"}";
-  return Call(engine, [&] { return engine->document.Render(width, measure, context); });
+  return Call(engine, [&] { return engine->assembler.Render(width, measure, context); });
 }
 
 const char* TemplateXUpdateData(TemplateXEngine* engine, const char* json) {
   if (!engine || !json) return "{\"error\":\"null argument\"}";
-  return Call(engine, [&] { return engine->document.UpdateData(json); });
+  return Call(engine, [&] { return engine->assembler.UpdateData(json); });
 }
 const char* TemplateXUpdateTheme(TemplateXEngine* engine, const char* json) {
   if (!engine || !json) return "{\"error\":\"null argument\"}";
-  return Call(engine, [&] { return engine->document.UpdateTheme(json); });
+  return Call(engine, [&] { return engine->assembler.UpdateTheme(json); });
 }
 const char* TemplateXSetListWindow(TemplateXEngine* engine, const char* list_id, size_t first,
                                    size_t count) {
   if (!engine || !list_id) return "{\"error\":\"null argument\"}";
-  return Call(engine, [&] { return engine->document.SetListWindow(list_id, first, count); });
+  return Call(engine, [&] { return engine->assembler.SetListWindow(list_id, first, count); });
 }
 const char* TemplateXDispatchEvent(TemplateXEngine* engine, const char* handle, const char* json) {
   if (!engine || !handle || !json) return "{\"error\":\"null argument\"}";
-  return Call(engine, [&] { return engine->document.Dispatch(handle, json); });
+  return Call(engine, [&] { return engine->assembler.Dispatch(handle, json); });
 }

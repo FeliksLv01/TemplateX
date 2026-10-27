@@ -108,7 +108,7 @@ export class A2UIDemoSurface {
     pending?: boolean;
     missing?: string[];
     deleted?: boolean;
-    document?: unknown;
+    templateInput?: unknown;
   } {
     if (!object(message)) throw Error('invalid A2UI JSON');
     if (message.version !== 'v0.9.1') throw Error('expected A2UI v0.9.1');
@@ -332,7 +332,7 @@ export class A2UIDemoSurface {
       ready: true,
       pending: missing.size > 0,
       ...(missing.size ? { missing: [...missing].sort() } : {}),
-      document: { template: { root }, data: clone(this.data) },
+      templateInput: { template: { root }, data: clone(this.data) },
     };
   }
   private bindingsReady(value: any, scope: any): boolean {

@@ -56,24 +56,24 @@ JsonValue ToJson(const templatex::Value& input, Allocator& allocator) {
   return output;
 }
 
-const char* Serialize(json::Document& document) {
+const char* Serialize(json::Document& instance) {
   static std::string output;
   json::StringBuffer buffer;
   json::Writer<json::StringBuffer> writer(buffer);
-  document.Accept(writer);
+  instance.Accept(writer);
   output.assign(buffer.GetString(), buffer.GetSize());
   return output.c_str();
 }
 
 const char* Error(const char* phase, const std::string& message) {
-  json::Document document(json::kObjectType);
-  auto& allocator = document.GetAllocator();
-  document.AddMember("ok", false, allocator);
-  document.AddMember("phase", JsonValue(phase, allocator), allocator);
-  document.AddMember(
+  json::Document instance(json::kObjectType);
+  auto& allocator = instance.GetAllocator();
+  instance.AddMember("ok", false, allocator);
+  instance.AddMember("phase", JsonValue(phase, allocator), allocator);
+  instance.AddMember(
       "error", JsonValue(message.data(), static_cast<json::SizeType>(message.size()), allocator),
       allocator);
-  return Serialize(document);
+  return Serialize(instance);
 }
 
 const char* Evaluate(const char* source, const char* context_json) {
@@ -90,11 +90,11 @@ const char* Evaluate(const char* source, const char* context_json) {
   templatex::ExpressionResult result;
   status = expression->Evaluate(FromJson(context), &result);
   if (!status.ok()) {
-    json::Document document(json::kObjectType);
-    auto& allocator = document.GetAllocator();
-    document.AddMember("ok", false, allocator);
-    document.AddMember("phase", "evaluate", allocator);
-    document.AddMember(
+    json::Document instance(json::kObjectType);
+    auto& allocator = instance.GetAllocator();
+    instance.AddMember("ok", false, allocator);
+    instance.AddMember("phase", "evaluate", allocator);
+    instance.AddMember(
         "error",
         JsonValue(status.message().data(), static_cast<json::SizeType>(status.message().size()),
                   allocator),
@@ -104,23 +104,23 @@ const char* Evaluate(const char* source, const char* context_json) {
       reads.PushBack(
           JsonValue(read.data(), static_cast<json::SizeType>(read.size()), allocator), allocator);
     }
-    document.AddMember("reads", reads, allocator);
-    document.AddMember("steps", static_cast<uint64_t>(result.steps), allocator);
-    return Serialize(document);
+    instance.AddMember("reads", reads, allocator);
+    instance.AddMember("steps", static_cast<uint64_t>(result.steps), allocator);
+    return Serialize(instance);
   }
 
-  json::Document document(json::kObjectType);
-  auto& allocator = document.GetAllocator();
-  document.AddMember("ok", true, allocator);
-  document.AddMember("value", ToJson(result.value, allocator), allocator);
+  json::Document instance(json::kObjectType);
+  auto& allocator = instance.GetAllocator();
+  instance.AddMember("ok", true, allocator);
+  instance.AddMember("value", ToJson(result.value, allocator), allocator);
   JsonValue reads(json::kArrayType);
   for (const auto& read : result.reads) {
     reads.PushBack(
         JsonValue(read.data(), static_cast<json::SizeType>(read.size()), allocator), allocator);
   }
-  document.AddMember("reads", reads, allocator);
-  document.AddMember("steps", static_cast<uint64_t>(result.steps), allocator);
-  return Serialize(document);
+  instance.AddMember("reads", reads, allocator);
+  instance.AddMember("steps", static_cast<uint64_t>(result.steps), allocator);
+  return Serialize(instance);
 }
 }  // namespace
 

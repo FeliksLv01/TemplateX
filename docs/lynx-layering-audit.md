@@ -14,8 +14,8 @@ of equivalent rendering.
 
 ## Current call chain
 
-1. `TemplateDocument` parses JSON and resolves expressions into `ElementData`
-   (`core/document/document.cc`, `core/renderer/dom/element_data.cc`).
+1. `TemplateAssembler` parses JSON and resolves expressions into `ElementData`
+   (`core/renderer/template_assembler.cc`, `core/renderer/dom/element_data.cc`).
    `PropertyCatalog` validates and normalizes named props and styles.
 2. `ElementManager` retains `Element` identity, compares resolved values,
    marks paint/measure/layout/structure/event dirtiness, and emits ordered
@@ -31,7 +31,7 @@ of equivalent rendering.
    batch and call their `NativeRenderer`. The renderer owns identity, hierarchy,
    root attachment, frame assignment, and teardown. `TXPlatformUI` owns native
    view creation and component updates, while `TXViewStyler` and painters draw
-   shared appearance. Web `document_runtime.ts` evaluates JSON and expressions
+   shared appearance. Web `template_assembler.ts` evaluates JSON and expressions
    in TypeScript; `dom_runtime.ts` batches mutations into `NodeStore`, and
    `react_renderer.tsx` owns DOM hosts, maps style to CSS, and
    renders content. Web deliberately uses browser flex layout, not Yoga.
@@ -228,7 +228,7 @@ This does not turn the 11 A2UI Basic Catalog placeholders into implemented compo
 
 The previously outstanding List/Scroll engine slice now has targeted window reconciliation, bounded keyed cell retention, measured sizes and keyed viewport anchors, direction/viewport based next-frame preload, and a standalone Scroll component on all consumers. See `list-preload-design.md` for the current call chain, concrete Lynx source correspondence, fixtures, verification and deliberate limits; its dated current section supersedes the historical fixed-window/no-cache statements.
 
-The boundaries remain: TOML/generator declares public inputs and typed platform fields; Core/TS document runtime owns validation and cell factories; ElementManager publishes identity/hierarchy mutations; mobile Yoga owns frames; Renderer transports ordered mutations and mounts views; List/Scroll own native or DOM viewport state, resources and scheduling. Common drawing stays in the shared painter. The new `ReplaceChildren` path accepts retained live Elements but keeps complete hierarchy validation and atomic publication. A window request does not rebuild the document or compare untouched props. Native resource teardown follows Core eviction, not wrapper recycle.
+The boundaries remain: TOML/generator declares public inputs and typed platform fields; Core/TS template runtime owns validation and cell factories; ElementManager publishes identity/hierarchy mutations; mobile Yoga owns frames; Renderer transports ordered mutations and mounts views; List/Scroll own native or DOM viewport state, resources and scheduling. Common drawing stays in the shared painter. The new `ReplaceChildren` path accepts retained live Elements but keeps complete hierarchy validation and atomic publication. A window request does not rebuild the document or compare untouched props. Native resource teardown follows Core eviction, not wrapper recycle.
 
 A real iOS fling regression exposed unconditional anchor restoration on ordinary windows: `setContentOffset` interrupted deceleration even if the dimensions were unchanged. Effective measured dimensions are now compared with prior measurements or estimates; only changed geometry/metadata restores an anchor, and identical offsets do not call the setter. This is independent of the XCTest dequeue/reentrancy exception fixed earlier. Neither a source analogy nor compilation proves Lynx-equivalent fling or drawing.
 
@@ -256,7 +256,7 @@ uses ts-gyb.
 Baseline comparison against d5f6f60 confirms all 22 component definitions and
 43 existing property policies (including defaults/update/Core applicability)
 are unchanged; generated Core files are identical. The new native type files
-are separated from runtime adapters. List.items stays document-only. Public
+are separated from runtime adapters. List.items stays input-only. Public
 native Catalog props preserve their names and fields. Source inventory/hash
 checks retain npm-free native builds; full TS reparse and Swift formatting
 require the generation toolchain. Supported declarations and rejected utility

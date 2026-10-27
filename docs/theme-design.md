@@ -55,7 +55,7 @@ Working base: TemplateX `0ad781b` (uncommitted changes). Commands from the repos
 - `cmake --build out/cmake/host --parallel` and `ctest --test-dir out/cmake/host --output-on-failure`: 21/21 passed. The added C ABI null/reentry assertions also passed in a targeted `c_api_boundary_test` run.
 - `cmake --preset sanitize`, `cmake --build --preset sanitize --parallel`, `ctest --preset sanitize`: ASan/UBSan 20/20 passed, including theme rollback, measurement and List-window tests.
 - `python3 tools/check_exported_symbols.py out/cmake/host/lib/libTemplateX.dylib` and `python3 tools/check_yoga_symbols.py out/cmake/host/lib/libTemplateX.a`: passed.
-- Installed host package into `out/cmake/install`, configured `testing/package_consumer` with that prefix, built and ran `core_consumer`/`expression_consumer`: passed, including the new public `TemplateDocument::UpdateTheme` method.
+- Installed host package into `out/cmake/install`, configured `testing/package_consumer` with that prefix, built and ran `core_consumer`/`expression_consumer`: passed, including the new public `TemplateAssembler::UpdateTheme` method.
 - `python3 tools/generate_component_properties.py --check`, `python3 tools/generate_expression_ts.py --check`, edited C++ clang-format check and strict Swift SDK lint: passed.
 - `python3 tools/build_apple_xcframework.py`: iOS device/simulator archives and exported textual Swift interface validation passed. Regenerated the Demo with `xcodegen generate`; `xcodebuild clean test ... -destination 'platform=iOS Simulator,id=F6086A4C-23F3-433D-82C5-9FE988A3744F' -only-testing:TemplateXDemoTests` and the selected theme UI test used `set -o pipefail` and `xcbeautify`. iPhone 18 Pro / iOS 27.0: 38 unit tests and one theme UI test passed. The UI test uses accessibility IDs for custom text views.
 - Started Vite in `examples/web`; `npm test --prefix examples/web` and `npm run build --prefix examples/web`: passed, including global theme instances, retained DOM identity/state, metric relayout and teardown.
@@ -67,7 +67,7 @@ Android final gate: `python3 tools/build_demo.py android`, then `JAVA_HOME=/opt/
 
 ### AST recognition follow-up
 
-Compiled expressions expose immutable static member-path metadata, computed once from the validated AST. Only an identifier followed by non-optional accesses with literal string keys qualifies. Calls, computed keys, optional chains and operators produce no static path. This metadata is generic; document runtimes apply the existing color/font field and namespace policy. No regex or source splitting is used to recognize theme references. The earlier benchmark numbers predate this follow-up and must not be presented as measured regex-removal gains.
+Compiled expressions expose immutable static member-path metadata, computed once from the validated AST. Only an identifier followed by non-optional accesses with literal string keys qualifies. Calls, computed keys, optional chains and operators produce no static path. This metadata is generic; template runtimes apply the existing color/font field and namespace policy. No regex or source splitting is used to recognize theme references. The earlier benchmark numbers predate this follow-up and must not be presented as measured regex-removal gains.
 
 Current AST-version measurements are recorded in [the three-platform AST benchmark report](benchmarks/2026-10-09-theme-ast.md). No additional speedup from removing string recognition was established; the main gain remains direct property-token evaluation.
 

@@ -26,7 +26,7 @@ class ElementManager final {
   // reconciliation plan before touching the live tree. Same ID/type reuses the
   // live node even across parents; a type change replaces it.
   Status Apply(const std::shared_ptr<Element>& candidate, bool reuse = true);
-  // Reconcile one component's available children without copying the document
+  // Reconcile one component's available children without copying the instance
   // or comparing unrelated resolved properties. Retained children may be live.
   Status ReplaceChildren(std::string_view parent,
                          const std::vector<std::shared_ptr<Element>>& children);

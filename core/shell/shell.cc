@@ -5,18 +5,18 @@
 #include <cmath>
 
 #include "core/base/threading/actor.h"
-#include "core/document/document.h"
+#include "core/renderer/template_assembler.h"
 
 namespace templatex {
 namespace {
 struct EngineActor {
-  TemplateDocument document;
+  TemplateAssembler assembler;
   float width = 390;
   bool loaded = false;
 };
 struct LayoutActor {
-  std::unique_ptr<TemplateDocument::RenderCache> cache =
-      std::make_unique<TemplateDocument::RenderCache>(true);
+  std::unique_ptr<TemplateAssembler::RenderCache> cache =
+      std::make_unique<TemplateAssembler::RenderCache>(true);
   TextMeasureCallback measure;
   void* context;
   std::function<void()> release;
@@ -66,7 +66,7 @@ struct Shell::Impl {
       });
       if (!render_after || !actor.loaded) return;
       // Transfer ordered, owning node operations; never share Engine Elements.
-      auto task = actor.document.PrepareRender(actor.width, emit_snapshots);
+      auto task = actor.assembler.PrepareRender(actor.width, emit_snapshots);
       layout->Act([task = std::move(task), error = std::move(error), seq, native, alive,
                    emit_snapshots](LayoutActor& actor) {
         if (!alive->load()) return;
@@ -144,7 +144,7 @@ void Shell::Load(std::string json, float width) {
   impl_->Submit([json = std::move(json), width](EngineActor& actor) {
     if (!std::isfinite(width) || width < 160 || width > 4096)
       return std::string("{\"error\":\"invalid width\"}");
-    auto result = actor.document.Load(json);
+    auto result = actor.assembler.Load(json);
     if (result == "{}") {
       actor.width = width;
       actor.loaded = true;
@@ -154,26 +154,26 @@ void Shell::Load(std::string json, float width) {
 }
 void Shell::RegisterComponent(std::string manifest) {
   impl_->Submit([manifest = std::move(manifest)](
-                    EngineActor& actor) { return actor.document.RegisterComponent(manifest); },
+                    EngineActor& actor) { return actor.assembler.RegisterComponent(manifest); },
                 false);
 }
 void Shell::UpdateData(std::string patch) {
   impl_->Submit(
-      [patch = std::move(patch)](EngineActor& actor) { return actor.document.UpdateData(patch); });
+      [patch = std::move(patch)](EngineActor& actor) { return actor.assembler.UpdateData(patch); });
 }
 void Shell::UpdateTheme(std::string snapshot) {
   impl_->Submit([snapshot = std::move(snapshot)](
-                    EngineActor& actor) { return actor.document.UpdateTheme(snapshot); },
+                    EngineActor& actor) { return actor.assembler.UpdateTheme(snapshot); },
                 true);
 }
 void Shell::SetListWindow(std::string list_id, size_t first, size_t count) {
   impl_->Submit([list_id = std::move(list_id), first, count](EngineActor& actor) {
-    return actor.document.SetListWindow(list_id, first, count);
+    return actor.assembler.SetListWindow(list_id, first, count);
   });
 }
 void Shell::Dispatch(std::string handle, std::string payload) {
   impl_->Submit([handle = std::move(handle), payload = std::move(payload)](EngineActor& actor) {
-    return actor.document.Dispatch(handle, payload);
+    return actor.assembler.Dispatch(handle, payload);
   });
 }
 void Shell::Resize(float width) {

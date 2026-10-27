@@ -3,7 +3,7 @@ export { TemplateXConfiguration } from './theme';
 export type { ThemeTokenProvider, ThemeTokens, ThemeFont } from './theme';
 import { A2UIDemoSurface } from './a2ui_demo_surface';
 import { generatedPlatformManifest } from './generated_components';
-import { DocumentRuntime } from './document_runtime';
+import { TemplateAssembler } from './template_assembler';
 import { NodeStore, type Mutation } from './node_store';
 import type { GeneratedNodeProperties } from './generated_node_properties';
 
@@ -94,7 +94,7 @@ export class ComponentRegistry<Renderer> {
   }
 }
 export async function createEngine(onCommit: (store: NodeStore) => void, onError: (error: string) => void) {
-  const runtime = new DocumentRuntime();
+  const runtime = new TemplateAssembler();
   runtime.updateTheme(currentTheme());
   const surface = new A2UIDemoSurface();
   const store = new NodeStore();

@@ -1,4 +1,4 @@
-import TemplateXApple
+@_spi(Testing) import TemplateX
 import UIKit
 import XCTest
 
@@ -25,7 +25,7 @@ private final class TestImageLoader: TXImageLoader {
     }
 }
 
-final class DocumentEngineTests: XCTestCase {
+final class TemplateEngineTests: XCTestCase {
     @MainActor
     func testGlobalHiThemeRetainsStateAndRemeasuresFonts() throws {
         let old = TXConfiguration.themeTokenProvider
@@ -36,8 +36,8 @@ final class DocumentEngineTests: XCTestCase {
         try TXConfiguration.configure(themeTokenProvider: provider)
         let url = try XCTUnwrap(Bundle.main.url(forResource: "theme", withExtension: "json"))
         let input = try String(contentsOf: url, encoding: .utf8)
-        let first = TXDocumentEngine()
-        let second = TXDocumentEngine()
+        let first = TXSynchronousTemplateEngine()
+        let second = TXSynchronousTemplateEngine()
         try first.load(input)
         try second.load(input)
         try first.updateData(#"{"clicks":3}"#)
@@ -64,7 +64,7 @@ final class DocumentEngineTests: XCTestCase {
     @MainActor
     func testTypedListSelectsReusableCellComponents() throws {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "typed-list", withExtension: "json"))
-        let engine = TXDocumentEngine()
+        let engine = TXSynchronousTemplateEngine()
         try engine.load(String(contentsOf: url, encoding: .utf8))
         let initial = try engine.render(width: 390)
         XCTAssertNil(initial.nodes.first { $0.id == "feed/a/title/cell/root" })
@@ -81,7 +81,7 @@ final class DocumentEngineTests: XCTestCase {
     @MainActor
     func testA2UIDocumentEngineUpdatesAndClickTimeContext() async throws {
         let updated = expectation(description: "A2UI data update")
-        let engine = TXA2UIDocumentEngine(debugSnapshots: true)
+        let engine = TXA2UIEngine(debugSnapshots: true)
         engine.onError = { XCTFail($0) }
         engine.onSnapshot = { snapshot in
             if snapshot.nodes.first(where: { $0.id == "title" })?.text == "iOS A2UI" {
@@ -109,7 +109,7 @@ final class DocumentEngineTests: XCTestCase {
 
     @MainActor
     func testReusableCompositionScopeAndNestedInputs() throws {
-        let engine = TXDocumentEngine()
+        let engine = TXSynchronousTemplateEngine()
         try engine.load(
             #"{"template":{"components":{"Label":{"props":{"value":"string"},"root":{"id":"root","type":"Text","props":{"text":"${props.value}"},"style":{"height":20}}}},"root":{"id":"page","type":"Column","children":[{"id":"left","type":"Component","component":"Label","props":{"value":"${data.left}"}},{"id":"right","type":"Component","component":"Label","props":{"value":"${data.right}"}}]}},"data":{"left":"One","right":"Two"}}"#
         )
@@ -124,7 +124,7 @@ final class DocumentEngineTests: XCTestCase {
 
     @MainActor
     func testBusinessComponentRegistrationAndTypedProps() throws {
-        let engine = TXDocumentEngine()
+        let engine = TXSynchronousTemplateEngine()
         try engine.registerComponent(#"{"name":"BusinessBadge","props":{"label":"string","count":"number"}}"#)
         try engine.load(
             #"{"template":{"root":{"id":"badge","type":"BusinessBadge","props":{"label":"${data.label}","count":2},"style":{"height":24}}},"data":{"label":"Draft"}}"#
@@ -148,7 +148,7 @@ final class DocumentEngineTests: XCTestCase {
 
     @MainActor
     func testCardSingleChildLayout() throws {
-        let engine = TXDocumentEngine()
+        let engine = TXSynchronousTemplateEngine()
         try engine.load(
             #"{"template":{"root":{"id":"surface","type":"Card","children":[{"id":"body","type":"View","style":{"height":20}}]}},"data":{}}"#
         )
@@ -166,7 +166,7 @@ final class DocumentEngineTests: XCTestCase {
 
     @MainActor
     func testImageAspectRatioAndPlatformLoaderCancellation() throws {
-        let engine = TXDocumentEngine()
+        let engine = TXSynchronousTemplateEngine()
         try engine.load(
             #"{"template":{"root":{"id":"image","type":"Image","props":{"url":"${data.url}","description":"Cover","fit":"contain"},"style":{"aspectRatio":2}}},"data":{"url":"https://example.com/old.png"}}"#
         )
@@ -191,7 +191,7 @@ final class DocumentEngineTests: XCTestCase {
     func testAsyncShellEventOrderAndCallbackClose() async throws {
         let loaded = expectation(description: "initial snapshot")
         let updated = expectation(description: "updated snapshot")
-        let engine = TXAsyncDocumentEngine(debugSnapshots: true)
+        let engine = TXTemplateEngine(debugSnapshots: true)
         var handle = ""
         engine.onError = { XCTFail($0) }
         engine.onSnapshot = { snapshot in
@@ -224,7 +224,7 @@ final class DocumentEngineTests: XCTestCase {
         let unexpected = expectation(description: "callback after close")
         unexpected.isInverted = true
         for _ in 0..<30 {
-            let engine = TXAsyncDocumentEngine(debugSnapshots: true)
+            let engine = TXTemplateEngine(debugSnapshots: true)
             engine.onSnapshot = { _ in unexpected.fulfill() }
             engine.load(
                 #"{"template":{"root":{"id":"text","type":"Text","props":{"text":"hello"}}},"data":{}}"#, width: 390)
@@ -237,7 +237,7 @@ final class DocumentEngineTests: XCTestCase {
     func testAsyncOperationErrorSurvivesSnapshotCoalescing() async {
         let loaded = expectation(description: "initial snapshot")
         let failed = expectation(description: "operation error")
-        let engine = TXAsyncDocumentEngine(debugSnapshots: true)
+        let engine = TXTemplateEngine(debugSnapshots: true)
         var didLoad = false
         engine.onSnapshot = { snapshot in
             if snapshot.revision == 1 && !didLoad {
@@ -260,7 +260,7 @@ final class DocumentEngineTests: XCTestCase {
 
     @MainActor
     func testNativeTextMeasurementRespondsToWidthAndMaxLines() throws {
-        let engine = TXDocumentEngine()
+        let engine = TXSynchronousTemplateEngine()
         try engine.load(
             #"""
             {"template":{"root":{"id":"text","type":"Text","props":{"text":"这是一段用于验证原生文字排版的长文本，宽度变窄后应当增加行数，不能再使用固定的文本高度。"},"style":{"fontSize":20,"maxLines":"${data.lines}"}}},"data":{"lines":0}}
@@ -276,7 +276,7 @@ final class DocumentEngineTests: XCTestCase {
 
     @MainActor
     func testSharedAspectRatioAndAutoDimensions() throws {
-        let engine = TXDocumentEngine()
+        let engine = TXSynchronousTemplateEngine()
         try engine.load(
             #"""
             {"template":{"root":{"id":"root","type":"View","style":{"width":200,"height":300},"children":[
@@ -301,7 +301,7 @@ final class DocumentEngineTests: XCTestCase {
 
     @MainActor
     func testSwiftCxxLateEventAndRollback() throws {
-        let engine = TXDocumentEngine()
+        let engine = TXSynchronousTemplateEngine()
         try engine.load(
             #"""
             {"template":{"root":{"id":"root","type":"Column","children":[
@@ -332,7 +332,7 @@ final class DocumentEngineTests: XCTestCase {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "card", withExtension: "json"))
         let json = try String(contentsOf: url, encoding: .utf8)
         for _ in 0..<10 {
-            let engine = TXDocumentEngine()
+            let engine = TXSynchronousTemplateEngine()
             try engine.load(json)
             let initial = try engine.render(width: 390)
             XCTAssertEqual(initial.nodes.count, 22)
@@ -351,7 +351,7 @@ final class DocumentEngineTests: XCTestCase {
             XCTAssertLessThan(refreshed.height, initial.height)
             try engine.load(json)
             XCTAssertThrowsError(try engine.dispatch(edit))
-            let other = TXDocumentEngine()
+            let other = TXSynchronousTemplateEngine()
             try other.load(json)
             let newHandle = try XCTUnwrap(try engine.render(width: 390).nodes.first { $0.id == "edit" }?.action)
             XCTAssertThrowsError(try other.dispatch(newHandle))

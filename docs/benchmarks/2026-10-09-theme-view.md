@@ -18,7 +18,7 @@ All values below are milliseconds, **P50 / P95**. UI paths use 10 warmup iterati
 
 Native request-to-ready includes worker/main-thread queues and frame batching. The medians near 16 ms and 32 ms must not be attributed to expression evaluation. The Android emulator's new-view tail varies substantially; its constant control is also variable.
 
-| Document initialization, excluding UI and layout | iOS sync API | Android Core executable | Web document runtime |
+| Document initialization, excluding UI and layout | iOS sync API | Android Core executable | Web template runtime |
 | --- | ---: | ---: | ---: |
 | With theme expressions | 0.361 / 0.400 | 1.144 / 2.918 | 2.700 / 3.300 |
 | Resolved constant control | 0.169 / 0.209 | 0.319 / 1.053 | 0.100 / 0.200 |

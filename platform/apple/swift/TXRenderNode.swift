@@ -78,8 +78,8 @@ final class TXRenderNode {
             catalogProps: txCatalogProps(type, typed))
     }
 
-    func debugSnapshot() -> TXDocumentSnapshot.Node {
-        TXDocumentSnapshot.Node(
+    func debugSnapshot() -> TXRenderSnapshot.Node {
+        TXRenderSnapshot.Node(
             id: id, type: type, text: string("text", in: props) ?? "", action: event,
             disabled: typed.disabled, fontSize: number("fontSize", default: 15),
             fontWeight: Int(number("fontWeight", default: 400)), maxLines: Int(number("maxLines", default: 0)),

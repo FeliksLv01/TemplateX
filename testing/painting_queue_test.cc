@@ -6,7 +6,7 @@
 #include <type_traits>
 
 #include "core/base/threading/actor.h"
-#include "core/document/document.h"
+#include "core/renderer/template_assembler.h"
 #include "core/renderer/renderer.h"
 #include "core/shell/shell.h"
 #include "platform/common/render_batch.h"
@@ -68,7 +68,7 @@ class RecordingRenderer final : public Renderer {
   MutationBatch operations;
 };
 
-const char* document =
+const char* instance =
     R"({"template":{"root":{"id":"root","type":"Column","style":{"padding":10},"children":[{"id":"container","type":"Column","style":{"padding":5},"children":[{"id":"image","type":"Image","style":{"width":40,"height":20},"props":{"url":"${data.url}"}}]}]}},"data":{"url":"one"}})";
 
 int main() {
@@ -107,9 +107,9 @@ int main() {
   assert(encoded.find("\"remove\":true}") != std::string::npos);
   assert(encoded.find("\"op\":\"layout\"") != std::string::npos &&
          encoded.find("nodes") == std::string::npos);
-  TemplateDocument source;
-  assert(source.Load(document) == "{}");
-  TemplateDocument::RenderCache layout(true);
+  TemplateAssembler source;
+  assert(source.Load(instance) == "{}");
+  TemplateAssembler::RenderCache layout(true);
   RecordingRenderer renderer;
   auto render = [&] {
     auto snapshot = source.PrepareRender(300)(nullptr, nullptr, layout);
@@ -133,7 +133,7 @@ int main() {
   assert(layout.layout_requests == requests && layout.prepared_layout_nodes == prepared);
   // Moving the ancestor in absolute space does not resend an unchanged child's
   // parent-relative frame. No retained node is recreated.
-  std::string moved(document);
+  std::string moved(instance);
   moved.replace(moved.find("\"padding\":10"), std::string("\"padding\":10").size(),
                 "\"padding\":20");
   assert(source.Load(moved) == "{}");
@@ -154,12 +154,12 @@ int main() {
   assert(image_frame && renderer.creates == 5 && renderer.deletes == 2);
 
   // A failed measurement must not lose the mount or its later property update.
-  TemplateDocument retry_source;
+  TemplateAssembler retry_source;
   assert(
       retry_source.Load(
           R"({"template":{"root":{"id":"text","type":"Text","props":{"text":"${data.text}"}}},"data":{"text":"first"}})") ==
       "{}");
-  TemplateDocument::RenderCache retry(true);
+  TemplateAssembler::RenderCache retry(true);
   assert(retry_source.PrepareRender(300)(nullptr, nullptr, retry).find("error") !=
          std::string::npos);
   assert(retry.TakeRenderBatch().mutations.empty());
@@ -276,7 +276,7 @@ int main() {
         ++results;
       },
       [&](Task task) { frames.push_back(std::move(task)); }, false, platform_renderer);
-  shell.Load(document, 300);
+  shell.Load(instance, 300);
   shell.UpdateData(R"({"url":"two"})");
   shell.UpdateData(R"({"url":"three"})");
   ui->Drain();

@@ -1,6 +1,6 @@
 #include "core/expression/expression_engine.h"
 #ifndef EXPRESSION_ONLY
-#include "core/document/document.h"
+#include "core/renderer/template_assembler.h"
 #include "platform/common/templatex_logging.h"
 #endif
 
@@ -18,9 +18,9 @@ int main() {
     return 3;
   }
 #ifndef EXPRESSION_ONLY
-  templatex::TemplateDocument document;
-  if (document.UpdateTheme(R"({"color":{},"font":{}})") != "{}") return 8;
-  if (document.Load(R"({"template":{"root":{"id":"root","type":"View"}},"data":{}})") != "{}") {
+  templatex::TemplateAssembler instance;
+  if (instance.UpdateTheme(R"({"color":{},"font":{}})") != "{}") return 8;
+  if (instance.Load(R"({"template":{"root":{"id":"root","type":"View"}},"data":{}})") != "{}") {
     return 4;
   }
   int errors = 0;
@@ -31,7 +31,7 @@ int main() {
           },
           nullptr))
     return 5;
-  const bool rejected = document.Load("{") != "{}";
+  const bool rejected = instance.Load("{") != "{}";
   if (!TemplateXSetLogCallback(nullptr, nullptr, nullptr)) return 6;
   if (!rejected || errors != 1) return 7;
 #endif

@@ -1,5 +1,5 @@
 #include "core/a2ui/demo_surface.h"
-#include "core/document/document.h"
+#include "core/renderer/template_assembler.h"
 
 #include <cassert>
 #include <iostream>
@@ -34,15 +34,15 @@ int main() {
   assert(surface.Apply(R"({"version":"v0.9.1","updateDataModel":{"surfaceId":"demo","path":"/items/0/title","value":"Still text"}})").find("Still text") != std::string::npos);
   auto injected = surface.Apply(R"({"version":"v0.9.1","updateDataModel":{"surfaceId":"demo","path":"/items/0/title","value":"${data.secret}"}})");
   templatex_rapidjson::Document decoded; decoded.Parse(injected.c_str());
-  assert(!decoded.HasParseError() && decoded.HasMember("document"));
+  assert(!decoded.HasParseError() && decoded.HasMember("templateInput"));
   templatex_rapidjson::StringBuffer buffer;
   templatex_rapidjson::Writer<templatex_rapidjson::StringBuffer> writer(buffer);
-  decoded["document"].Accept(writer);
-  templatex::TemplateDocument document;
-  const auto load_result = document.Load({buffer.GetString(), buffer.GetSize()});
+  decoded["templateInput"].Accept(writer);
+  templatex::TemplateAssembler instance;
+  const auto load_result = instance.Load({buffer.GetString(), buffer.GetSize()});
   if (load_result != "{}") std::cerr << load_result << std::endl;
   assert(load_result == "{}");
-  const auto rendered = document.Render(300, [](void*, const char*, float, int, float, int, float* width, float* height) {
+  const auto rendered = instance.Render(300, [](void*, const char*, float, int, float, int, float* width, float* height) {
     *width = 100; *height = 20;
   });
   assert(rendered.find("${data.secret}") != std::string::npos);
@@ -68,7 +68,7 @@ int main() {
   assert(scoped.Event("__a2ui_root_1_tap").find("\"selected\":\"Gamma\"") != std::string::npos);
   templatex_rapidjson::Document list_snapshot;
   list_snapshot.Parse(scoped_tree.c_str());
-  const auto& list_root = list_snapshot["document"]["template"]["root"];
+  const auto& list_root = list_snapshot["templateInput"]["template"]["root"];
   assert(std::string(list_root["type"].GetString()) == "Scroll");
   assert(std::string(list_root["props"]["orientation"].GetString()) == "vertical");
   assert(list_root["style"]["maxHeight"].GetInt() == 420);
@@ -76,7 +76,7 @@ int main() {
   auto horizontal_tree = scoped.Apply(
       R"({"version":"v0.9.1","updateComponents":{"surfaceId":"scoped","components":[{"id":"root","component":"List","direction":"horizontal","children":{"path":"/items","componentId":"entry"}}]}})");
   list_snapshot.Parse(horizontal_tree.c_str());
-  const auto& horizontal_root = list_snapshot["document"]["template"]["root"];
+  const auto& horizontal_root = list_snapshot["templateInput"]["template"]["root"];
   assert(std::string(horizontal_root["props"]["orientation"].GetString()) == "horizontal");
   assert(std::string(horizontal_root["children"][0]["type"].GetString()) == "Row");
   assert(!horizontal_root["style"].HasMember("maxHeight"));
@@ -86,9 +86,9 @@ int main() {
       R"({"version":"v0.9.1","createSurface":{"surfaceId":"shadow","catalogId":"https://a2ui.org/specification/v0_9_1/catalogs/basic/catalog.json"}})");
   auto shadow_tree = shadows.Apply(
       R"({"version":"v0.9.1","updateComponents":{"surfaceId":"shadow","components":[{"id":"root","component":"Column","children":["outer"]},{"id":"outer","component":"Card","child":"body"},{"id":"body","component":"Row","children":["inner"]},{"id":"inner","component":"Card","child":"label"},{"id":"label","component":"Text","text":"Nested shadow"}]}})");
-  templatex_rapidjson::Document shadow_document;
-  shadow_document.Parse(shadow_tree.c_str());
-  const auto* node = &shadow_document["document"]["template"]["root"];
+  templatex_rapidjson::Document shadow_input;
+  shadow_input.Parse(shadow_tree.c_str());
+  const auto* node = &shadow_input["templateInput"]["template"]["root"];
   for (int depth = 0; depth < 4; ++depth) {
     assert(std::string((*node)["style"]["overflow"].GetString()) == "visible");
     node = &(*node)["children"][0];

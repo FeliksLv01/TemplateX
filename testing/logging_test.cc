@@ -1,5 +1,5 @@
 #include "core/base/logging.h"
-#include "core/document/document.h"
+#include "core/renderer/template_assembler.h"
 #include "platform/common/templatex_logging.h"
 
 #include <atomic>
@@ -23,8 +23,8 @@ int main() {
     Log(LogLevel::kError, "recursive log is ignored");
   });
   Log(LogLevel::kWarning, "warning");
-  TemplateDocument document;
-  assert(document.Load("{") != "{}");
+  TemplateAssembler instance;
+  assert(instance.Load("{") != "{}");
   assert(warnings == 1 && errors == 1);
 
   std::atomic<int> count{0};
@@ -59,7 +59,7 @@ int main() {
   Log(LogLevel::kError, "first");
   Log(LogLevel::kWarning, "second");
   assert(throwing_calls == 2); // Exception must not leave recursion suppression set.
-  assert(document.Load("{") != "{}");
+  assert(instance.Load("{") != "{}");
   assert(throwing_calls == 3);
   SetLogFunction({});
 
@@ -85,7 +85,7 @@ int main() {
   };
   assert(TemplateXSetLogCallback(new Host{&calls, &releases}, sink, destroy) == 1);
   Log(LogLevel::kWarning, std::string_view("a\0b", 3));
-  assert(document.Load("{") != "{}"); // Actual producer -> C boundary.
+  assert(instance.Load("{") != "{}"); // Actual producer -> C boundary.
   assert(calls == 2 && releases == 0);
   std::promise<void> c_entered, c_release;
   assert(TemplateXSetLogCallback(new Host{&calls, &releases, &c_entered, c_release.get_future().share()}, sink, destroy) == 1);

@@ -1,17 +1,17 @@
 #include <cassert>
 #include <string>
 
-#include "core/document/document.h"
+#include "core/renderer/template_assembler.h"
 using namespace templatex;
 int main() {
-  TemplateDocument d;
+  TemplateAssembler d;
   const std::string source =
       R"({"template":{"root":{"id":"input","type":"TextField","props":{"value":"${data.value}","disabled":"${data.disabled}","readOnly":"${data.readOnly}"},"style":{"height":44},"events":{"input":{"action":"set","params":{"value":"${event.payload.value}","count":"${data.count + 1}"}}}}},"data":{"value":"start","disabled":false,"readOnly":false,"count":0}})";
   assert(d.Load(source) == "{}");
   auto* node = d.FindElement("input");
   const auto handle = node->input_action;
   assert(node && node->value == "start" && !handle.empty());
-  TemplateDocument::RenderCache cache;
+  TemplateAssembler::RenderCache cache;
   auto render = [&] { return d.PrepareRender(200)(nullptr, nullptr, cache); };
   render();
   const auto layouts = cache.layout_requests;

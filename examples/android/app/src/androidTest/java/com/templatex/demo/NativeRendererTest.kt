@@ -44,8 +44,8 @@ class NativeRendererTest {
             assertNull(failure.get())
         }
         try {
-            val document = instrumentation.targetContext.assets.open("check-box.json").use { it.readBytes() }
-            submit { runtime.load(document,390f) }
+            val input = instrumentation.targetContext.assets.open("check-box.json").use { it.readBytes() }
+            submit { runtime.load(input,390f) }
             lateinit var circle: View
             instrumentation.runOnMainSync { circle = renderer.viewForId("circle")!! }
             submit { circle.performClick() }
@@ -95,8 +95,8 @@ class NativeRendererTest {
             assertNull(failure.get())
         }
         try {
-            val document = instrumentation.targetContext.assets.open("text-field.json").use { it.readBytes() }
-            submit { runtime.load(document, 320f) }
+            val input = instrumentation.targetContext.assets.open("text-field.json").use { it.readBytes() }
+            submit { runtime.load(input, 320f) }
             lateinit var input: android.widget.EditText
             instrumentation.runOnMainSync {
                 input = renderer.viewForId("input") as android.widget.EditText
@@ -236,7 +236,7 @@ class NativeRendererTest {
         lateinit var runtime: Runtime
         lateinit var renderer: NativeRenderer
         val failure = AtomicReference<String>()
-        val document = instrumentation.targetContext.assets.open("nested-events.json").use { it.readBytes() }
+        val input = instrumentation.targetContext.assets.open("nested-events.json").use { it.readBytes() }
         instrumentation.runOnMainSync {
             runtime = Runtime(instrumentation.targetContext)
             renderer = NativeRenderer(FrameLayout(instrumentation.targetContext), runtime, loader)
@@ -260,17 +260,17 @@ class NativeRendererTest {
             return value
         }
         try {
-            submit { runtime.load(document, 300f) }
+            submit { runtime.load(input, 300f) }
             submit { assertTrue(renderer.viewForId("inner-button")!!.performClick()) }
             assertEquals("yes", label("button-label")); assertEquals("yes", label("capture-label"))
             for (id in listOf("root-label", "first-label", "middle-label", "image-label", "second-label"))
                 assertEquals("$id received intercepted click", "no", label(id))
-            submit { runtime.load(document, 300f) }
+            submit { runtime.load(input, 300f) }
             submit { assertTrue(renderer.viewForId("inner-image")!!.performClick()) }
             for (id in listOf("root-label", "capture-label", "first-label", "middle-label", "image-label"))
                 assertEquals("$id missed image click", "yes", label(id))
             assertEquals("no", label("button-label")); assertEquals("no", label("second-label"))
-            submit { runtime.load(document, 300f) }
+            submit { runtime.load(input, 300f) }
             submit { assertTrue(renderer.viewForId("second")!!.performClick()) }
             assertEquals("yes", label("second-label")); assertEquals("yes", label("root-label"))
             for (id in listOf("first-label", "middle-label", "button-label", "image-label"))
@@ -283,7 +283,7 @@ class NativeRendererTest {
         lateinit var renderer: NativeRenderer
         lateinit var host: FrameLayout
         val failure = AtomicReference<String>()
-        val document = instrumentation.targetContext.assets.open("nested-events.json").use { it.readBytes() }
+        val input = instrumentation.targetContext.assets.open("nested-events.json").use { it.readBytes() }
         val activity = instrumentation.startActivitySync(
             Intent(instrumentation.targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
         instrumentation.runOnMainSync {
@@ -331,7 +331,7 @@ class NativeRendererTest {
             assertEquals("Wrong touch target at ($x, $y); button=$buttonRect", expected, touched)
         }
         try {
-            submit { runtime.load(document, 300f) }
+            submit { runtime.load(input, 300f) }
             instrumentation.runOnMainSync {
                 val root = renderer.viewForId("root") as ViewGroup
                 val button = renderer.viewForId("inner-button")!!
@@ -349,7 +349,7 @@ class NativeRendererTest {
             assertEquals("yes", label("capture-label"))
             for (id in listOf("root-label", "first-label", "middle-label", "second-label"))
                 assertEquals("$id received exposed button click", "no", label(id))
-            submit { runtime.load(document, 300f) }
+            submit { runtime.load(input, 300f) }
             instrumentation.runOnMainSync {
                 val root = renderer.viewForId("root") as ViewGroup
                 val button = renderer.viewForId("inner-button")!!
@@ -402,9 +402,9 @@ class NativeRendererTest {
             instrumentation.runOnMainSync { value = renderer.viewForId("status")!!.contentDescription.toString() }
             return value
         }
-        val document = """{"template":{"root":{"id":"root","type":"View","children":[{"id":"image","type":"Image","props":{"src":"${'$'}{data.url}"},"style":{"width":80,"height":60},"events":{"load":{"action":"set","params":{"status":"loaded"}},"error":{"action":"set","params":{"status":"failed"}}}},{"id":"status","type":"Text","props":{"text":"${'$'}{data.status}"}}]}},"data":{"url":"https://example.com/a.png","status":"pending"}}"""
+        val input = """{"template":{"root":{"id":"root","type":"View","children":[{"id":"image","type":"Image","props":{"src":"${'$'}{data.url}"},"style":{"width":80,"height":60},"events":{"load":{"action":"set","params":{"status":"loaded"}},"error":{"action":"set","params":{"status":"failed"}}}},{"id":"status","type":"Text","props":{"text":"${'$'}{data.status}"}}]}},"data":{"url":"https://example.com/a.png","status":"pending"}}"""
         try {
-            submit { runtime.load(document.toByteArray(), 300f) }
+            submit { runtime.load(input.toByteArray(), 300f) }
             assertEquals(1, completions.size)
             submit { completions[0](ColorDrawable(0xff123456.toInt())) }
             assertEquals("loaded", status())
@@ -441,13 +441,13 @@ class NativeRendererTest {
             assertTrue("batch timeout: ${failure.get()}", complete.await(10, TimeUnit.SECONDS))
             assertNull(failure.get())
         }
-        val document = """{"template":{"root":{"id":"root","type":"Column","style":{"padding":10},"children":[
+        val input = """{"template":{"root":{"id":"root","type":"Column","style":{"padding":10},"children":[
           {"id":"title","type":"Text","props":{"text":"${'$'}{data.title}"}},
           {"id":"button","type":"Button","props":{"text":"go"},"events":{"press":{"action":"set","params":{"title":"clicked"}}}},
           {"id":"list","type":"List","props":{"items":"${'$'}{data.items}"},"template":{"id":"label","type":"Text","props":{"text":"${'$'}{item.text}"}}}
         ]}},"data":{"title":"initial","items":[{"id":"a","text":"A"},{"id":"b","text":"B"}]}}"""
         try {
-            submit { runtime.load(document.toByteArray(), 300f) }
+            submit { runtime.load(input.toByteArray(), 300f) }
             lateinit var first: View
             lateinit var second: View
             lateinit var oldButton: View
@@ -475,7 +475,7 @@ class NativeRendererTest {
                 assertEquals(1, host.childCount); assertSame(renderer.viewForId("root"), (host.getChildAt(0) as ViewGroup).getChildAt(0))
                 assertNull(renderer.viewForId("list")); assertNull(second.parent)
             }
-            submit { runtime.load(document.toByteArray(), 300f) }
+            submit { runtime.load(input.toByteArray(), 300f) }
             val stale = CountDownLatch(1)
             instrumentation.runOnMainSync {
                 assertNotSame(oldButton, renderer.viewForId("button"))

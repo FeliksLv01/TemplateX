@@ -1,4 +1,4 @@
-#include "core/document/document.h"
+#include "core/renderer/template_assembler.h"
 
 #include <rapidjson/document.h>
 #include <rapidjson/stringbuffer.h>
@@ -326,7 +326,7 @@ struct Snapshot {
 };
 std::atomic<uint64_t> next_instance{0};
 }  // namespace
-struct TemplateDocument::Impl {
+struct TemplateAssembler::Impl {
   json::Document definition;
   StateStore state;
   Value theme =
@@ -809,7 +809,7 @@ struct TemplateDocument::Impl {
     for (auto& child : node.children) child->parent = &node;
     return result;
   }
-  Snapshot BuildDocument(const J& def, const Value& state, const Cache& expressions, bool preserve,
+  Snapshot BuildTree(const J& def, const Value& state, const Cache& expressions, bool preserve,
                          const std::set<size_t>* affected = nullptr) {
     Keys(def, {"root", "components"});
     if (!std::holds_alternative<Value::Object>(state.storage()) || !Field(def, "root"))
@@ -859,7 +859,7 @@ struct TemplateDocument::Impl {
     current = std::move(candidate);
   }
   void Patch(const J& patch) {
-    if (!loaded || !patch.IsObject()) Fail("data patch must be object on loaded document");
+    if (!loaded || !patch.IsObject()) Fail("data patch must be object on loaded instance");
     auto values = Convert(patch);
     Value next;
     auto status = state.PreparePatch(values, &next);
@@ -893,7 +893,7 @@ struct TemplateDocument::Impl {
       }
     }
     if (structural) {
-      auto snapshot = BuildDocument(definition, next, cache, true, &affected);
+      auto snapshot = BuildTree(definition, next, cache, true, &affected);
       Publish(std::move(snapshot), true);
       status = state.Replace(std::move(next));
       if (!status.ok()) Fail(status.message());
@@ -965,17 +965,17 @@ struct TemplateDocument::Impl {
     current.dependencies = std::move(dependencies);
   }
 };
-TemplateDocument::TemplateDocument() : impl_(std::make_unique<Impl>()) {}
-TemplateDocument::~TemplateDocument() = default;
-const Element* TemplateDocument::FindElement(std::string_view id) const {
+TemplateAssembler::TemplateAssembler() : impl_(std::make_unique<Impl>()) {}
+TemplateAssembler::~TemplateAssembler() = default;
+const Element* TemplateAssembler::FindElement(std::string_view id) const {
   return impl_->elements.Find(id);
 }
-ElementManager::Statistics TemplateDocument::NodeStatistics() const {
+ElementManager::Statistics TemplateAssembler::NodeStatistics() const {
   return impl_->elements.statistics();
 }
-size_t TemplateDocument::BindingEvaluations() const { return impl_->cache.evaluations; }
-MutationBatch TemplateDocument::TakeMutations() { return impl_->elements.TakeMutations(); }
-std::string TemplateDocument::UpdateTheme(std::string_view input) {
+size_t TemplateAssembler::BindingEvaluations() const { return impl_->cache.evaluations; }
+MutationBatch TemplateAssembler::TakeMutations() { return impl_->elements.TakeMutations(); }
+std::string TemplateAssembler::UpdateTheme(std::string_view input) {
   try {
     auto snapshot = Parse(input);
     Keys(snapshot, {"color", "font"});
@@ -1034,7 +1034,7 @@ std::string TemplateDocument::UpdateTheme(std::string_view input) {
     return Error("internal theme update failure");
   }
 }
-std::string TemplateDocument::RegisterComponent(std::string_view input) {
+std::string TemplateAssembler::RegisterComponent(std::string_view input) {
   try {
     if (impl_->loaded) Fail("register components before load");
     auto manifest = Parse(input);
@@ -1083,7 +1083,7 @@ std::string TemplateDocument::RegisterComponent(std::string_view input) {
     return Error("internal registration failure");
   }
 }
-std::string TemplateDocument::Load(std::string_view input) {
+std::string TemplateAssembler::Load(std::string_view input) {
   try {
     auto envelope = Parse(input);
     Keys(envelope, {"template", "data"});
@@ -1098,7 +1098,7 @@ std::string TemplateDocument::Load(std::string_view input) {
     impl_->list_windows.clear();
     Snapshot snapshot;
     try {
-      snapshot = impl_->BuildDocument(next, state, cache, false);
+      snapshot = impl_->BuildTree(next, state, cache, false);
       impl_->Publish(std::move(snapshot), true);
     } catch (...) {
       impl_->list_windows = std::move(old_windows);
@@ -1116,7 +1116,7 @@ std::string TemplateDocument::Load(std::string_view input) {
     return Error("internal load failure");
   }
 }
-std::string TemplateDocument::SetListWindow(std::string_view list_id, size_t first, size_t count) {
+std::string TemplateAssembler::SetListWindow(std::string_view list_id, size_t first, size_t count) {
   try {
     if (!impl_->loaded) Fail("no template loaded");
     auto* list = impl_->elements.Find(list_id);
@@ -1130,7 +1130,7 @@ std::string TemplateDocument::SetListWindow(std::string_view list_id, size_t fir
                                                      : std::optional(old->second);
     impl_->list_windows[name] = {first, count};
     try {
-      // Window movement never rebuilds document input or evaluates unrelated
+      // Window movement never rebuilds instance input or evaluates unrelated
       // bindings. The bounded available-cell pool retains recent keyed cells.
       auto candidate = impl_->current;
       const auto* target = list;
@@ -1212,7 +1212,7 @@ std::string TemplateDocument::SetListWindow(std::string_view list_id, size_t fir
     return Error("internal virtual list failure");
   }
 }
-std::string TemplateDocument::UpdateData(std::string_view input) {
+std::string TemplateAssembler::UpdateData(std::string_view input) {
   try {
     auto patch = Parse(input);
     impl_->Patch(patch);
@@ -1223,7 +1223,7 @@ std::string TemplateDocument::UpdateData(std::string_view input) {
     return Error("internal update failure");
   }
 }
-std::string TemplateDocument::Dispatch(std::string_view handle, std::string_view payload) {
+std::string TemplateAssembler::Dispatch(std::string_view handle, std::string_view payload) {
   try {
     if (!impl_->loaded) Fail("no template loaded");
     auto i = impl_->current.events.find(std::string(handle));
@@ -1320,7 +1320,7 @@ std::string TemplateDocument::Dispatch(std::string_view handle, std::string_view
     return Error("internal dispatch failure");
   }
 }
-std::string TemplateDocument::RenderTree() const {
+std::string TemplateAssembler::RenderTree() const {
   try {
     if (!impl_->loaded) Fail("no template loaded");
     json::StringBuffer buffer;
@@ -1377,14 +1377,14 @@ std::string TemplateDocument::RenderTree() const {
         writer.String(entry.color.data(), entry.color.size());
       }
       if (entry.type == ComponentType::kCustom) {
-        json::Document props_document;
-        auto props = ToJson(Value(entry.custom_props), props_document.GetAllocator());
+        json::Document props_json;
+        auto props = ToJson(Value(entry.custom_props), props_json.GetAllocator());
         writer.Key("props");
         props.Accept(writer);
       }
       if (entry.type == ComponentType::kList && entry.virtual_list) {
-        json::Document props_document;
-        auto props = ToJson(Value(entry.Props()), props_document.GetAllocator());
+        json::Document props_json;
+        auto props = ToJson(Value(entry.Props()), props_json.GetAllocator());
         writer.Key("props");
         props.Accept(writer);
       }
@@ -1407,8 +1407,8 @@ std::string TemplateDocument::RenderTree() const {
       optional("maxHeight", style.max_height);
       optional("aspectRatio", style.aspect_ratio);
       for (const auto& [name, value] : entry.BorderStyles()) {
-        json::Document document;
-        auto encoded = ToJson(value, document.GetAllocator());
+        json::Document instance;
+        auto encoded = ToJson(value, instance.GetAllocator());
         writer.Key(name.c_str());
         encoded.Accept(writer);
       }
@@ -1445,11 +1445,11 @@ std::string TemplateDocument::RenderTree() const {
   }
 }
 #ifndef TEMPLATEX_NO_YOGA
-std::string TemplateDocument::Render(float width, TextMeasureCallback measure, void* context) {
+std::string TemplateAssembler::Render(float width, TextMeasureCallback measure, void* context) {
   if (!impl_->synchronous_layout) impl_->synchronous_layout = std::make_unique<RenderCache>();
   return PrepareRender(width)(measure, context, *impl_->synchronous_layout);
 }
-TemplateDocument::RenderTask TemplateDocument::PrepareRender(float width, bool emit_snapshot) {
+TemplateAssembler::RenderTask TemplateAssembler::PrepareRender(float width, bool emit_snapshot) {
   if (!impl_->loaded)
     return [](TextMeasureCallback, void*, RenderCache&) { return Error("no template loaded"); };
   if (!std::isfinite(width) || width < 160 || width > 4096)

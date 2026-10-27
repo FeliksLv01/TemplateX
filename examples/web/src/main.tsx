@@ -149,17 +149,17 @@ function App() {
     if (!instance) return;
     for (const message of messages) {
       const result = instance.applyA2UI(message);
-      if (result.document) {
-        const document = result.document as { template: unknown; data: Record<string, unknown> };
-        const structure = JSON.stringify(document.template);
+      if (result.templateInput) {
+        const input = result.templateInput as { template: unknown; data: Record<string, unknown> };
+        const structure = JSON.stringify(input.template);
         const canPatch =
           a2uiTemplate.current === structure &&
           a2uiData.current &&
-          Object.keys(a2uiData.current).every((key) => Object.hasOwn(document.data, key));
-        if (canPatch) instance.updateData(document.data);
-        else instance.load(document, widthRef.current);
+          Object.keys(a2uiData.current).every((key) => Object.hasOwn(input.data, key));
+        if (canPatch) instance.updateData(input.data);
+        else instance.load(input, widthRef.current);
         a2uiTemplate.current = structure;
-        a2uiData.current = document.data;
+        a2uiData.current = input.data;
       }
       if (result.deleted) {
         a2uiTemplate.current = '';

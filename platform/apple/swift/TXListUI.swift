@@ -34,7 +34,7 @@ final class TXListUI: TXPlatformUI {
     }()
 
     override func makeView(imageLoader: TXImageLoader, components: TXNativeComponentRegistry) throws -> UIView {
-        isVirtual ? collectionView : TXView()
+        isVirtual ? collectionView : TXContainerView()
     }
 
     override func updateComponent(components: TXNativeComponentRegistry) {

@@ -1,4 +1,4 @@
-import TemplateXApple
+import TemplateX
 import UIKit
 
 private func color(_ rgb: UInt32) -> UIColor {
@@ -60,17 +60,6 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 }
 
 final class CardController: UIViewController {
-    private lazy var engine: TXAsyncDocumentEngine = {
-        let engine = TXAsyncDocumentEngine()
-        engine.onBatch = { [weak self] operations in
-            guard let self else { return }
-            try self.renderer.apply(operations)
-            self.updateHostLayout()
-            self.status.text = self.statusText
-        }
-        engine.onError = { [weak self] message in self?.status.text = message }
-        return engine
-    }()
     private var template: String?
     private let sampleName: String
     private var isListSample: Bool {
@@ -83,15 +72,19 @@ final class CardController: UIViewController {
     required init?(coder: NSCoder) { fatalError("init(coder:) is unavailable") }
     private let customComponents = TXNativeComponentRegistry()
     private let imageLoader = TXSDWebImageLoader()
-    private lazy var renderer = TXNativeRenderer(
-        host: card, engine: engine, imageLoader: imageLoader, components: customComponents)
     private lazy var scroll: UIScrollView = {
         let view = UIScrollView()
         view.alwaysBounceVertical = true
         return view
     }()
-    private lazy var card: UIView = {
-        let view = UIView()
+    private lazy var card: TXView = {
+        let view = TXView(imageLoader: imageLoader, components: customComponents)
+        view.onRendered = { [weak self] _ in
+            guard let self else { return }
+            self.updateHostLayout()
+            self.status.text = self.statusText
+        }
+        view.onError = { [weak self] message in self?.status.text = message }
         view.backgroundColor = .white
         view.layer.cornerRadius = 20
         return view
@@ -169,7 +162,11 @@ final class CardController: UIViewController {
         super.viewDidLayoutSubviews()
         if !isListSample { scroll.frame = view.bounds }
         guard template != nil, view.bounds.width >= 192 else { return }
-        engine.resize(min(520, view.bounds.width - 32))
+        let width = min(520, view.bounds.width - 32)
+        if card.bounds.width != width {
+            card.frame.size.width = width
+            card.setNeedsLayout()
+        }
     }
 
     override func viewDidDisappear(_ animated: Bool) {
@@ -178,8 +175,7 @@ final class CardController: UIViewController {
     }
 
     func shutdown() {
-        engine.close()
-        renderer.close()
+        card.close()
     }
 
     @objc private func toggleTheme() {
@@ -194,18 +190,19 @@ final class CardController: UIViewController {
 
     @objc private func reset() {
         guard let template else { return }
-        engine.load(template, width: view.bounds.width >= 192 ? min(520, view.bounds.width - 32) : 390)
+        if view.bounds.width >= 192 { card.frame.size.width = min(520, view.bounds.width - 32) }
+        card.loadTemplate(template)
     }
 
     private func updateHostLayout() {
-        let width = renderer.size.width
-        let height = renderer.size.height
+        let width = card.renderedSize.width
+        let height = card.renderedSize.height
         let top = isListSample ? view.safeAreaInsets.top + 16 : 20
         card.frame = CGRect(
             x: sampleName == "border-radius" ? 16 : (view.bounds.width - width) / 2,
             y: top, width: width, height: height)
-        if sampleName == "nested-events", let root = renderer.view(for: "root"),
-            let button = renderer.view(for: "inner-button"), let sibling = renderer.view(for: "second")
+        if sampleName == "nested-events", let root = card.view(for: "root"),
+            let button = card.view(for: "inner-button"), let sibling = card.view(for: "second")
         {
             let frame = button.convert(button.bounds, to: root)
             sibling.frame = CGRect(x: frame.midX, y: frame.minY, width: frame.width / 2, height: frame.height)

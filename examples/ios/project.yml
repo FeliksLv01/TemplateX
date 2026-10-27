@@ -55,9 +55,7 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
-        CLANG_CXX_LANGUAGE_STANDARD: c++20
         SWIFT_VERSION: '5.9'
-        SWIFT_OBJC_INTEROP_MODE: objcxx
         OTHER_LDFLAGS: '-lc++ -framework UIKit -framework Foundation'
         TARGETED_DEVICE_FAMILY: '1,2'
         CODE_SIGNING_ALLOWED: NO
@@ -65,11 +63,9 @@ targets:
         Debug:
           # The hosted test bundle resolves SDK symbols from its app host.
           # Keep one Core instance (including its process-wide logging sink).
-          OTHER_LDFLAGS: '-lc++ -framework UIKit -framework Foundation -force_load $(BUILT_PRODUCTS_DIR)/libTemplateX.a -force_load $(BUILT_PRODUCTS_DIR)/TemplateXApple.framework/TemplateXApple'
+          OTHER_LDFLAGS: '-lc++ -framework UIKit -framework Foundation -force_load $(BUILT_PRODUCTS_DIR)/TemplateX.framework/TemplateX'
     dependencies:
-      - framework: ../../out/apple-sdk/TemplateXApple.xcframework
-        embed: false
-      - framework: ../../out/apple-sdk/TemplateXCore.xcframework
+      - framework: ../../out/apple-sdk/TemplateX.xcframework
         embed: false
       - package: SDWebImage
   TemplateXDemoTests:
@@ -79,10 +75,7 @@ targets:
       - path: Tests
     dependencies:
       - target: TemplateXDemo
-      - framework: ../../out/apple-sdk/TemplateXApple.xcframework
-        embed: false
-        link: false
-      - framework: ../../out/apple-sdk/TemplateXCore.xcframework
+      - framework: ../../out/apple-sdk/TemplateX.xcframework
         embed: false
         link: false
     settings:
@@ -90,8 +83,6 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.templatex.demo.tests
         GENERATE_INFOPLIST_FILE: YES
         SWIFT_VERSION: '5.9'
-        SWIFT_OBJC_INTEROP_MODE: objcxx
-        CLANG_CXX_LANGUAGE_STANDARD: c++20
         CODE_SIGNING_ALLOWED: NO
   TemplateXDemoUITests:
     type: bundle.ui-testing

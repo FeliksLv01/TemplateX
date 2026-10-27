@@ -97,7 +97,7 @@ exports intentionally remain separate from the production stream.
   emission, unregistration, ownership and real Document errors. Host callbacks
   must not throw. This is currently a C++ API, not completed platform bridging.
 - `core/value/value.h`, `core/component/component_node.h`,
-  `core/document/document.cc`: compare typed values/styles instead of serializing
+  `core/renderer/template_assembler.cc`: compare typed values/styles instead of serializing
   state fields; equal normalized numeric styles do not invalidate layout.
   Dependency reads still refresh when results are equal. The property regression
   verifies no extra measurement and later branch-dependent invalidation.
@@ -117,7 +117,7 @@ ancestor/descendant dependency tests, not merely replacing type names.
 
 2026-09-24 state/binding checkpoint (supersedes the preceding pending status):
 
-- Document's active data now lives solely in StateStore as typed Value. Removed
+- TemplateAssembler's active data now lives solely in StateStore as typed Value. Removed
   the retained RapidJSON data copy and duplicate data revision counter; the
   existing externally visible data revision comes from StateStore, not a new
   rendering protocol. Parsing/template source ownership remains unchanged.
@@ -609,7 +609,7 @@ ancestor/descendant dependency tests, not merely replacing type names.
   guard restores active-call state on unwind. The caller must destroy an
   instance after an internal boundary failure; rollback under allocation failure
   is not promised. Only the bridge locally enables exceptions.
-- Removed an unused Engine instance from the C handle: TemplateDocument owns the
+- Removed an unused Engine instance from the C handle: TemplateAssembler owns the
   actual layout cache. No second Yoga runtime is allocated for this wrapper.
 - Deterministic global-new failure at each handle's initial allocation returns
   null; subsequent creation/destruction succeeds. Host 17/17 and sanitizer 16/16

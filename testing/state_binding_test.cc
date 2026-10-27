@@ -2,7 +2,7 @@
 #include <limits>
 
 #include "core/binding/dependency_index.h"
-#include "core/document/document.h"
+#include "core/renderer/template_assembler.h"
 #include "core/state/state_store.h"
 
 using namespace templatex;
@@ -72,29 +72,29 @@ int main() {
   index.Replace(0, {});
   assert(index.ConsumersFor("/data/c").empty());
 
-  TemplateDocument document;
+  TemplateAssembler instance;
   assert(
-      document.Load(
+      instance.Load(
           R"({"template":{"root":{"id":"root","type":"Text","props":{"text":"${data.left ? data.a : data.b}"},"style":{"width":"${data.width}"}}},"data":{"left":true,"a":"A","b":"B","width":100}})") ==
       "{}");
-  auto before = document.RenderTree();
+  auto before = instance.RenderTree();
   // Both bindings are candidates: a valid text update must not leak through
   // when a later property fails validation.
-  assert(document.UpdateData(R"({"left":false,"width":"invalid"})") != "{}");
-  assert(document.RenderTree() == before);
-  assert(document.UpdateData(R"({"a":"AA"})") == "{}");
-  assert(document.RenderTree().find("AA") != std::string::npos);
-  assert(document.UpdateData(R"({"left":false})") == "{}");
-  assert(document.RenderTree().find("\"text\":\"B\"") != std::string::npos);
-  assert(document.UpdateData(R"({"a":null})") == "{}");
-  assert(document.UpdateData(R"({"b":"BB"})") == "{}");
-  assert(document.RenderTree().find("BB") != std::string::npos);
-  before = document.RenderTree();
-  assert(document.UpdateData(R"({"left":true})") != "{}");
-  assert(document.RenderTree() == before);
-  assert(document.UpdateData(R"({"left":true,"a":"recovered"})") == "{}");
-  assert(document.RenderTree().find("recovered") != std::string::npos);
-  before = document.RenderTree();
-  assert(document.Load(R"({"template":{"root":{"id":"bad","type":"Text"}},"data":[]})") != "{}");
-  assert(document.RenderTree() == before);
+  assert(instance.UpdateData(R"({"left":false,"width":"invalid"})") != "{}");
+  assert(instance.RenderTree() == before);
+  assert(instance.UpdateData(R"({"a":"AA"})") == "{}");
+  assert(instance.RenderTree().find("AA") != std::string::npos);
+  assert(instance.UpdateData(R"({"left":false})") == "{}");
+  assert(instance.RenderTree().find("\"text\":\"B\"") != std::string::npos);
+  assert(instance.UpdateData(R"({"a":null})") == "{}");
+  assert(instance.UpdateData(R"({"b":"BB"})") == "{}");
+  assert(instance.RenderTree().find("BB") != std::string::npos);
+  before = instance.RenderTree();
+  assert(instance.UpdateData(R"({"left":true})") != "{}");
+  assert(instance.RenderTree() == before);
+  assert(instance.UpdateData(R"({"left":true,"a":"recovered"})") == "{}");
+  assert(instance.RenderTree().find("recovered") != std::string::npos);
+  before = instance.RenderTree();
+  assert(instance.Load(R"({"template":{"root":{"id":"bad","type":"Text"}},"data":[]})") != "{}");
+  assert(instance.RenderTree() == before);
 }

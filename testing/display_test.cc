@@ -2,7 +2,7 @@
 #include <cmath>
 #include <string>
 
-#include "core/document/document.h"
+#include "core/renderer/template_assembler.h"
 #include "core/layout/yoga/yoga_layout_engine.h"
 
 using namespace templatex;
@@ -50,24 +50,24 @@ int main() {
   assert(yoga.statistics().created == created);
   assert(frame("leaf").height == 0 && frame("following").y == 0);
 
-  TemplateDocument document;
+  TemplateAssembler instance;
   assert(
-      document.Load(
+      instance.Load(
           R"({"template":{"root":{"id":"root","type":"Column","children":[{"id":"branch","type":"View","style":{"display":"${data.display}"},"children":[{"id":"button","type":"Button","props":{"text":"${data.title}"},"events":{"press":{"action":"set","params":{"clicked":true}}}}]}]}},"data":{"display":"flex","title":"before"}})") ==
       "{}");
-  const auto* branch_node = document.FindElement("branch");
-  const auto* button = document.FindElement("button");
+  const auto* branch_node = instance.FindElement("branch");
+  const auto* button = instance.FindElement("button");
   const auto handle = button->action;
-  assert(document.UpdateData(R"({"display":"none","title":"while hidden"})") == "{}");
-  assert(document.FindElement("branch") == branch_node && document.FindElement("button") == button);
+  assert(instance.UpdateData(R"({"display":"none","title":"while hidden"})") == "{}");
+  assert(instance.FindElement("branch") == branch_node && instance.FindElement("button") == button);
   assert(button->text == "while hidden");  // Hidden subscriptions stay active.
-  assert(document.Dispatch(handle) != "{}");
-  const auto stable = document.RenderTree();
-  assert(document.UpdateData(R"({"display":"block","title":"invalid"})") != "{}");
-  assert(document.RenderTree() == stable);
-  assert(document.UpdateData(R"({"display":"flex"})") == "{}");
-  assert(document.Dispatch(handle) == "{}");
-  assert(document.FindElement("button") == button && button->text == "while hidden");
+  assert(instance.Dispatch(handle) != "{}");
+  const auto stable = instance.RenderTree();
+  assert(instance.UpdateData(R"({"display":"block","title":"invalid"})") != "{}");
+  assert(instance.RenderTree() == stable);
+  assert(instance.UpdateData(R"({"display":"flex"})") == "{}");
+  assert(instance.Dispatch(handle) == "{}");
+  assert(instance.FindElement("button") == button && button->text == "while hidden");
   ElementData data;
   assert(data.ApplyProperty(PropertyDomain::kStyle, "display", Value(std::string("none"))).ok());
   assert(data.layout.display_none);

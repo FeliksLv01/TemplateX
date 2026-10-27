@@ -32,7 +32,7 @@ export async function mountA2UIListTest() {
   );
   const apply = (message: unknown) => {
     const result = engine.applyA2UI(message);
-    if (result.document) engine.load(result.document, 300);
+    if (result.templateInput) engine.load(result.templateInput, 300);
   };
   fixture.forEach(apply);
   return {

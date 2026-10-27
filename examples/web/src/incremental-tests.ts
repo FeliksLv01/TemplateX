@@ -1,6 +1,6 @@
 import themeSample from '../../shared/theme.json';
 import exampleThemes from '../../shared/example-theme.json';
-import { DocumentRuntime } from '../../../platform/web/document_runtime';
+import { TemplateAssembler } from '../../../platform/web/template_assembler';
 import card from '../../shared/card.json';
 import typedList from '../../shared/typed-list.json';
 
@@ -10,14 +10,14 @@ export function runIncrementalTests() {
     assertions++;
     if (!condition) throw Error(message);
   };
-  const runtime = new DocumentRuntime();
+  const runtime = new TemplateAssembler();
   runtime.load(card);
   const internal = runtime as unknown as {
-    buildDocument: (preserve: boolean, rebuild?: Set<string>) => unknown;
+    buildTree: (preserve: boolean, rebuild?: Set<string>) => unknown;
     nodes: Map<string, object>;
   };
-  const original = internal.buildDocument;
-  internal.buildDocument = () => {
+  const original = internal.buildTree;
+  internal.buildTree = () => {
     throw Error('ordinary data patch rebuilt the document');
   };
   try {
@@ -43,7 +43,7 @@ export function runIncrementalTests() {
     );
     check(runtime.update({ headline: 'Recovered' }).length === 1, 'valid patch works after rejection');
   } finally {
-    internal.buildDocument = original;
+    internal.buildTree = original;
   }
   const sibling = internal.nodes.get('eyebrow');
   const listChange = runtime.update({ items: [{ id: 'design', title: 'Updated', detail: 'One' }] });
@@ -59,7 +59,7 @@ export function runIncrementalTests() {
       .some((change) => change.op === 'property'),
     'list binding survives repeated structural updates',
   );
-  const optional = new DocumentRuntime();
+  const optional = new TemplateAssembler();
   optional.load({
     template: { root: { id: 'value', type: 'Text', props: { text: '${data.user?.name ?? "none"}' } } },
     data: {},
@@ -67,7 +67,7 @@ export function runIncrementalTests() {
   check(optional.update({ other: 1 }).length === 0, 'unrelated path skips optional binding');
   check(optional.update({ user: { name: 'Ada' } }).length === 1, 'missing optional path recovers when data appears');
   check(optional.update({ user: { name: 'Grace' } }).length === 1, 'nested dependency follows later replacements');
-  const conditional = new DocumentRuntime();
+  const conditional = new TemplateAssembler();
   conditional.load({
     template: { root: { id: 'value', type: 'Text', props: { text: '${data.flag ? data.a : data.b}' } } },
     data: { flag: false, a: 'A', b: 'B' },
@@ -76,7 +76,7 @@ export function runIncrementalTests() {
   check(conditional.update({ flag: true }).length === 1, 'condition change replaces value and dependencies');
   check(conditional.update({ b: 'B2' }).length === 0, 'old branch is unsubscribed');
   check(conditional.update({ a: 'A3' }).length === 1, 'new branch is subscribed');
-  const cells = new DocumentRuntime();
+  const cells = new TemplateAssembler();
   cells.load(typedList);
   check(
     cells.snapshot().nodes.some((node) => node.id === 'feed/a/title/cell/root' && node.text === 'First title'),
@@ -116,7 +116,7 @@ export function runIncrementalTests() {
       !cells.snapshot().nodes.some((node) => node.id === 'feed/a/title/cell/root'),
     'same key changing type replaces cell shape',
   );
-  const themed = new DocumentRuntime();
+  const themed = new TemplateAssembler();
   themed.updateTheme(exampleThemes.light);
   themed.load(themeSample);
   const themeNodes = (themed as unknown as { nodes: Map<string, object> }).nodes;
@@ -142,7 +142,7 @@ export function runIncrementalTests() {
     'data updates after failed theme',
   );
 
-  const direct = new DocumentRuntime();
+  const direct = new TemplateAssembler();
   direct.updateTheme(exampleThemes.light);
   direct.load({
     template: {

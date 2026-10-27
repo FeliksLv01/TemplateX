@@ -95,7 +95,7 @@ FIELDS = {
     'props:disabled': {'default': False, 'update': 'interaction'},
     'props:scrollBarEnable': {'default': True, 'update': 'component'},
     'props:orientation': {'default': 'vertical', 'update': 'component'},
-    'props:items': {'projection': 'document', 'update': 'none'},
+    'props:items': {'projection': 'input', 'update': 'none'},
     'props:url': {'default': '', 'update': 'component'},
     'props:placeholder': {'default': '', 'update': 'component'},
     'props:description': {'default': '', 'update': 'component'},

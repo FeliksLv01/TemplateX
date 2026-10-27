@@ -27,7 +27,7 @@ TemplateX/
 │   ├── common/             Stable C ABI
 │   ├── apple/              Swift/C++ interop module and small facade
 │   ├── android/            Kotlin library, JNI, and main-thread Handler
-│   └── web/                TypeScript document runtime and DOM renderer
+│   └── web/                TypeScript template runtime and DOM renderer
 ├── third_party/yoga/       Pinned Yoga build configuration
 ├── testing/                C++ smoke tests
 ├── examples/               Minimal layout examples and platform demos
@@ -47,9 +47,9 @@ python3 tools/check_yoga_symbols.py out/cmake/host/lib/libTemplateX.a
 
 The sync script pins Yoga 3.2.1, RapidJSON commit `24b5e7a8b27f42fa16b96fc70aade9106cf7102f`, and ANTLR4 4.13.2. ANTLR4 installs both the build-time parser generator JAR and the C++ runtime. The packaging flow applies the [minimal runtime patch](third_party/antlr4/README.md) to exclude ANTLR tree-pattern/XPath APIs unused by TemplateX on all targets. Generating the parser requires Java 17; the final TemplateX artifact does not require a Java runtime.
 
-The expression library supports compiled, repeatable evaluation, short-circuiting, and dependency-read tracking. `TemplateDocument` uses it for `props`/`style` bindings and event parameters evaluated on click. See the [expression guide](core/expression/README.md).
+The expression library supports compiled, repeatable evaluation, short-circuiting, and dependency-read tracking. `TemplateAssembler` uses it for `props`/`style` bindings and event parameters evaluated on click. See the [expression guide](core/expression/README.md).
 
-Component and property definitions are typed in [`core/component/property_catalog.h`](core/component/property_catalog.h). The component allowlist, ordinary platform component manifests, and covered property applicability are generated from the [TS type declarations](catalog/README.md) and implementation policy in `tools/codegen/runtime_policy.py` into Core and all three platform projections. Platform components such as `CatalogBadge` and `CatalogContainer` use generated typed props and register their native/Web implementation by name; the public document remains JSON. Core value validation, layout projection, and special component/event semantics remain handwritten. Evaluated layout properties are projected onto Yoga-facing `LayoutStyle`. This follows Lynx's separation of attributes, styles, and layout consumption without importing its full CSS system. See [CONTRIBUTING.md](CONTRIBUTING.md) for the generation and format gates.
+Component and property definitions are typed in [`core/component/property_catalog.h`](core/component/property_catalog.h). The component allowlist, ordinary platform component manifests, and covered property applicability are generated from the [TS type declarations](catalog/README.md) and implementation policy in `tools/codegen/runtime_policy.py` into Core and all three platform projections. Platform components such as `CatalogBadge` and `CatalogContainer` use generated typed props and register their native/Web implementation by name; the public template input remains JSON. Core value validation, layout projection, and special component/event semantics remain handwritten. Evaluated layout properties are projected onto Yoga-facing `LayoutStyle`. This follows Lynx's separation of attributes, styles, and layout consumption without importing its full CSS system. See [CONTRIBUTING.md](CONTRIBUTING.md) for the generation and format gates.
 
 Build all default targets:
 
@@ -73,3 +73,5 @@ python3 tools/build_demo.py web
 - The mobile demos include RapidJSON decoding and dependency-aware updates. Web/Electron use TypeScript JSON parsing, expression binding, DOM text measurement and CSS Flexbox. Web data patches evaluate affected bindings and emit changed properties; structural changes rebuild the affected subtrees before diffing. Shell sends typed mobile batches through PaintingContext/Renderer::Apply, while Web accumulates mutations into a microtask and updates per-node stores/DOM hosts. Native layout inputs are prepared only for dirty nodes. Full snapshots are diagnostic exports. Physical-device performance baselines and network actions are outside this migration.
 
 See [global theme configuration](docs/theme-design.md) for host providers, Hi Demo resources, update semantics and font scaling.
+
+For the template/input/instance terminology and runtime boundaries, see [template runtime](docs/template-runtime.md).

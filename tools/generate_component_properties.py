@@ -120,12 +120,12 @@ def catalog():
             expected.add("core")
         if "projection" in prop:
             expected.add("projection")
-        if (set(prop) != (expected if prop["type"] in SPECIAL_TYPES or prop.get("projection") == "document" else expected | {"default"})
+        if (set(prop) != (expected if prop["type"] in SPECIAL_TYPES or prop.get("projection") == "input" else expected | {"default"})
             or not re.fullmatch(r"[a-z][A-Za-z0-9]*", prop["name"])
             or prop["type"] not in KINDS or prop["update"] not in UPDATES
-            or prop.get("projection", "platform") not in {"platform", "document"}
-            or (prop["type"] == "array") != (prop.get("projection") == "document")
-            or (prop.get("projection") == "document" and
+            or prop.get("projection", "platform") not in {"platform", "input"}
+            or (prop["type"] == "array") != (prop.get("projection") == "input")
+            or (prop.get("projection") == "input" and
                 (prop["domain"] != "props" or prop["update"] != "none"))
             or ("core" in prop and not isinstance(prop["core"], bool))
             or not isinstance(prop["coreCustom"], bool)
@@ -133,7 +133,7 @@ def catalog():
             or len(set(prop["components"])) != len(prop["components"])):
             raise ValueError(f"invalid type, update or components: {key}")
         kind = prop["type"]
-        if kind in SPECIAL_TYPES or prop.get("projection") == "document":
+        if kind in SPECIAL_TYPES or prop.get("projection") == "input":
             continue
         default = prop["default"]
         if ((kind == "string" and not isinstance(default, str)) or
@@ -258,7 +258,7 @@ def default_literal(prop, language):
 
 
 def component_fields(properties):
-    rendered = [prop for prop in properties if prop.get("projection") != "document"]
+    rendered = [prop for prop in properties if prop.get("projection") != "input"]
     orders = json.loads(SOURCE.read_text())["componentFieldOrder"]
     result = {}
     for component in dict.fromkeys(component for prop in rendered for component in prop["components"]):
@@ -276,7 +276,7 @@ def platform_manifest(name, properties, catalog_components):
 
 def platform_fields(name, properties):
     return [prop for prop in properties if name in prop["components"] and prop["domain"] == "props"
-            and prop.get("projection") != "document"]
+            and prop.get("projection") != "input"]
 
 
 def core(properties, components):
@@ -434,7 +434,7 @@ def typescript(properties):
         lines.append(f"export type {{ Generated{component}Properties }} from '../../catalog/components/{file}';")
     lines.append("export interface GeneratedNodeProperties {")
     for prop in properties:
-        if prop.get("projection") == "document":
+        if prop.get("projection") == "input":
             continue
         lines.append(f'  {prop["name"]}: {types[prop["type"]]};')
     lines.append("}")
@@ -446,7 +446,7 @@ def typescript(properties):
         lines += ["  };", "}"]
     lines += ["export function createGeneratedNodeProperties(): GeneratedNodeProperties {", "  return {"]
     for prop in properties:
-        if prop.get("projection") == "document":
+        if prop.get("projection") == "input":
             continue
         lines.append(f'    {prop["name"]}: {default_literal(prop, "typescript")},')
     lines += ["  };", "}", "export function supportsGeneratedNodeProperty(component: string, domain: 'props'|'style', name: string): boolean {", "  switch (`${domain}:${name}`) {"]
@@ -458,7 +458,7 @@ def typescript(properties):
         lines.append(f'    case "{prop["domain"]}:{prop["name"]}": return "{prop["type"]}";')
     lines += ["    default: return null;", "  }", "}", "export function applyGeneratedNodeProperty(", "  current: GeneratedNodeProperties, component: string, domain: 'props'|'style', name: string, value: unknown", "): {properties: GeneratedNodeProperties; update: GeneratedUpdate}|null {", "  switch (`${domain}:${name}`) {"]
     for prop in properties:
-        if prop.get("projection") == "document":
+        if prop.get("projection") == "input":
             continue
         name, kind = prop["name"], prop["type"]
         check = {"string": "typeof value === 'string'", "boolean": "typeof value === 'boolean'", "number": "typeof value === 'number' && Number.isFinite(value)", "integer": "typeof value === 'number' && Number.isInteger(value)"}.get(kind)
@@ -481,7 +481,7 @@ def main():
     if not args.native_check:
         subprocess.run(["node", str(ROOT / "tools/codegen/generate.cjs"), *(["--check"] if args.check else [])], check=True)
     components, properties = catalog()
-    render_properties = [prop for prop in properties if prop.get("projection") != "document"]
+    render_properties = [prop for prop in properties if prop.get("projection") != "input"]
     generated = {"core": core(properties, components), "core_components": core_components(components),
                  "core_platform_components": core_platform_components(components, properties),
                  "core_types": core_types(components), "swift": swift(render_properties, components),

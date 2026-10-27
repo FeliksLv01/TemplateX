@@ -5,7 +5,7 @@ import UIKit
 @_implementationOnly import TemplateXCore
 
 private final class Callbacks: NSObject {
-    var onSnapshot: ((TXDocumentSnapshot) -> Void)?
+    var onSnapshot: ((TXRenderSnapshot) -> Void)?
     var onBatch: (([TXRenderOperation]) throws -> Void)?
     var onFailure: (() -> Void)?
     var onError: ((String) -> Void)?
@@ -37,7 +37,7 @@ private final class Callbacks: NSObject {
         precondition(Thread.isMainThread)
         guard !closed else { return }
         if let data = snapshot.data(using: .utf8),
-            let value = try? JSONDecoder().decode(TXDocumentSnapshot.self, from: data)
+            let value = try? JSONDecoder().decode(TXRenderSnapshot.self, from: data)
         {
             onSnapshot?(value)
         } else if let data = snapshot.data(using: .utf8),
@@ -82,13 +82,13 @@ private final class Callbacks: NSObject {
 }
 
 @MainActor
-public final class TXAsyncDocumentEngine {
+public final class TXTemplateEngine {
     private let callbacks = Callbacks()
     private var runtime: UnsafeMutableRawPointer?
     private var themeObserver: UUID?
     public var isClosed: Bool { runtime == nil }
 
-    public var onSnapshot: ((TXDocumentSnapshot) -> Void)? {
+    public var onSnapshot: ((TXRenderSnapshot) -> Void)? {
         get { callbacks.onSnapshot }
         set { callbacks.onSnapshot = newValue }
     }

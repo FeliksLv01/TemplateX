@@ -610,7 +610,7 @@ Status CompiledExpression::Compile(std::string_view source,
     CheckDepth(*root, limits.depth);
     Infer(*root);
     auto impl = std::make_unique<Impl>();
-    // Reuse the validated AST instead of reparsing source text in document consumers.
+    // Reuse the validated AST instead of reparsing source text in instance consumers.
     const Node* member = root.get();
     std::vector<std::string> path;
     while (member->kind == Node::Access && !member->optional) {

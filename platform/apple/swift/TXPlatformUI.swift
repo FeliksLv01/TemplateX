@@ -10,7 +10,7 @@ class TXPlatformUI {
     init(_ node: TXRenderNode) { self.node = node }
 
     func makeView(imageLoader: TXImageLoader, components: TXNativeComponentRegistry) throws -> UIView {
-        TXView()
+        TXContainerView()
     }
 
     var childContainer: UIView? { view }

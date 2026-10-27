@@ -21,7 +21,7 @@ or removal. Do not capture raw host resources whose lifetime is shorter than
 those calls. Registration holds no lock while invoking or releasing the host
 callback. Recursive logging on the same thread is ignored.
 
-Document failures currently emit error messages without changing their returned
+TemplateAssembler failures currently emit error messages without changing their returned
 operation result. This is a Core C++ entry point. Swift/JNI/WASM registration and
 Yoga log forwarding are planned with their respective platform/layout migration;
 they are not implemented by this API alone.

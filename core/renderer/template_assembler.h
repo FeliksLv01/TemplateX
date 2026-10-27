@@ -5,21 +5,21 @@
 #include <string>
 #include <string_view>
 
-#include "core/document/text_measure.h"
+#include "core/layout/text_measure.h"
 #include "core/renderer/dom/element_manager.h"
 #ifndef TEMPLATEX_NO_YOGA
 #include "core/renderer/ui_wrapper/layout/layout_context.h"
 #endif
 
 namespace templatex {
-// A versioned DSL document instance with separately owned template and JSON data.
-class TemplateDocument final {
+// A live UI template instance with separately owned template and JSON data.
+class TemplateAssembler final {
  public:
 #ifndef TEMPLATEX_NO_YOGA
   using RenderCache = LayoutContext;
 #endif
-  TemplateDocument();
-  ~TemplateDocument();
+  TemplateAssembler();
+  ~TemplateAssembler();
   // Register an instance-local business component before loading a template.
   // Manifest: {"name":"BusinessBadge","props":{"label":"string"}}.
   std::string RegisterComponent(std::string_view manifest);
@@ -38,13 +38,13 @@ class TemplateDocument final {
   // Binding evaluations (expressions and direct tokens) since the last successful Load, including
   // failures.
   size_t BindingEvaluations() const;
-  // One ordered consumer per document. Debug snapshots do not drain this stream.
+  // One ordered consumer per instance. Debug snapshots do not drain this stream.
   MutationBatch TakeMutations();
 #ifndef TEMPLATEX_NO_YOGA
   std::string Render(float width, TextMeasureCallback measure = nullptr, void* context = nullptr);
   // Transfers owned operations, not an Element tree. Tasks execute once, FIFO,
-  // on the same RenderCache without accessing the document or expression ASTs.
-  // Do not discard prepared tasks while continuing that document's render stream.
+  // on the same RenderCache without accessing the instance or expression ASTs.
+  // Do not discard prepared tasks while continuing that instance's render stream.
   using RenderTask = std::function<std::string(TextMeasureCallback, void*, RenderCache&)>;
   RenderTask PrepareRender(float width, bool emit_snapshot = true);
 #endif

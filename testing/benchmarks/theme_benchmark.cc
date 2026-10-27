@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-#include "core/document/document.h"
+#include "core/renderer/template_assembler.h"
 #include "core/expression/expression_engine.h"
 
 namespace json = templatex_rapidjson;
@@ -78,10 +78,10 @@ int main(int argc, char** argv) {
   for (int i = 0; i < 550; ++i) {
     for (int j = 0; j < 2; ++j) {
       const bool bound = (i + j) % 2 == 0;
-      TemplateDocument document;
-      Check(document.UpdateTheme(theme));
+      TemplateAssembler instance;
+      Check(instance.UpdateTheme(theme));
       const auto start = Clock::now();
-      Check(document.Load(bound ? expression : literal));
+      Check(instance.Load(bound ? expression : literal));
       record(bound ? "load_expression" : "load_literal", start, i);
     }
     auto start = Clock::now();

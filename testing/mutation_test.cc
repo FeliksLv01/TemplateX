@@ -4,7 +4,7 @@
 #include <memory>
 #include <type_traits>
 
-#include "core/document/document.h"
+#include "core/renderer/template_assembler.h"
 #include "core/renderer/renderer.h"
 
 using namespace templatex;
@@ -62,41 +62,41 @@ std::shared_ptr<Element> Node(std::string id, std::vector<std::shared_ptr<Elemen
 }
 
 int main() {
-  TemplateDocument document;
+  TemplateAssembler instance;
   const char* input = R"({"template":{"root":{"id":"root","type":"Column","children":[{"id":"image","type":"Image","props":{"url":"${data.url}"},"style":{"height":20}},{"id":"button","type":"Button","props":{"text":"go","disabled":"${data.disabled}"},"events":{"press":{"action":"set","params":{"url":"event"}}}}]}},"data":{"url":"a","disabled":false}})";
-  assert(document.Load(input) == "{}");
+  assert(instance.Load(input) == "{}");
   RecordingRenderer renderer;
 #ifndef TEMPLATEX_NO_YOGA
   LayoutContext layout;
 #endif
   auto apply = [&](const MutationBatch& batch) {
     assert(renderer.Apply({batch}).ok());
-    renderer.Matches(*document.FindElement(renderer.root));
+    renderer.Matches(*instance.FindElement(renderer.root));
 #ifndef TEMPLATEX_NO_YOGA
     assert(layout.Apply(batch).ok());
     assert(layout.Render(300, nullptr, nullptr, 1).find("error") == std::string::npos);
 #endif
   };
-  auto mount = document.TakeMutations();
+  auto mount = instance.TakeMutations();
   size_t last_create = 0, first_insert = mount.size();
   for (size_t i = 0; i < mount.size(); ++i) {
     if (std::holds_alternative<CreateNode>(mount[i])) last_create = i;
     if (std::holds_alternative<InsertChild>(mount[i])) first_insert = std::min(first_insert, i);
   }
   assert(last_create < first_insert); apply(mount);
-  assert(renderer.creates == 3 && renderer.deletes == 0 && document.TakeMutations().empty());
+  assert(renderer.creates == 3 && renderer.deletes == 0 && instance.TakeMutations().empty());
   auto* image = renderer.nodes.at("image").get();
-  const auto count = document.NodeStatistics().mutations;
-  assert(document.UpdateData(R"({"url":"b"})") == "{}");
-  auto debug = document.RenderTree(); assert(debug.find("b") != std::string::npos);
-  auto paint = document.TakeMutations(); assert(paint.size() == 1);
+  const auto count = instance.NodeStatistics().mutations;
+  assert(instance.UpdateData(R"({"url":"b"})") == "{}");
+  auto debug = instance.RenderTree(); assert(debug.find("b") != std::string::npos);
+  auto paint = instance.TakeMutations(); assert(paint.size() == 1);
   auto* property = std::get_if<SetProperty>(&paint.front());
   assert(property && property->id == "image" && property->name == "url" && property->domain == PropertyDomain::kProps && property->value == Value(std::string("b")));
 #ifndef TEMPLATEX_NO_YOGA
   auto preparations = layout.prepared_layout_nodes;
 #endif
   apply(paint);
-  assert(document.NodeStatistics().mutations == count + 1 && renderer.nodes.at("image").get() == image);
+  assert(instance.NodeStatistics().mutations == count + 1 && renderer.nodes.at("image").get() == image);
 #ifndef TEMPLATEX_NO_YOGA
   assert(layout.prepared_layout_nodes == preparations);
   // A late invalid operation rejects the whole batch, including earlier edits.
@@ -106,14 +106,14 @@ int main() {
   assert(!layout.Apply(mount).ok()); // duplicate create never reapplies a mount
   assert(layout.Render(300, nullptr, nullptr, 1) == before);
 #endif
-  assert(document.UpdateData(R"({"url":"b"})") == "{}" && document.TakeMutations().empty());
-  assert(document.UpdateData(R"({"disabled":true})") == "{}"); apply(document.TakeMutations());
-  assert(document.UpdateData(R"({"url":"c"})") == "{}");
-  assert(document.UpdateData(R"({"url":"d"})") == "{}");
-  auto accumulated = document.TakeMutations(); assert(accumulated.size() == 2); apply(accumulated);
-  assert(document.UpdateData(R"({"url":42})") != "{}" && document.TakeMutations().empty());
+  assert(instance.UpdateData(R"({"url":"b"})") == "{}" && instance.TakeMutations().empty());
+  assert(instance.UpdateData(R"({"disabled":true})") == "{}"); apply(instance.TakeMutations());
+  assert(instance.UpdateData(R"({"url":"c"})") == "{}");
+  assert(instance.UpdateData(R"({"url":"d"})") == "{}");
+  auto accumulated = instance.TakeMutations(); assert(accumulated.size() == 2); apply(accumulated);
+  assert(instance.UpdateData(R"({"url":42})") != "{}" && instance.TakeMutations().empty());
 
-  TemplateDocument scoped;
+  TemplateAssembler scoped;
   assert(scoped.RegisterComponent(R"({"name":"Badge","props":{"label":"string"}})") == "{}");
   assert(scoped.Load(R"({"template":{"components":{"Label":{"props":{"label":"string"},"root":{"id":"text","type":"Text","props":{"text":"${props.label}"},"style":{"height":20}}}},"root":{"id":"root","type":"Column","children":[{"id":"composite","type":"Component","component":"Label","props":{"label":"${data.useA ? data.a : data.b}"}},{"id":"custom","type":"Badge","props":{"label":"${data.custom}"},"style":{"height":20}}]}},"data":{"useA":true,"a":"A","b":"B","custom":"one","unused":0}})") == "{}");
   scoped.TakeMutations();
@@ -179,7 +179,7 @@ int main() {
   assert(custom.ApplyProperty(PropertyDomain::kProps, "value", std::nullopt).ok());
   assert(!custom.custom_props.contains("value"));
 #ifndef TEMPLATEX_NO_YOGA
-  TemplateDocument measured_list;
+  TemplateAssembler measured_list;
   assert(measured_list.Load(R"({"template":{"root":{"id":"list","type":"List","props":{"items":"${data.items}"},"template":{"id":"label","type":"Text","props":{"text":"${item.text}"}}}},"data":{"items":[{"id":"a","text":"A"},{"id":"b","text":"B"}]}})") == "{}");
   LayoutContext measured_layout;
   std::map<std::string, int> measurements;

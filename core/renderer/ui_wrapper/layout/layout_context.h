@@ -5,7 +5,7 @@
 
 #include "core/diff/mutation.h"
 #include "core/base/status.h"
-#include "core/document/text_measure.h"
+#include "core/layout/text_measure.h"
 #include "core/layout/layout_types.h"
 #include "core/renderer/render_batch.h"
 

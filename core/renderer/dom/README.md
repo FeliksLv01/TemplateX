@@ -12,7 +12,7 @@ ID and component type (including custom type name) preserves the Element object;
 type changes replace it. Changed links detach before insertion, supporting moves
 between parents and ancestor rearrangement without ownership cycles. Unchanged
 child lists and values are not overwritten. Removed nodes leave the ID lookup;
-Document replaces their binding/event indexes with the candidate indexes.
+TemplateAssembler replaces their binding/event indexes with the candidate indexes.
 
 Resolved updates mark the existing PropertyCatalog scopes: paint, measure,
 layout, structure and event. Equal normalized values mark nothing. Layout-affecting
@@ -43,7 +43,7 @@ element creation/attachment, plus Element::MarkDirty/ResetAllDirtyBits and the
 Fiber PrepareChildren/PrepareForCreateOrUpdate flow. TemplateX has no logical/render tree split, CSS
 inheritance or flattening; those Lynx subsystems are not being recreated here.
 
-Document no longer maintains ComponentNode + Entry as parallel active trees.
+TemplateAssembler no longer maintains ComponentNode + Entry as parallel active trees.
 LayoutContext applies the operations to runner-local records after validation;
 there are no Element pointers or full Element clones in the transport. It projects
 shallow ComponentNode inputs only for dirty nodes; persistent Yoga relationships
@@ -61,7 +61,7 @@ retains Yoga nodes separately on its runner (see `core/layout/yoga/README.md`).
 
 `element_test` exercises retained identity, order/parent changes, type replacement,
 property removal, rejected candidates, list/composition reuse, stale event handles
-after removal/recreation, and layout-task independence after Document destruction.
+after removal/recreation, and layout-task independence after TemplateAssembler destruction.
 `element_dirty_test` exercises scope classification, equal results, propagation,
 old/new parents, rejected structural candidates and detached dirty copies.
 `mutation_test` uses a RecordingRenderer to check typed operations, ordering,

@@ -1,6 +1,6 @@
 # Expression engine
 
-This standalone C++ expression library has no dependency on the document runtime, Yoga, renderers, or platform objects. ANTLR4 4.13.2 handles only lexical and syntactic parsing; TemplateX owns the AST, type checking, value semantics, dependency reads, and execution budgets.
+This standalone C++ expression library has no dependency on the template runtime, Yoga, renderers, or platform objects. ANTLR4 4.13.2 handles only lexical and syntactic parsing; TemplateX owns the AST, type checking, value semantics, dependency reads, and execution budgets.
 
 ## Build and use
 
@@ -91,7 +91,7 @@ Consumer repositories should commit or package the generated JavaScript and WebA
 
 ## Not yet implemented
 
-Full schema-driven static type checking, user-defined pure-function registration, cache version keys, static dependency analysis, cycle detection for business-derived values, and structured error objects. The document runtime uses the expression engine for property bindings and click-time event parameters; this does not make the remaining capabilities complete.
+Full schema-driven static type checking, user-defined pure-function registration, cache version keys, static dependency analysis, cycle detection for business-derived values, and structured error objects. The template runtime uses the expression engine for property bindings and click-time event parameters; this does not make the remaining capabilities complete.
 
 The runtime grammar is `HiExpression.g4` in this directory, initially copied from workspace `docs/contracts/HiExpression.g4`. CMake writes generated files under its build directory; generated parser sources are not committed. Future language changes should update the design appendix and tests rather than maintain two evaluators.
 ## Runtime size note

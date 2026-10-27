@@ -30,7 +30,7 @@ public final class TXNativeComponentRegistry {
 
     public init() {}
 
-    public func register(_ manifest: String, with engine: TXAsyncDocumentEngine, factory: Factory) throws {
+    public func register(_ manifest: String, with engine: TXTemplateEngine, factory: Factory) throws {
         let object = try JSONSerialization.jsonObject(with: Data(manifest.utf8)) as? [String: Any]
         guard let name = object?["name"] as? String, !name.isEmpty, factories[name] == nil else {
             throw NSError(
@@ -41,7 +41,7 @@ public final class TXNativeComponentRegistry {
         engine.registerComponent(manifest)
     }
 
-    public func registerCatalog(_ name: String, with engine: TXAsyncDocumentEngine, factory: Factory) throws {
+    public func registerCatalog(_ name: String, with engine: TXTemplateEngine, factory: Factory) throws {
         guard let manifest = TXGeneratedCatalogManifest.value(for: name) else {
             throw NSError(
                 domain: "TemplateX", code: 1,

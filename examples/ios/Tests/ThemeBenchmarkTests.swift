@@ -1,4 +1,4 @@
-import TemplateXApple
+@_spi(Testing) import TemplateX
 import UIKit
 import XCTest
 
@@ -48,16 +48,16 @@ final class ThemeBenchmarkTests: XCTestCase {
                 ? [("expression", input), ("literal", literal)] : [("literal", literal), ("expression", input)])
             {
                 let begin = now()
-                let document = TXDocumentEngine()
-                try document.load(source)
+                let instance = TXSynchronousTemplateEngine()
+                try instance.load(source)
                 record("load_" + name, now() - begin, i)
                 let renderBegin = now()
-                let result = try document.render(width: 390)
+                let result = try instance.render(width: 390)
                 XCTAssertEqual(result.nodes.count, 19)
                 record("measure_layout_snapshot_" + name, now() - renderBegin, i)
                 let host = UIView(frame: CGRect(x: 0, y: 0, width: 390, height: 1400))
                 let start = now()
-                let engine = TXAsyncDocumentEngine()
+                let engine = TXTemplateEngine()
                 let renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: BenchmarkImageLoader())
                 let done = expectation(description: name)
                 engine.onError = {
@@ -79,7 +79,7 @@ final class ThemeBenchmarkTests: XCTestCase {
                 renderer.close()
             }
         }
-        let engine = TXAsyncDocumentEngine()
+        let engine = TXTemplateEngine()
         let host = UIView(frame: CGRect(x: 0, y: 0, width: 390, height: 1400))
         let renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: BenchmarkImageLoader())
         defer {

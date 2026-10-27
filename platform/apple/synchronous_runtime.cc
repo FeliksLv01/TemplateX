@@ -16,46 +16,46 @@ std::string Response(Operation operation) noexcept {
 }  // namespace
 Runtime::Runtime() noexcept {
   try {
-    document_.reset(TemplateXEngineCreate(), TemplateXEngineDestroy);
+    instance_.reset(TemplateXEngineCreate(), TemplateXEngineDestroy);
   } catch (...) {
   }
 }
 std::string Runtime::registerComponent(const std::string& value) noexcept {
-  return Response([document = document_, &value] {
-    return TemplateXRegisterComponent(document.get(), value.c_str());
+  return Response([instance = instance_, &value] {
+    return TemplateXRegisterComponent(instance.get(), value.c_str());
   });
 }
 std::string Runtime::load(const std::string& value) noexcept {
   return Response(
-      [document = document_, &value] { return TemplateXLoad(document.get(), value.c_str()); });
+      [instance = instance_, &value] { return TemplateXLoad(instance.get(), value.c_str()); });
 }
 std::string Runtime::updateData(const std::string& value) noexcept {
-  return Response([document = document_, &value] {
-    return TemplateXUpdateData(document.get(), value.c_str());
+  return Response([instance = instance_, &value] {
+    return TemplateXUpdateData(instance.get(), value.c_str());
   });
 }
 std::string Runtime::updateTheme(const std::string& value) noexcept {
-  return Response([document = document_, &value] {
-    return TemplateXUpdateTheme(document.get(), value.c_str());
+  return Response([instance = instance_, &value] {
+    return TemplateXUpdateTheme(instance.get(), value.c_str());
   });
 }
 std::string Runtime::setListWindow(const std::string& list_id, size_t first,
                                    size_t count) noexcept {
-  return Response([document = document_, &list_id, first, count] {
-    return TemplateXSetListWindow(document.get(), list_id.c_str(), first, count);
+  return Response([instance = instance_, &list_id, first, count] {
+    return TemplateXSetListWindow(instance.get(), list_id.c_str(), first, count);
   });
 }
 std::string Runtime::dispatch(const std::string& handle, const std::string& payload) noexcept {
-  return Response([document = document_, &handle, &payload] {
-    return TemplateXDispatchEvent(document.get(), handle.c_str(), payload.c_str());
+  return Response([instance = instance_, &handle, &payload] {
+    return TemplateXDispatchEvent(instance.get(), handle.c_str(), payload.c_str());
   });
 }
 std::string Runtime::render(float width) noexcept {
-  return Response([document = document_, width] { return TemplateXRender(document.get(), width); });
+  return Response([instance = instance_, width] { return TemplateXRender(instance.get(), width); });
 }
 std::string Runtime::renderMeasured(float width, TextMeasureCallback measure) noexcept {
-  return Response([document = document_, width, measure] {
-    return TemplateXRenderWithTextMeasurer(document.get(), width, measure, nullptr);
+  return Response([instance = instance_, width, measure] {
+    return TemplateXRenderWithTextMeasurer(instance.get(), width, measure, nullptr);
   });
 }
 A2UIProcessor::A2UIProcessor() noexcept { reset(); }

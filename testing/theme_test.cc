@@ -3,7 +3,7 @@
 #include <cassert>
 #include <string>
 
-#include "core/document/document.h"
+#include "core/renderer/template_assembler.h"
 
 using namespace templatex;
 namespace json = templatex_rapidjson;
@@ -15,14 +15,14 @@ int main() {
       R"({"color":{"title":"#EEEEEE","unused":"#000000"},"font":{"body":{"fontSize":14,"fontWeight":400,"lineHeight":22}}})";
   const std::string large =
       R"({"color":{"title":"#EEEEEE","unused":"#000000"},"font":{"body":{"fontSize":20,"fontWeight":400,"lineHeight":30}}})";
-  TemplateDocument document;
-  assert(document.UpdateTheme(light) == "{}");
+  TemplateAssembler instance;
+  assert(instance.UpdateTheme(light) == "{}");
   assert(
-      document.Load(
+      instance.Load(
           R"({"template":{"root":{"id":"root","type":"Column","children":[{"id":"title","type":"Text","props":{"text":"${data.text}"},"style":{"color":"${theme.color.title}","fontSize":"${theme.font.body.fontSize}","lineHeight":"${theme.font.body.lineHeight}"}},{"id":"plain","type":"Text","props":{"text":"unchanged"}}]}},"data":{"text":"retained"}})") ==
       "{}");
-  const auto* identity = document.FindElement("title");
-  TemplateDocument::RenderCache layout;
+  const auto* identity = instance.FindElement("title");
+  TemplateAssembler::RenderCache layout;
   int calls = 0;
   auto measure = [](void* context, const char* input, float, int, float, int, float* w, float* h) {
     ++*static_cast<int*>(context);
@@ -31,29 +31,29 @@ int main() {
     *w = 80;
     *h = static_cast<float>(spec["fontSize"].GetDouble()) * 2;
   };
-  auto render = [&] { return document.PrepareRender(300)(measure, &calls, layout); };
+  auto render = [&] { return instance.PrepareRender(300)(measure, &calls, layout); };
   assert(render().find("error") == std::string::npos);
   const int mounted = calls;
-  auto evaluated = document.BindingEvaluations();
-  assert(document.UpdateTheme(dark) == "{}");
-  assert(document.BindingEvaluations() == evaluated + 1);  // Only the color binding.
+  auto evaluated = instance.BindingEvaluations();
+  assert(instance.UpdateTheme(dark) == "{}");
+  assert(instance.BindingEvaluations() == evaluated + 1);  // Only the color binding.
   assert(render().find("error") == std::string::npos && calls == mounted);
-  assert(document.FindElement("title") == identity);
-  assert(document.RenderTree().find("retained") != std::string::npos);
-  evaluated = document.BindingEvaluations();
-  assert(document.UpdateTheme(dark) == "{}" && document.BindingEvaluations() == evaluated);
-  assert(document.UpdateTheme(large) == "{}");
+  assert(instance.FindElement("title") == identity);
+  assert(instance.RenderTree().find("retained") != std::string::npos);
+  evaluated = instance.BindingEvaluations();
+  assert(instance.UpdateTheme(dark) == "{}" && instance.BindingEvaluations() == evaluated);
+  assert(instance.UpdateTheme(large) == "{}");
   assert(render().find("error") == std::string::npos && calls > mounted);
-  const auto stable = document.RenderTree();
-  assert(document.UpdateTheme(R"({"color":{},"font":{}})") != "{}");
-  assert(document.RenderTree() == stable);
-  assert(document.UpdateData(R"({"text":"updated"})") == "{}");
-  assert(document.RenderTree().find("updated") != std::string::npos);
-  assert(document.UpdateTheme(R"({"color":{"bad":"red"},"font":{}})") != "{}");
-  assert(document.UpdateTheme(R"({"color":{},"font":{"body":{"fontSize":20,"fontWeight":450}}})") !=
+  const auto stable = instance.RenderTree();
+  assert(instance.UpdateTheme(R"({"color":{},"font":{}})") != "{}");
+  assert(instance.RenderTree() == stable);
+  assert(instance.UpdateData(R"({"text":"updated"})") == "{}");
+  assert(instance.RenderTree().find("updated") != std::string::npos);
+  assert(instance.UpdateTheme(R"({"color":{"bad":"red"},"font":{}})") != "{}");
+  assert(instance.UpdateTheme(R"({"color":{},"font":{"body":{"fontSize":20,"fontWeight":450}}})") !=
          "{}");
   // A component has an isolated props scope but shares the read-only theme.
-  TemplateDocument composed;
+  TemplateAssembler composed;
   assert(composed.UpdateTheme(light) == "{}");
   assert(
       composed.Load(
@@ -61,7 +61,7 @@ int main() {
       "{}");
   assert(composed.UpdateTheme(dark) == "{}");
   assert(composed.RenderTree().find("#EEEEEE") != std::string::npos);
-  TemplateDocument list;
+  TemplateAssembler list;
   assert(list.UpdateTheme(light) == "{}");
   assert(
       list.Load(
@@ -78,7 +78,7 @@ int main() {
   assert(tree.find("#EEEEEE") != std::string::npos);
   assert(tree.find("\"fontSize\":20") != std::string::npos);
   // Pure references in text/layout and conditional colors keep general expression semantics.
-  TemplateDocument mixed;
+  TemplateAssembler mixed;
   assert(mixed.UpdateTheme(light) == "{}");
   assert(
       mixed.Load(
@@ -95,7 +95,7 @@ int main() {
       "{}");
   assert(mixed.RenderTree() == mixed_stable);
   // Wrapper styles retain structural dependency handling and rollback.
-  TemplateDocument wrapper;
+  TemplateAssembler wrapper;
   assert(wrapper.UpdateTheme(light) == "{}");
   assert(
       wrapper.Load(

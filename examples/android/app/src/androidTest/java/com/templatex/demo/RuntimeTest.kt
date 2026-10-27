@@ -413,7 +413,7 @@ class RuntimeTest {
         } finally { instrumentation.runOnMainSync { runtime?.close() } }
     }
 
-    private val document = """{"template":{"root":{"id":"root","type":"Column","children":[
+    private val input = """{"template":{"root":{"id":"root","type":"Column","children":[
         {"id":"text","type":"Text","props":{"text":"${'$'}{data.title}"}},
         {"id":"button","type":"Button","props":{"text":"edit"},"events":{"press":{"action":"set","params":{"title":"${'$'}{concat(data.title,event.payload.suffix)}"}}}}
         ]}},"data":{"title":"initial"}}"""
@@ -766,7 +766,7 @@ class RuntimeTest {
                     event = nodes.getJSONObject(2).getString("action")
                     first.countDown()
                 }
-                load(document.toByteArray(), 320f)
+                load(input.toByteArray(), 320f)
             }
         }
         try {
@@ -796,7 +796,7 @@ class RuntimeTest {
             repeat(40) {
                 Runtime(instrumentation.targetContext, debugSnapshots = true).apply {
                     onSnapshot = { failure.set("callback after close") }
-                    load(document.toByteArray(), 320f)
+                    load(input.toByteArray(), 320f)
                     updateData("""{"title":"cancelled"}""")
                     resize(390f)
                     close()
@@ -907,7 +907,7 @@ class RuntimeTest {
                 }
                 handler.post(check)
             }
-            assertTrue("cell click did not update document state", selected.await(5, TimeUnit.SECONDS))
+            assertTrue("cell click did not update input state", selected.await(5, TimeUnit.SECONDS))
         } finally { instrumentation.runOnMainSync { activity.finish() } }
     }
 
@@ -961,7 +961,7 @@ class RuntimeTest {
             runtime = Runtime(instrumentation.targetContext, debugSnapshots = true).apply {
                 onSnapshot = { loaded.countDown() }
                 onError = { message.set(it); failed.countDown() }
-                load(document.toByteArray(), 390f)
+                load(input.toByteArray(), 390f)
             }
         }
         try {

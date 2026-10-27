@@ -5,13 +5,13 @@ import UIKit
 @_implementationOnly import TemplateXCore
 
 @MainActor
-public final class TXA2UIDocumentEngine {
+public final class TXA2UIEngine {
     public struct EngineError: LocalizedError {
         public let message: String
         public var errorDescription: String? { message }
     }
 
-    public var onSnapshot: ((TXDocumentSnapshot) -> Void)? {
+    public var onSnapshot: ((TXRenderSnapshot) -> Void)? {
         didSet { renderer?.onSnapshot = onSnapshot }
     }
     public var onBatch: (([TXRenderOperation]) throws -> Void)? {
@@ -22,13 +22,13 @@ public final class TXA2UIDocumentEngine {
     public var onDeleted: (() -> Void)?
 
     private var processor = templatex.A2UIProcessor()
-    private var renderer: TXAsyncDocumentEngine?
+    private var renderer: TXTemplateEngine?
     private let debugSnapshots: Bool
     private var closed = false
 
-    private func renderEngine() -> TXAsyncDocumentEngine {
+    private func renderEngine() -> TXTemplateEngine {
         if let renderer { return renderer }
-        let engine = TXAsyncDocumentEngine(debugSnapshots: debugSnapshots)
+        let engine = TXTemplateEngine(debugSnapshots: debugSnapshots)
         engine.onSnapshot = onSnapshot
         engine.onBatch = onBatch
         engine.onError = { [weak self, weak engine] message in
@@ -128,9 +128,9 @@ public final class TXA2UIDocumentEngine {
             deleteSurface()
             return
         }
-        guard let document = result["document"] as? [String: Any],
-            let template = document["template"],
-            let data = document["data"] as? [String: Any]
+        guard let input = result["templateInput"] as? [String: Any],
+            let template = input["template"],
+            let data = input["data"] as? [String: Any]
         else { return }
         let templateJSON = try encode(template)
         let dataJSON = try encode(data)
@@ -138,7 +138,7 @@ public final class TXA2UIDocumentEngine {
         if lastTemplate == templateJSON && lastDataKeys.isSubset(of: keys) {
             renderEngine().updateData(dataJSON)
         } else {
-            renderEngine().load(try encode(document), width: width)
+            renderEngine().load(try encode(input), width: width)
         }
         lastTemplate = templateJSON
         lastDataKeys = keys
@@ -157,7 +157,7 @@ public final class TXA2UIDocumentEngine {
     private func encode(_ value: Any) throws -> String {
         let data = try JSONSerialization.data(withJSONObject: value, options: [.sortedKeys])
         guard let result = String(data: data, encoding: .utf8) else {
-            throw EngineError(message: "Failed to encode A2UI document")
+            throw EngineError(message: "Failed to encode A2UI template input")
         }
         return result
     }

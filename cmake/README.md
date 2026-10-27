@@ -54,6 +54,6 @@ out/cmake/consumer/expression_consumer
 Consumers use `find_package(TemplateX CONFIG REQUIRED)` and link
 `TemplateX::Core` or the standalone `TemplateX::Expression`. Both archives are
 self-contained; private Yoga/ANTLR/RapidJSON definitions are not consumer flags.
-Use Core alone when both document and expression APIs are needed. The C ABI
+Use Core alone when both template and expression APIs are needed. The C ABI
 shared library is a host validation target; distributed targets are static.
 Installation must use a build configured for the consumer's platform/ABI.

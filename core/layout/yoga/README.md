@@ -11,11 +11,11 @@ without a config still follow Yoga's upstream default logger. This target is
 used by iOS/Android and native host tests, not the no-Yoga Web/Electron build.
 
 YogaLayoutEngine is mutable and confined to its caller's runner. It owns a Yoga
-config, independently owned nodes indexed by document ID, and owned measurement
+config, independently owned nodes indexed by template input ID, and owned measurement
 callbacks/inputs. Shell creates and destroys this engine in LayoutActor, before
-releasing the host measurement context. Prepared Document tasks own typed node
+releasing the host measurement context. Prepared TemplateAssembler tasks own typed node
 operations and receive LayoutContext only when executing on that runner.
-Synchronous Document::Render keeps its own cache on its calling thread.
+Synchronous TemplateAssembler::Render keeps its own cache on its calling thread.
 
 Synchronization validates the input hierarchy first. Same ID/type/custom type
 retains a Yoga node. Changed child lists detach before insertion, including
@@ -25,10 +25,10 @@ freeing; no recursive Yoga ownership competes with the node index. Changed style
 use Yoga setters, including undefined values for removed dimensions. Yoga handles
 ancestor invalidation and constraint-dependent caches.
 
-A changed measurement input marks that measured leaf dirty. Document's input
+A changed measurement input marks that measured leaf dirty. TemplateAssembler's input
 contains text/font size/font weight/line limit, owned independently of JSON/AST
 and Engine nodes. Callbacks without comparable input invalidate conservatively.
-Input equality requires a stable measurement environment; changing Document's
+Input equality requires a stable measurement environment; changing TemplateAssembler's
 callback/context resets its layout cache. Native measurement failure leaves the
 output untouched and invalidates measurement caches before retry. A host that
 changes font/environment behavior under the same callback/context must replace
@@ -64,7 +64,7 @@ InsertLayoutNode/RemoveLayoutNode at 60e55bc5873216ca602773d9d66c80380dc065a0.
 TemplateX uses Yoga's dirty propagation/cache rather than copying Starlight.
 
 The tree-based Engine::Layout entry remains for standalone layout consumers and
-reference tests; Document/Shell use the sparse Yoga entry. Yoga calculates from the
+reference tests; TemplateAssembler/Shell use the sparse Yoga entry. Yoga calculates from the
 root and owns cache/dependency propagation. Collecting results may traverse the
 tree, but typed Shell batches carry only changed parent-relative frames and root size.
 Their pending node operations survive failed layout until a successful result.

@@ -406,7 +406,7 @@ struct A2UIDemoSurface::Impl {
       for (const auto& id : missing) names.PushBack(J(id.c_str(), alloc), alloc);
       result.AddMember("missing", std::move(names), alloc);
     }
-    result.AddMember("document", std::move(envelope), alloc);
+    result.AddMember("templateInput", std::move(envelope), alloc);
     actions = std::move(new_actions);
     return Encode(result);
   }

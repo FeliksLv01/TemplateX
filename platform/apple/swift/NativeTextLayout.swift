@@ -106,7 +106,7 @@ public final class TXNativeTextView: UIView {
         setNeedsDisplay()
     }
 
-    public func configure(_ node: TXDocumentSnapshot.Node, border: UIEdgeInsets = .zero) {
+    public func configure(_ node: TXRenderSnapshot.Node, border: UIEdgeInsets = .zero) {
         isAccessibilityElement = true
         accessibilityTraits.insert(.staticText)
         accessibilityLabel = node.text

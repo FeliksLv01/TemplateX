@@ -1,5 +1,5 @@
 import Foundation
-import TemplateXApple
+import TemplateX
 
 @MainActor
 final class ExampleThemeTokenProvider: TXThemeTokenProvider {

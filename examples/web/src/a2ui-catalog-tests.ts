@@ -18,7 +18,7 @@ export function verifyStyledCatalog() {
       ],
     },
   });
-  const root = (result.document as { template: { root: any } }).template.root;
+  const root = (result.templateInput as { template: { root: any } }).template.root;
   let invalid = false;
   try {
     surface.apply({

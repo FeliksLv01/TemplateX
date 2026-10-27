@@ -24,7 +24,7 @@ public final class TXNativeRenderer: NSObject {
     public private(set) var size = CGSize.zero
 
     public init(
-        host: UIView, engine: TXAsyncDocumentEngine, imageLoader: TXImageLoader,
+        host: UIView, engine: TXTemplateEngine, imageLoader: TXImageLoader,
         components: TXNativeComponentRegistry? = nil
     ) {
         self.host = host
@@ -36,7 +36,7 @@ public final class TXNativeRenderer: NSObject {
         super.init()
     }
     public init(
-        host: UIView, engine: TXA2UIDocumentEngine, imageLoader: TXImageLoader,
+        host: UIView, engine: TXA2UIEngine, imageLoader: TXImageLoader,
         components: TXNativeComponentRegistry? = nil
     ) {
         self.host = host
@@ -48,7 +48,7 @@ public final class TXNativeRenderer: NSObject {
         super.init()
     }
     public func view(for id: String) -> UIView? { uis[id]?.view }
-    public func resolvedNode(_ id: String) -> TXDocumentSnapshot.Node? { uis[id]?.node.debugSnapshot() }
+    public func resolvedNode(_ id: String) -> TXRenderSnapshot.Node? { uis[id]?.node.debugSnapshot() }
 
     private func ui(_ id: String) throws -> TXPlatformUI {
         guard let ui = uis[id] else { throw Failure(message: "Missing node: \(id)") }

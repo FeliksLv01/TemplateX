@@ -54,7 +54,7 @@ public final class TXNativeImageView: UIView {
             fit: parameters.fit)
     }
 
-    public func configure(_ node: TXDocumentSnapshot.Node) {
+    public func configure(_ node: TXRenderSnapshot.Node) {
         configure(url: node.url, placeholder: node.placeholder, description: node.description, fit: node.fit)
     }
 

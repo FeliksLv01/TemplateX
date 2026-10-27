@@ -4,7 +4,7 @@ The public document remains JSON. Type contracts are split TypeScript declaratio
 
 - `components/*.ts`: one component per file, composing shared interfaces.
 - `shared/*.ts`: reusable props/style fields and numeric/structured aliases.
-- `shared/listInput.ts`: document-only List input (`items`); `listRender.ts` owns renderer orientation.
+- `shared/listInput.ts`: input-only List input (`items`); `listRender.ts` owns renderer orientation.
 - `../tools/codegen/runtime_policy.py`: implementation metadata such as defaults, update effects, child capability, and Core applicability. These are not type declarations.
 
 Web imports the declarations directly. Pinned ts-gyb 0.12.3 parses them and the thin Mustache templates generate `TXGeneratedComponentTypes.swift` and `TXGeneratedComponentTypes.kt`. Python generates the existing decoding/default/update adapters and Core support tables from the type model plus implementation policy. Painters continue consuming typed values; JSON is decoded at the mutation boundary.

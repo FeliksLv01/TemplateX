@@ -2,35 +2,62 @@
 
 ## Binary SDK delivery
 
-Run `python3 tools/build_apple_xcframework.py` from the repository root (Xcode,
-XcodeGen, xcbeautify, CMake/Ninja and synced dependencies are required). Outputs
-are `out/apple-sdk/TemplateXCore.xcframework` and
-`out/apple-sdk/TemplateXApple.xcframework`: two modules delivered together, with
-static Core and Swift/UIKit implementation binaries. Both contain iOS device
-arm64 and Apple Silicon simulator arm64 slices; Intel simulators are not included.
-Core includes only the public bridge headers and their required dependencies,
-not engine implementation sources. Swift framework interfaces are emitted for
-distribution. Hosts link both bundles without embedding them, enable Swift/C++
-interoperability and C++20, and link libc++. Image loading remains host-provided.
-No Core source/build paths are required in the consuming Xcode project.
+Run `python3 tools/build_apple_xcframework.py` from the repository root (Xcode, XcodeGen, xcsift, CMake/Ninja and synced dependencies are required). The only distributed module is `out/apple-sdk/TemplateX.xcframework`.
 
-The SDK script owns native contract checking, Release compilation, private Yoga
-symbol checks, archives, independent textual Swift interface checks and XCFramework assembly. All xcodebuild output passes
-through xcbeautify with failure status preserved. `manifest.json` records the
-source revision and dirty state. The Demo now consumes these binary bundles;
-build them before `xcodegen generate` in `examples/ios`. Previous generated bundles
-are moved into `previous-*` directories under the output root before replacement,
-so obsolete slices cannot leak into the current bundles and old artifacts remain recoverable.
+Each slice is a static framework containing both the C++ runtime (including private Yoga) and the Swift/UIKit implementation. Supported slices are iOS device arm64 and iOS simulator arm64; x86_64 is not packaged. The deployment target is iOS 15.0.
 
-The hosted XCTest target imports but does not separately link these static
-bundles. Its Debug app host force-loads the SDK binaries so test-only APIs remain
-available from that single Core instance. Linking Core into both the host and
-test bundle would duplicate process-wide logging state. This test-host rule does
-not require ordinary application hosts to force-load the SDK.
+Consumers link the single bundle without embedding it, link libc++, and use:
 
-Intel simulator slices and compatibility with other
-Xcode versions are not established by the current packaging validation. Consult
-the recorded Xcode version in the manifest when sharing binary artifacts.
+```swift
+import TemplateX
+```
+
+`TemplateXCore` remains a private build-time Clang module. Its headers, module map and source paths are not distributed or required by consumers. Public Swift interfaces must not import it or CxxStdlib. The build verifies both slices using an isolated Swift consumer, without C++ interoperability flags or private header search paths, and forces textual interface loading rather than relying on precompiled Swift modules. Image loading remains a host-provided capability.
+
+The script checks native contracts, Release Core builds and private Yoga symbols, archives the Swift layer, combines the static archives, checks interfaces and consumer links, then assembles the XCFramework. `manifest.json` records source revision, dirty state, platform slices and the single static module. Previous generated bundles are moved to `previous-*` directories only after the replacement has passed validation. Earlier two-bundle outputs are retired there as well.
+
+The hosted XCTest target imports the SDK without separately linking it. Its Debug app host force-loads the single SDK archive so test-only APIs resolve from the same Core instance, including process-wide logging state. Ordinary application hosts do not need force-load.
+
+The packaging boundary follows Lynx's single primary engine entry rather than exposing the internal C++/platform split to consumers. The corresponding reference is `platform/darwin/ios/lynx/Podspecs.gni` and its `Framework` entry. TemplateX retains its own Swift/UIKit implementation and host-provided image loader; it does not introduce a scripting runtime.
+
+## Public iOS API
+
+`TXView` is the application-facing UIView. It owns an internal `TXTemplateRender`, which assembles the existing engine, component registry and UIKit renderer for one view. Applications do not wire their own batch callback to use this entry point.
+
+```swift
+import TemplateX
+
+let templateView = TXView(frame: container.bounds, imageLoader: imageLoader)
+container.addSubview(templateView)
+templateView.onRendered = { size in
+    // Update the host's height constraint if needed, or use intrinsic height.
+}
+templateView.onError = { message in
+    // Present or log the error according to host policy.
+}
+templateView.loadTemplate(templateJSON)
+templateView.updateData(patchJSON)
+```
+
+The view uses its bounds width. A load requested before positive width is available waits for layout, preserving subsequent data patches in order. Width changes resize the same engine and retain component identity. Intrinsic height follows the latest committed rendering size. A temporary removal from the view hierarchy does not destroy the instance. Call `close()` when permanently disposing it; deinitialization also closes it. Close is terminal and cancels render/image resources, including late callbacks. Custom components can be registered through `registerComponent` or `registerCatalogComponent` before loading.
+
+`TXTemplateEngine` and `TXNativeRenderer` remain lower-level integration APIs for specialized hosts. `TXRenderSnapshot` is opt-in diagnostic output. The synchronous `TXSynchronousTemplateEngine` is available only through the `Testing` SPI, and `TXA2UIEngine` is a separate optional protocol adapter.
+
+The internal Core execution type is `TemplateAssembler` in `core/renderer/template_assembler.h/.cc`. Shell and renderer responsibilities are unchanged. The naming follows Lynx's `LynxView` / `LynxTemplateRender` / `LynxShell` / `TemplateAssembler` ownership boundaries; TemplateX keeps its existing JSON and expression execution model.
+
+## Current validation (2026-10-27)
+
+- Xcode 27.1 Release SDK build: device arm64 and simulator arm64, packaged as one static `TemplateX.xcframework`.
+- Both public Swift textual interfaces omit private Core/Cxx modules and the synchronous testing engine. Isolated pure Swift consumers linked successfully for both platforms with fresh module caches and no C++ interoperability setting.
+- The iOS Demo links only the single SDK bundle, with no Core source/header search paths and no C++ interoperability setting. On an iPhone 18 Pro simulator running iOS 27.0, all 51 SDK-hosted unit tests passed, including five TXView facade tests for data updates, native events, deferred layout, reparenting, closure and resource release, plus the renamed template APIs and synchronous Testing SPI coverage. Xcode reported three existing test/deprecation warnings.
+- Actual Demo UI regression passed: theme changes preserve state and relayout; both Scroll axes move within fixed viewports; the typed List appears on first entry, reset and reentry; the 120-row List scrolls to the last row and back. The Scroll/typed List test passed in two consecutive completed runs. An earlier XCTest event-synthesis timeout did not recur after restarting the simulator and running serially with test timeouts enabled; all original gesture and visibility assertions were retained.
+- Core host regression: 26 tests passed; standalone installed CMake Core/Expression consumers linked and executed. C export and private Yoga symbol checks passed.
+- Web production build, full renderer/input/A2UI regression, seven codegen tests and generated contract checks passed after the Core/Web naming migration.
+- Android arm64 JNI, APK assembly and library lint passed after the shared Core/adapter rename; device UI instrumentation was not rerun.
+
+Physical-device execution, optional WASM builds and additional Xcode-version compatibility were not rerun for this change. The SDK manifest records the source revision and marks the current working tree as dirty until committed.
+
+The earlier validation records below describe the previous packaging format and remain historical evidence. Current single-bundle validation is recorded above.
 
 Validation (2026-10-08): the SDK export command passed with Xcode 27.0; both
 arm64 interfaces passed `swift-frontend -typecheck-module-from-interface` against
@@ -73,35 +100,35 @@ The callback is synchronous on the emitting thread and may run concurrently.
 Its type is `@Sendable`; it must be prompt and must not directly access UIKit or
 main-actor state. Register at host initialization and forward to the host's
 thread-safe logger. Do not capture a screen/controller as the owner of this
-process-wide callback. Closing an individual document does not unregister it.
+process-wide callback. Closing an individual template instance does not unregister it.
 
 The common boundary retains the Swift callback context until replacement/disable
 and the final in-flight call have completed. Registration transfers ownership on
 both success and failure; release may run on any thread. Reentrant unregister is
 supported without dispatching to another queue. The closure is nonthrowing; this
 does not intercept Swift traps or Objective-C exceptions. Normal operation errors
-still reach the document's existing error interface independently of logging.
+still reach the instance's existing error interface independently of logging.
 
-## Document integration
+## Internal runtime bridge
 
-`templatex::Runtime` is a synchronous diagnostic facade retaining the shared C handle through RAII. Swift calls load/updateData/dispatch/render directly; the facade reuses the C boundary's same-handle reentry guard and copies responses into owned std::string values. Its out-of-line noexcept methods catch escaping C++ failures; allocation failure while copying a response returns empty output, which Swift rejects. Copies share the same handle and must be serialized; TXDocumentEngine uses MainActor. A2UIProcessor follows the same ownership rules, and failed reset preserves the old processor. Fatal dependency allocation failures, native signals and Swift traps are not recoverable. Production rendering uses the typed asynchronous path below.
+`templatex::Runtime` is a synchronous diagnostic facade retaining the shared C handle through RAII. Swift calls load/updateData/dispatch/render directly; the facade reuses the C boundary's same-handle reentry guard and copies responses into owned std::string values. Its out-of-line noexcept methods catch escaping C++ failures; allocation failure while copying a response returns empty output, which Swift rejects. Copies share the same handle and must be serialized; TXSynchronousTemplateEngine uses MainActor. A2UIProcessor follows the same ownership rules, and failed reset preserves the old processor. Fatal dependency allocation failures, native signals and Swift traps are not recoverable. Production rendering uses the typed asynchronous path below.
 
 The internal layout coordinator is `templatex::LayoutRuntime`, distinct from the public Runtime. `testing/runtime_interop_test.cc` references both interfaces and checks type distinction, shared ownership, and destruction. It passed host and ASan/UBSan tests, guarding against same-named types across translation units causing ODR or destruction errors.
 
 The iOS screen lives in `examples/ios/App.swift`; persistent UIKit rendering lives
 in the platform library's `swift/NativeRenderer.swift`. The synchronous bridge and
-debug/compatibility snapshot models remain in `swift/DocumentEngine.swift`.
+debug/compatibility snapshot models remain in `swift/TXSynchronousTemplateEngine.swift`.
 
-`swift/A2UIDocumentEngine.swift` is the iOS A2UI entry point for hosts such as a chat cell. Its `applyMessage` method accepts one complete v0.9.1 message after the host has handled SSE/JSONL framing. It maps the generated document to `TXAsyncDocumentEngine`, using `updateData` when the template is unchanged, and exposes click-time action context for the host to authorize and deliver. It does not open a model connection or parse raw stream fragments. The standalone iOS demo screen still uses the DSL sample; the A2UI entry point is covered by XCTest.
+`swift/TXA2UIEngine.swift` is the iOS A2UI entry point for hosts such as a chat cell. Its `applyMessage` method accepts one complete v0.9.1 message after the host has handled SSE/JSONL framing. It maps the generated template to `TXTemplateEngine`, using `updateData` when the template is unchanged, and exposes click-time action context for the host to authorize and deliver. It does not open a model connection or parse raw stream fragments. The standalone iOS demo screen still uses the DSL sample; the A2UI entry point is covered by XCTest.
 
-`TXImageLoader` is a Swift platform protocol in `swift/NativeImageView.swift`. A host supplies URL resolution, network/cache/decoding, and a cancellable load task. `TXNativeImageView` applies the resolved fit and accessibility description, cancels stale requests, and never asks C++ to fetch an image. The demo supplies `TXSDWebImageLoader` backed by SDWebImage for HTTPS images; it reports main-image load/error through the document event handles.
+`TXImageLoader` is a Swift platform protocol in `swift/NativeImageView.swift`. A host supplies URL resolution, network/cache/decoding, and a cancellable load task. `TXNativeImageView` applies the resolved fit and accessibility description, cancels stale requests, and never asks C++ to fetch an image. The demo supplies `TXSDWebImageLoader` backed by SDWebImage for HTTPS images; it reports main-image load/error through the template event handles.
 
 `TXNativeCardView` owns Card's default rounded surface, outline, and shadow. Its
 content is now a real child UIView with a parent-relative Yoga frame.
 
 ## Typed asynchronous rendering (2026-09-28)
 
-`TXAsyncDocumentEngine()` defaults to ordered typed operations. Set `onBatch` before
+`TXTemplateEngine()` defaults to ordered typed operations. Set `onBatch` before
 loading and pass each batch to `TXNativeRenderer.apply`. The Apple C boundary uses
 the same operation encoder as Android; it owns the encoded string for the callback
 duration and Swift immediately decodes owning values. It does not encode a tree,
@@ -123,13 +150,13 @@ separate from operation results. The existing Core FIFO runner and callback
 ownership rules are unchanged; no extra Swift tasks or actors were introduced.
 
 `debugSnapshots: true` explicitly preserves old snapshot regression coverage
-in both TXAsyncDocumentEngine and TXA2UIDocumentEngine. Both default to typed batches.
-`TXDocumentEngine` retains synchronous snapshots for interop/debug tests.
+in both TXTemplateEngine and TXA2UIEngine. Both default to typed batches.
+`TXSynchronousTemplateEngine` retains synchronous snapshots for interop/debug tests.
 These are diagnostic exports, not a second production diff path.
 
 ## A2UI typed host integration
 
-Create `TXA2UIDocumentEngine()` and `TXNativeRenderer(host:engine:imageLoader:)` using
+Create `TXA2UIEngine()` and `TXNativeRenderer(host:engine:imageLoader:)` using
 the A2UI initializer. Forward `onBatch` to the renderer's throwing `apply` method.
 The same UIKit renderer consumes structural/property/event/layout operations for
 DSL and A2UI; no rendered-tree snapshot is generated by the default A2UI path.
@@ -149,7 +176,7 @@ calls throw. Hosts must close both entry point and renderer on teardown.
 
 Consumer failure closes both the async engine and A2UI entry point and reports
 through `onError`; hosts release the renderer there. There is no automatic remount
-or retry protocol. The existing input-document adapter and its supported Basic
+or retry protocol. The existing input-template adapter and its supported Basic
 Catalog subset are unchanged. This is not full A2UI conformance or a transaction
 spanning the input adapter and asynchronous layout/application.
 

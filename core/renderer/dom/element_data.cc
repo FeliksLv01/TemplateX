@@ -213,7 +213,7 @@ Status ElementData::ApplyProperty(PropertyDomain domain, std::string_view name,
     change_action = value ? std::get<std::string>(value->storage()) : "";
     return Status::Ok();
   }
-  // Opaque event handles are emitted by the document runtime, never accepted
+  // Opaque event handles are emitted by the instance runtime, never accepted
   // from template props. They travel through the existing property mutation.
   if (domain == PropertyDomain::kProps && type == ComponentType::kImage &&
       (name == "loadAction" || name == "errorAction")) {

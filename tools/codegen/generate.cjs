@@ -11,7 +11,7 @@ const check = process.argv.includes('--check');
 const predefined = {
   Float64: ['CGFloat', 'Double'],
   Int32: ['Int', 'Int'],
-  DocumentArray: ['Never', 'Nothing'],
+  InputArray: ['Never', 'Nothing'],
   CornerRadius: ['TXCornerRadius', 'TXCornerRadius'],
   CornerRadii: ['[TXCornerRadius]', 'List<TXCornerRadius>'],
   EdgeNumbers: ['[CGFloat]', 'List<Double>'],
@@ -21,7 +21,7 @@ const predefined = {
 const kinds = {
   Float64: 'number',
   Int32: 'integer',
-  DocumentArray: 'array',
+  InputArray: 'array',
   CornerRadius: 'cornerRadius',
   CornerRadii: 'cornerRadii',
   EdgeNumbers: 'edgeNumbers',

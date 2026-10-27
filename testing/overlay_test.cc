@@ -2,7 +2,7 @@
 #include <cmath>
 #include <string>
 
-#include "core/document/document.h"
+#include "core/renderer/template_assembler.h"
 #include "core/layout/yoga/yoga_layout_engine.h"
 
 using namespace templatex;
@@ -31,32 +31,32 @@ int main() {
     }
     if (item.component_id == "following") assert(item.frame.y == 20);
   }
-  TemplateDocument document;
+  TemplateAssembler instance;
   const std::string source =
       R"({"template":{"root":{"id":"root","type":"View","style":{"width":200,"height":120,"opacity":"${data.alpha}","backgroundColor":"#FFFFFFE6"},"children":[{"id":"mask","type":"View","style":{"position":"absolute","top":"${data.top}","left":40,"right":20,"bottom":30}}]}},"data":{"alpha":0.4,"top":10}})";
-  assert(document.Load(source) == "{}");
-  TemplateDocument::RenderCache cache;
-  auto render = [&] { return document.PrepareRender(200)(nullptr, nullptr, cache); };
+  assert(instance.Load(source) == "{}");
+  TemplateAssembler::RenderCache cache;
+  auto render = [&] { return instance.PrepareRender(200)(nullptr, nullptr, cache); };
   render();
   const auto layouts = cache.layout_requests;
-  const auto* retained = document.FindElement("mask");
-  assert(document.UpdateData(R"({"alpha":0.8})") == "{}");
+  const auto* retained = instance.FindElement("mask");
+  assert(instance.UpdateData(R"({"alpha":0.8})") == "{}");
   render();
   assert(cache.layout_requests == layouts);
-  assert(document.FindElement("mask") == retained);
-  const auto stable = document.RenderTree();
-  assert(document.UpdateData(R"({"alpha":2,"top":15})") != "{}");
-  assert(document.RenderTree() == stable);
-  assert(document.UpdateData(R"({"top":-5})") == "{}");
+  assert(instance.FindElement("mask") == retained);
+  const auto stable = instance.RenderTree();
+  assert(instance.UpdateData(R"({"alpha":2,"top":15})") != "{}");
+  assert(instance.RenderTree() == stable);
+  assert(instance.UpdateData(R"({"top":-5})") == "{}");
   render();
   assert(cache.layout_requests == layouts + 1);
   assert(
-      document.Load(
+      instance.Load(
           R"({"template":{"root":{"id":"root","type":"View","style":{"width":200,"height":120}}},"data":{}})") ==
       "{}");
-  assert(document.FindElement("root")->opacity == 1);
+  assert(instance.FindElement("root")->opacity == 1);
   assert(
-      document.Load(
+      instance.Load(
           R"({"template":{"root":{"id":"root","type":"View","style":{"position":"fixed"}}},"data":{}})") !=
       "{}");
 }

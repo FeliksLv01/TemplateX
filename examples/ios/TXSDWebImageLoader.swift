@@ -1,5 +1,5 @@
 import SDWebImage
-import TemplateXApple
+import TemplateX
 import UIKit
 
 @MainActor

@@ -2,11 +2,11 @@
 
 ## A2UI message demo (Web and Electron)
 
-The page now has an **A2UI demo** switch. It feeds the shared [`a2ui-demo.json`](shared/a2ui-demo.json) sequence into a small TypeScript v0.9.1 Basic Catalog adapter. `createSurface` creates one surface, `updateDataModel` supplies its data, and `updateComponents` supplies a flat component graph. The adapter resolves the demonstrated absolute data paths and turns `Column`, `Text`, and `Button` into a TemplateX document; the shared typed mutation pipeline updates persistent DOM nodes, with browser Flexbox layout.
+The page now has an **A2UI demo** switch. It feeds the shared [`a2ui-demo.json`](shared/a2ui-demo.json) sequence into a small TypeScript v0.9.1 Basic Catalog adapter. `createSurface` creates one surface, `updateDataModel` supplies its data, and `updateComponents` supplies a flat component graph. The adapter resolves the demonstrated absolute data paths and turns `Column`, `Text`, and `Button` into a TemplateX template input; the shared typed mutation pipeline updates persistent DOM nodes, with browser Flexbox layout.
 
 Pressing **Update tasks** resolves the Button event context against the current data and produces a v0.9.1 client action envelope (the browser supplies the ISO timestamp). The page then simulates an Agent response with four `updateDataModel` messages. No server, STREAM transport, or RPC is involved. Repeated clicks show that event parameters are evaluated at click time. The existing DSL sample remains available via the **DSL demo** switch.
 
-This adapter is intentionally a demonstration slice, not complete Basic Catalog conformance. It supports one surface, static and data-generated children, relative item paths, and a limited set of rendered components. Complete A2UI messages enter the TypeScript adapter; JSONL/SSE framing remains in the host (`src/a2ui-jsonl.ts`). When the generated template is unchanged, Web/Electron call `updateData` instead of reloading it. Unsupported inputs, functions, themes, multi-surface routing, streaming recovery, host authorization, and service integration remain outside this slice. iOS now has `TXA2UIDocumentEngine` as a reusable message-to-renderer entry point; the standalone iOS screen has not switched to A2UI.
+This adapter is intentionally a demonstration slice, not complete Basic Catalog conformance. It supports one surface, static and data-generated children, relative item paths, and a limited set of rendered components. Complete A2UI messages enter the TypeScript adapter; JSONL/SSE framing remains in the host (`src/a2ui-jsonl.ts`). When the generated template is unchanged, Web/Electron call `updateData` instead of reloading it. Unsupported inputs, functions, themes, multi-surface routing, streaming recovery, host authorization, and service integration remain outside this slice. iOS now has `TXA2UIEngine` as a reusable message-to-renderer entry point; the standalone iOS screen has not switched to A2UI.
 
 The same `shared/card.json` flows through the native C++ runtime on mobile and the TypeScript runtime on Web/Electron. Android uses Kotlin, JNI, native Views, and Yoga; iOS uses Swift, UIKit, direct Swift/C++ interoperability, and Yoga. Web/Electron use generated TypeScript expression parsing and React/DOM/CSS Flexbox, without Yoga or absolute frame positioning.
 
@@ -16,11 +16,11 @@ The same `shared/card.json` flows through the native C++ runtime on mobile and t
 
 ## Mobile sample browser and virtual List
 
-The iOS and Android app launchers open a sample list. Selecting a row opens its actual JSON document in the native runtime. Rows include the original Daily Brief, typed List, 120-row virtual List, images, nested events, rounded Card, independent borders/corners, and layered shadows. The shared [`typed-list.json`](shared/typed-list.json) and [`virtual-list.json`](shared/virtual-list.json) select subcomponents by item `type`. The long fixture lets you scroll through a native UICollectionView or RecyclerView: Core creates a bounded window of cells, while adjacent native cells can be prefetched. Web exposes the same long fixture with `?virtual-list` and CSS Flexbox spacers. See [the List implementation record](../docs/list-preload-design.md) for measured coverage and remaining differences.
+The iOS and Android app launchers open a sample list. Selecting a row opens its actual JSON template input in the native runtime. Rows include the original Daily Brief, typed List, 120-row virtual List, images, nested events, rounded Card, independent borders/corners, and layered shadows. The shared [`typed-list.json`](shared/typed-list.json) and [`virtual-list.json`](shared/virtual-list.json) select subcomponents by item `type`. The long fixture lets you scroll through a native UICollectionView or RecyclerView: Core creates a bounded window of cells, while adjacent native cells can be prefetched. Web exposes the same long fixture with `?virtual-list` and CSS Flexbox spacers. See [the List implementation record](../docs/list-preload-design.md) for measured coverage and remaining differences.
 
 List uses the same `id`/`type`/`props`/`style` node shape as other components. Its `props.items` must resolve to an array. A List node supplies exactly one of `template` (legacy, at most 100 eager rows) or `cells` (typed, at most 10,000 indexed rows), and cannot also supply `children`. For `cells`, each item needs a unique nonempty `key` and a `type` present in the List's `cells` map; that map names a reusable `template.components` definition and supplies its declared props. `props.orientation` is `vertical` by default or `horizontal`. The TOML Catalog generates property/field ownership and render projections; the runtime still checks item keys, type selection, component arguments, and window budgets. Native renderers receive indexed cell metadata, not the original `items` array.
 
-[`shared/nested-events.json`](shared/nested-events.json) exercises press capture, target, bubble, inner-button interception, and sibling isolation across nested View, Button, Image, and Text nodes. Open Web with `?events`; the same document is used by iOS and Android renderer tests. Overlap tests move the later sibling View across half of the nested button after rendering: Web clicks DOM coordinates, Android sends touch events through an Activity-attached view tree, and iOS checks UIKit hit testing before dispatching the selected node event. The covered half must select the sibling; the exposed half must select the button. Launch the iOS demo with `--overlap-demo` to inspect this fixture and tap both halves on a simulator.
+[`shared/nested-events.json`](shared/nested-events.json) exercises press capture, target, bubble, inner-button interception, and sibling isolation across nested View, Button, Image, and Text nodes. Open Web with `?events`; the same template input is used by iOS and Android renderer tests. Overlap tests move the later sibling View across half of the nested button after rendering: Web clicks DOM coordinates, Android sends touch events through an Activity-attached view tree, and iOS checks UIKit hit testing before dispatching the selected node event. The covered half must select the sibling; the exposed half must select the button. Launch the iOS demo with `--overlap-demo` to inspect this fixture and tap both halves on a simulator.
 
 ## Interactions
 
@@ -38,7 +38,7 @@ Run the commands below from the TemplateX root unless a `cd` is shown. The scrip
 python3 tools/sync_deps.py
 ```
 
-The sync script pins and verifies dependency archive hashes. Mobile Core and the optional WASM benchmark use C++ document/expression sources. Web generates its parser from the same grammar and uses the same TOML-generated component property projection.
+The sync script pins and verifies dependency archive hashes. Mobile Core and the optional WASM benchmark use C++ template input/expression sources. Web generates its parser from the same grammar and uses the same TOML-generated component property projection.
 
 ## Web / Electron
 
@@ -74,23 +74,25 @@ Tests cover the initial three items, both reusable-composition instances and the
 
 ## iOS
 
-Requires Xcode 15+ with Swift/C++ interoperability, XcodeGen, xcbeautify, and a JDK for expression generation. The default build targets an arm64 simulator. `App.swift` implements UIKit; `platform/apple/swift/AsyncDocumentEngine.swift` commits Shell updates on display frames. The synchronous TXDocumentEngine remains for direct Swift/C++ calls and unit tests. Apple's integration uses a Clang module, a small C++ facade, and asynchronous C callbacks—no Objective-C++ screen implementation.
+Requires Xcode 15+, XcodeGen, xcsift, and a JDK for expression generation. The default build targets an arm64 simulator. `App.swift` uses the public `TXView` entry point; its internal `TXTemplateRender` assembles the existing `TXTemplateEngine` and native renderer. `TXTemplateEngine` commits Shell updates on display frames. The synchronous `TXSynchronousTemplateEngine` is available through Testing SPI for direct Swift/C++ tests. Apple's integration uses a Clang module, a small C++ facade, and asynchronous C callbacks—no Objective-C++ screen implementation.
+
+For simulator UI regressions, run one test session per simulator with `-parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 120 -maximum-test-execution-time-allowance 180`. Keep the original gesture and visibility assertions. If XCTest cannot launch its runner or synthesize an event, capture the failure and restart the affected simulator before rerunning; a timeout is not a pass.
 
 ```sh
 python3 tools/build_apple_xcframework.py
 cd examples/ios
 xcodegen generate
 set -o pipefail
-xcodebuild -project TemplateXDemo.xcodeproj -scheme TemplateXDemo -sdk iphonesimulator -configuration Debug -derivedDataPath ../../out/ios-app ARCHS=arm64 build 2>&1 | xcbeautify
+xcodebuild -project TemplateXDemo.xcodeproj -scheme TemplateXDemo -sdk iphonesimulator -configuration Debug -derivedDataPath ../../out/ios-app ARCHS=arm64 build 2>&1 | xcsift -f toon
 ```
 
-Open the generated project in Xcode or install `out/ios-app/Build/Products/Debug-iphonesimulator/TemplateXDemo.app` on a booted simulator. The SDK script builds both device and simulator arm64 XCFramework slices, including Core and Swift/UIKit binaries. Demo links both bundles without compiling platform sources or referencing Core output/header paths. For device installation configure developer signing; signing is disabled by default. Intel simulators are not packaged.
+Open the generated project in Xcode or install `out/ios-app/Build/Products/Debug-iphonesimulator/TemplateXDemo.app` on a booted simulator. The SDK script builds both device and simulator arm64 XCFramework slices, including Core and Swift/UIKit binaries. Demo links the single `TemplateX.xcframework` bundle without compiling platform sources or referencing Core output/header paths. For device installation configure developer signing; signing is disabled by default. Intel simulators are not packaged.
 
 `TemplateXDemoTests` covers asynchronous event ordering, close during callback, close before initialization, direct Swift/C++ calls, event payloads, error rollback, list refresh, reset, text measurement, and instance isolation. Use an available simulator UDID:
 
 ```sh
 set -o pipefail
-xcodebuild -project TemplateXDemo.xcodeproj -scheme TemplateXDemo -destination 'platform=iOS Simulator,id=<UDID>' -derivedDataPath ../../out/ios-app test 2>&1 | xcbeautify
+xcodebuild -project TemplateXDemo.xcodeproj -scheme TemplateXDemo -destination 'platform=iOS Simulator,id=<UDID>' -derivedDataPath ../../out/ios-app test 2>&1 | xcsift -f toon
 ```
 
 ## Android
@@ -107,7 +109,7 @@ adb shell am start -n com.templatex.demo/.DemoListActivity
 
 The default ABI is arm64-v8a. For an x86_64 emulator, run `python3 tools/build_demo.py android --android-abi x86_64` first. The script copies the JNI library into the platform library and the card JSON into demo assets. The image sample is also checked in as an asset.
 
-`DemoListActivity.kt` is the launcher and `MainActivity.kt` renders a selected document (Kotlin may live under a `java` source directory). JNI static methods are in `platform/android/library`'s `com.templatex.android.Runtime`, with no Java intermediary. Gradle `:templatex` packages the platform library and JNI artifact. The Kotlin plugin is pinned to 2.0.21 with JDK/JVM 17; `onDestroy` closes Runtime. API 35 emulator instrumentation and lint have been run for the current version; physical-device performance remains unmeasured.
+`DemoListActivity.kt` is the launcher and `MainActivity.kt` renders a selected template input (Kotlin may live under a `java` source directory). JNI static methods are in `platform/android/library`'s `com.templatex.android.Runtime`, with no Java intermediary. Gradle `:templatex` packages the platform library and JNI artifact. The Kotlin plugin is pinned to 2.0.21 with JDK/JVM 17; `onDestroy` closes Runtime. API 35 emulator instrumentation and lint have been run for the current version; physical-device performance remains unmeasured.
 
 For the current asynchronous version, `./gradlew :app:connectedDebugAndroidTest :app:lintDebug` passed 16 tests and lint on an API 35 arm64 emulator (2026-09-28). Coverage includes ordering/thread affinity, independent errors, close cancellation, Activity lifecycle, NativeRenderer identity/clears/images and A2UI actions/delete/reset. Physical-device performance remains unmeasured. See `IMPLEMENTATION.md` for the complete cross-platform acceptance record.
 
@@ -127,7 +129,7 @@ python3 tools/check_yoga_symbols.py out/cmake/ios/lib/libTemplateX.a
 - The source now uses ANTLR expressions: `props`/`style` accept a whole-string `${...}` value, `$${...}` escapes it, and mixed-string interpolation is unsupported. Templates and data are separate. Event params are evaluated on click; renderers retain only a handle. The earlier `bind` and separate `layout` demo format has been replaced; other platform binaries need rebuilding before verification.
 - Property and composition inputs use dependency indexing; unhit bindings with unchanged local scope reuse their evaluated values. Custom prop-only updates avoid structural expansion. Structural changes validate a detached candidate and coordinate by stable identity. All default platform commits consume typed mutations and retain views/DOM; full snapshots are explicit diagnostics and are never diffed.
 - TextKit and StaticLayout feed native text measurements into mobile Yoga, including auto height. Web DOM performs its own text measurement and reflow. Rich text, baselines, and shared typography caches are not supported. Typed `cells` Lists use bounded window creation and native holder reuse; legacy inline-template Lists remain eager.
-- Platform Runtime and measurers live under `platform`. Mobile demos use asynchronous Shell commits; Web/Electron now use a synchronous TypeScript document API and accumulate typed operations in a microtask before per-node React subscriptions update on the browser main event loop. iOS retains synchronous TXDocumentEngine for direct Swift/C++ calls. See the [platform guide](../platform/README.md).
+- Platform Runtime and measurers live under `platform`. Mobile demos use asynchronous Shell commits; Web/Electron now use a synchronous TypeScript template input API and accumulate typed operations in a microtask before per-node React subscriptions update on the browser main event loop. iOS retains synchronous TXSynchronousTemplateEngine for direct Swift/C++ calls. See the [platform guide](../platform/README.md).
 - A2UI streaming, the builder, arbitrary network requests, and business-host integration are out of scope. Image resources load over HTTPS in the demos. The demos verify a cross-platform integration loop, not production readiness.
 
 ## Example theme sample

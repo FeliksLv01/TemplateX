@@ -1,4 +1,4 @@
-import TemplateXApple
+@_spi(Testing) import TemplateX
 import XCTest
 
 private final class LogLifetime: Sendable {
@@ -26,7 +26,7 @@ final class LoggingTests: XCTestCase {
                 XCTAssertTrue(message.contains("invalid JSON"))
                 logged.fulfill()
             })
-        let engine = TXAsyncDocumentEngine()
+        let engine = TXTemplateEngine()
         defer { engine.close() }
         engine.onError = { _ in failed.fulfill() }
         engine.registerComponent("{")
@@ -67,7 +67,7 @@ final class LoggingTests: XCTestCase {
                 finished.fulfill()
             })
         owner = nil
-        let runtime = TXDocumentEngine()
+        let runtime = TXSynchronousTemplateEngine()
         XCTAssertThrowsError(try runtime.registerComponent("{"))
         wait(for: [finished, released], timeout: 5, enforceOrder: true)
         XCTAssertNil(retained)

@@ -229,7 +229,7 @@ function diff(old: TreeNode | null, next: TreeNode): Mutation[] {
   if (!old || old.id !== next.id) operations.push({ op: 'root', id: next.id });
   return operations;
 }
-export class DocumentRuntime {
+export class TemplateAssembler {
   private definition: Definition | null = null;
   private state: ObjectValue = {};
   private theme: ThemeTokens = { color: {}, font: {} };
@@ -246,7 +246,7 @@ export class DocumentRuntime {
   private listFactories = new Map<string, Map<number, () => TreeNode>>();
   private listWindows = new Map<string, { first: number; count: number }>();
   private static nextInstance = 0;
-  private readonly instance = ++DocumentRuntime.nextInstance;
+  private readonly instance = ++TemplateAssembler.nextInstance;
   register(manifest: unknown) {
     if (this.definition) throw Error('register components before load');
     if (!object(manifest)) throw Error('expected object');
@@ -327,7 +327,7 @@ export class DocumentRuntime {
     this.listWindows = new Map();
     this.listFactories = new Map();
     try {
-      const next = this.buildDocument(false);
+      const next = this.buildTree(false);
       const operations = diff(this.root, next);
       this.root = next;
       this.nodes = new Map(flatten(next).map((node) => [node.id, node]));
@@ -415,7 +415,7 @@ export class DocumentRuntime {
     }
   }
   update(patch: unknown): Mutation[] {
-    if (!this.definition || !object(patch)) throw Error('data patch must be object on loaded document');
+    if (!this.definition || !object(patch)) throw Error('data patch must be object on an active template instance');
     validateJson(patch);
     const changed = Object.keys(patch)
       .filter((key) => !same(this.state[key], patch[key]))
@@ -471,7 +471,7 @@ export class DocumentRuntime {
           node.children.forEach((child) => mark(child, [...parents, node.id], structuralDescendant));
         };
         if (this.root) mark(this.root, []);
-        const next = this.buildDocument(true, rebuild),
+        const next = this.buildTree(true, rebuild),
           operations = diff(this.root, next);
         this.root = next;
         this.nodes = new Map(flatten(next).map((node) => [node.id, node]));
@@ -660,7 +660,7 @@ export class DocumentRuntime {
       );
     return value;
   }
-  private buildDocument(preserve: boolean, rebuild?: Set<string>): TreeNode {
+  private buildTree(preserve: boolean, rebuild?: Set<string>): TreeNode {
     const definition = this.definition!;
     allowed(definition, ['root', 'components']);
     if (!object(definition.root)) throw Error('template.root and object data required');

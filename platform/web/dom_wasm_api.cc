@@ -1,5 +1,5 @@
 #include "core/a2ui/demo_surface.h"
-#include "core/document/document.h"
+#include "core/renderer/template_assembler.h"
 #include "platform/common/render_batch.h"
 #include "platform/common/templatex_logging.h"
 
@@ -22,8 +22,8 @@ extern "C" EMSCRIPTEN_KEEPALIVE int TemplateXWebSetLogging(int enabled) {
 }
 
 namespace {
-struct WebDocument {
-  templatex::TemplateDocument document;
+struct WebTemplateAssembler {
+  templatex::TemplateAssembler instance;
   std::string result;
   bool active = false;
 };
@@ -46,36 +46,36 @@ const char* Call(Instance* instance, Operation operation) {
 }  // namespace
 
 extern "C" EMSCRIPTEN_KEEPALIVE void* TemplateXWebTreeCreate() {
-  try { return new WebDocument(); } catch (...) { return nullptr; }
+  try { return new WebTemplateAssembler(); } catch (...) { return nullptr; }
 }
 extern "C" EMSCRIPTEN_KEEPALIVE void TemplateXWebTreeDestroy(void* handle) {
-  auto* instance = static_cast<WebDocument*>(handle);
+  auto* instance = static_cast<WebTemplateAssembler*>(handle);
   if (instance && instance->active) return;
   delete instance;
 }
 extern "C" EMSCRIPTEN_KEEPALIVE const char* TemplateXWebTreeLoad(void* handle, const char* input) {
-  auto* instance = static_cast<WebDocument*>(handle);
-  return Call(instance, [&] { return instance->document.Load(input ? input : ""); });
+  auto* instance = static_cast<WebTemplateAssembler*>(handle);
+  return Call(instance, [&] { return instance->instance.Load(input ? input : ""); });
 }
 extern "C" EMSCRIPTEN_KEEPALIVE const char* TemplateXWebTreeRegisterComponent(void* handle, const char* manifest) {
-  auto* instance = static_cast<WebDocument*>(handle);
-  return Call(instance, [&] { return instance->document.RegisterComponent(manifest ? manifest : ""); });
+  auto* instance = static_cast<WebTemplateAssembler*>(handle);
+  return Call(instance, [&] { return instance->instance.RegisterComponent(manifest ? manifest : ""); });
 }
 extern "C" EMSCRIPTEN_KEEPALIVE const char* TemplateXWebTreeUpdate(void* handle, const char* patch) {
-  auto* instance = static_cast<WebDocument*>(handle);
-  return Call(instance, [&] { return instance->document.UpdateData(patch ? patch : ""); });
+  auto* instance = static_cast<WebTemplateAssembler*>(handle);
+  return Call(instance, [&] { return instance->instance.UpdateData(patch ? patch : ""); });
 }
 extern "C" EMSCRIPTEN_KEEPALIVE const char* TemplateXWebTreeDispatch(void* handle, const char* event, const char* payload) {
-  auto* instance = static_cast<WebDocument*>(handle);
-  return Call(instance, [&] { return instance->document.Dispatch(event ? event : "", payload ? payload : "{}"); });
+  auto* instance = static_cast<WebTemplateAssembler*>(handle);
+  return Call(instance, [&] { return instance->instance.Dispatch(event ? event : "", payload ? payload : "{}"); });
 }
 extern "C" EMSCRIPTEN_KEEPALIVE const char* TemplateXWebTreeRender(void* handle) {
-  auto* instance = static_cast<WebDocument*>(handle);
-  return Call(instance, [&] { return instance->document.RenderTree(); });
+  auto* instance = static_cast<WebTemplateAssembler*>(handle);
+  return Call(instance, [&] { return instance->instance.RenderTree(); });
 }
 extern "C" EMSCRIPTEN_KEEPALIVE const char* TemplateXWebTakeMutations(void* handle) {
-  auto* instance = static_cast<WebDocument*>(handle);
-  return Call(instance, [&] { return templatex::EncodeRenderBatch({instance->document.TakeMutations()}); });
+  auto* instance = static_cast<WebTemplateAssembler*>(handle);
+  return Call(instance, [&] { return templatex::EncodeRenderBatch({instance->instance.TakeMutations()}); });
 }
 
 extern "C" EMSCRIPTEN_KEEPALIVE void* TemplateXWebA2UICreate() {

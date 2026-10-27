@@ -2,11 +2,11 @@ import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { createEngine, ComponentRegistry, type FrameNode, type Engine } from '../../../platform/web/dom_runtime';
 import { DOMRenderer } from '../../../platform/web/react_renderer';
-import { DocumentRuntime } from '../../../platform/web/document_runtime';
+import { TemplateAssembler } from '../../../platform/web/template_assembler';
 import { compileExpression, type Json } from '../../../platform/web/expression';
 import { TemplateXConfiguration } from '../../../platform/web/theme';
 import { exampleThemeTokenProvider as provider } from './example-theme';
-import document from '../../shared/theme.json';
+import fixture from '../../shared/theme.json';
 import type { ComponentType } from 'react';
 import '../../../platform/web/card.css';
 
@@ -39,7 +39,7 @@ async function run() {
       return Object.fromEntries(Object.entries(value).map(([key, v]) => [key, resolve(v)]));
     return value;
   }
-  const literal = resolve(document);
+  const literal = resolve(fixture);
   const unique = [...new Set(expressions)];
   const compiled = expressions.map(compileExpression);
   for (let i = 0; i < 70; i++) {
@@ -48,20 +48,20 @@ async function run() {
     record('compile_theme_unique', now() - start, i);
     if (functions.length !== unique.length) throw Error('compile mismatch');
     const evaluateStart = now();
-    for (const evaluate of compiled) evaluate({ theme: tokens as unknown as Json, data: document.data });
+    for (const evaluate of compiled) evaluate({ theme: tokens as unknown as Json, data: fixture.data });
     record('evaluate_theme_occurrences', now() - evaluateStart, i);
   }
   for (let i = 0; i < 70; i++) {
     for (const [name, source] of (i % 2 === 0
       ? [
-          ['expression', document],
+          ['expression', fixture],
           ['literal', literal],
         ]
       : [
           ['literal', literal],
-          ['expression', document],
+          ['expression', fixture],
         ]) as [string, unknown][]) {
-      const runtime = new DocumentRuntime();
+      const runtime = new TemplateAssembler();
       runtime.updateTheme(tokens);
       const loadStart = now();
       runtime.load(source);
@@ -141,7 +141,7 @@ async function run() {
   );
   await new Promise<void>((resolve) => {
     complete = resolve;
-    engine.load(document, 390);
+    engine.load(fixture, 390);
   });
   await new Promise<void>((resolve) => {
     complete = resolve;

@@ -3,7 +3,7 @@
 #include <map>
 #include <string>
 
-#include "core/document/document.h"
+#include "core/renderer/template_assembler.h"
 #include "core/layout/yoga/yoga_layout_engine.h"
 
 using namespace templatex;
@@ -162,9 +162,9 @@ int main() {
 
   // Production Document path: only the changed text is remeasured, including
   // whole candidate reconstruction for a composition. Input tasks own values.
-  TemplateDocument document;
+  TemplateAssembler instance;
   assert(
-      document.Load(
+      instance.Load(
           R"({"template":{"root":{"id":"root","type":"Column","children":[{"id":"a","type":"Text","props":{"text":"${data.a}"}},{"id":"b","type":"Text","props":{"text":"stable"}},{"id":"image","type":"Image","props":{"url":"${data.url}"},"style":{"height":20}}]}},"data":{"a":"one","url":"x"}})") ==
       "{}");
   std::map<std::string, int> calls;
@@ -173,26 +173,26 @@ int main() {
     *w = 40;
     *h = 20;
   };
-  TemplateDocument::RenderCache cache;
+  TemplateAssembler::RenderCache cache;
   auto render = [&] {
-    auto output = document.PrepareRender(300)(measure, &calls, cache);
+    auto output = instance.PrepareRender(300)(measure, &calls, cache);
     assert(output.find("error") == std::string::npos);
   };
   render();
   auto initial = calls;
   const auto initial_prepared_nodes = cache.prepared_layout_nodes;
   const auto initial_layout_requests = cache.layout_requests;
-  assert(document.UpdateData(R"({"url":"y"})") == "{}");
+  assert(instance.UpdateData(R"({"url":"y"})") == "{}");
   render();
   assert(calls == initial);
   assert(cache.prepared_layout_nodes == initial_prepared_nodes &&
          cache.layout_requests == initial_layout_requests);
-  TemplateDocument paint_only;
+  TemplateAssembler paint_only;
   assert(
       paint_only.Load(
           R"({"template":{"root":{"id":"root","type":"View","style":{"width":200,"height":60,"backgroundColor":"${data.background}","borderWidth":2,"borderColor":"${data.border}"}}},"data":{"background":"#ffffff","border":"#000000"}})") ==
       "{}");
-  TemplateDocument::RenderCache paint_cache;
+  TemplateAssembler::RenderCache paint_cache;
   auto paint_render = [&] { return paint_only.PrepareRender(300)(nullptr, nullptr, paint_cache); };
   assert(paint_render().find("\"backgroundColor\":\"#ffffff\"") != std::string::npos);
   const auto paint_layouts = paint_cache.layout_requests;
@@ -203,18 +203,18 @@ int main() {
   assert(paint_only.RenderTree().find("\"borderColor\":\"#00ff00\"") != std::string::npos);
   assert(paint_cache.layout_requests == paint_layouts &&
          paint_cache.prepared_layout_nodes == paint_preparations);
-  assert(document.UpdateData(R"({"a":"two"})") == "{}");
+  assert(instance.UpdateData(R"({"a":"two"})") == "{}");
   render();
   assert(calls.size() == 3);
   for (const auto& [input, count] : initial) assert(calls.at(input) == count);
   // Each task transfers its dirty work in Engine order; a later paint-only
   // task uses the frames produced by the preceding size change.
-  TemplateDocument queued;
+  TemplateAssembler queued;
   assert(
       queued.Load(
           R"({"template":{"root":{"id":"image","type":"Image","props":{"url":"${data.url}"},"style":{"height":"${data.height}"}}},"data":{"url":"a","height":20}})") ==
       "{}");
-  TemplateDocument::RenderCache queued_cache;
+  TemplateAssembler::RenderCache queued_cache;
   auto first_task = queued.PrepareRender(300);
   assert(queued.UpdateData(R"({"height":60})") == "{}");
   auto size_task = queued.PrepareRender(300);
@@ -241,12 +241,12 @@ int main() {
          std::string::npos);
   assert(queued_cache.layout_requests == before_bad_data);
 
-  TemplateDocument list;
+  TemplateAssembler list;
   assert(
       list.Load(
           R"({"template":{"root":{"id":"list","type":"List","props":{"items":"${data.items}"},"template":{"id":"item","type":"View","style":{"height":"${item.height}"}}}},"data":{"items":[{"id":"a","height":20},{"id":"b","height":30}]}})") ==
       "{}");
-  TemplateDocument::RenderCache list_cache;
+  TemplateAssembler::RenderCache list_cache;
   auto list_mount = list.PrepareRender(300);
   assert(list.UpdateData(R"({"items":[{"id":"b","height":30},{"id":"c","height":40}]})") == "{}");
   auto list_structure = list.PrepareRender(300);
@@ -262,7 +262,7 @@ int main() {
   assert(list_unchanged(nullptr, nullptr, list_cache).find("\"height\":70") != std::string::npos);
   assert(list_cache.prepared_layout_nodes == structure_prepared);
 
-  TemplateDocument retry;
+  TemplateAssembler retry;
   assert(
       retry.Load(
           R"({"template":{"root":{"id":"text","type":"Text","props":{"text":"${data.text}"}}},"data":{"text":"one"}})") ==
@@ -278,7 +278,7 @@ int main() {
     *w = state.fail ? NAN : 50;
     *h = state.height;
   };
-  TemplateDocument::RenderCache retry_cache;
+  TemplateAssembler::RenderCache retry_cache;
   assert(retry.PrepareRender(300)(retry_measure, &measurement, retry_cache).find("\"height\":20") !=
          std::string::npos);
   assert(retry.UpdateData(R"({"text":"two"})") == "{}");
@@ -302,12 +302,12 @@ int main() {
   assert(retry.PrepareRender(200)(retry_measure, &other, retry_cache).find("\"height\":70") !=
          std::string::npos);
   assert(other.calls > 0);
-  TemplateDocument composed;
+  TemplateAssembler composed;
   assert(
       composed.Load(
           R"({"template":{"components":{"Label":{"props":{"text":"string"},"root":{"id":"text","type":"Text","props":{"text":"${props.text}"}}}},"root":{"id":"root","type":"Column","children":[{"id":"a","type":"Component","component":"Label","props":{"text":"${data.a}"}},{"id":"b","type":"Component","component":"Label","props":{"text":"stable"}}]}},"data":{"a":"one"}})") ==
       "{}");
-  TemplateDocument::RenderCache composition_cache;
+  TemplateAssembler::RenderCache composition_cache;
   calls.clear();
   assert(composed.PrepareRender(300)(measure, &calls, composition_cache).find("error") ==
          std::string::npos);

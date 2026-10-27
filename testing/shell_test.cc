@@ -9,7 +9,7 @@
 #include <thread>
 #include <vector>
 
-#include "core/document/document.h"
+#include "core/renderer/template_assembler.h"
 
 using namespace templatex;
 class ManualRunner final : public TaskRunner {
@@ -46,7 +46,7 @@ class ManualRunner final : public TaskRunner {
   std::condition_variable cv_;
   std::deque<Task> tasks_;
 };
-const char* document =
+const char* instance =
     R"({"template":{"root":{"id":"label","type":"Text","props":{"text":"${data.title}"}}},"data":{"title":"initial"}})";
 void Measure(void* context, const char*, float, int, float, int, float* w, float* h) {
   if (context) assert(static_cast<TaskRunner*>(context)->RunsTasksOnCurrentThread());
@@ -74,18 +74,18 @@ int main() {
         [&](uint64_t, const std::string& error) {
           if (!error.empty()) ++errors;
         });
-    shell.Load(document, 300);
+    shell.Load(instance, 300);
     shell.UpdateData(R"({"title":"recovered"})");
     ui->Until([&] { return visuals == 1; });
     assert(errors == 1 && measures >= 2);  // A later valid frame cannot erase a layout error.
     shell.Close();
   }
   {
-    TemplateDocument incremental;
+    TemplateAssembler incremental;
     const char* bound =
         R"({"template":{"root":{"id":"root","type":"Column","children":[{"id":"label","type":"Text","props":{"text":"${data.title}"}},{"id":"button","type":"Button","props":{"text":"go","disabled":"${data.disabled}"},"events":{"press":{"action":"set","params":{"title":"clicked"}}}}]}},"data":{"title":"one","disabled":false,"unused":0}})";
     assert(incremental.Load(bound) == "{}");
-    TemplateDocument::RenderCache cache;
+    TemplateAssembler::RenderCache cache;
     int measures = 0;
     auto first = incremental.PrepareRender(390)(CountMeasure, &measures, cache);
     assert(first.find("one") != std::string::npos && measures == 1);
@@ -104,11 +104,11 @@ int main() {
            prepared + 1);  // Only the changed text input is prepared.
     assert(changed.find("\"id\":\"label\"") != std::string::npos);
   }
-  TemplateDocument document_instance;
-  assert(document_instance.Load(document) == "{}");
+  TemplateAssembler document_instance;
+  assert(document_instance.Load(instance) == "{}");
   auto detached = document_instance.PrepareRender(390);
   assert(document_instance.UpdateData(R"({"title":"changed"})") == "{}");
-  TemplateDocument::RenderCache detached_cache;
+  TemplateAssembler::RenderCache detached_cache;
   assert(detached(Measure, nullptr, detached_cache).find("initial") != std::string::npos);
   assert(detached(Measure, nullptr, detached_cache).find("already consumed") != std::string::npos);
   {
@@ -174,7 +174,7 @@ int main() {
             last_error = error;
           },
           {}, true);
-      shell.Load(document, 390);
+      shell.Load(instance, 390);
       shell.UpdateData(R"({"title":"changed"})");
       shell.Resize(320);
       ui->Until([&] { return last == 3; });

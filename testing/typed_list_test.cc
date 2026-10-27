@@ -5,7 +5,7 @@
 #include <iterator>
 #include <string>
 
-#include "core/document/document.h"
+#include "core/renderer/template_assembler.h"
 
 int main() {
   const auto fixture = std::filesystem::path(__FILE__).parent_path().parent_path() /
@@ -13,47 +13,47 @@ int main() {
   std::ifstream input(fixture);
   assert(input.good());
   const std::string source(std::istreambuf_iterator<char>{input}, {});
-  templatex::TemplateDocument document;
-  assert(document.Load(source) == "{}");
-  assert(document.FindElement("feed") && !document.FindElement("feed/a/title/cell/root"));
-  assert(document.RenderTree().find("listItems") != std::string::npos);
-  assert(document.SetListWindow("feed", 0, 3) == "{}");
-  auto* first = document.FindElement("feed/a/title/cell/root");
-  auto* note = document.FindElement("feed/b/note/cell/root");
-  assert(first && note && document.FindElement("feed/c/title/cell/root"));
-  assert(document.RenderTree().find("First title") != std::string::npos);
-  document.TakeMutations();
+  templatex::TemplateAssembler instance;
+  assert(instance.Load(source) == "{}");
+  assert(instance.FindElement("feed") && !instance.FindElement("feed/a/title/cell/root"));
+  assert(instance.RenderTree().find("listItems") != std::string::npos);
+  assert(instance.SetListWindow("feed", 0, 3) == "{}");
+  auto* first = instance.FindElement("feed/a/title/cell/root");
+  auto* note = instance.FindElement("feed/b/note/cell/root");
+  assert(first && note && instance.FindElement("feed/c/title/cell/root"));
+  assert(instance.RenderTree().find("First title") != std::string::npos);
+  instance.TakeMutations();
 
   assert(
-      document.UpdateData(
+      instance.UpdateData(
           R"({"rows":[{"key":"c","type":"title","title":"Second title"},{"key":"a","type":"title","title":"Updated title"},{"key":"b","type":"note","note":"A reusable note"}]})") ==
       "{}");
-  assert(document.FindElement("feed/a/title/cell/root") == first);
-  assert(document.FindElement("feed/b/note/cell/root") == note);
-  assert(document.RenderTree().find("Updated title") != std::string::npos);
-  assert(!document.TakeMutations().empty());
+  assert(instance.FindElement("feed/a/title/cell/root") == first);
+  assert(instance.FindElement("feed/b/note/cell/root") == note);
+  assert(instance.RenderTree().find("Updated title") != std::string::npos);
+  assert(!instance.TakeMutations().empty());
 
-  const auto stable = document.RenderTree();
+  const auto stable = instance.RenderTree();
   assert(
-      document
+      instance
           .UpdateData(
               R"({"rows":[{"key":"a","type":"title","title":"One"},{"key":"a","type":"note","note":"Two"}]})")
           .find("duplicate list item key") != std::string::npos);
-  assert(document.RenderTree() == stable);
-  assert(document.UpdateData(R"({"rows":[{"key":"a","type":"missing","title":"One"}]})")
+  assert(instance.RenderTree() == stable);
+  assert(instance.UpdateData(R"({"rows":[{"key":"a","type":"missing","title":"One"}]})")
              .find("unknown list cell type") != std::string::npos);
-  assert(document.RenderTree() == stable);
-  assert(document.UpdateData(R"({"rows":[{"key":"a","type":"title","title":7}]})")
+  assert(instance.RenderTree() == stable);
+  assert(instance.UpdateData(R"({"rows":[{"key":"a","type":"title","title":7}]})")
              .find("must be string") != std::string::npos);
-  assert(document.RenderTree() == stable);
+  assert(instance.RenderTree() == stable);
 
-  assert(document.UpdateData(R"({"rows":[{"key":"a","type":"note","note":"Changed shape"}]})") ==
+  assert(instance.UpdateData(R"({"rows":[{"key":"a","type":"note","note":"Changed shape"}]})") ==
          "{}");
-  assert(!document.FindElement("feed/a/title/cell/root"));
-  assert(document.FindElement("feed/a/note/cell/root"));
-  assert(document.RenderTree().find("Changed shape") != std::string::npos);
+  assert(!instance.FindElement("feed/a/title/cell/root"));
+  assert(instance.FindElement("feed/a/note/cell/root"));
+  assert(instance.RenderTree().find("Changed shape") != std::string::npos);
 
-  templatex::TemplateDocument large;
+  templatex::TemplateAssembler large;
   std::string rows;
   for (int i = 0; i < 500; ++i) {
     if (i) rows += ',';
@@ -94,7 +94,7 @@ int main() {
   assert(large.FindElement("feed")->list_items.size() == 501);
   assert(!large.FindElement("feed/new/title/cell/root"));
 
-  templatex::TemplateDocument variable_height;
+  templatex::TemplateAssembler variable_height;
   assert(
       variable_height.Load(
           R"({"template":{"components":{"Dynamic":{"props":{"height":"number"},"root":{"id":"root","type":"View","style":{"height":"${props.height}"}}}},"root":{"id":"feed","type":"List","props":{"items":"${data.rows}"},"style":{"height":120},"cells":{"dynamic":{"component":"Dynamic","props":{"height":"${item.height}"}}}}},"data":{"rows":[{"key":"a","type":"dynamic","height":120}]}})") ==
@@ -115,7 +115,7 @@ int main() {
     assert(file.good());
     return std::string(std::istreambuf_iterator<char>{file}, {});
   };
-  templatex::TemplateDocument rich;
+  templatex::TemplateAssembler rich;
   assert(rich.Load(load_fixture("rich-list.json")) == "{}");
   const auto rich_result = rich.SetListWindow("feed", 0, 16);
   if (rich_result != "{}") std::cerr << rich_result << '\n';
@@ -135,7 +135,7 @@ int main() {
   assert(rich.SetListWindow("feed", 16, 8) == "{}");
   assert(rich.FindElement("feed/22/photo/cell/image"));
 
-  templatex::TemplateDocument stress;
+  templatex::TemplateAssembler stress;
   assert(stress.Load(load_fixture("list-stress.json")) == "{}");
   assert(stress.SetListWindow("feed", 8, 16) == "{}");
   auto* stress_cell = stress.FindElement("feed/8/photo/cell/root");
@@ -155,7 +155,7 @@ int main() {
   }
   assert(stress.FindElement("feed/8/photo/cell/root")->layout.height == height + 60);
 
-  templatex::TemplateDocument horizontal;
+  templatex::TemplateAssembler horizontal;
   const auto horizontal_source = load_fixture("horizontal-list.json");
   assert(horizontal.Load(horizontal_source) == "{}");
   auto* horizontal_list = horizontal.FindElement("feed");

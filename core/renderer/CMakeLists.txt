@@ -3,3 +3,12 @@ target_link_libraries(templatex_renderer INTERFACE templatex_base templatex_diff
 templatex_module(templatex_painting ui_wrapper/painting/painting_context.cc)
 target_compile_options(templatex_painting PRIVATE -fexceptions)
 target_link_libraries(templatex_painting PRIVATE templatex_renderer)
+
+templatex_module(templatex_template_assembler template_assembler.cc)
+target_link_libraries(templatex_template_assembler PRIVATE templatex_base templatex_state templatex_binding templatex_dom templatex_expression templatex_component templatex_rapidjson)
+target_compile_options(templatex_template_assembler PRIVATE -fexceptions)
+if(TEMPLATEX_ENABLE_YOGA)
+  target_link_libraries(templatex_template_assembler PRIVATE templatex_layout_context)
+else()
+  target_compile_definitions(templatex_template_assembler PUBLIC TEMPLATEX_NO_YOGA=1)
+endif()

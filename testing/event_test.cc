@@ -1,12 +1,12 @@
-#include "core/document/document.h"
+#include "core/renderer/template_assembler.h"
 
 #include <cassert>
 #include <string>
 
-using templatex::TemplateDocument;
+using templatex::TemplateAssembler;
 
 int main() {
-  TemplateDocument card;
+  TemplateAssembler card;
   const char* input = R"({"template":{"root":{"id":"card","type":"Card","events":{"press":{"action":"set","params":{"opened":"${event.target}","phase":"${event.phase}"},"capture":{"action":"set","params":{"captured":"${event.currentTarget}"}}}},"children":[{"id":"column","type":"Column","children":[{"id":"title","type":"Text","props":{"text":"Title"},"events":{"press":{"action":"set","params":{"selected":"title"}}}},{"id":"image","type":"Image","props":{"url":"https://example.com/a.png"},"style":{"width":40,"height":40},"events":{"press":{"action":"set","params":{"selected":"image"}}}},{"id":"button","type":"Button","props":{"text":"Open"},"events":{"press":{"action":"set","params":{"selected":"button","before":"${data.selected}"},"stopPropagation":true}}}]}]}},"data":{"selected":"none"}})";
   assert(card.Load(input) == "{}");
   auto button = card.FindElement("button")->action;
@@ -28,11 +28,11 @@ int main() {
   assert(card.Load(R"({"template":{"root":{"id":"root","type":"View"}},"data":{}})") == "{}");
   assert(card.Dispatch(button) != "{}");
 
-  TemplateDocument rejected;
+  TemplateAssembler rejected;
   assert(rejected.Load(R"({"template":{"root":{"id":"x","type":"View","events":{"madeUp":{"action":"set","params":{}}}}},"data":{}})") != "{}");
   assert(rejected.Load(R"({"template":{"root":{"id":"x","type":"Text","events":{"press":{"action":"set","params":{},"stopPropagation":"yes"}}}},"data":{}})") != "{}");
 
-  TemplateDocument propagation;
+  TemplateAssembler propagation;
   assert(propagation.Load(R"({
     "template":{"root":{"id":"root","type":"View","events":{"press":{
       "action":"set","params":{"bubble":"${event.phase}","value":"parent"},
@@ -56,7 +56,7 @@ int main() {
   assert(output.find("\"text\":\"old\"") != std::string::npos);
   assert(output.find("\"text\":\"parent\"") != std::string::npos);
 
-  TemplateDocument intercepted;
+  TemplateAssembler intercepted;
   assert(intercepted.Load(R"({"template":{"root":{"id":"card","type":"View","events":{"press":{"action":"set","params":{"opened":"true"}}},"children":[{"id":"button","type":"Button","props":{"text":"Action"},"events":{"press":{"action":"set","params":{"acted":"true"},"stopPropagation":true}}},{"id":"opened","type":"Text","props":{"text":"${data.opened}"}},{"id":"acted","type":"Text","props":{"text":"${data.acted}"}}]}},"data":{"opened":"false","acted":"false"}})") == "{}");
   assert(intercepted.Dispatch(intercepted.FindElement("button")->action) == "{}");
   output = intercepted.RenderTree();
@@ -68,7 +68,7 @@ int main() {
 
   // One physical target is dispatched once. The Core walks only that target's
   // ancestor chain; a sibling card must never observe the event.
-  TemplateDocument nested;
+  TemplateAssembler nested;
   assert(nested.Load(R"({"template":{"root":{"id":"root","type":"View","events":{"press":{"action":"set","params":{"rootCount":"${data.rootCount + 1}"},"capture":{"action":"set","params":{"rootCapture":"${data.rootCapture + 1}"}}}},"children":[
     {"id":"first","type":"View","events":{"press":{"action":"set","params":{"firstCount":"${data.firstCount + 1}"},"capture":{"action":"set","params":{"firstCapture":"${data.firstCapture + 1}"}}}},"children":[
       {"id":"middle","type":"View","events":{"press":{"action":"set","params":{"middleCount":"${data.middleCount + 1}"}}},"children":[
@@ -98,7 +98,7 @@ int main() {
   assert(label("rootLabel") == "2" && label("firstLabel") == "1" && label("middleLabel") == "1");
   assert(label("secondLabel") == "1" && label("innerLabel") == "1" && label("targetLabel") == "inner");
 
-  TemplateDocument image_events;
+  TemplateAssembler image_events;
   assert(image_events.Load(R"({"template":{"root":{"id":"page","type":"View","children":[{"id":"image","type":"Image","props":{"src":"https://example.com/a.png"},"style":{"width":40,"height":40},"events":{"load":{"action":"set","params":{"status":"${event.type}","lastURL":"${event.payload.url}"}},"error":{"action":"set","params":{"status":"${event.type}","lastURL":"${event.payload.url}"}}}},{"id":"status","type":"Text","props":{"text":"${data.status}"}},{"id":"lastURL","type":"Text","props":{"text":"${data.lastURL}"}}]}},"data":{"status":"idle","lastURL":""}})") == "{}");
   auto* image_node = image_events.FindElement("image");
   assert(image_node && !image_node->load_action.empty() && !image_node->error_action.empty());
