@@ -1,3 +1,4 @@
+import { parseRichSpans, type RichSpans } from './rich_spans';
 import {
   parseCornerRadius,
   parseCornerRadii,
@@ -37,6 +38,8 @@ import type { GeneratedCheckBoxProperties } from '../../catalog/components/check
 export type { GeneratedCheckBoxProperties } from '../../catalog/components/checkBox';
 import type { GeneratedTextFieldProperties } from '../../catalog/components/textField';
 export type { GeneratedTextFieldProperties } from '../../catalog/components/textField';
+import type { GeneratedRichTextProperties } from '../../catalog/components/richText';
+export type { GeneratedRichTextProperties } from '../../catalog/components/richText';
 export interface GeneratedNodeProperties {
   padding: number;
   gap: number;
@@ -99,6 +102,7 @@ export interface GeneratedNodeProperties {
   value: string;
   readOnly: boolean;
   inputAction: string;
+  spans: RichSpans | null;
 }
 export function selectViewProperties(current: GeneratedNodeProperties): GeneratedViewProperties {
   return {
@@ -615,6 +619,50 @@ export function selectTextFieldProperties(current: GeneratedNodeProperties): Gen
     boxShadow: current.boxShadow,
   };
 }
+export function selectRichTextProperties(current: GeneratedNodeProperties): GeneratedRichTextProperties {
+  return {
+    spans: current.spans,
+    fontSize: current.fontSize,
+    fontWeight: current.fontWeight,
+    maxLines: current.maxLines,
+    textAlign: current.textAlign,
+    lineHeight: current.lineHeight,
+    letterSpacing: current.letterSpacing,
+    color: current.color,
+    padding: current.padding,
+    gap: current.gap,
+    overflow: current.overflow,
+    position: current.position,
+    top: current.top,
+    right: current.right,
+    bottom: current.bottom,
+    left: current.left,
+    opacity: current.opacity,
+    display: current.display,
+    backgroundColor: current.backgroundColor,
+    borderRadius: current.borderRadius,
+    borderTopLeftRadius: current.borderTopLeftRadius,
+    borderTopRightRadius: current.borderTopRightRadius,
+    borderBottomRightRadius: current.borderBottomRightRadius,
+    borderBottomLeftRadius: current.borderBottomLeftRadius,
+    borderWidth: current.borderWidth,
+    borderTopWidth: current.borderTopWidth,
+    borderRightWidth: current.borderRightWidth,
+    borderBottomWidth: current.borderBottomWidth,
+    borderLeftWidth: current.borderLeftWidth,
+    borderColor: current.borderColor,
+    borderTopColor: current.borderTopColor,
+    borderRightColor: current.borderRightColor,
+    borderBottomColor: current.borderBottomColor,
+    borderLeftColor: current.borderLeftColor,
+    borderStyle: current.borderStyle,
+    borderTopStyle: current.borderTopStyle,
+    borderRightStyle: current.borderRightStyle,
+    borderBottomStyle: current.borderBottomStyle,
+    borderLeftStyle: current.borderLeftStyle,
+    boxShadow: current.boxShadow,
+  };
+}
 export function createGeneratedNodeProperties(): GeneratedNodeProperties {
   return {
     padding: 0,
@@ -678,6 +726,7 @@ export function createGeneratedNodeProperties(): GeneratedNodeProperties {
     value: '',
     readOnly: false,
     inputAction: '',
+    spans: null,
   };
 }
 export function supportsGeneratedNodeProperty(component: string, domain: 'props' | 'style', name: string): boolean {
@@ -697,6 +746,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CatalogContainer',
         'CheckBox',
         'TextField',
+        'RichText',
       ].includes(component);
     case 'style:gap':
       return [
@@ -713,6 +763,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CatalogContainer',
         'CheckBox',
         'TextField',
+        'RichText',
       ].includes(component);
     case 'style:position':
       return [
@@ -729,6 +780,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CatalogContainer',
         'CheckBox',
         'TextField',
+        'RichText',
       ].includes(component);
     case 'style:top':
       return [
@@ -745,6 +797,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CatalogContainer',
         'CheckBox',
         'TextField',
+        'RichText',
       ].includes(component);
     case 'style:right':
       return [
@@ -761,6 +814,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CatalogContainer',
         'CheckBox',
         'TextField',
+        'RichText',
       ].includes(component);
     case 'style:bottom':
       return [
@@ -777,6 +831,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CatalogContainer',
         'CheckBox',
         'TextField',
+        'RichText',
       ].includes(component);
     case 'style:left':
       return [
@@ -793,6 +848,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CatalogContainer',
         'CheckBox',
         'TextField',
+        'RichText',
       ].includes(component);
     case 'style:display':
       return [
@@ -809,6 +865,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CatalogContainer',
         'CheckBox',
         'TextField',
+        'RichText',
       ].includes(component);
     case 'style:opacity':
       return [
@@ -825,6 +882,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CatalogContainer',
         'CheckBox',
         'TextField',
+        'RichText',
       ].includes(component);
     case 'style:overflow':
       return [
@@ -841,6 +899,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CatalogContainer',
         'CheckBox',
         'TextField',
+        'RichText',
       ].includes(component);
     case 'style:backgroundColor':
       return [
@@ -857,6 +916,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CatalogContainer',
         'CheckBox',
         'TextField',
+        'RichText',
       ].includes(component);
     case 'style:borderRadius':
       return [
@@ -873,6 +933,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CatalogContainer',
         'CheckBox',
         'TextField',
+        'RichText',
       ].includes(component);
     case 'style:borderTopLeftRadius':
       return [
@@ -889,6 +950,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CatalogContainer',
         'CheckBox',
         'TextField',
+        'RichText',
       ].includes(component);
     case 'style:borderTopRightRadius':
       return [
@@ -905,6 +967,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CatalogContainer',
         'CheckBox',
         'TextField',
+        'RichText',
       ].includes(component);
     case 'style:borderBottomRightRadius':
       return [
@@ -921,6 +984,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CatalogContainer',
         'CheckBox',
         'TextField',
+        'RichText',
       ].includes(component);
     case 'style:borderBottomLeftRadius':
       return [
@@ -937,6 +1001,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CatalogContainer',
         'CheckBox',
         'TextField',
+        'RichText',
       ].includes(component);
     case 'style:borderWidth':
       return [
@@ -953,6 +1018,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CatalogContainer',
         'CheckBox',
         'TextField',
+        'RichText',
       ].includes(component);
     case 'style:borderTopWidth':
       return [
@@ -969,6 +1035,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CatalogContainer',
         'CheckBox',
         'TextField',
+        'RichText',
       ].includes(component);
     case 'style:borderRightWidth':
       return [
@@ -985,6 +1052,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CatalogContainer',
         'CheckBox',
         'TextField',
+        'RichText',
       ].includes(component);
     case 'style:borderBottomWidth':
       return [
@@ -1001,6 +1069,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CatalogContainer',
         'CheckBox',
         'TextField',
+        'RichText',
       ].includes(component);
     case 'style:borderLeftWidth':
       return [
@@ -1017,6 +1086,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CatalogContainer',
         'CheckBox',
         'TextField',
+        'RichText',
       ].includes(component);
     case 'style:borderColor':
       return [
@@ -1033,6 +1103,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CatalogContainer',
         'CheckBox',
         'TextField',
+        'RichText',
       ].includes(component);
     case 'style:borderTopColor':
       return [
@@ -1049,6 +1120,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CatalogContainer',
         'CheckBox',
         'TextField',
+        'RichText',
       ].includes(component);
     case 'style:borderRightColor':
       return [
@@ -1065,6 +1137,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CatalogContainer',
         'CheckBox',
         'TextField',
+        'RichText',
       ].includes(component);
     case 'style:borderBottomColor':
       return [
@@ -1081,6 +1154,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CatalogContainer',
         'CheckBox',
         'TextField',
+        'RichText',
       ].includes(component);
     case 'style:borderLeftColor':
       return [
@@ -1097,6 +1171,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CatalogContainer',
         'CheckBox',
         'TextField',
+        'RichText',
       ].includes(component);
     case 'style:borderStyle':
       return [
@@ -1113,6 +1188,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CatalogContainer',
         'CheckBox',
         'TextField',
+        'RichText',
       ].includes(component);
     case 'style:borderTopStyle':
       return [
@@ -1129,6 +1205,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CatalogContainer',
         'CheckBox',
         'TextField',
+        'RichText',
       ].includes(component);
     case 'style:borderRightStyle':
       return [
@@ -1145,6 +1222,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CatalogContainer',
         'CheckBox',
         'TextField',
+        'RichText',
       ].includes(component);
     case 'style:borderBottomStyle':
       return [
@@ -1161,6 +1239,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CatalogContainer',
         'CheckBox',
         'TextField',
+        'RichText',
       ].includes(component);
     case 'style:borderLeftStyle':
       return [
@@ -1177,6 +1256,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CatalogContainer',
         'CheckBox',
         'TextField',
+        'RichText',
       ].includes(component);
     case 'style:boxShadow':
       return [
@@ -1193,23 +1273,24 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CatalogContainer',
         'CheckBox',
         'TextField',
+        'RichText',
       ].includes(component);
     case 'props:text':
       return ['Text', 'Button'].includes(component);
     case 'style:fontSize':
-      return ['Text', 'Button', 'TextField'].includes(component);
+      return ['Text', 'Button', 'TextField', 'RichText'].includes(component);
     case 'style:fontWeight':
-      return ['Text', 'Button', 'TextField'].includes(component);
+      return ['Text', 'Button', 'TextField', 'RichText'].includes(component);
     case 'style:maxLines':
-      return ['Text', 'Button'].includes(component);
+      return ['Text', 'Button', 'RichText'].includes(component);
     case 'style:textAlign':
-      return ['Text', 'TextField'].includes(component);
+      return ['Text', 'TextField', 'RichText'].includes(component);
     case 'style:lineHeight':
-      return ['Text'].includes(component);
+      return ['Text', 'RichText'].includes(component);
     case 'style:letterSpacing':
-      return ['Text', 'TextField'].includes(component);
+      return ['Text', 'TextField', 'RichText'].includes(component);
     case 'style:color':
-      return ['Text', 'Button', 'TextField'].includes(component);
+      return ['Text', 'Button', 'TextField', 'RichText'].includes(component);
     case 'props:disabled':
       return ['Button', 'CheckBox', 'TextField'].includes(component);
     case 'props:url':
@@ -1254,6 +1335,8 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
       return ['TextField'].includes(component);
     case 'props:inputAction':
       return ['TextField'].includes(component);
+    case 'props:spans':
+      return ['RichText'].includes(component);
     default:
       return false;
   }
@@ -1385,6 +1468,8 @@ export function generatedNodePropertyType(component: string, domain: 'props' | '
       return 'boolean';
     case 'props:inputAction':
       return 'string';
+    case 'props:spans':
+      return 'richSpans';
     default:
       return null;
   }
@@ -1413,6 +1498,7 @@ export function applyGeneratedNodeProperty(
           'CatalogContainer',
           'CheckBox',
           'TextField',
+          'RichText',
         ].includes(component)
       )
         return null;
@@ -1439,6 +1525,7 @@ export function applyGeneratedNodeProperty(
           'CatalogContainer',
           'CheckBox',
           'TextField',
+          'RichText',
         ].includes(component)
       )
         return null;
@@ -1462,6 +1549,7 @@ export function applyGeneratedNodeProperty(
           'CatalogContainer',
           'CheckBox',
           'TextField',
+          'RichText',
         ].includes(component)
       )
         return null;
@@ -1485,6 +1573,7 @@ export function applyGeneratedNodeProperty(
           'CatalogContainer',
           'CheckBox',
           'TextField',
+          'RichText',
         ].includes(component)
       )
         return null;
@@ -1505,6 +1594,7 @@ export function applyGeneratedNodeProperty(
           'CatalogContainer',
           'CheckBox',
           'TextField',
+          'RichText',
         ].includes(component)
       )
         return null;
@@ -1525,6 +1615,7 @@ export function applyGeneratedNodeProperty(
           'CatalogContainer',
           'CheckBox',
           'TextField',
+          'RichText',
         ].includes(component)
       )
         return null;
@@ -1545,6 +1636,7 @@ export function applyGeneratedNodeProperty(
           'CatalogContainer',
           'CheckBox',
           'TextField',
+          'RichText',
         ].includes(component)
       )
         return null;
@@ -1565,6 +1657,7 @@ export function applyGeneratedNodeProperty(
           'CatalogContainer',
           'CheckBox',
           'TextField',
+          'RichText',
         ].includes(component)
       )
         return null;
@@ -1588,6 +1681,7 @@ export function applyGeneratedNodeProperty(
           'CatalogContainer',
           'CheckBox',
           'TextField',
+          'RichText',
         ].includes(component)
       )
         return null;
@@ -1614,6 +1708,7 @@ export function applyGeneratedNodeProperty(
           'CatalogContainer',
           'CheckBox',
           'TextField',
+          'RichText',
         ].includes(component)
       )
         return null;
@@ -1637,6 +1732,7 @@ export function applyGeneratedNodeProperty(
           'CatalogContainer',
           'CheckBox',
           'TextField',
+          'RichText',
         ].includes(component)
       )
         return null;
@@ -1660,6 +1756,7 @@ export function applyGeneratedNodeProperty(
           'CatalogContainer',
           'CheckBox',
           'TextField',
+          'RichText',
         ].includes(component)
       )
         return null;
@@ -1680,6 +1777,7 @@ export function applyGeneratedNodeProperty(
           'CatalogContainer',
           'CheckBox',
           'TextField',
+          'RichText',
         ].includes(component)
       )
         return null;
@@ -1700,6 +1798,7 @@ export function applyGeneratedNodeProperty(
           'CatalogContainer',
           'CheckBox',
           'TextField',
+          'RichText',
         ].includes(component)
       )
         return null;
@@ -1720,6 +1819,7 @@ export function applyGeneratedNodeProperty(
           'CatalogContainer',
           'CheckBox',
           'TextField',
+          'RichText',
         ].includes(component)
       )
         return null;
@@ -1740,6 +1840,7 @@ export function applyGeneratedNodeProperty(
           'CatalogContainer',
           'CheckBox',
           'TextField',
+          'RichText',
         ].includes(component)
       )
         return null;
@@ -1760,6 +1861,7 @@ export function applyGeneratedNodeProperty(
           'CatalogContainer',
           'CheckBox',
           'TextField',
+          'RichText',
         ].includes(component)
       )
         return null;
@@ -1780,6 +1882,7 @@ export function applyGeneratedNodeProperty(
           'CatalogContainer',
           'CheckBox',
           'TextField',
+          'RichText',
         ].includes(component)
       )
         return null;
@@ -1803,6 +1906,7 @@ export function applyGeneratedNodeProperty(
           'CatalogContainer',
           'CheckBox',
           'TextField',
+          'RichText',
         ].includes(component)
       )
         return null;
@@ -1826,6 +1930,7 @@ export function applyGeneratedNodeProperty(
           'CatalogContainer',
           'CheckBox',
           'TextField',
+          'RichText',
         ].includes(component)
       )
         return null;
@@ -1849,6 +1954,7 @@ export function applyGeneratedNodeProperty(
           'CatalogContainer',
           'CheckBox',
           'TextField',
+          'RichText',
         ].includes(component)
       )
         return null;
@@ -1872,6 +1978,7 @@ export function applyGeneratedNodeProperty(
           'CatalogContainer',
           'CheckBox',
           'TextField',
+          'RichText',
         ].includes(component)
       )
         return null;
@@ -1892,6 +1999,7 @@ export function applyGeneratedNodeProperty(
           'CatalogContainer',
           'CheckBox',
           'TextField',
+          'RichText',
         ].includes(component)
       )
         return null;
@@ -1912,6 +2020,7 @@ export function applyGeneratedNodeProperty(
           'CatalogContainer',
           'CheckBox',
           'TextField',
+          'RichText',
         ].includes(component)
       )
         return null;
@@ -1932,6 +2041,7 @@ export function applyGeneratedNodeProperty(
           'CatalogContainer',
           'CheckBox',
           'TextField',
+          'RichText',
         ].includes(component)
       )
         return null;
@@ -1952,6 +2062,7 @@ export function applyGeneratedNodeProperty(
           'CatalogContainer',
           'CheckBox',
           'TextField',
+          'RichText',
         ].includes(component)
       )
         return null;
@@ -1972,6 +2083,7 @@ export function applyGeneratedNodeProperty(
           'CatalogContainer',
           'CheckBox',
           'TextField',
+          'RichText',
         ].includes(component)
       )
         return null;
@@ -1992,6 +2104,7 @@ export function applyGeneratedNodeProperty(
           'CatalogContainer',
           'CheckBox',
           'TextField',
+          'RichText',
         ].includes(component)
       )
         return null;
@@ -2015,6 +2128,7 @@ export function applyGeneratedNodeProperty(
           'CatalogContainer',
           'CheckBox',
           'TextField',
+          'RichText',
         ].includes(component)
       )
         return null;
@@ -2038,6 +2152,7 @@ export function applyGeneratedNodeProperty(
           'CatalogContainer',
           'CheckBox',
           'TextField',
+          'RichText',
         ].includes(component)
       )
         return null;
@@ -2061,6 +2176,7 @@ export function applyGeneratedNodeProperty(
           'CatalogContainer',
           'CheckBox',
           'TextField',
+          'RichText',
         ].includes(component)
       )
         return null;
@@ -2084,6 +2200,7 @@ export function applyGeneratedNodeProperty(
           'CatalogContainer',
           'CheckBox',
           'TextField',
+          'RichText',
         ].includes(component)
       )
         return null;
@@ -2095,7 +2212,7 @@ export function applyGeneratedNodeProperty(
         update: 'component',
       };
     case 'style:fontSize':
-      if (!['Text', 'Button', 'TextField'].includes(component)) return null;
+      if (!['Text', 'Button', 'TextField', 'RichText'].includes(component)) return null;
       return {
         properties: {
           ...current,
@@ -2104,7 +2221,7 @@ export function applyGeneratedNodeProperty(
         update: 'component',
       };
     case 'style:fontWeight':
-      if (!['Text', 'Button', 'TextField'].includes(component)) return null;
+      if (!['Text', 'Button', 'TextField', 'RichText'].includes(component)) return null;
       return {
         properties: {
           ...current,
@@ -2113,7 +2230,7 @@ export function applyGeneratedNodeProperty(
         update: 'component',
       };
     case 'style:maxLines':
-      if (!['Text', 'Button'].includes(component)) return null;
+      if (!['Text', 'Button', 'RichText'].includes(component)) return null;
       return {
         properties: {
           ...current,
@@ -2122,13 +2239,13 @@ export function applyGeneratedNodeProperty(
         update: 'component',
       };
     case 'style:textAlign':
-      if (!['Text', 'TextField'].includes(component)) return null;
+      if (!['Text', 'TextField', 'RichText'].includes(component)) return null;
       return {
         properties: { ...current, textAlign: typeof value === 'string' ? (value as string) : 'left' },
         update: 'component',
       };
     case 'style:lineHeight':
-      if (!['Text'].includes(component)) return null;
+      if (!['Text', 'RichText'].includes(component)) return null;
       return {
         properties: {
           ...current,
@@ -2137,7 +2254,7 @@ export function applyGeneratedNodeProperty(
         update: 'component',
       };
     case 'style:letterSpacing':
-      if (!['Text', 'TextField'].includes(component)) return null;
+      if (!['Text', 'TextField', 'RichText'].includes(component)) return null;
       return {
         properties: {
           ...current,
@@ -2146,7 +2263,7 @@ export function applyGeneratedNodeProperty(
         update: 'component',
       };
     case 'style:color':
-      if (!['Text', 'Button', 'TextField'].includes(component)) return null;
+      if (!['Text', 'Button', 'TextField', 'RichText'].includes(component)) return null;
       return {
         properties: { ...current, color: typeof value === 'string' ? (value as string) : '' },
         update: 'component',
@@ -2277,6 +2394,9 @@ export function applyGeneratedNodeProperty(
         properties: { ...current, inputAction: typeof value === 'string' ? (value as string) : '' },
         update: 'component',
       };
+    case 'props:spans':
+      if (!['RichText'].includes(component)) return null;
+      return { properties: { ...current, spans: parseRichSpans(value) }, update: 'component' };
     default:
       return null;
   }

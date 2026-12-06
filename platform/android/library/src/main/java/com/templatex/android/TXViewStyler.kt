@@ -31,6 +31,7 @@ internal class TXViewStyler(private val density: Float) {
             cornerRadii = ui.border.radii(dp(node.width).toFloat(), dp(node.height).toFloat())
         }
         (view as? TXClipFrameLayout)?.apply { borderDrawable = ui.border; this.clipsContent = clipsContent }
+        (view as? TXNativeRichTextView)?.clipBorder = ui.border.takeIf { clipsContent }
         (view as? TXNativeTextView)?.apply { borderDrawable = ui.border; this.clipsContent = clipsContent }
         (view as? TXNativeImageView)?.apply {
             borderDrawable = ui.border; this.clipsContent = clipsContent

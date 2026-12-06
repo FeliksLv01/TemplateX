@@ -31,6 +31,7 @@ TemplateX 是一个基于 **C++20 核心** 的跨平台动态 UI 引擎（覆盖
 | **卡片容器** | `Card` | 带圆角/阴影/内边距语义的卡片容器 |
 | **滚动与列表** | `Scroll`、`List` | `Scroll` 纵/横滚动；`List` 支持 `cells` 虚拟化、方向性窗口预载、锚点保持、O(1) `applyListEdit` |
 | **展示组件** | `Text`、`Image` | `Text` 支持字号/字重/颜色/对齐/行数/行高/字距与测量缓存；`Image` 支持 `url`/`fit`/`placeholder` 与加载/错误事件 |
+| **Structured inline content** | `RichText` | `props.spans` contains ordered text and image runs. Each field accepts a binding. A string `action` on a run identifies the host action. |
 | **交互与表单** | `Button`、`CheckBox`、`TextField` | `Button` 点击与禁用态；`CheckBox` 支持 `checked`/`indeterminate`/样式定制；`TextField` 支持 `value`/`placeholder`/`readOnly`/`input` 事件 |
 
 ### 2.2 自定义平台组件扩展

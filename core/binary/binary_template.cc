@@ -707,7 +707,7 @@ struct Decoder {
       auto type = r.Get(2);
       auto custom = r.Get(4);
       auto flag = r.Get(2);
-      Require(type <= static_cast<unsigned>(ComponentType::kCustom) && flag < 16,
+      Require(type <= static_cast<unsigned>(ComponentType::kRichText) && flag < 16,
               "invalid component type or flags");
       Require((type == static_cast<unsigned>(ComponentType::kCustom)) == (custom != kNone),
               "invalid custom component index");

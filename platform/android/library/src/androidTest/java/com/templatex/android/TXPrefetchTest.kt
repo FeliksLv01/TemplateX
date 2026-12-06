@@ -14,9 +14,9 @@ class TXPrefetchTest {
     private val json = """{"template":{"root":{"id":"label","type":"Text","props":{"text":"fixture"}}},"data":{}}"""
     // templatex_compiler output for Text(label, text = ${data.title}).
     private val binary = Base64.getDecoder().decode(
-        "VFhCMQEAAAAj0tJArQAAAAYBRwAAABEAAAACWAAAACYAAAADfgAAAAAAAAAEfgAAAAgAAAAFhgAAACYAAAAHrAAAAAEAAAA" +
-        "BAAAAAAAAAAUAAABsYWJlbAEAAAAAAAAA/////wMA/////wAAAAAAAAAAAAAAAAEAAAAAAAAABwAAAAAAAAAlAgEAAgEBAARk" +
-        "YXRhAAABAAMFdGl0bGUAAQsvZGF0YS90aXRsZQA=")
+        "VFhCMQEAAAD7r+ZOrQAAAAYBRwAAABEAAAACWAAAACYAAAADfgAAAAAAAAAEfgAAAAgAAAAFhgAAACYAAAAHrAAAAAEAAAABAAAA" +
+        "AAAAAAUAAABsYWJlbAEAAAAAAAAA/////wMA/////wAAAAAAAAAAAAAAAAEAAAAAAAAABwAAAAAAAAAlAgEAAgEBAARkYXRhAAAB" +
+        "AAMFdGl0bGUAAQsvZGF0YS90aXRsZQA=")
     private val data = """{"title":"binary 🪴"}"""
 
     private val loader = object : TXImageLoader {

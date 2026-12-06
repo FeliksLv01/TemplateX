@@ -333,3 +333,12 @@ painting IDs. As in `core/renderer/dom/fiber/fiber_element.cc` and
 `core/renderer/ui_wrapper/layout/layout_context.cc`, property changes and layout
 updates remain distinct. UIKit accumulates property-specific dirty bits until
 the end of the batch.
+
+### Structured rich text
+
+Lynx converts children to inline elements in `core/renderer/dom/fiber/text_element.cc`.
+The Android shadow tree delegates measurement through `behavior/shadow/TextLayout.java`;
+iOS publishes measured text layout to `ui/text/LynxUIText.m`. TemplateX stores inline
+runs in one leaf because its JSON contract binds an ordered span array. Yoga measures
+the resolved runs through the platform callback, and painting consumes the same runs
+in a batched property mutation. Browser layout uses native inline DOM formatting.

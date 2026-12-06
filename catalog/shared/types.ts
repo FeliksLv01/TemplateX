@@ -21,3 +21,29 @@ export type CornerRadii = CornerRadius[];
 export type EdgeNumbers = Float64[];
 export type EdgeStrings = string[];
 export type ShadowLayers = ShadowLayer[];
+
+export type RichSpan =
+  | {
+      type: 'text';
+      text: string;
+      color?: string;
+      fontSize?: number;
+      fontWeight?: number;
+      italic?: boolean;
+      underline?: boolean;
+      strikethrough?: boolean;
+      backgroundColor?: string;
+      borderRadius?: number;
+      action?: string;
+    }
+  | {
+      type: 'image';
+      url: string;
+      width: number;
+      height: number;
+      align?: 'center' | 'baseline' | 'top' | 'bottom';
+      marginLeft?: number;
+      marginRight?: number;
+      action?: string;
+    };
+export type RichSpans = RichSpan[];

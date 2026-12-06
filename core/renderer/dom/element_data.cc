@@ -164,6 +164,9 @@ void ElementData::VisitPropertyChanges(PropertyDomain domain, const ElementData*
       }
       return;
     }
+    if (type == ComponentType::kRichText) {
+      changed("spans", RichSpans().Snapshot(), true, old, old && old->RichSpans() == RichSpans());
+    }
     if (type == ComponentType::kList) {
       field("virtualList", &ElementData::virtual_list, virtual_list, old && old->virtual_list);
       changed("listItems", list_items.Snapshot(), virtual_list, old && old->virtual_list,
@@ -259,17 +262,18 @@ void ElementData::VisitPropertyChanges(PropertyDomain domain, const ElementData*
     field("checkmarkColor", &ElementData::checkmark_color);
     field("disabledFillColor", &ElementData::disabled_fill_color);
   }
-  if (type == ComponentType::kText || type == ComponentType::kButton ||
-      type == ComponentType::kTextField) {
+  if (type == ComponentType::kRichText || type == ComponentType::kText ||
+      type == ComponentType::kButton || type == ComponentType::kTextField) {
     field("fontSize", &ElementData::font_size);
     field("fontWeight", &ElementData::font_weight);
     if (type != ComponentType::kTextField) {
       field("maxLines", &ElementData::max_lines);
     }
   }
-  if (type == ComponentType::kText || type == ComponentType::kTextField) {
+  if (type == ComponentType::kRichText || type == ComponentType::kText ||
+      type == ComponentType::kTextField) {
     field("textAlign", &ElementData::text_align);
-    if (type == ComponentType::kText) {
+    if (type == ComponentType::kRichText || type == ComponentType::kText) {
       field("lineHeight", &ElementData::line_height);
     }
     field("letterSpacing", &ElementData::letter_spacing);
@@ -389,6 +393,8 @@ Status ElementData::ApplyProperty(PropertyDomain domain, std::string_view name,
   const auto id = property->id;
   if (id == PropertyId::kScrollBarEnable) {
     scroll_bar_enable = value ? std::get<bool>(value->storage()) : defaults.scroll_bar_enable;
+  } else if (id == PropertyId::kSpans) {
+    RichSpans().Assign(value);
   } else if (id == PropertyId::kText) {
     text = value ? std::get<std::string>(value->storage()) : defaults.text;
   } else if (id == PropertyId::kUrl || id == PropertyId::kSrc) {

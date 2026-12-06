@@ -44,7 +44,7 @@ class TXNativeTextMeasurer private constructor(private val density: Float) {
     internal fun layout(spec: TXTextSpec, width: Float, undefined: Boolean = false): StaticLayout =
         entry(spec, width, if (undefined) 0 else 1).layout
 
-    private fun build(spec: TXTextSpec, availablePixels: Int): StaticLayout {
+    internal fun build(spec: TXTextSpec, availablePixels: Int, text: CharSequence = spec.text): StaticLayout {
         val paint = TextPaint(TextPaint.ANTI_ALIAS_FLAG).apply {
             textSize = spec.fontSize.toFloat() * this@TXNativeTextMeasurer.density
             val weight = spec.fontWeight
@@ -53,7 +53,6 @@ class TXNativeTextMeasurer private constructor(private val density: Float) {
             color = spec.color.takeIf { it.isNotEmpty() }?.let(::txColor) ?: Color.BLACK
             letterSpacing = spec.letterSpacing.toFloat() / spec.fontSize.toFloat()
         }
-        val text = spec.text
         val pixels = if (availablePixels < 0) ceil(Layout.getDesiredWidth(text, paint)).toInt()
                      else availablePixels
         val maxLines = spec.maxLines
@@ -71,6 +70,20 @@ class TXNativeTextMeasurer private constructor(private val density: Float) {
             .setMaxLines(if (maxLines == 0) Int.MAX_VALUE else maxLines)
             .apply { if (maxLines > 0) setEllipsize(TextUtils.TruncateAt.END) }
             .build()
+    }
+
+    private val richSizes = android.util.LruCache<Pair<TXTextSpec, Int>, Pair<Float,Float>>(128)
+    @Synchronized
+    internal fun measureRich(spec: TXTextSpec, width: Float, mode: Int): FloatArray {
+        val pixels = if (mode == 0) -1 else floor(width * density).toInt()
+        val key = spec to pixels
+        val size = richSizes.get(key) ?: run {
+            val content = richContent(parseRichSpans(org.json.JSONArray(spec.text)).orEmpty(), density)
+            val layout = build(spec, pixels, content)
+            val measured = (0 until layout.lineCount).maxOfOrNull { layout.getLineWidth(it) } ?: 0f
+            (ceil(measured)/density to if (content.isEmpty()) 0f else layout.height/density).also { richSizes.put(key,it) }
+        }
+        return floatArrayOf(size.first,size.second)
     }
 
     fun measure(text: String, fontSize: Float, fontWeight: Int, maxLines: Int, textAlign: String,

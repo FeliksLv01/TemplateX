@@ -88,7 +88,7 @@ set -o pipefail
 xcodebuild -project TemplateXDemo.xcodeproj -scheme TemplateXDemo -sdk iphonesimulator -configuration Debug -derivedDataPath ../../out/ios-app ARCHS=arm64 build 2>&1 | xcsift -f toon
 ```
 
-Open the generated project in Xcode or install `out/ios-app/Build/Products/Debug-iphonesimulator/TemplateXDemo.app` on a booted simulator. The SDK script builds both device and simulator arm64 XCFramework slices, including Core and Swift/UIKit binaries. Demo links the single `TemplateX.xcframework` bundle without compiling platform sources or referencing Core output/header paths. For device installation configure developer signing; signing is disabled by default. Intel simulators are not packaged.
+Open the generated project in Xcode or install `out/ios-app/Build/Products/Debug-iphonesimulator/TemplateXDemo.app` on a booted simulator. The SDK script builds both device and simulator arm64 XCFramework slices, including Core and Swift/UIKit binaries. The demo builds the TemplateX Swift target against the Core archive for the selected SDK and links the RichTextView SwiftPM product for structured inline content. The standalone XCFramework uses TextKit for RichText. For device installation configure developer signing; signing is disabled by default. Intel simulators are not packaged.
 
 `TemplateXDemoTests` covers asynchronous event ordering, close during callback, close before initialization, direct Swift/C++ calls, event payloads, error rollback, list refresh, reset, text measurement, and instance isolation. Use an available simulator UDID:
 

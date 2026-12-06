@@ -1,5 +1,6 @@
 import { WebCheckBox } from './web_check_box';
 import { checkBoxColors } from './check_box_spec';
+import { RichText } from './rich_text';
 import { WebTextField } from './web_text_field';
 import { WebList, type ListItem } from './web_list';
 import {
@@ -72,6 +73,8 @@ function resolved(data: NodeData): RenderNode {
     style: data.style as unknown as RenderNode['style'],
     children: [],
   };
+  if (data.type === 'RichText')
+    return { ...base, fontSize: data.typed.fontSize, fontWeight: data.typed.fontWeight, maxLines: data.typed.maxLines };
   if (data.type === 'Text') {
     const parameters = selectTextProperties(data.typed);
     return {
@@ -147,7 +150,7 @@ const Paint = memo(function Paint({
         ? 'tx-checkbox'
         : data.type === 'Button'
           ? 'button'
-          : data.type === 'Text'
+          : data.type === 'Text' || data.type === 'RichText'
             ? 'text'
             : data.type === 'Image'
               ? 'image'
@@ -181,7 +184,7 @@ const Paint = memo(function Paint({
           ? { overflowX: 'auto', overflowY: 'hidden' }
           : { overflowY: 'auto' }
         : {}),
-      ...(data.type === 'Text' || data.type === 'Button' ? textStyle(spec) : {}),
+      ...(data.type === 'RichText' || data.type === 'Text' || data.type === 'Button' ? textStyle(spec) : {}),
       ...(data.style.display === 'none' ? { display: 'none' } : {}),
       // Button titles match native UIButton / Android Button alignment.
       ...(data.type === 'Button'
@@ -352,6 +355,8 @@ const Paint = memo(function Paint({
     if (data.type === 'TextField') textField.current?.configure(selectTextFieldProperties(data.typed));
   }, [data.typed]);
   if (data.type === 'CheckBox' || data.type === 'Image' || data.type === 'TextField') return null;
+  if (data.type === 'RichText')
+    return createPortal(<RichText spans={data.typed.spans ?? []} onAction={onAction} />, host);
   return createPortal(
     Custom ? <Custom node={spec} /> : isContainer(data.type) ? null : spec.text,
     Custom && isContainer(data.type) ? customMount : host,
@@ -378,7 +383,7 @@ function NodeRenderer({ store, registry, onAction, onListWindow, a2ui = false }:
       const type = node.value.type;
       if (
         !isContainer(type) &&
-        !['Text', 'Button', 'Image', 'TextField', 'CheckBox'].includes(type) &&
+        !['RichText', 'Text', 'Button', 'Image', 'TextField', 'CheckBox'].includes(type) &&
         !registry.get(type)
       )
         throw new Error(`Missing web component: ${type}`);

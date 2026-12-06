@@ -22,6 +22,7 @@ export const generatedComponents = {
   Tabs: { children: false, support: 'placeholder', nodeFields: [] },
   TextField: { children: false, support: 'implemented', nodeFields: [] },
   Video: { children: false, support: 'placeholder', nodeFields: [] },
+  RichText: { children: false, support: 'implemented', nodeFields: [] },
 } as const;
 
 export const generatedPlatformManifests = {

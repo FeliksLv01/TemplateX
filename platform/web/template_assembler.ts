@@ -2,6 +2,7 @@ import { checkBoxColors, validateCheckBoxProperty } from './check_box_spec';
 import { validateThemeTokens, type ThemeTokens } from './configuration';
 import { compileExpression, type JSONValue } from './expression';
 import { generatedComponent, generatedPlatformManifest } from './generated_components';
+import { parseRichSpans } from './rich_spans';
 import { generatedNodePropertyType } from './generated_node_properties';
 import type { Mutation } from './node_store';
 import { validateWebOverlayStyle, webOverlayStyleNames } from './overlay_style';
@@ -98,7 +99,13 @@ const allowed = (v: Definition, names: string[]) => {
   for (const key of Object.keys(v)) if (!names.includes(key)) throw Error(`unsupported field: ${key}`);
 };
 const matches = (value: unknown, type: string) =>
-  type === 'array' ? Array.isArray(value) : type === 'object' ? object(value) : typeof value === type;
+  type === 'richSpans'
+    ? parseRichSpans(value) !== null
+    : type === 'array'
+      ? Array.isArray(value)
+      : type === 'object'
+        ? object(value)
+        : typeof value === type;
 const validName = (s: string) => /^[A-Za-z_][A-Za-z_0-9]{0,63}$/.test(s);
 const sourceOf = (v: JSONValue) => {
   if (typeof v !== 'string' || !v.startsWith('${')) return '';
@@ -822,6 +829,7 @@ export class TemplateAssembler {
           else props[key] = value;
         }
       }
+      if (type === 'RichText' && !Array.isArray(props.spans)) throw Error(id + '.props.spans is required');
       if ((type === 'Text' || type === 'Button') && typeof props.text !== 'string')
         throw Error(`${id}.props.text is required`);
       if (type === 'TextField' && typeof props.value === 'string' && /[\r\n]/.test(props.value))
@@ -843,7 +851,7 @@ export class TemplateAssembler {
         for (const [key, raw] of Object.entries(def.style)) {
           if (
             !styleNames.has(key) ||
-            (!['Text', 'Button'].includes(type) &&
+            (!['Text', 'RichText', 'Button'].includes(type) &&
               textStyles.has(key) &&
               !(type === 'TextField' && generatedNodePropertyType(type, 'style', key)))
           )

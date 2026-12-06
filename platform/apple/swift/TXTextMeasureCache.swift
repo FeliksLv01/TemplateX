@@ -112,6 +112,17 @@ let txMeasureText: TXTypedTextMeasurer = { _, request, width, mode, height, heig
     guard let spec = request?.pointee, let text = spec.text, let outWidth, let outHeight else { return }
     let bytes = UnsafeBufferPointer(
         start: UnsafeRawPointer(text).assumingMemoryBound(to: UInt8.self), count: spec.text_length)
+    if spec.rich != 0 {
+        guard let spans = try? JSONDecoder().decode([TXRichSpan].self, from: Data(bytes)) else { return }
+        let content = TXRichContent(
+            spans: spans, size: CGFloat(spec.font_size), weight: Int(spec.font_weight), color: "",
+            align: spec.text_align == 1 ? "center" : spec.text_align == 2 ? "right" : "left",
+            lineHeight: CGFloat(spec.line_height), spacing: CGFloat(spec.letter_spacing), maxLines: Int(spec.max_lines))
+        let measured = content.measure(width: mode == 0 ? 1_000_000 : CGFloat(width))
+        outWidth.pointee = Float(measured.width)
+        outHeight.pointee = Float(measured.height)
+        return
+    }
     let hash = bytes.reduce(UInt64(0xcbf2_9ce4_8422_2325)) { ($0 ^ UInt64($1)) &* 0x100_0000_01b3 }
     let key = TXTextMeasureCache.Key(
         textHash: hash, fontSize: spec.font_size, fontWeight: spec.font_weight,

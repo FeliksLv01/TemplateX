@@ -74,6 +74,17 @@
         "shadow"
       ]
     },
+    "RichText": {
+      "groups": [
+        "richTextContent",
+        "textBase",
+        "textDetail",
+        "box",
+        "containerAppearance",
+        "border",
+        "shadow"
+      ]
+    },
     "Row": {
       "groups": [
         "box",
@@ -340,6 +351,13 @@
         },
         "scrollBarEnable": {
           "type": "boolean"
+        }
+      }
+    },
+    "richTextContent": {
+      "props": {
+        "spans": {
+          "type": "richSpans"
         }
       }
     },
@@ -721,6 +739,48 @@
       "borderLeftStyle",
       "boxShadow"
     ],
+    "RichText": [
+      "spans",
+      "fontSize",
+      "fontWeight",
+      "maxLines",
+      "textAlign",
+      "lineHeight",
+      "letterSpacing",
+      "color",
+      "padding",
+      "gap",
+      "overflow",
+      "position",
+      "top",
+      "right",
+      "bottom",
+      "left",
+      "opacity",
+      "display",
+      "backgroundColor",
+      "borderRadius",
+      "borderTopLeftRadius",
+      "borderTopRightRadius",
+      "borderBottomRightRadius",
+      "borderBottomLeftRadius",
+      "borderWidth",
+      "borderTopWidth",
+      "borderRightWidth",
+      "borderBottomWidth",
+      "borderLeftWidth",
+      "borderColor",
+      "borderTopColor",
+      "borderRightColor",
+      "borderBottomColor",
+      "borderLeftColor",
+      "borderStyle",
+      "borderTopStyle",
+      "borderRightStyle",
+      "borderBottomStyle",
+      "borderLeftStyle",
+      "boxShadow"
+    ],
     "Row": [
       "padding",
       "gap",
@@ -927,6 +987,7 @@
     "catalog/components/image.ts": "0b99f6a1e3736f8c5ff3e2941e68019d34d0a495f97aa9af58d85494e68f39ac",
     "catalog/components/list.ts": "a0c629ebe7bc1233732f6d4474e283b98337d11754fd8cf416be5315c84b41c3",
     "catalog/components/modal.ts": "6ca82d1c1d2dc5f979e55aa985378e6c764774c514b05399513abaf673bc236d",
+    "catalog/components/richText.ts": "0f7b860775b84681a2de203e06611c9ea8dddb424e90756e63205c38bb6867fc",
     "catalog/components/row.ts": "69907f7e139921f194f26b1141468404c790dc4d6162e7c7bb5d63c7b1ee4424",
     "catalog/components/scroll.ts": "5c41dbb58f37c6066057f5eb6db533d9f85616c1d70137e0ccda29563702e33d",
     "catalog/components/slider.ts": "cff1f0efa78b4c69b14a815fbcd3472f0314520a6121476bda9362dfcb82b043",
@@ -946,6 +1007,7 @@
     "catalog/shared/inputText.ts": "88b1a22fc5811aa87373686bc198757b282e7818eba645aa6451b983c8f9f383",
     "catalog/shared/listInput.ts": "ac77f041f460a0f7b9d92f380cb69249ad9c4550113ce33b1cf7a4d5bcaa5983",
     "catalog/shared/listRender.ts": "9a4cede3c06619f7bfeba657b190a6f3c405188ed425ef49847ef45cf04c1c2b",
+    "catalog/shared/richTextContent.ts": "c2cd3baa7a65449cb2882a01f9bbc9e82f68c0325798f88525f270c3b5cb0c7c",
     "catalog/shared/scrollInput.ts": "44dc794031b82f55b2f0730e8a138b827a3d633aaaf6644dde23a44f09d2310b",
     "catalog/shared/shadow.ts": "440f73608e08213988b80eb1fb8854808b4e1550fc2f0f25cca6af751ae29ac6",
     "catalog/shared/textBase.ts": "f3fadf927fa58751f68a9b10bfb1895e6d701851debdc020be3c8c20c985616e",
@@ -953,16 +1015,16 @@
     "catalog/shared/textContent.ts": "9440adccad6cec9513bb723c80777d39dbdb2ef8613ed97d3d095f002b5b458e",
     "catalog/shared/textDetail.ts": "8ac9b01480aebd070f1c7b454d9d1979e34a34748d8d5e7afb00e82dc707b12e",
     "catalog/shared/textFieldInput.ts": "bb5e0a8cbe6e5d62834258472dc86031ad8f1160162d214a22eb87b7c16d8a52",
-    "catalog/shared/types.ts": "3fb41d0ee6c5c7d97469ab395d94d6b48f4420292efb77fc6b4a4c2fbae9e32e",
+    "catalog/shared/types.ts": "1dc10b54851d3c19c5d11de581b383c872d17204bec1aa263c0e7b07110d9d02",
     "catalog/tsconfig.json": "3fd84810b4955f7bbd0fe2edff5cf964ca325c20b46bd7157c1d19cf2715cc7e",
-    "tools/codegen/generate.cjs": "d1f78773ef14a60b32e2366f619edc56d0c5a148dc4ca42cdd6f41afd328566c",
+    "tools/codegen/generate.cjs": "f9ffd097830668733efaf5a4a88a87a278413752b5ba273ef83729d7b0224c04",
     "tools/codegen/kotlin.mustache": "46b2a3b70c8f5bad3b27bcdc7234a64c0d91107283a25669730f9266f44dc2bd",
     "tools/codegen/package-lock.json": "370d558778cd8811db08132d5a81f323ffa526d75d0ee4c426f6b440df99c2ba",
     "tools/codegen/package.json": "16c99956682817fa904461aa71b8e9fa9e926a9ba801454a5811ccc0a572c712",
     "tools/codegen/swift.mustache": "c94675fe6fbbdbf6cb7710be61e97fb152a06f83bb472f822fa1d8acce3241e3"
   },
   "nativeOutputs": {
-    "platform/apple/swift/TXGeneratedComponentTypes.swift": "af4e196aaa63698af541db9e6fe250569f087a478ef368474f9f0b594dd3e6f4",
-    "platform/android/library/src/main/java/com/templatex/android/TXGeneratedComponentTypes.kt": "f6698c04d05c9438f02c24c92dfb5cc125c547a25328ddeba2230b0a07156e8d"
+    "platform/apple/swift/TXGeneratedComponentTypes.swift": "54bbb8cf5266c539b6ab1ca955b8cc51553aa94af99282d55eb7d002cbe59d35",
+    "platform/android/library/src/main/java/com/templatex/android/TXGeneratedComponentTypes.kt": "3a1510781f14e5e96816fb351820d7b396c71f455a74883dd00ccb85e9633672"
   }
 }

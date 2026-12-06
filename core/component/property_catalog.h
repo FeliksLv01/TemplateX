@@ -86,7 +86,8 @@ enum class PropertyId : uint8_t {
   kBorderRight,
   kBorderBottom,
   kBorderLeft,
-  kBoxShadow
+  kBoxShadow,
+  kSpans
 };
 enum class PropertyValueType : uint8_t {
   kDisplay,

@@ -12,7 +12,6 @@ namespace templatex {
 
 enum class ComponentType : uint8_t {
 #include "core/component/generated_component_types.inc"
-  kCustom,
 };
 
 enum class MeasureMode { kUndefined = 0, kExactly = 1, kAtMost = 2 };

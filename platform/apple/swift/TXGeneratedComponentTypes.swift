@@ -312,6 +312,49 @@ struct TXGeneratedListProperties {
     let boxShadow: [TXShadowLayer]?
 }
 
+struct TXGeneratedRichTextProperties {
+    let spans: [TXRichSpan]?
+    let fontSize: CGFloat
+    let fontWeight: Int
+    let maxLines: Int
+    let textAlign: String
+    let lineHeight: CGFloat
+    let letterSpacing: CGFloat
+    let color: String
+    let padding: CGFloat
+    let gap: CGFloat
+    let overflow: String
+    let position: String
+    let top: CGFloat?
+    let right: CGFloat?
+    let bottom: CGFloat?
+    let left: CGFloat?
+    let opacity: CGFloat
+    let display: String
+    let backgroundColor: String
+    let borderRadius: [TXCornerRadius]?
+    let borderTopLeftRadius: TXCornerRadius?
+    let borderTopRightRadius: TXCornerRadius?
+    let borderBottomRightRadius: TXCornerRadius?
+    let borderBottomLeftRadius: TXCornerRadius?
+    let borderWidth: [CGFloat]?
+    let borderTopWidth: CGFloat?
+    let borderRightWidth: CGFloat?
+    let borderBottomWidth: CGFloat?
+    let borderLeftWidth: CGFloat?
+    let borderColor: [String]?
+    let borderTopColor: String?
+    let borderRightColor: String?
+    let borderBottomColor: String?
+    let borderLeftColor: String?
+    let borderStyle: [String]?
+    let borderTopStyle: String?
+    let borderRightStyle: String?
+    let borderBottomStyle: String?
+    let borderLeftStyle: String?
+    let boxShadow: [TXShadowLayer]?
+}
+
 struct TXGeneratedRowProperties {
     let padding: CGFloat
     let gap: CGFloat

@@ -16,6 +16,7 @@ typedef struct TXTextMeasureSpec {
   uint8_t text_align;
   float line_height;
   float letter_spacing;
+  uint8_t rich;  // When set, text contains the resolved spans JSON array.
 } TXTextMeasureSpec;
 
 typedef void (*TXTypedTextMeasurer)(void*, const TXTextMeasureSpec*, float, int, float, int, float*,

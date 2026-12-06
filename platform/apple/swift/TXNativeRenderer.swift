@@ -89,6 +89,16 @@ public final class TXNativeRenderer: NSObject {
             list.cellSize = { [weak self] id in self?.uis[id]?.node.frame.size ?? .zero }
             list.requestWindow = { [weak self] id, first, count in self?.setListWindow(id, first, count) }
         }
+        if let rich = view as? TXNativeRichTextView {
+            let id = ui.node.id
+            rich.onSpan = { [weak self, weak ui] action in
+                guard let self, let ui, self.uis[id] === ui, !self.closed,
+                    let data = try? JSONSerialization.data(withJSONObject: ["action": action]),
+                    let payload = String(data: data, encoding: .utf8)
+                else { return }
+                self.dispatch(id, "span:" + id, payload)
+            }
+        }
         interaction.attach(view, to: ui.node)
         if let checkbox = ui as? TXCheckBoxUI {
             let id = ui.node.id
@@ -231,7 +241,7 @@ public final class TXNativeRenderer: NSObject {
                 node.longPressEvent = input.text ?? ""
                 mark(target, .event)
             } else if node.type != "View" && node.type != "Row" && node.type != "Column"
-                && node.type != "List" && node.type != "Card" && node.type != "Text"
+                && node.type != "List" && node.type != "Card" && node.type != "Text" && node.type != "RichText"
                 && node.type != "Image" && node.type != "Button"
             {
                 mark(target, [.content, .appearance])

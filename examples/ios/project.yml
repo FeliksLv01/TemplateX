@@ -3,10 +3,33 @@ options:
   deploymentTarget:
     iOS: '15.0'
 packages:
+  RichTextView:
+    url: https://github.com/FeliksLv01/RichTextView.git
+    revision: e3de6cfdf68cd80185232ef4211adf7d9c51a9af
   SDWebImage:
     url: https://github.com/SDWebImage/SDWebImage.git
     exactVersion: 5.21.6
 targets:
+  TemplateX:
+    type: framework
+    platform: iOS
+    sources:
+      - path: ../../platform/apple/swift
+    dependencies:
+      - package: RichTextView
+        product: RichTextView
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.templatex.sdk
+        SWIFT_VERSION: '5.9'
+        SWIFT_OBJC_INTEROP_MODE: objcxx
+        BUILD_LIBRARY_FOR_DISTRIBUTION: YES
+        CLANG_CXX_LANGUAGE_STANDARD: c++20
+        SWIFT_INCLUDE_PATHS: '$(SRCROOT)/../../platform/apple'
+        HEADER_SEARCH_PATHS: '$(SRCROOT)/../..'
+        OTHER_LDFLAGS[sdk=iphonesimulator*]: '-lc++ -force_load "$(SRCROOT)/../../out/cmake/ios/lib/libTemplateX.a"'
+        OTHER_LDFLAGS[sdk=iphoneos*]: '-lc++ -force_load "$(SRCROOT)/../../out/cmake/ios-device/lib/libTemplateX.a"'
   TemplateXDemo:
     type: application
     platform: iOS
@@ -59,14 +82,9 @@ targets:
         OTHER_LDFLAGS: '-lc++ -framework UIKit -framework Foundation'
         TARGETED_DEVICE_FAMILY: '1,2'
         CODE_SIGNING_ALLOWED: NO
-      configs:
-        Debug:
-          # The hosted test bundle resolves SDK symbols from its app host.
-          # Keep one Core instance (including its process-wide logging sink).
-          OTHER_LDFLAGS: '-lc++ -framework UIKit -framework Foundation -force_load $(BUILT_PRODUCTS_DIR)/TemplateX.framework/TemplateX'
     dependencies:
-      - framework: ../../out/apple-sdk/TemplateX.xcframework
-        embed: false
+      - target: TemplateX
+        embed: true
       - package: SDWebImage
   TemplateXDemoTests:
     type: bundle.unit-test
@@ -75,9 +93,8 @@ targets:
       - path: Tests
     dependencies:
       - target: TemplateXDemo
-      - framework: ../../out/apple-sdk/TemplateX.xcframework
+      - target: TemplateX
         embed: false
-        link: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.templatex.demo.tests

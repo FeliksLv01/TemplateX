@@ -46,6 +46,7 @@ class TXPlatformUI {
 
     static func create(_ node: TXRenderNode) -> TXPlatformUI {
         switch node.type {
+        case "RichText": return TXRichTextUI(node)
         case "Text": return TXTextUI(node)
         case "Image": return TXImageUI(node)
         case "CheckBox": return TXCheckBoxUI(node)

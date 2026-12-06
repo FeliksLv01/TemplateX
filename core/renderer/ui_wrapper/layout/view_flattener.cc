@@ -15,6 +15,7 @@ bool HasNativePainter(ComponentType type) {
     case ComponentType::kScroll:
     case ComponentType::kCard:
     case ComponentType::kImage:
+    case ComponentType::kRichText:
     case ComponentType::kText:
     case ComponentType::kButton:
     case ComponentType::kCheckBox:
@@ -54,10 +55,10 @@ const Value::Object& CreationDefaults(ComponentType type, PropertyDomain domain)
   // Native generated painters initialize these same resolved values.
   static const auto defaults = [] {
     std::map<ComponentType, std::pair<Value::Object, Value::Object>> result;
-    for (auto t :
-         {ComponentType::kView, ComponentType::kRow, ComponentType::kColumn, ComponentType::kList,
-          ComponentType::kScroll, ComponentType::kCard, ComponentType::kImage, ComponentType::kText,
-          ComponentType::kButton, ComponentType::kCheckBox, ComponentType::kTextField}) {
+    for (auto t : {ComponentType::kView, ComponentType::kRow, ComponentType::kColumn,
+                   ComponentType::kList, ComponentType::kScroll, ComponentType::kCard,
+                   ComponentType::kImage, ComponentType::kText, ComponentType::kRichText,
+                   ComponentType::kButton, ComponentType::kCheckBox, ComponentType::kTextField}) {
       ElementData data;
       data.type = t;
       result.emplace(t, std::make_pair(data.Props(), data.Style()));

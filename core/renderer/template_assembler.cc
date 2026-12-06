@@ -927,6 +927,9 @@ struct TemplateAssembler::Impl {
           case PropertyId::kDisabled:
             entry.disabled = std::get<bool>(value.storage());
             break;
+          case PropertyId::kSpans:
+            entry.RichSpans().Assign(value);
+            break;
           case PropertyId::kItems:
             items_value = std::move(value);
             has_items = true;
@@ -963,6 +966,9 @@ struct TemplateAssembler::Impl {
             Fail("invalid prop registration");
         }
       }
+    }
+    if (node.type == ComponentType::kRichText && (!props || !Field(*props, "spans"))) {
+      Fail(node.id + ".props.spans is required");
     }
     if ((text || button) && (!props || !Field(*props, "text"))) {
       Fail(node.id + ".props.text is required");
@@ -1906,6 +1912,46 @@ std::string TemplateAssembler::Dispatch(std::string_view handle, std::string_vie
     if (!impl_->loaded) {
       Fail("no template loaded");
     }
+    if (handle.starts_with("span:")) {
+      const auto id = std::string(handle.substr(5));
+      const auto* target = impl_->elements.Find(id);
+      auto input = Parse(payload);
+      auto action = input.IsObject() ? Field(input, "action") : nullptr;
+      if (!target || target->type != ComponentType::kRichText || !action || !action->IsString()) {
+        Fail("invalid span action");
+      }
+      for (auto node = target; node; node = node->parent) {
+        if (node->layout.display_none) {
+          Fail("span target is hidden");
+        }
+      }
+      const auto name = String(*action);
+      bool found = false;
+      for (const auto& span : target->RichSpans().Get()) {
+        const auto& fields = std::get<Value::Object>(span.storage());
+        auto it = fields.find("action");
+        if (it != fields.end() && it->second == Value(name)) {
+          found = true;
+          break;
+        }
+      }
+      if (!found) {
+        Fail("stale span action");
+      }
+      Value record(Value::Object{{"type", Value(name)},
+                                 {"params_json", Value(std::string("{}"))},
+                                 {"target_id", Value(id)},
+                                 {"event_type", Value(std::string("spanPress"))}});
+      json::Document doc;
+      auto batch =
+          Encode(ToJson(Value(Value::Object{{"actions", Value(Value::Array{std::move(record)})}}),
+                        doc.GetAllocator()));
+      if (!host_actions) {
+        return batch;
+      }
+      *host_actions = std::move(batch);
+      return "{}";
+    }
     auto i = impl_->current.events.find(std::string(handle));
     if (i == impl_->current.events.end()) {
       Fail("stale, disabled or unknown event handle");
@@ -2099,7 +2145,8 @@ std::string TemplateAssembler::RenderTree() const {
         writer.Key("props");
         props.Accept(writer);
       }
-      if (entry.type == ComponentType::kList && entry.virtual_list) {
+      if (entry.type == ComponentType::kRichText ||
+          (entry.type == ComponentType::kList && entry.virtual_list)) {
         json::Document props_json;
         auto props = ToJson(Value(entry.Props()), props_json.GetAllocator());
         writer.Key("props");

@@ -337,3 +337,49 @@ final class TXViewTests: XCTestCase {
         XCTAssertNil(released)
     }
 }
+
+private final class RichSpanTap: UITapGestureRecognizer {
+    let point: CGPoint
+    init(at point: CGPoint) {
+        self.point = point
+        super.init(target: nil, action: nil)
+    }
+    override func location(in view: UIView?) -> CGPoint { point }
+}
+
+extension TXViewTests {
+    @MainActor
+    func testRichTextMountMeasurementAndSpanAction() async throws {
+        let loader = ViewImageLoader()
+        let view = TXView(frame: CGRect(x: 0, y: 0, width: 320, height: 200), imageLoader: loader)
+        defer { view.close() }
+        let input = #"""
+            {"template":{"root":{"type":"RichText","id":"caption","style":{"width":96,"fontSize":16},
+            "props":{"spans":[{"type":"text","text":"Open","action":"open"},{"type":"image","url":"fixture-icon","width":16,"height":18},
+            {"type":"text","text":"${data.tail}"}]}}},"data":{"tail":" text that wraps across several lines"}}
+            """#
+        view.onError = { XCTFail($0) }
+        await committed(view) { view.loadTemplate(input) }
+        let host = try XCTUnwrap(view.view(for: "caption"))
+        host.layoutIfNeeded()
+        let rich = try XCTUnwrap(host.subviews.first { NSStringFromClass(type(of: $0)).hasSuffix(".RichTextView") })
+        XCTAssertGreaterThan(host.bounds.height, 30)
+        XCTAssertEqual(loader.requests.count, 1)
+        let done = expectation(description: "Declared span action")
+        view.onAction = { action in
+            XCTAssertEqual(action.type, "open")
+            XCTAssertEqual(action.targetID, "caption")
+            XCTAssertEqual(action.eventType, "spanPress")
+            done.fulfill()
+        }
+        let tap = NSSelectorFromString("handleContentTap:")
+        XCTAssertTrue(rich.responds(to: tap))
+        _ = rich.perform(tap, with: RichSpanTap(at: CGPoint(x: 6, y: 9)))
+        await fulfillment(of: [done], timeout: 3)
+        let height = host.bounds.height
+        await committed(view) { view.updateData(#"{"tail":""}"#) }
+        host.layoutIfNeeded()
+        XCTAssertTrue(host === view.view(for: "caption"))
+        XCTAssertLessThan(host.bounds.height, height)
+    }
+}

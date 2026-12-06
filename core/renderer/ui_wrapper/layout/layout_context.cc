@@ -357,7 +357,8 @@ std::string LayoutContext::Render(float requested_width, TextMeasureCallback cal
             impl_->nodes.at(record.parent)->data.type == ComponentType::kScroll) {
           node.layout.flex_shrink = 0;
         }
-        if (data.type == ComponentType::kText || data.type == ComponentType::kTextField) {
+        if (data.type == ComponentType::kRichText || data.type == ComponentType::kText ||
+            data.type == ComponentType::kTextField) {
           if (!typed && !callback && !node.layout.height) {
             throw Failure{"auto-height Text requires platform text measurer"};
           }
@@ -366,15 +367,25 @@ std::string LayoutContext::Render(float requested_width, TextMeasureCallback cal
             const uint8_t alignment = data.text_align == "center"  ? TXTextCenter
                                       : data.text_align == "right" ? TXTextRight
                                                                    : TXTextLeft;
-            text_input = std::make_shared<TextMeasureInput>(TextMeasureInput{
-                field ? " " : data.text, data.font_size, data.font_weight,
-                field ? 1 : data.max_lines, alignment, data.line_height, data.letter_spacing});
+            const bool rich = data.type == ComponentType::kRichText;
+            json::StringBuffer buffer;
+            if (rich) {
+              Writer writer(buffer);
+              WriteValue(writer, data.RichSpans().Snapshot());
+            }
+            text_input = std::make_shared<TextMeasureInput>(
+                TextMeasureInput{rich    ? buffer.GetString()
+                                 : field ? " "
+                                         : data.text,
+                                 data.font_size, data.font_weight, field ? 1 : data.max_lines,
+                                 alignment, data.line_height, data.letter_spacing, rich});
             node.measure = [typed, context, text_input](float w, MeasureMode wm, float h,
                                                         MeasureMode hm) {
               const auto& input = *text_input;
-              const TXTextMeasureSpec spec{input.text.data(), input.text.size(),   input.font_size,
-                                           input.font_weight, input.max_lines,     input.text_align,
-                                           input.line_height, input.letter_spacing};
+              const TXTextMeasureSpec spec{
+                  input.text.data(), input.text.size(),    input.font_size,
+                  input.font_weight, input.max_lines,      input.text_align,
+                  input.line_height, input.letter_spacing, input.rich};
               MeasuredSize size{NAN, NAN};
               typed(context, &spec, w, static_cast<int>(wm), h, static_cast<int>(hm), &size.width,
                     &size.height);
@@ -384,6 +395,10 @@ std::string LayoutContext::Render(float requested_width, TextMeasureCallback cal
             json::StringBuffer b;
             Writer w(b);
             w.StartObject();
+            if (data.type == ComponentType::kRichText) {
+              w.Key("spans");
+              WriteValue(w, data.RichSpans().Snapshot());
+            }
             w.Key("text");
             if (data.type == ComponentType::kTextField) {
               w.String(" ");
@@ -495,6 +510,10 @@ std::string LayoutContext::Render(float requested_width, TextMeasureCallback cal
       if (!e.color.empty()) {
         w.Key("color");
         w.String(e.color.data(), e.color.size());
+      }
+      if (e.type == ComponentType::kRichText) {
+        w.Key("props");
+        WriteValue(w, Value(e.Props()));
       }
       if (e.type == ComponentType::kCustom) {
         w.Key("props");

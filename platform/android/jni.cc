@@ -159,12 +159,13 @@ void Measure(void* context, const TXTextMeasureSpec* spec, float width, int mode
   }
   auto text = Bytes(env, {spec->text, spec->text_length});
   auto runtime = context ? static_cast<Bridge*>(context)->runtime : nullptr;
-  auto result = text && !env->ExceptionCheck()
-                    ? static_cast<jfloatArray>(env->CallStaticObjectMethod(
-                          methods.engine, methods.measure, runtime, text, spec->font_size,
-                          spec->font_weight, spec->max_lines, static_cast<jint>(spec->text_align),
-                          spec->line_height, spec->letter_spacing, width, mode))
-                    : nullptr;
+  auto result =
+      text && !env->ExceptionCheck()
+          ? static_cast<jfloatArray>(env->CallStaticObjectMethod(
+                methods.engine, methods.measure, runtime, text, spec->font_size, spec->font_weight,
+                spec->max_lines, static_cast<jint>(spec->text_align), spec->line_height,
+                spec->letter_spacing, width, mode, static_cast<jboolean>(spec->rich)))
+          : nullptr;
   if (!env->ExceptionCheck() && result && env->GetArrayLength(result) == 2) {
     float size[2];
     env->GetFloatArrayRegion(result, 0, 2, size);
@@ -272,8 +273,9 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void*) {
       !(methods.post_worker = method("postWorkerTask", "(J)Z")) ||
       !(methods.is_worker = method("isWorkerThread", "()Z")) ||
       !(methods.frame = method("postFrameTask", "(J)Z")) ||
-      !(methods.measure = env->GetStaticMethodID(
-            methods.engine, "measure", "(Lcom/templatex/android/TXTemplateEngine;[BFIIIFFFI)[F")) ||
+      !(methods.measure =
+            env->GetStaticMethodID(methods.engine, "measure",
+                                   "(Lcom/templatex/android/TXTemplateEngine;[BFIIIFFFIZ)[F")) ||
       !(methods.commit = method("commit", "(J[B[B)V")) ||
       !(methods.actions = method("actions", "([B)V")) ||
       !(methods.operation = method("operation", "(J[B)V")) ||

@@ -55,6 +55,9 @@ void Element::UpdateResolvedData(ElementData data) {
   property_changed(scroll_bar_enable != data.scroll_bar_enable, PropertyDomain::kProps,
                    "scrollBarEnable");
   property_changed(opacity != data.opacity, PropertyDomain::kStyle, "opacity");
+  if (data.type == ComponentType::kRichText) {
+    property_changed(RichSpans() != data.RichSpans(), PropertyDomain::kProps, "spans");
+  }
   property_changed(text != data.text, PropertyDomain::kProps, "text");
   property_changed(checked != data.checked, PropertyDomain::kProps, "checked");
   property_changed(indeterminate != data.indeterminate, PropertyDomain::kProps, "indeterminate");

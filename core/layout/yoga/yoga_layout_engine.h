@@ -15,6 +15,7 @@ struct TextMeasureInput {
   uint8_t text_align;
   float line_height;
   float letter_spacing;
+  bool rich = false;
   bool operator==(const TextMeasureInput&) const = default;
 };
 

@@ -193,6 +193,9 @@ struct ElementData {
   ComponentString list_orientation = ComponentString::Default<kOrientation>();
   bool scroll_bar_enable = true;
   ListItems list_items;
+  // List metadata and RichText runs are mutually exclusive and share one cold slot.
+  const ListItems& RichSpans() const { return list_items; }
+  ListItems& RichSpans() { return list_items; }
   float font_size = 15;
   float line_height = 0;
   float letter_spacing = 0;

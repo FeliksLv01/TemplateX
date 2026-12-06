@@ -63,7 +63,8 @@ A TemplateX document has `template` (immutable structure + bindings) and `data` 
 
 ### Implemented Built-in Components (Use ONLY These Unless Registered via `registerComponent`)
 - **Containers**: `View`, `Row`, `Column`, `Card`, `Scroll`, `List`
-- **Leaves / Controls**: `Text`, `Image`, `Button`, `CheckBox`, `TextField`
+- Use `RichText.props.spans` for mixed inline text and images. Each run uses `type: "text"` with `text`, or `type: "image"` with `url`, `width`, and `height`. A run can carry a string `action`. See `examples/shared/rich-text.json`.
+- **Leaves / Controls**: `Text`, `RichText`, `Image`, `Button`, `CheckBox`, `TextField`
 - **Do NOT use placeholder types** (`Divider`, `Icon`, `Slider`, `Tabs`, `Modal`, `ChoicePicker`, `DateTimeInput`, `Video`, `AudioPlayer`) unless the host explicitly registers a custom component for them.
 
 ### Key Rules for Templates

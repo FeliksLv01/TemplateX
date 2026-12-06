@@ -23,6 +23,7 @@ COMPONENTS = {
     'Tabs': {'support': 'placeholder'},
     'TextField': {},
     'Video': {'support': 'placeholder'},
+    'RichText': {},
 }
 
 GROUPS = {
@@ -32,6 +33,7 @@ GROUPS = {
     'containerAppearance': {'coreCustom': True},
     'badgeInput': {'coreCustom': False},
     'textContent': {'coreCustom': False},
+    'richTextContent': {'coreCustom': False},
     'buttonInput': {'coreCustom': False},
     'scrollInput': {'coreCustom': False},
     'listInput': {'coreCustom': False},
@@ -91,6 +93,7 @@ FIELDS = {
     'props:value': {'default': '', 'update': 'component'},
     'props:readOnly': {'default': False, 'update': 'component'},
     'props:inputAction': {'default': '', 'update': 'component', 'core': False},
+    'props:spans': {'update': 'component'},
     'props:text': {'default': '', 'update': 'component'},
     'props:disabled': {'default': False, 'update': 'interaction'},
     'props:scrollBarEnable': {'default': True, 'update': 'component'},

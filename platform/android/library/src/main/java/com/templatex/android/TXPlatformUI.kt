@@ -58,6 +58,7 @@ internal open class TXPlatformUI(val node: TXRenderNode, val border: TXBorderDra
         fun create(node: TXRenderNode, density: Float): TXPlatformUI {
             val border = TXBorderDrawable(density)
             return when (node.type) {
+                "RichText" -> TXRichTextUI(node, border)
                 "Text" -> TXTextUI(node, border)
                 "Image" -> TXImageUI(node, border)
                 "CheckBox" -> TXCheckBoxUI(node, border, density)

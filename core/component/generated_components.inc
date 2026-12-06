@@ -25,10 +25,16 @@ constexpr std::array components = {
     ComponentDefinition{ComponentType::kTextField, "TextField", false,
                         ComponentSupport::kImplemented},
     ComponentDefinition{ComponentType::kVideo, "Video", false, ComponentSupport::kPlaceholder},
+    ComponentDefinition{ComponentType::kRichText, "RichText", false,
+                        ComponentSupport::kImplemented},
 };
 
 bool GeneratedSupportsNodeField(std::string_view component, std::string_view field) {
-  if (component == "List" && field == "template") return true;
-  if (component == "List" && field == "cells") return true;
+  if (component == "List" && field == "template") {
+    return true;
+  }
+  if (component == "List" && field == "cells") {
+    return true;
+  }
   return false;
 }

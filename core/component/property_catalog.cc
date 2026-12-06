@@ -44,6 +44,8 @@ constexpr std::array kProperties = {
                        PropertyValueType::kString, UpdateScope::kPaint},
     PropertyDefinition{PropertyId::kReadOnly, "readOnly", PropertyDomain::kProps,
                        PropertyValueType::kBoolean, UpdateScope::kEvent},
+    PropertyDefinition{PropertyId::kSpans, "spans", PropertyDomain::kProps,
+                       PropertyValueType::kArray, UpdateScope::kMeasure},
     PropertyDefinition{PropertyId::kText, "text", PropertyDomain::kProps,
                        PropertyValueType::kString, UpdateScope::kMeasure},
     PropertyDefinition{PropertyId::kDisabled, "disabled", PropertyDomain::kProps,
@@ -511,6 +513,65 @@ bool ValidateProperty(const PropertyDefinition& property, const Value& value, st
     case PropertyValueType::kBoolean:
       return std::get_if<bool>(&value.storage()) != nullptr || reject("must be boolean");
     case PropertyValueType::kArray:
+      if (property.id == PropertyId::kSpans) {
+        const auto* spans = std::get_if<Value::Array>(&value.storage());
+        if (!spans) {
+          return reject("expected spans array");
+        }
+        for (const auto& span : *spans) {
+          const auto* fields = std::get_if<Value::Object>(&span.storage());
+          if (!fields || !fields->contains("type")) {
+            return reject("span requires type");
+          }
+          const auto* type = std::get_if<std::string>(&fields->at("type").storage());
+          if (!type || (*type != "image" && *type != "text")) {
+            return reject("invalid span type");
+          }
+          const bool image = *type == "image";
+          if (image ? !(fields->contains("url") && fields->contains("width") &&
+                        fields->contains("height"))
+                    : !fields->contains("text")) {
+            return reject("missing span content");
+          }
+          for (const auto& [key, item] : *fields) {
+            if (key == "type") {
+              continue;
+            }
+            if (key == "action" || (image && key == "url") || (!image && key == "text")) {
+              if (!std::get_if<std::string>(&item.storage())) {
+                return reject("expected span string");
+              }
+            } else if (image && key == "align") {
+              auto a = std::get_if<std::string>(&item.storage());
+              if (!a || (*a != "baseline" && *a != "center" && *a != "top" && *a != "bottom")) {
+                return reject("invalid image alignment");
+              }
+            } else if (!image &&
+                       (key == "italic" || key == "underline" || key == "strikethrough")) {
+              if (!std::get_if<bool>(&item.storage())) {
+                return reject("expected boolean");
+              }
+            } else if (!image && (key == "fontSize" || key == "fontWeight" || key == "color" ||
+                                  key == "backgroundColor")) {
+              if (!ValidateProperty(
+                      *FindProperty(ComponentType::kText, PropertyDomain::kStyle, key), item,
+                      error)) {
+                return false;
+              }
+            } else if ((image && (key == "width" || key == "height" || key == "marginLeft" ||
+                                  key == "marginRight")) ||
+                       (!image && key == "borderRadius")) {
+              auto n = std::get_if<double>(&item.storage());
+              if (!n || !std::isfinite(*n) || *n < 0 || *n > 10000) {
+                return reject("invalid span dimension");
+              }
+            } else {
+              return reject("unsupported span field: " + key);
+            }
+          }
+        }
+        return true;
+      }
       return std::get_if<Value::Array>(&value.storage()) != nullptr || reject("must be array");
     case PropertyValueType::kOverflow: {
       auto keyword = std::get_if<std::string>(&value.storage());

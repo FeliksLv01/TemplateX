@@ -82,6 +82,28 @@ void RoundTrip(const std::string& source) {
   Ok(b.LoadBinary(bytes, data, 3));
   assert(parses == CompiledExpression::ParseCountForCurrentThread());
   Compare(a, b);
+  if (const auto* rich = a.FindElement("caption"); rich && rich->type == ComponentType::kRichText) {
+    TemplateAssembler observer;
+    Ok(observer.Load(source, 3));
+    observer.TakeMutations();
+    Ok(a.UpdateData(R"({"height":18})"));
+    Ok(b.UpdateData(R"({"height":18})"));
+    Ok(observer.UpdateData(R"({"height":18})"));
+    assert(observer.TakeMutations().empty());
+    const auto handle = rich->handle;
+    Ok(a.UpdateData(R"({"height":31,"title":"Updated"})"));
+    Ok(b.UpdateData(R"({"height":31,"title":"Updated"})"));
+    Ok(observer.UpdateData(R"({"height":31,"title":"Updated"})"));
+    auto changes = observer.TakeMutations();
+    assert(changes.size() == 1 && std::get<SetProperty>(changes.front()).name == "spans");
+    assert(a.FindElement("caption")->handle == handle);
+    assert(a.UpdateData(R"({"height":"bad"})").find("error") != std::string::npos);
+    assert(a.Dispatch("span:caption", R"({"action":"open"})").find("spanPress") !=
+           std::string::npos);
+    assert(a.Dispatch("span:caption", R"({"action":"missing"})").find("error") !=
+           std::string::npos);
+    Compare(a, b);
+  }
   if (auto* list = a.FindElement("feed"); list && list->virtual_list) {
     Ok(a.SetListWindow("feed", 1, 2));
     Ok(b.SetListWindow("feed", 1, 2));
@@ -228,8 +250,8 @@ void Cache(const std::string& source, const std::string& bytes) {
 int main() {
   RegisteredComponentAndRollback();
   for (auto file :
-       {"card.json", "nested-events.json", "theme.json", "typed-list.json", "virtual-list.json",
-        "rounded-card.json", "shadow-layers.json", "border-radius.json"}) {
+       {"rich-text.json", "card.json", "nested-events.json", "theme.json", "typed-list.json",
+        "virtual-list.json", "rounded-card.json", "shadow-layers.json", "border-radius.json"}) {
     RoundTrip(Fixture(file));
   }
   RoundTrip(

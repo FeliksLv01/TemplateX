@@ -22,8 +22,10 @@ class TXTemplateEngine(context: Context, private val debugSnapshots: Boolean = f
         internal fun setLogCallback(callback: ((TXLogLevel, String) -> Unit)?): Boolean =
             setLogSink(callback?.let { LogSink(it) })
         @JvmStatic private fun measure(runtime: TXTemplateEngine?, text: ByteArray, size: Float, weight: Int,
-            lines: Int, align: Int, lineHeight: Float, spacing: Float, width: Float, mode: Int): FloatArray {
+            lines: Int, align: Int, lineHeight: Float, spacing: Float, width: Float, mode: Int, rich: Boolean): FloatArray {
             val alignment = when (align) { 1 -> "center"; 2 -> "right"; else -> "left" }
+            if (rich) return (runtime?.textMeasurer ?: TXNativeTextMeasurer.standard).measureRich(
+                TXTextSpec(text.toString(Charsets.UTF_8),size.toDouble(),weight,lines,alignment,lineHeight.toDouble(),spacing.toDouble(),""),width,mode)
             return (runtime?.textMeasurer ?: TXNativeTextMeasurer.standard).measure(
                 text.toString(Charsets.UTF_8), size, weight, lines, alignment, lineHeight, spacing, width, mode)
         }

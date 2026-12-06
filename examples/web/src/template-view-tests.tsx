@@ -1,3 +1,4 @@
+import richText from '../../shared/rich-text.json';
 import { StrictMode, createRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
@@ -223,6 +224,40 @@ export async function runTemplateViewTests() {
   } finally {
     flushSync(() => actionRoot.unmount());
     actionHost.remove();
+  }
+  const richHost = document.createElement('div');
+  document.body.append(richHost);
+  const richRoot = createRoot(richHost);
+  const richView = createRef<TemplateViewHandle>();
+  let spanAction = '';
+  try {
+    flushSync(() =>
+      richRoot.render(
+        <TemplateView
+          ref={richView}
+          template={richText}
+          onAction={(action) => {
+            spanAction = action;
+          }}
+        />,
+      ),
+    );
+    await settle();
+    const first = richHost.querySelector<HTMLElement>('[data-id="caption"] > span');
+    check(first?.textContent === 'Read', 'bound text span mounts');
+    check(richHost.querySelector('img')?.style.height === '18px', 'inline image has its bound size');
+    first?.click();
+    check(spanAction === 'open', 'span click reaches the host');
+    richView.current!.updateData({ title: 'Updated', height: 31 });
+    await settle();
+    check(
+      first === richHost.querySelector('[data-id="caption"] > span') && first?.textContent === 'Updated',
+      'span updates retain DOM identity',
+    );
+    check(richHost.querySelector('img')?.style.height === '31px', 'image dimensions update');
+  } finally {
+    flushSync(() => richRoot.unmount());
+    richHost.remove();
   }
   const invalidRegistry = new ComponentRegistry<ComponentType<{ node: RenderNode }>>();
   const invalidSeed = new TemplateEngine(

@@ -1,0 +1,17 @@
+{
+  "template": {
+    "root": {
+      "type": "RichText",
+      "id": "caption",
+      "style": { "width": 96, "fontSize": 16, "padding": 2 },
+      "props": {
+        "spans": [
+          { "type": "text", "text": "${data.title}", "color": "#216644", "action": "open", "underline": true },
+          { "type": "image", "url": "fixture-icon", "width": 16, "height": "${data.height}", "marginLeft": 2, "align": "center" },
+          { "type": "text", "text": " more text that wraps to another line" }
+        ]
+      }
+    }
+  },
+  "data": { "title": "Read", "height": 18 }
+}

@@ -11,6 +11,7 @@ const check = process.argv.includes('--check');
 const predefined = {
   Float64: ['CGFloat', 'Double'],
   Int32: ['Int', 'Int'],
+  RichSpans: ['[TXRichSpan]', 'List<TXRichSpan>'],
   InputArray: ['Never', 'Nothing'],
   CornerRadius: ['TXCornerRadius', 'TXCornerRadius'],
   CornerRadii: ['[TXCornerRadius]', 'List<TXCornerRadius>'],
@@ -21,6 +22,7 @@ const predefined = {
 const kinds = {
   Float64: 'number',
   Int32: 'integer',
+  RichSpans: 'richSpans',
   InputArray: 'array',
   CornerRadius: 'cornerRadius',
   CornerRadii: 'cornerRadii',
@@ -86,7 +88,8 @@ function kind(type) {
     const inner = kind(type.wrappedType);
     if (inner === 'number') return 'optionalNumber';
     if (inner === 'string') return 'optionalString';
-    if (['cornerRadius', 'cornerRadii', 'edgeNumbers', 'edgeStrings', 'shadowLayers'].includes(inner)) return inner;
+    if (['richSpans', 'cornerRadius', 'cornerRadii', 'edgeNumbers', 'edgeStrings', 'shadowLayers'].includes(inner))
+      return inner;
     throw Error(`Unsupported nullable projection: ${inner}`);
   }
   if (type.kind === 'predefinedType' && kinds[type.name]) return kinds[type.name];
