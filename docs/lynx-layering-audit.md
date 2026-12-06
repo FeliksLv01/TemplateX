@@ -64,8 +64,8 @@ of equivalent rendering.
 - TemplateX keeps string-named `SetProperty` in the cross-platform batch for
   its current JSON contract. Known properties become typed at the platform
   boundary. Custom component props remain dynamic by registration.
-- Mobile keeps Yoga 3.2.1. Web/Electron intentionally map the supported style
-  subset to CSS Flexbox, so exact Yoga/browser layout equality needs separate
+- Mobile keeps Yoga commit `403c3632a198eac10694c6ec6ba6676fb43dcb76`.
+  Web/Electron intentionally map the supported style subset to CSS Flexbox, so exact Yoga/browser layout equality needs separate
   fixtures and visual verification.
 - TemplateX's supported border/shadow subset is narrower than Lynx CSS; source
   similarity does not establish equivalent pixels, clipping or event hit tests.

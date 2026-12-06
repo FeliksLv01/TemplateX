@@ -10,11 +10,11 @@ import urllib.request
 from pathlib import Path
 
 
-YOGA_VERSION = "3.2.1"
-YOGA_SHA256 = "86b399ac31fd820d8ffa823c3fae31bb690b6fc45301b2a8a966c09b5a088b55"
-YOGA_URL = f"https://github.com/facebook/yoga/archive/refs/tags/v{YOGA_VERSION}.tar.gz"
+YOGA_COMMIT = "403c3632a198eac10694c6ec6ba6676fb43dcb76"
+YOGA_SHA256 = "8bb8bc681556298c444a37b51dd8453b2c914ff7aa1672348897e86a7e23f9a9"
+YOGA_URL = f"https://codeload.github.com/facebook/yoga/tar.gz/{YOGA_COMMIT}"
 YOGA_PATCH_LEVEL = "templatex-symbols-v3"
-YOGA_MARKER = f"{YOGA_VERSION}+{YOGA_PATCH_LEVEL}"
+YOGA_MARKER = f"{YOGA_COMMIT}+{YOGA_PATCH_LEVEL}"
 ANTLR_VERSION = "4.13.2"
 ANTLR_TOOL_SHA256 = "eae2dfa119a64327444672aff63e9ec35a20180dc5b8090b7a6ab85125df4d76"
 ANTLR_TOOL_URL = f"https://www.antlr.org/download/antlr-{ANTLR_VERSION}-complete.jar"
@@ -92,7 +92,7 @@ def sync_yoga(repository_root: Path) -> None:
         with tarfile.open(archive_path, "r:gz") as archive:
             safe_extract(archive, extracted)
 
-        source = extracted / f"yoga-{YOGA_VERSION}"
+        source = extracted / f"yoga-{YOGA_COMMIT}"
         write_symbol_prefix(source)
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(str(source), str(destination))
