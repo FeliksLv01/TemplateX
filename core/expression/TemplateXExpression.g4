@@ -1,4 +1,4 @@
-grammar HiExpression;
+grammar TemplateXExpression;
 
 parse       : expression EOF;
 expression  : conditional;

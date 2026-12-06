@@ -1478,6 +1478,26 @@ extension NativeRendererTests {
     }
 
     @MainActor
+    func testDirtyTrackingRecoversAfterFailedBatchAndIDReuse() throws {
+        let engine = TXTemplateEngine()
+        let renderer = TXNativeRenderer(host: UIView(), engine: engine, imageLoader: RendererImageLoader())
+        defer {
+            renderer.close()
+            engine.close()
+        }
+        try renderer.apply([.create("title", "Text"), .root("title")])
+        XCTAssertThrowsError(
+            try renderer.apply([.property("title", .props, "text", .string("pending")), .delete("missing")]))
+        try renderer.apply([.property("title", .props, "text", .string("updated"))])
+        XCTAssertEqual(renderer.view(for: "title")?.accessibilityLabel, "updated")
+        try renderer.apply([
+            .property("title", .props, "text", .string("discarded")), .delete("title"),
+            .create("title", "Text"), .root("title"), .property("title", .props, "text", .string("replacement")),
+        ])
+        XCTAssertEqual(renderer.view(for: "title")?.accessibilityLabel, "replacement")
+    }
+
+    @MainActor
     func testBorrowedUIKitBatchMatchesOwnedBatch() async throws {
         let frame = CGRect(x: 0, y: 0, width: 320, height: 180)
         let native = TXView(frame: frame, imageLoader: RendererImageLoader())

@@ -1,6 +1,6 @@
 import { CharStream, CommonTokenStream } from 'antlr4';
-import HiExpressionLexer from './generated_expression/HiExpressionLexer';
-import HiExpressionParser from './generated_expression/HiExpressionParser';
+import TemplateXExpressionLexer from './generated_expression/TemplateXExpressionLexer';
+import TemplateXExpressionParser from './generated_expression/TemplateXExpressionParser';
 
 export type JSONValue = null | boolean | number | string | JSONValue[] | { [key: string]: JSONValue };
 type Kind =
@@ -96,11 +96,11 @@ function build(tree: any, budget: { nodes: number }, depth = 0): Ast {
     column = tree.start?.column ?? 0;
   const node = (kind: Kind, name?: string): Ast => ({ kind, name, children: [], line, column });
   const descend = (child: any) => build(child, budget, depth + 1);
-  if (rule === HiExpressionParser.RULE_primary) {
+  if (rule === TemplateXExpressionParser.RULE_primary) {
     if (tree.expression()) return descend(tree.expression());
     if (tree.Identifier()) {
       const n = node(c.length === 1 ? 'identifier' : 'call', tree.Identifier().getText());
-      n.children = rules(tree.arguments(), HiExpressionParser.RULE_expression).map(descend);
+      n.children = rules(tree.arguments(), TemplateXExpressionParser.RULE_expression).map(descend);
       if (n.kind === 'call') {
         if (!['len', 'concat', 'min', 'max', 'abs'].includes(n.name!)) fail(`UnknownFunction: ${n.name}`, line, column);
         if (n.name === 'len' || n.name === 'abs' ? n.children.length !== 1 : n.children.length === 0)
@@ -111,11 +111,11 @@ function build(tree: any, budget: { nodes: number }, depth = 0): Ast {
     const first = c[0].getText();
     if (first === '[' || first === '{') {
       const n = node(first === '[' ? 'array' : 'object');
-      n.children = rules(tree.arguments(), HiExpressionParser.RULE_expression).map(descend);
+      n.children = rules(tree.arguments(), TemplateXExpressionParser.RULE_expression).map(descend);
       if (tree.members()) {
         const seen = new Set<string>();
         n.keys = [];
-        for (const member of rules(tree.members(), HiExpressionParser.RULE_member)) {
+        for (const member of rules(tree.members(), TemplateXExpressionParser.RULE_member)) {
           const key = decodeString(member.String().getText());
           if (seen.has(key)) fail(`DuplicateKey: ${key}`, line, column);
           seen.add(key);
@@ -136,7 +136,7 @@ function build(tree: any, budget: { nodes: number }, depth = 0): Ast {
     if (typeof n.literal === 'number') numberPolicy(n.literal);
     return n;
   }
-  if (rule === HiExpressionParser.RULE_postfix) {
+  if (rule === TemplateXExpressionParser.RULE_postfix) {
     let base = descend(c[0]),
       optional = false;
     for (let i = 1; i < c.length; ) {
@@ -156,12 +156,12 @@ function build(tree: any, budget: { nodes: number }, depth = 0): Ast {
     }
     return optional ? { ...node('chain'), children: [base] } : base;
   }
-  if (rule === HiExpressionParser.RULE_unary && c.length === 2)
+  if (rule === TemplateXExpressionParser.RULE_unary && c.length === 2)
     return { ...node('unary', c[0].getText()), children: [descend(c[1])] };
-  if (rule === HiExpressionParser.RULE_conditional && c.length === 5)
+  if (rule === TemplateXExpressionParser.RULE_conditional && c.length === 5)
     return { ...node('conditional'), children: [descend(c[0]), descend(c[2]), descend(c[4])] };
   let base = descend(c[0]);
-  if (rule === HiExpressionParser.RULE_parse) return base;
+  if (rule === TemplateXExpressionParser.RULE_parse) return base;
   for (let i = 1; i + 1 < c.length; i += 2)
     base = { ...node('binary', c[i].getText()), children: [base, descend(c[i + 1])] };
   return base;
@@ -244,7 +244,7 @@ export function compileExpression(source: string): CompiledExpression {
       syntaxError ??= new Error(`SyntaxError at ${line}:${column}`);
     },
   };
-  const lexer = new HiExpressionLexer(new CharStream(source));
+  const lexer = new TemplateXExpressionLexer(new CharStream(source));
   lexer.removeErrorListeners();
   lexer.addErrorListener(listener);
   const tokens = new CommonTokenStream(lexer);
@@ -257,7 +257,7 @@ export function compileExpression(source: string): CompiledExpression {
       if (++nesting > 64) fail('BudgetError: parser nesting');
     } else if ((text === ')' || text === ']' || text === '}') && nesting) nesting--;
   }
-  const parser = new HiExpressionParser(tokens);
+  const parser = new TemplateXExpressionParser(tokens);
   parser.removeErrorListeners();
   parser.addErrorListener(listener);
   const tree = parser.parse();

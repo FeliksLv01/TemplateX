@@ -92,95 +92,166 @@ Value::Object ElementData::BorderStyles() const {
   return values;
 }
 
-Value::Object ElementData::Props() const {
-  if (type == ComponentType::kCustom) return custom_props.Get();
-  Value::Object values;
-  if (type == ComponentType::kList && virtual_list) {
-    values.emplace("virtualList", Value(true));
-    values.emplace("listItems", list_items.Snapshot());
-  }
-  if (type == ComponentType::kList || type == ComponentType::kScroll)
-    values.emplace("orientation", Value(list_orientation));
-  if (type == ComponentType::kList || type == ComponentType::kScroll)
-    values.emplace("scrollBarEnable", Value(scroll_bar_enable));
-  if (type == ComponentType::kText || type == ComponentType::kButton)
-    values.emplace("text", Value(text));
-  if (type == ComponentType::kButton) values.emplace("disabled", Value(disabled));
-  if (type == ComponentType::kCheckBox) {
-    values.emplace("checked", Value(checked));
-    values.emplace("indeterminate", Value(indeterminate));
-    values.emplace("disabled", Value(disabled));
-    values.emplace("shape", Value(shape));
-    values.emplace("description", Value(description));
-    if (!change_action.empty()) values.emplace("changeAction", Value(change_action));
-  }
-  if (type == ComponentType::kTextField) {
-    values.emplace("value", Value(value));
-    values.emplace("placeholder", Value(placeholder));
-    values.emplace("disabled", Value(disabled));
-    values.emplace("readOnly", Value(read_only));
-    if (!input_action.empty()) values.emplace("inputAction", Value(input_action));
-  }
-  if (type == ComponentType::kImage) {
-    values.emplace("url", Value(url));
-    values.emplace("description", Value(description));
-    values.emplace("fit", Value(fit));
-    if (!placeholder.empty()) values.emplace("placeholder", Value(placeholder));
-    if (!load_action.empty()) values.emplace("loadAction", Value(load_action));
-    if (!error_action.empty()) values.emplace("errorAction", Value(error_action));
-  }
-  return values;
+namespace {
+template <class T>
+Value PropertyValue(const T& value) {
+  if constexpr (std::is_same_v<T, Value> || std::is_same_v<T, bool>)
+    return Value(value);
+  else if constexpr (std::is_arithmetic_v<T>)
+    return Value(double(value));
+  else
+    return Value(std::string(value));
 }
+}  // namespace
 
-Value::Object ElementData::Style() const {
-  Value::Object values;
-  auto dimension = [&](const char* name, const std::optional<float>& value) {
-    if (value) values.emplace(name, Value(double(*value)));
+void ElementData::VisitPropertyChanges(PropertyDomain domain, const ElementData* old,
+                                       const PropertyVisitor& visit) const {
+  auto changed = [&](std::string_view name, const auto& value, bool present, bool was_present,
+                     bool equal) {
+    if (present && (!was_present || !equal))
+      visit(name, PropertyValue(value));
+    else if (!present && was_present)
+      visit(name, std::nullopt);
   };
-  dimension("width", layout.width);
-  dimension("height", layout.height);
-  dimension("minWidth", layout.min_width);
-  dimension("minHeight", layout.min_height);
-  dimension("maxWidth", layout.max_width);
-  dimension("maxHeight", layout.max_height);
-  dimension("aspectRatio", layout.aspect_ratio);
-  values.emplace("flexGrow", Value(double(layout.flex_grow)));
-  values.emplace("flexShrink", Value(double(layout.flex_shrink)));
-  values.emplace(
-      "flexDirection",
-      Value(std::string(layout.flex_direction == FlexDirection::kRow ? "row" : "column")));
-  values.emplace("padding", Value(double(layout.padding)));
-  values.emplace("gap", Value(double(layout.gap)));
-  if (!background_color.empty()) values.emplace("backgroundColor", Value(background_color));
-  if (border.Get().box_shadow) values.emplace("boxShadow", *border.Get().box_shadow);
-  for (auto& [name, value] : BorderStyles()) values.emplace(name, value);
-  values.emplace("overflow", Value(overflow));
-  values.emplace("display", Value(std::string(layout.display_none ? "none" : "flex")));
-  values.emplace("opacity", Value(opacity));
-  values.emplace("position", Value(std::string(layout.absolute ? "absolute" : "relative")));
-  const char* inset_names[] = {"top", "right", "bottom", "left"};
-  for (size_t i = 0; i < 4; ++i)
-    if (layout.inset[i]) values.emplace(inset_names[i], Value(double(*layout.inset[i])));
-  if (type == ComponentType::kCheckBox) {
-    values.emplace("checkedColor", Value(checked_color));
-    values.emplace("uncheckedBorderColor", Value(unchecked_border_color));
-    values.emplace("checkmarkColor", Value(checkmark_color));
-    values.emplace("disabledFillColor", Value(disabled_fill_color));
+  auto field = [&](std::string_view name, auto member, bool present = true,
+                   bool was_present = true) {
+    const auto& value = this->*member;
+    changed(name, value, present, old && was_present, old && value == old->*member);
+  };
+  auto optional_text = [&](std::string_view name, auto member) {
+    field(name, member, !(this->*member).empty(), old && !(old->*member).empty());
+  };
+  auto diff_object = [&](const Value::Object& next, const Value::Object* prior) {
+    for (const auto& [name, value] : next) {
+      if (prior) {
+        auto it = prior->find(name);
+        if (it != prior->end() && it->second == value) continue;
+      }
+      visit(name, value);
+    }
+    if (prior)
+      for (const auto& [name, value] : *prior)
+        if (!next.contains(name)) visit(name, std::nullopt);
+  };
+  if (domain == PropertyDomain::kProps) {
+    if (type == ComponentType::kCustom) {
+      if (!old || old->custom_props != custom_props)
+        diff_object(custom_props.Get(), old ? &old->custom_props.Get() : nullptr);
+      return;
+    }
+    if (type == ComponentType::kList) {
+      field("virtualList", &ElementData::virtual_list, virtual_list, old && old->virtual_list);
+      changed("listItems", list_items.Snapshot(), virtual_list, old && old->virtual_list,
+              old && old->list_items == list_items);
+    }
+    if (type == ComponentType::kList || type == ComponentType::kScroll) {
+      field("orientation", &ElementData::list_orientation);
+      field("scrollBarEnable", &ElementData::scroll_bar_enable);
+    }
+    if (type == ComponentType::kButton || type == ComponentType::kText)
+      field("text", &ElementData::text);
+    if (type == ComponentType::kButton || type == ComponentType::kCheckBox ||
+        type == ComponentType::kTextField)
+      field("disabled", &ElementData::disabled);
+    if (type == ComponentType::kCheckBox) {
+      field("checked", &ElementData::checked);
+      field("indeterminate", &ElementData::indeterminate);
+      field("shape", &ElementData::shape);
+      field("description", &ElementData::description);
+      optional_text("changeAction", &ElementData::change_action);
+    }
+    if (type == ComponentType::kTextField) {
+      field("value", &ElementData::value);
+      field("placeholder", &ElementData::placeholder);
+      field("readOnly", &ElementData::read_only);
+      optional_text("inputAction", &ElementData::input_action);
+    }
+    if (type == ComponentType::kImage) {
+      field("url", &ElementData::url);
+      field("description", &ElementData::description);
+      field("fit", &ElementData::fit);
+      optional_text("placeholder", &ElementData::placeholder);
+      optional_text("loadAction", &ElementData::load_action);
+      optional_text("errorAction", &ElementData::error_action);
+    }
+    return;
   }
-  if (!color.empty()) values.emplace("color", Value(color));
+  if (!old || old->layout != layout) {
+    auto dimension = [&](std::string_view name, std::optional<float> value,
+                         std::optional<float> prior) {
+      changed(name, value.value_or(0), value.has_value(), prior.has_value(), value == prior);
+    };
+    auto length = [&](std::string_view name, auto member) {
+      dimension(name, layout.*member, old ? old->layout.*member : std::nullopt);
+    };
+    length("width", &LayoutStyle::width);
+    length("height", &LayoutStyle::height);
+    length("minWidth", &LayoutStyle::min_width);
+    length("minHeight", &LayoutStyle::min_height);
+    length("maxWidth", &LayoutStyle::max_width);
+    length("maxHeight", &LayoutStyle::max_height);
+    length("aspectRatio", &LayoutStyle::aspect_ratio);
+
+    constexpr const char* insets[] = {"top", "right", "bottom", "left"};
+    for (size_t i = 0; i < 4; ++i)
+      dimension(insets[i], layout.inset[i], old ? old->layout.inset[i] : std::nullopt);
+    auto scalar = [&](std::string_view name, auto member) {
+      changed(name, layout.*member, true, old, old && layout.*member == old->layout.*member);
+    };
+    scalar("padding", &LayoutStyle::padding);
+    scalar("gap", &LayoutStyle::gap);
+    scalar("flexGrow", &LayoutStyle::flex_grow);
+    scalar("flexShrink", &LayoutStyle::flex_shrink);
+    if (!old || old->layout.flex_direction != layout.flex_direction)
+      visit("flexDirection",
+            Value(std::string(layout.flex_direction == FlexDirection::kRow ? "row" : "column")));
+    if (!old || old->layout.display_none != layout.display_none)
+      visit("display", Value(std::string(layout.display_none ? "none" : "flex")));
+    if (!old || old->layout.absolute != layout.absolute)
+      visit("position", Value(std::string(layout.absolute ? "absolute" : "relative")));
+  }
+  if (old ? old->border != border : border.HasValue()) {
+    const auto& shadow = border.Get().box_shadow;
+    if (old ? old->border.Get().box_shadow != shadow : shadow.has_value())
+      visit("boxShadow", shadow);
+    const auto prior = old ? old->BorderStyles() : Value::Object{};
+    diff_object(BorderStyles(), &prior);
+  }
+  field("overflow", &ElementData::overflow);
+  field("opacity", &ElementData::opacity);
+  optional_text("backgroundColor", &ElementData::background_color);
+  optional_text("color", &ElementData::color);
+  if (type == ComponentType::kCheckBox) {
+    field("checkedColor", &ElementData::checked_color);
+    field("uncheckedBorderColor", &ElementData::unchecked_border_color);
+    field("checkmarkColor", &ElementData::checkmark_color);
+    field("disabledFillColor", &ElementData::disabled_fill_color);
+  }
   if (type == ComponentType::kText || type == ComponentType::kButton ||
       type == ComponentType::kTextField) {
-    values.emplace("fontSize", Value(double(font_size)));
-    values.emplace("fontWeight", Value(double(font_weight)));
-    if (type != ComponentType::kTextField) values.emplace("maxLines", Value(double(max_lines)));
+    field("fontSize", &ElementData::font_size);
+    field("fontWeight", &ElementData::font_weight);
+    if (type != ComponentType::kTextField) field("maxLines", &ElementData::max_lines);
   }
   if (type == ComponentType::kText || type == ComponentType::kTextField) {
-    values.emplace("textAlign", Value(text_align));
-    if (type == ComponentType::kText) values.emplace("lineHeight", Value(double(line_height)));
-    values.emplace("letterSpacing", Value(double(letter_spacing)));
+    field("textAlign", &ElementData::text_align);
+    if (type == ComponentType::kText) field("lineHeight", &ElementData::line_height);
+    field("letterSpacing", &ElementData::letter_spacing);
   }
+}
+
+namespace {
+Value::Object Snapshot(const ElementData& data, PropertyDomain domain) {
+  Value::Object values;
+  data.VisitPropertyChanges(domain, nullptr,
+                            [&](std::string_view name, std::optional<Value> value) {
+                              values.emplace(name, std::move(*value));
+                            });
   return values;
 }
+}  // namespace
+Value::Object ElementData::Props() const { return Snapshot(*this, PropertyDomain::kProps); }
+Value::Object ElementData::Style() const { return Snapshot(*this, PropertyDomain::kStyle); }
 
 Status ElementData::ApplyProperty(PropertyDomain domain, std::string_view name,
                                   const std::optional<Value>& value) {

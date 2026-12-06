@@ -2,6 +2,7 @@ import UIKit
 
 @MainActor
 class TXPlatformUI {
+    var dirtyMask: TXDirtyMask = []
     let node: TXRenderNode
     var view: UIView?
     let border = TXBorderPainter()

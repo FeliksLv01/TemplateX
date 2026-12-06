@@ -2,6 +2,14 @@ import UIKit
 
 @_implementationOnly import TemplateXCore
 
+struct TXDirtyMask: OptionSet {
+    let rawValue: UInt8
+    static let full = Self(rawValue: 1)
+    static let content = Self(rawValue: 2)
+    static let appearance = Self(rawValue: 4)
+    static let event = Self(rawValue: 8)
+}
+
 @MainActor
 public final class TXNativeRenderer: NSObject {
     public struct Failure: LocalizedError {
@@ -16,6 +24,8 @@ public final class TXNativeRenderer: NSObject {
     private let components: TXNativeComponentRegistry
     private let imageLoader: TXImageLoader
     private var uis: [String: TXPlatformUI] = [:]
+    private var dirtyUIs: [TXPlatformUI] = []
+    private var applying = false
     private var root: String?
     private var closed = false
     private let pool = TXViewReusePool()
@@ -187,13 +197,31 @@ public final class TXNativeRenderer: NSObject {
         ) throws -> Void
     ) throws {
         guard !closed else { throw Failure(message: "Renderer is closed") }
-        var changed = Set<String>()
-        var contentChanged = Set<String>()
-        var appearanceChanged = Set<String>()
-        var eventChanged = Set<String>()
+        // Host component callbacks can synchronously apply another batch.
+        let nested = applying
+        let suspended = nested ? dirtyUIs.map { ($0, $0.dirtyMask) } : []
+        if nested {
+            for (ui, _) in suspended { ui.dirtyMask = [] }
+            dirtyUIs.removeAll(keepingCapacity: true)
+        }
+        applying = true
+        defer {
+            for ui in dirtyUIs { ui.dirtyMask = [] }
+            dirtyUIs.removeAll(keepingCapacity: true)
+            for (ui, mask) in suspended where uis[ui.node.id] === ui {
+                ui.dirtyMask = mask
+                dirtyUIs.append(ui)
+            }
+            applying = nested
+        }
+        func mark(_ ui: TXPlatformUI, _ mask: TXDirtyMask) {
+            if ui.dirtyMask.isEmpty { dirtyUIs.append(ui) }
+            ui.dirtyMask.formUnion(mask)
+        }
         func property(_ id: String, _ domain: TXRenderOperation.Domain, _ name: String, _ input: TXPropertyInput) throws
         {
-            let node = try ui(id).node
+            let target = try ui(id)
+            let node = target.node
             let update = node.applyProperty(
                 domain, name: name, input: input, retainRaw: retainsSnapshotProperties || components.supports(node.type)
             )
@@ -201,21 +229,19 @@ public final class TXNativeRenderer: NSObject {
                 && node.type != "List" && node.type != "Card" && node.type != "Text"
                 && node.type != "Image" && node.type != "Button"
             {
-                contentChanged.insert(id)
-                appearanceChanged.insert(id)
+                mark(target, [.content, .appearance])
             } else if update == .component {
-                contentChanged.insert(id)
+                mark(target, .content)
             } else if update == .appearance {
-                appearanceChanged.insert(id)
+                mark(target, .appearance)
             } else if update == .componentAndAppearance {
-                contentChanged.insert(id)
-                appearanceChanged.insert(id)
+                mark(target, [.content, .appearance])
             } else if update == .interaction {
-                eventChanged.insert(id)
+                mark(target, .event)
             } else if update == TXGeneratedUpdate.none {
                 return
             } else {
-                changed.insert(id)
+                mark(target, .full)
             }
         }
         try visit(
@@ -223,8 +249,9 @@ public final class TXNativeRenderer: NSObject {
                 switch operation {
                 case .create(let id, let type):
                     guard uis[id] == nil else { throw Failure(message: "Duplicate node: \(id)") }
-                    uis[id] = TXPlatformUI.create(TXRenderNode(id, type))
-                    changed.insert(id)
+                    let target = TXPlatformUI.create(TXRenderNode(id, type))
+                    uis[id] = target
+                    mark(target, .full)
                 case .property(let id, let domain, let name, let value):
                     try property(id, domain, name, .owned(value))
                 case .event(let id, let handle):
@@ -241,8 +268,8 @@ public final class TXNativeRenderer: NSObject {
                     }
                     parent.children.insert(childID, at: index)
                     child.parent = parentID
-                    changed.insert(parentID)
-                    changed.insert(childID)
+                    mark(parentUI, .full)
+                    mark(childUI, .full)
                     if (parentUI as? TXListUI)?.isVirtual != true
                         && (parentUI.view != nil || !isDeferred(parent))
                     {
@@ -252,16 +279,18 @@ public final class TXNativeRenderer: NSObject {
                         container.insertSubview(childView, at: index)
                     }
                 case .remove(let parentID, let childID):
-                    let parent = try ui(parentID).node
-                    let child = try ui(childID).node
+                    let parentUI = try ui(parentID)
+                    let childUI = try ui(childID)
+                    let parent = parentUI.node
+                    let child = childUI.node
                     guard child.parent == parentID, let index = parent.children.firstIndex(of: childID) else {
                         throw Failure(message: "Invalid remove")
                     }
                     parent.children.remove(at: index)
                     child.parent = nil
                     uis[childID]?.view?.removeFromSuperview()
-                    changed.insert(parentID)
-                    changed.insert(childID)
+                    mark(parentUI, .full)
+                    mark(childUI, .full)
                 case .delete(let id):
                     let ui = try ui(id)
                     let node = ui.node
@@ -275,7 +304,7 @@ public final class TXNativeRenderer: NSObject {
                         ui.view = nil
                     }
                     uis.removeValue(forKey: id)
-                    changed.remove(id)
+                    ui.dirtyMask = []
                     if root == id { root = nil }
                 case .root(let id):
                     if let root { uis[root]?.view?.removeFromSuperview() }
@@ -291,9 +320,9 @@ public final class TXNativeRenderer: NSObject {
                     let oldFrame = node.frame
                     node.frame = frame
                     if oldFrame != frame, let parent = node.parent,
-                        uis[parent] is TXScrollUI || uis[parent] is TXListUI
+                        let parentUI = uis[parent], parentUI is TXScrollUI || parentUI is TXListUI
                     {
-                        contentChanged.insert(parent)
+                        mark(parentUI, .content)
                     }
                     if let view = ui.view {
                         view.frame =
@@ -305,34 +334,35 @@ public final class TXNativeRenderer: NSObject {
                     if oldFrame.size != frame.size || components.supports(node.type)
                         || (oldFrame.origin != frame.origin && node.typed.boxShadow != nil)
                     {
-                        changed.insert(id)
+                        mark(ui, .full)
                     }
                 case .size(let size): self.size = size
                 }
             }, property)
-        for id in changed {
-            guard let ui = uis[id] else { continue }
+        for ui in dirtyUIs where ui.dirtyMask.contains(.full) {
             if ui.view == nil && ui.node.parent != nil { continue }
             _ = try materialize(ui)
             ui.update(
                 styler: styler, interaction: interaction, components: components,
                 requiresEventHandle: requiresEventHandle)
         }
-        for id in contentChanged.union(appearanceChanged).union(eventChanged).subtracting(changed) {
-            guard let ui = uis[id] else { continue }
+        for ui in dirtyUIs where !ui.dirtyMask.isEmpty && !ui.dirtyMask.contains(.full) {
             _ = try materialize(ui)
-            if eventChanged.contains(id) {
+            if ui.dirtyMask.contains(.event) {
                 ui.updateEvent(interaction: interaction, requiresEventHandle: requiresEventHandle)
             }
-            if contentChanged.contains(id) { ui.updateComponent(components: components) }
-            if appearanceChanged.contains(id), let view = ui.view { styler.apply(ui, to: view) }
+            if ui.dirtyMask.contains(.content) { ui.updateComponent(components: components) }
+            if ui.dirtyMask.contains(.appearance), let view = ui.view { styler.apply(ui, to: view) }
         }
     }
 
     public func close() {
         guard !closed else { return }
         closed = true
-        for ui in uis.values { ui.release() }
+        for ui in uis.values {
+            ui.dirtyMask = []
+            ui.release()
+        }
         pool.clear()
         interaction.clear()
         uis.removeAll()

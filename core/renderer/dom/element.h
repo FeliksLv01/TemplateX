@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -156,6 +157,9 @@ struct ElementData {
   ComponentString custom_type;
   CustomProps custom_props;
   bool operator==(const ElementData&) const = default;
+  using PropertyVisitor = std::function<void(std::string_view, std::optional<Value>)>;
+  void VisitPropertyChanges(PropertyDomain domain, const ElementData* old,
+                            const PropertyVisitor& visit) const;
   Value::Object Props() const;
   Value::Object Style() const;
   Value::Object BorderStyles() const;

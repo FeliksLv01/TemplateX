@@ -77,7 +77,8 @@ void Element::UpdateResolvedData(ElementData data) {
   if (overflow != data.overflow || border.Get().border_radius != data.border.Get().border_radius ||
       border.Get().corner_radius != data.border.Get().corner_radius ||
       border.Get().box_shadow != data.border.Get().box_shadow ||
-      BorderStyles() != data.BorderStyles() || custom_props != data.custom_props)
+      (border != data.border && BorderStyles() != data.BorderStyles()) ||
+      custom_props != data.custom_props)
     MarkDirty(UpdateScope::kPaint);
   // Custom props are paint-only today: custom components have explicit sizing
   // and no custom measurement contract. Their layout style is checked above.

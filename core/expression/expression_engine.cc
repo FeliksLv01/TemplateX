@@ -468,6 +468,13 @@ struct ExpressionEvaluator {
   const ExpressionLimits& limits;
   const Value& context;
   ExpressionResult& result;
+  std::vector<std::string>* binding_reads = nullptr;
+  void RecordRead(const std::string& path) {
+    if (binding_reads)
+      binding_reads->push_back(path);
+    else
+      result.reads.insert(path);
+  }
   size_t value_nodes = 0, bytes = 0;
   void ScanData(const Value& data, ExpressionInputCache& cache) {
     // This subtree is always at depth one. Fall back to the original traversal
@@ -575,7 +582,7 @@ struct ExpressionEvaluator {
       auto& obj = std::get<Value::Object>(context.storage());
       auto i = obj.find(n.name);
       auto path = "/" + Pointer(n.name);
-      result.reads.insert(path);
+      RecordRead(path);
       return {i == obj.end() ? Value() : i->second, i == obj.end(), path};
     }
     if (n.kind == Node::Chain) {
@@ -614,7 +621,7 @@ struct ExpressionEvaluator {
       std::optional<std::string> path;
       if (base.path) {
         path = *base.path + "/" + Pointer(segment);
-        result.reads.insert(*path);
+        RecordRead(*path);
       }
       return {found ? *found : Value(), !found, path};
     }
@@ -833,14 +840,19 @@ Status CompiledExpression::Evaluate(const Value& context, ExpressionResult* outp
 Status CompiledExpression::EvaluateValidated(const Value& context, ExpressionResult* output) const {
   return EvaluateImpl(context, output, nullptr, true);
 }
+Status CompiledExpression::EvaluateValidated(const Value& context, ExpressionResult* output,
+                                             std::vector<std::string>& reads) const {
+  return EvaluateImpl(context, output, nullptr, true, &reads);
+}
 Status CompiledExpression::EvaluateImpl(const Value& context, ExpressionResult* output,
-                                        ExpressionInputCache* cache, bool validated) const {
+                                        ExpressionInputCache* cache, bool validated,
+                                        std::vector<std::string>* reads) const {
   if (!output) return Status::InvalidArgument("null output");
   *output = {};
   try {
     if (!std::holds_alternative<Value::Object>(context.storage()))
       Fail("TypeError: context must be object");
-    ExpressionEvaluator evaluator{impl_->limits, context, *output};
+    ExpressionEvaluator evaluator{impl_->limits, context, *output, reads};
     if (!validated) {
       // Standalone callers may supply arbitrary Values, including invalid UTF-8
       // and unsafe numbers. Validate their input independently of AST work.

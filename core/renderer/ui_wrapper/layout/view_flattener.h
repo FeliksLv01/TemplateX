@@ -2,6 +2,8 @@
 
 #include <map>
 #include <memory>
+#include <string_view>
+#include <unordered_map>
 #include <vector>
 
 #include "core/diff/mutation.h"
@@ -12,6 +14,7 @@ namespace templatex::painting {
 
 // Copy-on-write layout records double as immutable paint snapshots.
 struct LayoutNode {
+  std::string id;
   ElementData data;
   std::string parent;
   std::vector<std::string> children;
@@ -20,16 +23,20 @@ struct LayoutNode {
 };
 using LayoutNodes = std::map<std::string, std::shared_ptr<const LayoutNode>, std::less<>>;
 
+inline constexpr size_t kNoParent = SIZE_MAX;
+
 struct FlattenedNode {
   std::shared_ptr<const LayoutNode> source;
-  std::string parent;
-  std::vector<std::string> children;
+  size_t parent;
+  size_t sibling_index;
+  std::vector<size_t> children;
   Rect relative_frame;
 };
 
 struct FlattenedTree {
-  std::map<std::string, FlattenedNode> nodes;
-  std::vector<std::string> preorder;
+  std::vector<FlattenedNode> nodes;  // Preorder.
+  // Keys borrow immutable IDs from the retained sources above.
+  std::unordered_map<std::string_view, size_t> indices;
 };
 
 void RecordPaintProperty(LayoutNode& node, const SetProperty& property);

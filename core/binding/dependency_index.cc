@@ -4,7 +4,7 @@
 
 namespace templatex {
 
-void DependencyIndex::Replace(size_t consumer, std::set<std::string> paths) {
+void DependencyIndex::Replace(size_t consumer, std::vector<std::string> paths) {
   Remove(consumer);
   if (paths.empty()) return;
   for (const auto& path : paths) consumers_by_path_[path].insert(consumer);
@@ -16,6 +16,7 @@ void DependencyIndex::Remove(size_t consumer) {
   if (found == paths_by_consumer_.end()) return;
   for (const auto& path : found->second) {
     auto reverse = consumers_by_path_.find(path);
+    if (reverse == consumers_by_path_.end()) continue;
     reverse->second.erase(consumer);
     if (reverse->second.empty()) consumers_by_path_.erase(reverse);
   }
@@ -26,7 +27,8 @@ std::set<size_t> DependencyIndex::ConsumersFor(std::string_view path) const {
   std::set<size_t> consumers;
   auto collect = [&](std::string_view key) {
     auto found = consumers_by_path_.find(key);
-    if (found != consumers_by_path_.end()) consumers.insert(found->second.begin(), found->second.end());
+    if (found != consumers_by_path_.end())
+      consumers.insert(found->second.begin(), found->second.end());
   };
   // Exact and ancestor subscriptions. JSON Pointer boundaries avoid matching
   // /data/a against /data/ab; escaped slashes remain within their segment.

@@ -1,4 +1,4 @@
-// Generated from core/expression/HiExpression.g4 by ANTLR 4.13.2
+// Generated from core/expression/TemplateXExpression.g4 by ANTLR 4.13.2
 // noinspection ES6UnusedImports,JSUnusedGlobalSymbols,JSUnusedLocalSymbols
 import {
   ATN,
@@ -12,7 +12,7 @@ import {
   PredictionContextCache,
   Token,
 } from 'antlr4';
-export default class HiExpressionLexer extends Lexer {
+export default class TemplateXExpressionLexer extends Lexer {
   public static readonly T__0 = 1;
   public static readonly T__1 = 2;
   public static readonly T__2 = 3;
@@ -161,36 +161,36 @@ export default class HiExpressionLexer extends Lexer {
     super(input);
     this._interp = new LexerATNSimulator(
       this,
-      HiExpressionLexer._ATN,
-      HiExpressionLexer.DecisionsToDFA,
+      TemplateXExpressionLexer._ATN,
+      TemplateXExpressionLexer.DecisionsToDFA,
       new PredictionContextCache(),
     );
   }
 
   public get grammarFileName(): string {
-    return 'HiExpression.g4';
+    return 'TemplateXExpression.g4';
   }
 
   public get literalNames(): (string | null)[] {
-    return HiExpressionLexer.literalNames;
+    return TemplateXExpressionLexer.literalNames;
   }
   public get symbolicNames(): (string | null)[] {
-    return HiExpressionLexer.symbolicNames;
+    return TemplateXExpressionLexer.symbolicNames;
   }
   public get ruleNames(): string[] {
-    return HiExpressionLexer.ruleNames;
+    return TemplateXExpressionLexer.ruleNames;
   }
 
   public get serializedATN(): number[] {
-    return HiExpressionLexer._serializedATN;
+    return TemplateXExpressionLexer._serializedATN;
   }
 
   public get channelNames(): string[] {
-    return HiExpressionLexer.channelNames;
+    return TemplateXExpressionLexer.channelNames;
   }
 
   public get modeNames(): string[] {
-    return HiExpressionLexer.modeNames;
+    return TemplateXExpressionLexer.modeNames;
   }
 
   public static readonly _serializedATN: number[] = [
@@ -262,14 +262,14 @@ export default class HiExpressionLexer extends Lexer {
 
   private static __ATN: ATN;
   public static get _ATN(): ATN {
-    if (!HiExpressionLexer.__ATN) {
-      HiExpressionLexer.__ATN = new ATNDeserializer().deserialize(HiExpressionLexer._serializedATN);
+    if (!TemplateXExpressionLexer.__ATN) {
+      TemplateXExpressionLexer.__ATN = new ATNDeserializer().deserialize(TemplateXExpressionLexer._serializedATN);
     }
 
-    return HiExpressionLexer.__ATN;
+    return TemplateXExpressionLexer.__ATN;
   }
 
-  static DecisionsToDFA = HiExpressionLexer._ATN.decisionToState.map(
+  static DecisionsToDFA = TemplateXExpressionLexer._ATN.decisionToState.map(
     (ds: DecisionState, index: number) => new DFA(ds, index),
   );
 }

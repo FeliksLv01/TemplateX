@@ -8,10 +8,10 @@ import tempfile
 import shutil
 
 ROOT = Path(__file__).resolve().parents[1]
-GRAMMAR = ROOT / "core/expression/HiExpression.g4"
+GRAMMAR = ROOT / "core/expression/TemplateXExpression.g4"
 JAR = ROOT / "third_party/antlr4/tool/antlr-4.13.2-complete.jar"
 OUTPUT = ROOT / "platform/web/generated_expression"
-FILES = ("HiExpressionLexer.ts", "HiExpressionParser.ts")
+FILES = ("TemplateXExpressionLexer.ts", "TemplateXExpressionParser.ts")
 PRETTIER = ROOT / "examples/web/node_modules/.bin/prettier"
 
 

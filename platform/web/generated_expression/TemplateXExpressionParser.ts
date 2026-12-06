@@ -1,4 +1,4 @@
-// Generated from core/expression/HiExpression.g4 by ANTLR 4.13.2
+// Generated from core/expression/TemplateXExpression.g4 by ANTLR 4.13.2
 // noinspection ES6UnusedImports,JSUnusedGlobalSymbols,JSUnusedLocalSymbols
 
 import {
@@ -27,7 +27,7 @@ import {
 // eslint-disable-next-line no-unused-vars
 type int = number;
 
-export default class HiExpressionParser extends Parser {
+export default class TemplateXExpressionParser extends Parser {
   public static readonly T__0 = 1;
   public static readonly T__1 = 2;
   public static readonly T__2 = 3;
@@ -168,19 +168,19 @@ export default class HiExpressionParser extends Parser {
     'member',
   ];
   public get grammarFileName(): string {
-    return 'HiExpression.g4';
+    return 'TemplateXExpression.g4';
   }
   public get literalNames(): (string | null)[] {
-    return HiExpressionParser.literalNames;
+    return TemplateXExpressionParser.literalNames;
   }
   public get symbolicNames(): (string | null)[] {
-    return HiExpressionParser.symbolicNames;
+    return TemplateXExpressionParser.symbolicNames;
   }
   public get ruleNames(): string[] {
-    return HiExpressionParser.ruleNames;
+    return TemplateXExpressionParser.ruleNames;
   }
   public get serializedATN(): number[] {
-    return HiExpressionParser._serializedATN;
+    return TemplateXExpressionParser._serializedATN;
   }
 
   protected createFailedPredicateException(predicate?: string, message?: string): FailedPredicateException {
@@ -191,22 +191,22 @@ export default class HiExpressionParser extends Parser {
     super(input);
     this._interp = new ParserATNSimulator(
       this,
-      HiExpressionParser._ATN,
-      HiExpressionParser.DecisionsToDFA,
+      TemplateXExpressionParser._ATN,
+      TemplateXExpressionParser.DecisionsToDFA,
       new PredictionContextCache(),
     );
   }
   // @RuleVersion(0)
   public parse(): ParseContext {
     let localctx: ParseContext = new ParseContext(this, this._ctx, this.state);
-    this.enterRule(localctx, 0, HiExpressionParser.RULE_parse);
+    this.enterRule(localctx, 0, TemplateXExpressionParser.RULE_parse);
     try {
       this.enterOuterAlt(localctx, 1);
       {
         this.state = 34;
         this.expression();
         this.state = 35;
-        this.match(HiExpressionParser.EOF);
+        this.match(TemplateXExpressionParser.EOF);
       }
     } catch (re) {
       if (re instanceof RecognitionException) {
@@ -224,7 +224,7 @@ export default class HiExpressionParser extends Parser {
   // @RuleVersion(0)
   public expression(): ExpressionContext {
     let localctx: ExpressionContext = new ExpressionContext(this, this._ctx, this.state);
-    this.enterRule(localctx, 2, HiExpressionParser.RULE_expression);
+    this.enterRule(localctx, 2, TemplateXExpressionParser.RULE_expression);
     try {
       this.enterOuterAlt(localctx, 1);
       {
@@ -247,7 +247,7 @@ export default class HiExpressionParser extends Parser {
   // @RuleVersion(0)
   public conditional(): ConditionalContext {
     let localctx: ConditionalContext = new ConditionalContext(this, this._ctx, this.state);
-    this.enterRule(localctx, 4, HiExpressionParser.RULE_conditional);
+    this.enterRule(localctx, 4, TemplateXExpressionParser.RULE_conditional);
     let _la: number;
     try {
       this.enterOuterAlt(localctx, 1);
@@ -260,11 +260,11 @@ export default class HiExpressionParser extends Parser {
         if (_la === 1) {
           {
             this.state = 40;
-            this.match(HiExpressionParser.T__0);
+            this.match(TemplateXExpressionParser.T__0);
             this.state = 41;
             this.expression();
             this.state = 42;
-            this.match(HiExpressionParser.T__1);
+            this.match(TemplateXExpressionParser.T__1);
             this.state = 43;
             this.conditional();
           }
@@ -286,7 +286,7 @@ export default class HiExpressionParser extends Parser {
   // @RuleVersion(0)
   public coalesce(): CoalesceContext {
     let localctx: CoalesceContext = new CoalesceContext(this, this._ctx, this.state);
-    this.enterRule(localctx, 6, HiExpressionParser.RULE_coalesce);
+    this.enterRule(localctx, 6, TemplateXExpressionParser.RULE_coalesce);
     try {
       this.state = 52;
       this._errHandler.sync(this);
@@ -297,7 +297,7 @@ export default class HiExpressionParser extends Parser {
             this.state = 47;
             this.equality();
             this.state = 48;
-            this.match(HiExpressionParser.T__2);
+            this.match(TemplateXExpressionParser.T__2);
             this.state = 49;
             this.coalesceValue();
           }
@@ -326,7 +326,7 @@ export default class HiExpressionParser extends Parser {
   // @RuleVersion(0)
   public coalesceValue(): CoalesceValueContext {
     let localctx: CoalesceValueContext = new CoalesceValueContext(this, this._ctx, this.state);
-    this.enterRule(localctx, 8, HiExpressionParser.RULE_coalesceValue);
+    this.enterRule(localctx, 8, TemplateXExpressionParser.RULE_coalesceValue);
     let _la: number;
     try {
       this.enterOuterAlt(localctx, 1);
@@ -339,7 +339,7 @@ export default class HiExpressionParser extends Parser {
         if (_la === 3) {
           {
             this.state = 55;
-            this.match(HiExpressionParser.T__2);
+            this.match(TemplateXExpressionParser.T__2);
             this.state = 56;
             this.coalesceValue();
           }
@@ -361,7 +361,7 @@ export default class HiExpressionParser extends Parser {
   // @RuleVersion(0)
   public logicalOr(): LogicalOrContext {
     let localctx: LogicalOrContext = new LogicalOrContext(this, this._ctx, this.state);
-    this.enterRule(localctx, 10, HiExpressionParser.RULE_logicalOr);
+    this.enterRule(localctx, 10, TemplateXExpressionParser.RULE_logicalOr);
     let _la: number;
     try {
       this.enterOuterAlt(localctx, 1);
@@ -375,7 +375,7 @@ export default class HiExpressionParser extends Parser {
           {
             {
               this.state = 60;
-              this.match(HiExpressionParser.T__3);
+              this.match(TemplateXExpressionParser.T__3);
               this.state = 61;
               this.logicalAnd();
             }
@@ -401,7 +401,7 @@ export default class HiExpressionParser extends Parser {
   // @RuleVersion(0)
   public logicalAnd(): LogicalAndContext {
     let localctx: LogicalAndContext = new LogicalAndContext(this, this._ctx, this.state);
-    this.enterRule(localctx, 12, HiExpressionParser.RULE_logicalAnd);
+    this.enterRule(localctx, 12, TemplateXExpressionParser.RULE_logicalAnd);
     let _la: number;
     try {
       this.enterOuterAlt(localctx, 1);
@@ -415,7 +415,7 @@ export default class HiExpressionParser extends Parser {
           {
             {
               this.state = 68;
-              this.match(HiExpressionParser.T__4);
+              this.match(TemplateXExpressionParser.T__4);
               this.state = 69;
               this.equality();
             }
@@ -441,7 +441,7 @@ export default class HiExpressionParser extends Parser {
   // @RuleVersion(0)
   public equality(): EqualityContext {
     let localctx: EqualityContext = new EqualityContext(this, this._ctx, this.state);
-    this.enterRule(localctx, 14, HiExpressionParser.RULE_equality);
+    this.enterRule(localctx, 14, TemplateXExpressionParser.RULE_equality);
     let _la: number;
     try {
       this.enterOuterAlt(localctx, 1);
@@ -487,7 +487,7 @@ export default class HiExpressionParser extends Parser {
   // @RuleVersion(0)
   public comparison(): ComparisonContext {
     let localctx: ComparisonContext = new ComparisonContext(this, this._ctx, this.state);
-    this.enterRule(localctx, 16, HiExpressionParser.RULE_comparison);
+    this.enterRule(localctx, 16, TemplateXExpressionParser.RULE_comparison);
     let _la: number;
     try {
       this.enterOuterAlt(localctx, 1);
@@ -533,7 +533,7 @@ export default class HiExpressionParser extends Parser {
   // @RuleVersion(0)
   public additive(): AdditiveContext {
     let localctx: AdditiveContext = new AdditiveContext(this, this._ctx, this.state);
-    this.enterRule(localctx, 18, HiExpressionParser.RULE_additive);
+    this.enterRule(localctx, 18, TemplateXExpressionParser.RULE_additive);
     let _la: number;
     try {
       this.enterOuterAlt(localctx, 1);
@@ -579,7 +579,7 @@ export default class HiExpressionParser extends Parser {
   // @RuleVersion(0)
   public multiplicative(): MultiplicativeContext {
     let localctx: MultiplicativeContext = new MultiplicativeContext(this, this._ctx, this.state);
-    this.enterRule(localctx, 20, HiExpressionParser.RULE_multiplicative);
+    this.enterRule(localctx, 20, TemplateXExpressionParser.RULE_multiplicative);
     let _la: number;
     try {
       this.enterOuterAlt(localctx, 1);
@@ -625,7 +625,7 @@ export default class HiExpressionParser extends Parser {
   // @RuleVersion(0)
   public unary(): UnaryContext {
     let localctx: UnaryContext = new UnaryContext(this, this._ctx, this.state);
-    this.enterRule(localctx, 22, HiExpressionParser.RULE_unary);
+    this.enterRule(localctx, 22, TemplateXExpressionParser.RULE_unary);
     let _la: number;
     try {
       this.state = 110;
@@ -682,7 +682,7 @@ export default class HiExpressionParser extends Parser {
   // @RuleVersion(0)
   public postfix(): PostfixContext {
     let localctx: PostfixContext = new PostfixContext(this, this._ctx, this.state);
-    this.enterRule(localctx, 24, HiExpressionParser.RULE_postfix);
+    this.enterRule(localctx, 24, TemplateXExpressionParser.RULE_postfix);
     let _la: number;
     try {
       this.enterOuterAlt(localctx, 1);
@@ -700,39 +700,39 @@ export default class HiExpressionParser extends Parser {
               case 1:
                 {
                   this.state = 113;
-                  this.match(HiExpressionParser.T__17);
+                  this.match(TemplateXExpressionParser.T__17);
                   this.state = 114;
-                  this.match(HiExpressionParser.Identifier);
+                  this.match(TemplateXExpressionParser.Identifier);
                 }
                 break;
               case 2:
                 {
                   this.state = 115;
-                  this.match(HiExpressionParser.T__18);
+                  this.match(TemplateXExpressionParser.T__18);
                   this.state = 116;
                   this.expression();
                   this.state = 117;
-                  this.match(HiExpressionParser.T__19);
+                  this.match(TemplateXExpressionParser.T__19);
                 }
                 break;
               case 3:
                 {
                   this.state = 119;
-                  this.match(HiExpressionParser.T__20);
+                  this.match(TemplateXExpressionParser.T__20);
                   this.state = 120;
-                  this.match(HiExpressionParser.Identifier);
+                  this.match(TemplateXExpressionParser.Identifier);
                 }
                 break;
               case 4:
                 {
                   this.state = 121;
-                  this.match(HiExpressionParser.T__20);
+                  this.match(TemplateXExpressionParser.T__20);
                   this.state = 122;
-                  this.match(HiExpressionParser.T__18);
+                  this.match(TemplateXExpressionParser.T__18);
                   this.state = 123;
                   this.expression();
                   this.state = 124;
-                  this.match(HiExpressionParser.T__19);
+                  this.match(TemplateXExpressionParser.T__19);
                 }
                 break;
             }
@@ -758,7 +758,7 @@ export default class HiExpressionParser extends Parser {
   // @RuleVersion(0)
   public primary(): PrimaryContext {
     let localctx: PrimaryContext = new PrimaryContext(this, this._ctx, this.state);
-    this.enterRule(localctx, 26, HiExpressionParser.RULE_primary);
+    this.enterRule(localctx, 26, TemplateXExpressionParser.RULE_primary);
     let _la: number;
     try {
       this.state = 158;
@@ -768,49 +768,49 @@ export default class HiExpressionParser extends Parser {
           this.enterOuterAlt(localctx, 1);
           {
             this.state = 131;
-            this.match(HiExpressionParser.Number);
+            this.match(TemplateXExpressionParser.Number);
           }
           break;
         case 32:
           this.enterOuterAlt(localctx, 2);
           {
             this.state = 132;
-            this.match(HiExpressionParser.String);
+            this.match(TemplateXExpressionParser.String);
           }
           break;
         case 22:
           this.enterOuterAlt(localctx, 3);
           {
             this.state = 133;
-            this.match(HiExpressionParser.T__21);
+            this.match(TemplateXExpressionParser.T__21);
           }
           break;
         case 23:
           this.enterOuterAlt(localctx, 4);
           {
             this.state = 134;
-            this.match(HiExpressionParser.T__22);
+            this.match(TemplateXExpressionParser.T__22);
           }
           break;
         case 24:
           this.enterOuterAlt(localctx, 5);
           {
             this.state = 135;
-            this.match(HiExpressionParser.T__23);
+            this.match(TemplateXExpressionParser.T__23);
           }
           break;
         case 30:
           this.enterOuterAlt(localctx, 6);
           {
             this.state = 136;
-            this.match(HiExpressionParser.Identifier);
+            this.match(TemplateXExpressionParser.Identifier);
             this.state = 142;
             this._errHandler.sync(this);
             _la = this._input.LA(1);
             if (_la === 25) {
               {
                 this.state = 137;
-                this.match(HiExpressionParser.T__24);
+                this.match(TemplateXExpressionParser.T__24);
                 this.state = 139;
                 this._errHandler.sync(this);
                 _la = this._input.LA(1);
@@ -822,7 +822,7 @@ export default class HiExpressionParser extends Parser {
                 }
 
                 this.state = 141;
-                this.match(HiExpressionParser.T__25);
+                this.match(TemplateXExpressionParser.T__25);
               }
             }
           }
@@ -831,18 +831,18 @@ export default class HiExpressionParser extends Parser {
           this.enterOuterAlt(localctx, 7);
           {
             this.state = 144;
-            this.match(HiExpressionParser.T__24);
+            this.match(TemplateXExpressionParser.T__24);
             this.state = 145;
             this.expression();
             this.state = 146;
-            this.match(HiExpressionParser.T__25);
+            this.match(TemplateXExpressionParser.T__25);
           }
           break;
         case 19:
           this.enterOuterAlt(localctx, 8);
           {
             this.state = 148;
-            this.match(HiExpressionParser.T__18);
+            this.match(TemplateXExpressionParser.T__18);
             this.state = 150;
             this._errHandler.sync(this);
             _la = this._input.LA(1);
@@ -854,14 +854,14 @@ export default class HiExpressionParser extends Parser {
             }
 
             this.state = 152;
-            this.match(HiExpressionParser.T__19);
+            this.match(TemplateXExpressionParser.T__19);
           }
           break;
         case 27:
           this.enterOuterAlt(localctx, 9);
           {
             this.state = 153;
-            this.match(HiExpressionParser.T__26);
+            this.match(TemplateXExpressionParser.T__26);
             this.state = 155;
             this._errHandler.sync(this);
             _la = this._input.LA(1);
@@ -873,7 +873,7 @@ export default class HiExpressionParser extends Parser {
             }
 
             this.state = 157;
-            this.match(HiExpressionParser.T__27);
+            this.match(TemplateXExpressionParser.T__27);
           }
           break;
         default:
@@ -895,7 +895,7 @@ export default class HiExpressionParser extends Parser {
   // @RuleVersion(0)
   public arguments(): ArgumentsContext {
     let localctx: ArgumentsContext = new ArgumentsContext(this, this._ctx, this.state);
-    this.enterRule(localctx, 28, HiExpressionParser.RULE_arguments);
+    this.enterRule(localctx, 28, TemplateXExpressionParser.RULE_arguments);
     let _la: number;
     try {
       this.enterOuterAlt(localctx, 1);
@@ -909,7 +909,7 @@ export default class HiExpressionParser extends Parser {
           {
             {
               this.state = 161;
-              this.match(HiExpressionParser.T__28);
+              this.match(TemplateXExpressionParser.T__28);
               this.state = 162;
               this.expression();
             }
@@ -935,7 +935,7 @@ export default class HiExpressionParser extends Parser {
   // @RuleVersion(0)
   public members(): MembersContext {
     let localctx: MembersContext = new MembersContext(this, this._ctx, this.state);
-    this.enterRule(localctx, 30, HiExpressionParser.RULE_members);
+    this.enterRule(localctx, 30, TemplateXExpressionParser.RULE_members);
     let _la: number;
     try {
       this.enterOuterAlt(localctx, 1);
@@ -949,7 +949,7 @@ export default class HiExpressionParser extends Parser {
           {
             {
               this.state = 169;
-              this.match(HiExpressionParser.T__28);
+              this.match(TemplateXExpressionParser.T__28);
               this.state = 170;
               this.member();
             }
@@ -975,14 +975,14 @@ export default class HiExpressionParser extends Parser {
   // @RuleVersion(0)
   public member(): MemberContext {
     let localctx: MemberContext = new MemberContext(this, this._ctx, this.state);
-    this.enterRule(localctx, 32, HiExpressionParser.RULE_member);
+    this.enterRule(localctx, 32, TemplateXExpressionParser.RULE_member);
     try {
       this.enterOuterAlt(localctx, 1);
       {
         this.state = 176;
-        this.match(HiExpressionParser.String);
+        this.match(TemplateXExpressionParser.String);
         this.state = 177;
-        this.match(HiExpressionParser.T__1);
+        this.match(TemplateXExpressionParser.T__1);
         this.state = 178;
         this.expression();
       }
@@ -1054,20 +1054,20 @@ export default class HiExpressionParser extends Parser {
 
   private static __ATN: ATN;
   public static get _ATN(): ATN {
-    if (!HiExpressionParser.__ATN) {
-      HiExpressionParser.__ATN = new ATNDeserializer().deserialize(HiExpressionParser._serializedATN);
+    if (!TemplateXExpressionParser.__ATN) {
+      TemplateXExpressionParser.__ATN = new ATNDeserializer().deserialize(TemplateXExpressionParser._serializedATN);
     }
 
-    return HiExpressionParser.__ATN;
+    return TemplateXExpressionParser.__ATN;
   }
 
-  static DecisionsToDFA = HiExpressionParser._ATN.decisionToState.map(
+  static DecisionsToDFA = TemplateXExpressionParser._ATN.decisionToState.map(
     (ds: DecisionState, index: number) => new DFA(ds, index),
   );
 }
 
 export class ParseContext extends ParserRuleContext {
-  constructor(parser?: HiExpressionParser, parent?: ParserRuleContext, invokingState?: number) {
+  constructor(parser?: TemplateXExpressionParser, parent?: ParserRuleContext, invokingState?: number) {
     super(parent, invokingState);
     this.parser = parser;
   }
@@ -1075,15 +1075,15 @@ export class ParseContext extends ParserRuleContext {
     return this.getTypedRuleContext(ExpressionContext, 0) as ExpressionContext;
   }
   public EOF(): TerminalNode {
-    return this.getToken(HiExpressionParser.EOF, 0);
+    return this.getToken(TemplateXExpressionParser.EOF, 0);
   }
   public get ruleIndex(): number {
-    return HiExpressionParser.RULE_parse;
+    return TemplateXExpressionParser.RULE_parse;
   }
 }
 
 export class ExpressionContext extends ParserRuleContext {
-  constructor(parser?: HiExpressionParser, parent?: ParserRuleContext, invokingState?: number) {
+  constructor(parser?: TemplateXExpressionParser, parent?: ParserRuleContext, invokingState?: number) {
     super(parent, invokingState);
     this.parser = parser;
   }
@@ -1091,12 +1091,12 @@ export class ExpressionContext extends ParserRuleContext {
     return this.getTypedRuleContext(ConditionalContext, 0) as ConditionalContext;
   }
   public get ruleIndex(): number {
-    return HiExpressionParser.RULE_expression;
+    return TemplateXExpressionParser.RULE_expression;
   }
 }
 
 export class ConditionalContext extends ParserRuleContext {
-  constructor(parser?: HiExpressionParser, parent?: ParserRuleContext, invokingState?: number) {
+  constructor(parser?: TemplateXExpressionParser, parent?: ParserRuleContext, invokingState?: number) {
     super(parent, invokingState);
     this.parser = parser;
   }
@@ -1110,12 +1110,12 @@ export class ConditionalContext extends ParserRuleContext {
     return this.getTypedRuleContext(ConditionalContext, 0) as ConditionalContext;
   }
   public get ruleIndex(): number {
-    return HiExpressionParser.RULE_conditional;
+    return TemplateXExpressionParser.RULE_conditional;
   }
 }
 
 export class CoalesceContext extends ParserRuleContext {
-  constructor(parser?: HiExpressionParser, parent?: ParserRuleContext, invokingState?: number) {
+  constructor(parser?: TemplateXExpressionParser, parent?: ParserRuleContext, invokingState?: number) {
     super(parent, invokingState);
     this.parser = parser;
   }
@@ -1129,12 +1129,12 @@ export class CoalesceContext extends ParserRuleContext {
     return this.getTypedRuleContext(LogicalOrContext, 0) as LogicalOrContext;
   }
   public get ruleIndex(): number {
-    return HiExpressionParser.RULE_coalesce;
+    return TemplateXExpressionParser.RULE_coalesce;
   }
 }
 
 export class CoalesceValueContext extends ParserRuleContext {
-  constructor(parser?: HiExpressionParser, parent?: ParserRuleContext, invokingState?: number) {
+  constructor(parser?: TemplateXExpressionParser, parent?: ParserRuleContext, invokingState?: number) {
     super(parent, invokingState);
     this.parser = parser;
   }
@@ -1145,12 +1145,12 @@ export class CoalesceValueContext extends ParserRuleContext {
     return this.getTypedRuleContext(CoalesceValueContext, 0) as CoalesceValueContext;
   }
   public get ruleIndex(): number {
-    return HiExpressionParser.RULE_coalesceValue;
+    return TemplateXExpressionParser.RULE_coalesceValue;
   }
 }
 
 export class LogicalOrContext extends ParserRuleContext {
-  constructor(parser?: HiExpressionParser, parent?: ParserRuleContext, invokingState?: number) {
+  constructor(parser?: TemplateXExpressionParser, parent?: ParserRuleContext, invokingState?: number) {
     super(parent, invokingState);
     this.parser = parser;
   }
@@ -1161,12 +1161,12 @@ export class LogicalOrContext extends ParserRuleContext {
     return this.getTypedRuleContext(LogicalAndContext, i) as LogicalAndContext;
   }
   public get ruleIndex(): number {
-    return HiExpressionParser.RULE_logicalOr;
+    return TemplateXExpressionParser.RULE_logicalOr;
   }
 }
 
 export class LogicalAndContext extends ParserRuleContext {
-  constructor(parser?: HiExpressionParser, parent?: ParserRuleContext, invokingState?: number) {
+  constructor(parser?: TemplateXExpressionParser, parent?: ParserRuleContext, invokingState?: number) {
     super(parent, invokingState);
     this.parser = parser;
   }
@@ -1177,12 +1177,12 @@ export class LogicalAndContext extends ParserRuleContext {
     return this.getTypedRuleContext(EqualityContext, i) as EqualityContext;
   }
   public get ruleIndex(): number {
-    return HiExpressionParser.RULE_logicalAnd;
+    return TemplateXExpressionParser.RULE_logicalAnd;
   }
 }
 
 export class EqualityContext extends ParserRuleContext {
-  constructor(parser?: HiExpressionParser, parent?: ParserRuleContext, invokingState?: number) {
+  constructor(parser?: TemplateXExpressionParser, parent?: ParserRuleContext, invokingState?: number) {
     super(parent, invokingState);
     this.parser = parser;
   }
@@ -1193,12 +1193,12 @@ export class EqualityContext extends ParserRuleContext {
     return this.getTypedRuleContext(ComparisonContext, i) as ComparisonContext;
   }
   public get ruleIndex(): number {
-    return HiExpressionParser.RULE_equality;
+    return TemplateXExpressionParser.RULE_equality;
   }
 }
 
 export class ComparisonContext extends ParserRuleContext {
-  constructor(parser?: HiExpressionParser, parent?: ParserRuleContext, invokingState?: number) {
+  constructor(parser?: TemplateXExpressionParser, parent?: ParserRuleContext, invokingState?: number) {
     super(parent, invokingState);
     this.parser = parser;
   }
@@ -1209,12 +1209,12 @@ export class ComparisonContext extends ParserRuleContext {
     return this.getTypedRuleContext(AdditiveContext, i) as AdditiveContext;
   }
   public get ruleIndex(): number {
-    return HiExpressionParser.RULE_comparison;
+    return TemplateXExpressionParser.RULE_comparison;
   }
 }
 
 export class AdditiveContext extends ParserRuleContext {
-  constructor(parser?: HiExpressionParser, parent?: ParserRuleContext, invokingState?: number) {
+  constructor(parser?: TemplateXExpressionParser, parent?: ParserRuleContext, invokingState?: number) {
     super(parent, invokingState);
     this.parser = parser;
   }
@@ -1225,12 +1225,12 @@ export class AdditiveContext extends ParserRuleContext {
     return this.getTypedRuleContext(MultiplicativeContext, i) as MultiplicativeContext;
   }
   public get ruleIndex(): number {
-    return HiExpressionParser.RULE_additive;
+    return TemplateXExpressionParser.RULE_additive;
   }
 }
 
 export class MultiplicativeContext extends ParserRuleContext {
-  constructor(parser?: HiExpressionParser, parent?: ParserRuleContext, invokingState?: number) {
+  constructor(parser?: TemplateXExpressionParser, parent?: ParserRuleContext, invokingState?: number) {
     super(parent, invokingState);
     this.parser = parser;
   }
@@ -1241,12 +1241,12 @@ export class MultiplicativeContext extends ParserRuleContext {
     return this.getTypedRuleContext(UnaryContext, i) as UnaryContext;
   }
   public get ruleIndex(): number {
-    return HiExpressionParser.RULE_multiplicative;
+    return TemplateXExpressionParser.RULE_multiplicative;
   }
 }
 
 export class UnaryContext extends ParserRuleContext {
-  constructor(parser?: HiExpressionParser, parent?: ParserRuleContext, invokingState?: number) {
+  constructor(parser?: TemplateXExpressionParser, parent?: ParserRuleContext, invokingState?: number) {
     super(parent, invokingState);
     this.parser = parser;
   }
@@ -1257,12 +1257,12 @@ export class UnaryContext extends ParserRuleContext {
     return this.getTypedRuleContext(PostfixContext, 0) as PostfixContext;
   }
   public get ruleIndex(): number {
-    return HiExpressionParser.RULE_unary;
+    return TemplateXExpressionParser.RULE_unary;
   }
 }
 
 export class PostfixContext extends ParserRuleContext {
-  constructor(parser?: HiExpressionParser, parent?: ParserRuleContext, invokingState?: number) {
+  constructor(parser?: TemplateXExpressionParser, parent?: ParserRuleContext, invokingState?: number) {
     super(parent, invokingState);
     this.parser = parser;
   }
@@ -1270,10 +1270,10 @@ export class PostfixContext extends ParserRuleContext {
     return this.getTypedRuleContext(PrimaryContext, 0) as PrimaryContext;
   }
   public Identifier_list(): TerminalNode[] {
-    return this.getTokens(HiExpressionParser.Identifier);
+    return this.getTokens(TemplateXExpressionParser.Identifier);
   }
   public Identifier(i: number): TerminalNode {
-    return this.getToken(HiExpressionParser.Identifier, i);
+    return this.getToken(TemplateXExpressionParser.Identifier, i);
   }
   public expression_list(): ExpressionContext[] {
     return this.getTypedRuleContexts(ExpressionContext) as ExpressionContext[];
@@ -1282,23 +1282,23 @@ export class PostfixContext extends ParserRuleContext {
     return this.getTypedRuleContext(ExpressionContext, i) as ExpressionContext;
   }
   public get ruleIndex(): number {
-    return HiExpressionParser.RULE_postfix;
+    return TemplateXExpressionParser.RULE_postfix;
   }
 }
 
 export class PrimaryContext extends ParserRuleContext {
-  constructor(parser?: HiExpressionParser, parent?: ParserRuleContext, invokingState?: number) {
+  constructor(parser?: TemplateXExpressionParser, parent?: ParserRuleContext, invokingState?: number) {
     super(parent, invokingState);
     this.parser = parser;
   }
   public Number(): TerminalNode {
-    return this.getToken(HiExpressionParser.Number, 0);
+    return this.getToken(TemplateXExpressionParser.Number, 0);
   }
   public String(): TerminalNode {
-    return this.getToken(HiExpressionParser.String, 0);
+    return this.getToken(TemplateXExpressionParser.String, 0);
   }
   public Identifier(): TerminalNode {
-    return this.getToken(HiExpressionParser.Identifier, 0);
+    return this.getToken(TemplateXExpressionParser.Identifier, 0);
   }
   public arguments(): ArgumentsContext {
     return this.getTypedRuleContext(ArgumentsContext, 0) as ArgumentsContext;
@@ -1310,12 +1310,12 @@ export class PrimaryContext extends ParserRuleContext {
     return this.getTypedRuleContext(MembersContext, 0) as MembersContext;
   }
   public get ruleIndex(): number {
-    return HiExpressionParser.RULE_primary;
+    return TemplateXExpressionParser.RULE_primary;
   }
 }
 
 export class ArgumentsContext extends ParserRuleContext {
-  constructor(parser?: HiExpressionParser, parent?: ParserRuleContext, invokingState?: number) {
+  constructor(parser?: TemplateXExpressionParser, parent?: ParserRuleContext, invokingState?: number) {
     super(parent, invokingState);
     this.parser = parser;
   }
@@ -1326,12 +1326,12 @@ export class ArgumentsContext extends ParserRuleContext {
     return this.getTypedRuleContext(ExpressionContext, i) as ExpressionContext;
   }
   public get ruleIndex(): number {
-    return HiExpressionParser.RULE_arguments;
+    return TemplateXExpressionParser.RULE_arguments;
   }
 }
 
 export class MembersContext extends ParserRuleContext {
-  constructor(parser?: HiExpressionParser, parent?: ParserRuleContext, invokingState?: number) {
+  constructor(parser?: TemplateXExpressionParser, parent?: ParserRuleContext, invokingState?: number) {
     super(parent, invokingState);
     this.parser = parser;
   }
@@ -1342,22 +1342,22 @@ export class MembersContext extends ParserRuleContext {
     return this.getTypedRuleContext(MemberContext, i) as MemberContext;
   }
   public get ruleIndex(): number {
-    return HiExpressionParser.RULE_members;
+    return TemplateXExpressionParser.RULE_members;
   }
 }
 
 export class MemberContext extends ParserRuleContext {
-  constructor(parser?: HiExpressionParser, parent?: ParserRuleContext, invokingState?: number) {
+  constructor(parser?: TemplateXExpressionParser, parent?: ParserRuleContext, invokingState?: number) {
     super(parent, invokingState);
     this.parser = parser;
   }
   public String(): TerminalNode {
-    return this.getToken(HiExpressionParser.String, 0);
+    return this.getToken(TemplateXExpressionParser.String, 0);
   }
   public expression(): ExpressionContext {
     return this.getTypedRuleContext(ExpressionContext, 0) as ExpressionContext;
   }
   public get ruleIndex(): number {
-    return HiExpressionParser.RULE_member;
+    return TemplateXExpressionParser.RULE_member;
   }
 }

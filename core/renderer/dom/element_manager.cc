@@ -10,17 +10,20 @@ namespace templatex {
 namespace {
 void AppendProperties(MutationBatch& batch, const std::string& id, const ElementData* before,
                       const ElementData& after) {
-  auto append = [&](PropertyDomain domain, const Value::Object& old, const Value::Object& next) {
-    for (const auto& [name, value] : next) {
-      auto found = old.find(name);
-      if (found == old.end() || found->second != value)
-        batch.emplace_back(SetProperty{id, domain, name, value});
-    }
-    for (const auto& [name, value] : old)
-      if (!next.contains(name)) batch.emplace_back(SetProperty{id, domain, name, std::nullopt});
-  };
-  append(PropertyDomain::kProps, before ? before->Props() : Value::Object{}, after.Props());
-  append(PropertyDomain::kStyle, before ? before->Style() : Value::Object{}, after.Style());
+  for (auto domain : {PropertyDomain::kProps, PropertyDomain::kStyle}) {
+    const size_t start = batch.size();
+    after.VisitPropertyChanges(
+        domain, before, [&](std::string_view name, std::optional<Value> value) {
+          batch.emplace_back(SetProperty{id, domain, std::string(name), std::move(value)});
+        });
+    // Preserve the historical mutation order: assignments by name, then removals by name.
+    std::sort(batch.begin() + start, batch.end(), [](const Mutation& a, const Mutation& b) {
+      const auto& left = std::get<SetProperty>(a);
+      const auto& right = std::get<SetProperty>(b);
+      if (left.value.has_value() != right.value.has_value()) return left.value.has_value();
+      return left.name < right.name;
+    });
+  }
   if ((!before && !after.action.empty()) || (before && before->action != after.action))
     batch.emplace_back(SetEvent{id, after.action});
 }

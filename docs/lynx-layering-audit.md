@@ -323,3 +323,13 @@ descendants retain their enclosing view. Native List consumes gap for cell
 spacing, and registered component factories still receive their raw styles.
 Web continues to use DOM layout. The diagnostic snapshot retains the logical
 tree and absolute Yoga frames.
+
+The paint snapshot stores surviving nodes in preorder. Parent and sibling
+indices support the same detach, reinsert and frame operations without copying
+JSON IDs into intermediate ordered sets. Its ID lookup borrows from retained
+immutable layout records. This preserves TemplateX's string IDs across batches
+while using integers within each snapshot, corresponding to Lynx's integer
+painting IDs. As in `core/renderer/dom/fiber/fiber_element.cc` and
+`core/renderer/ui_wrapper/layout/layout_context.cc`, property changes and layout
+updates remain distinct. UIKit accumulates property-specific dirty bits until
+the end of the batch.

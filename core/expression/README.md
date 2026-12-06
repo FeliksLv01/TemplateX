@@ -105,4 +105,4 @@ Consumer repositories should commit or package the generated JavaScript and WebA
 
 Full schema-driven static type checking, user-defined pure-function registration, cache version keys, static dependency analysis, cycle detection for business-derived values, and structured error objects. The template runtime uses the expression engine for property bindings and click-time event parameters; this does not make the remaining capabilities complete.
 
-The language specification is `HiExpression.g4`. Keep the native parser, the generated TypeScript parser, and their fixtures aligned when changing the grammar.
+The language specification is `TemplateXExpression.g4`. Keep the native parser, the generated TypeScript parser, and their fixtures aligned when changing the grammar.

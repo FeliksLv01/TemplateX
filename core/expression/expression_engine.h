@@ -58,13 +58,16 @@ class CompiledExpression final {
                   ExpressionInputCache& cache) const;
   // The assembler validates JSON once at ingestion. Charge only evaluated values.
   Status EvaluateValidated(const Value& context, ExpressionResult* output) const;
+  // Append binding reads directly into assembler-owned storage.
+  Status EvaluateValidated(const Value& context, ExpressionResult* output,
+                           std::vector<std::string>& reads) const;
   // Non-optional member chain with literal string keys; empty for computed expressions.
   const std::vector<std::string>& StaticMemberPath() const;
   ~CompiledExpression();
 
  private:
   Status EvaluateImpl(const Value&, ExpressionResult*, ExpressionInputCache*,
-                      bool validated = false) const;
+                      bool validated = false, std::vector<std::string>* reads = nullptr) const;
   explicit CompiledExpression(std::unique_ptr<Impl> impl);
   std::unique_ptr<Impl> impl_;
 };

@@ -10,6 +10,29 @@ private func string(_ text: TXAppleString) -> String {
     String(decoding: UnsafeBufferPointer(start: text.bytes, count: text.count), as: UTF8.self)
 }
 
+// Return static Swift strings for common paint keys, including long UTF-8 names.
+private func propertyName(_ text: TXAppleString) -> String {
+    func matches(_ literal: StaticString) -> Bool {
+        text.count == literal.utf8CodeUnitCount && memcmp(text.bytes!, literal.utf8Start, text.count) == 0
+    }
+    switch text.count {
+    case 3 where matches("url"): return "url"
+    case 4 where matches("text"): return "text"
+    case 5 where matches("color"): return "color"
+    case 7 where matches("opacity"): return "opacity"
+    case 8 where matches("fontSize"): return "fontSize"
+    case 10 where matches("fontWeight"): return "fontWeight"
+    case 15 where matches("backgroundColor"): return "backgroundColor"
+    case 16 where matches("borderRightColor"): return "borderRightColor"
+    case 17 where matches("borderBottomColor"): return "borderBottomColor"
+    case 19 where matches("borderTopLeftRadius"): return "borderTopLeftRadius"
+    case 20 where matches("borderTopRightRadius"): return "borderTopRightRadius"
+    case 22 where matches("borderBottomLeftRadius"): return "borderBottomLeftRadius"
+    case 23 where matches("borderBottomRightRadius"): return "borderBottomRightRadius"
+    default: return string(text)
+    }
+}
+
 private struct ValueReader {
     let records: UnsafeBufferPointer<TXAppleValue>
     var index: Int
@@ -105,7 +128,7 @@ enum TXNativeBatch {
                 input = .owned(try reader.read())
             }
         }
-        return (string(op.id), op.style ? .style : .props, string(op.argument), input)
+        return (string(op.id), op.style ? .style : .props, propertyName(op.argument), input)
     }
 
     static func operation(_ op: TXAppleOp, values: UnsafeBufferPointer<TXAppleValue>) throws -> TXRenderOperation {

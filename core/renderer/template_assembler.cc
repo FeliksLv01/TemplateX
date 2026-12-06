@@ -164,7 +164,7 @@ void CompileValues(const J& v, Cache& cache) {
     for (auto i = v.MemberBegin(); i != v.MemberEnd(); ++i) CompileValues(i->value, cache);
 }
 Value Evaluate(const J& v, const Value& context, const Cache& cache, size_t depth = 0,
-               std::set<std::string>* reads = nullptr) {
+               std::vector<std::string>* reads = nullptr) {
   if (depth > 32) Fail("binding depth exceeded");
   auto source = Source(v);
   if (!source.empty()) {
@@ -172,10 +172,10 @@ Value Evaluate(const J& v, const Value& context, const Cache& cache, size_t dept
     if (i == cache.expressions.end()) Fail("expression not compiled");
     ++cache.evaluations;
     ExpressionResult result;
-    auto status = i->second->EvaluateValidated(context, &result);
+    auto status = reads ? i->second->EvaluateValidated(context, &result, *reads)
+                        : i->second->EvaluateValidated(context, &result);
     if (!status.ok()) Fail(status.message());
-    if (reads) reads->insert(result.reads.begin(), result.reads.end());
-    return result.value;  // Evaluated strings/objects are data, never executed again.
+    return std::move(result.value);  // Evaluated strings/objects are data, never executed again.
   }
   if (v.IsString()) {
     auto s = String(v);
@@ -196,7 +196,7 @@ Value Evaluate(const J& v, const Value& context, const Cache& cache, size_t dept
   return Convert(v);
 }
 Value EvaluateProperty(const J& value, const PropertyDefinition* property, const Value& context,
-                       const Cache& cache, std::set<std::string>* reads) {
+                       const Cache& cache, std::vector<std::string>* reads) {
   if (property && property->domain == PropertyDomain::kStyle) {
     const auto type = property->type;
     const bool color =
@@ -218,7 +218,7 @@ Value EvaluateProperty(const J& value, const PropertyDefinition* property, const
           if (entry == object->end()) Fail("MissingError: " + reference.path);
           current = &entry->second;
         }
-        if (reads) reads->insert(reference.path);
+        if (reads) reads->push_back(reference.path);
         return *current;
       }
     }
@@ -273,25 +273,22 @@ struct Binding {
   bool has_item;
   std::string custom_name = {}, custom_type = {};
   Value evaluated = {}, component_props = {};
-  std::set<std::string> reads = {};
+  std::vector<std::string> reads = {};
 };
-std::set<std::string> DataReads(std::set<std::string> reads) {
-  // The evaluator records context ancestors too. A concrete data read shadows
-  // /data; otherwise expressions consuming the whole data object keep it.
-  for (const auto& read : reads) {
-    if (read.starts_with("/data/")) {
-      reads.erase("/data");
-      break;
-    }
+void NormalizeReads(std::vector<std::string>& reads) {
+  std::sort(reads.begin(), reads.end());
+  reads.erase(std::unique(reads.begin(), reads.end()), reads.end());
+  // Concrete reads shadow broad ancestor subscriptions. Item data is scoped to its binding.
+  for (std::string_view ancestor : {"/data", "/theme", "/theme/color", "/theme/font"}) {
+    auto it = std::lower_bound(reads.begin(), reads.end(), ancestor);
+    if (it == reads.end() || *it != ancestor) continue;
+    if (std::any_of(it + 1, reads.end(), [&](std::string_view path) {
+          return path.size() > ancestor.size() && path.starts_with(ancestor) &&
+                 path[ancestor.size()] == '/';
+        }))
+      reads.erase(it);
   }
-  for (const auto& ancestor : {"/theme", "/theme/color", "/theme/font"}) {
-    const std::string prefix = std::string(ancestor) + "/";
-    if (std::any_of(reads.begin(), reads.end(),
-                    [&](const auto& read) { return read.starts_with(prefix); }))
-      reads.erase(ancestor);
-  }
-  reads.erase("/item");
-  return reads;
+  std::erase(reads, "/item");
 }
 std::string FitFromMode(const std::string& mode) {
   if (mode == "aspectFit") return "contain";
@@ -339,14 +336,12 @@ struct Snapshot {
     dependencies = DependencyIndex();
     for (auto& binding : previous) {
       if (!keep(binding.id)) continue;
-      auto reads = binding.reads;
-      AddBinding(std::move(binding), std::move(reads));
+      AddBinding(std::move(binding));
     }
   }
-  void AddBinding(Binding binding, std::set<std::string> reads) {
-    binding.reads = reads;
+  void AddBinding(Binding binding) {
     binding_lookup.emplace(std::make_pair(binding.id, binding.source), bindings.size());
-    dependencies.Replace(bindings.size(), DataReads(std::move(reads)));
+    dependencies.Replace(bindings.size(), binding.reads);
     bindings.push_back(std::move(binding));
   }
 };
@@ -396,7 +391,8 @@ struct TemplateAssembler::Impl {
           auto it = data.find(path[1]);
           if (it == data.end()) Fail("MissingError: missing list items");
           ++expressions.evaluations;
-          out.AddBinding(std::move(binding), {"/data/" + Pointer(path[1])});
+          binding.reads.push_back("/data/" + Pointer(path[1]));
+          out.AddBinding(std::move(binding));
           return it->second;
         }
       }
@@ -405,21 +401,24 @@ struct TemplateAssembler::Impl {
     if (affected && old != current.binding_lookup.end() && !affected->contains(old->second)) {
       const auto& previous = current.bindings[old->second];
       if (previous.item == binding.item &&
-          (previous.index == binding.index || !previous.reads.contains("/index")) &&
+          (previous.index == binding.index ||
+           !std::binary_search(previous.reads.begin(), previous.reads.end(), "/index")) &&
           previous.component_props == binding.component_props) {
         binding.evaluated = previous.evaluated;
         auto value = binding.evaluated;
-        out.AddBinding(std::move(binding), previous.reads);
+        binding.reads = previous.reads;
+        out.AddBinding(std::move(binding));
         return value;
       }
     }
-    std::set<std::string> reads;
+    auto& reads = binding.reads;
     auto value =
         EvaluateProperty(*binding.source, override_property ? override_property : binding.property,
                          context, expressions, &reads);
     if (!reads.empty()) {
       binding.evaluated = value;
-      out.AddBinding(std::move(binding), std::move(reads));
+      NormalizeReads(reads);
+      out.AddBinding(std::move(binding));
     }
     return value;
   }
@@ -1069,12 +1068,12 @@ struct TemplateAssembler::Impl {
     struct Change {
       size_t index;
       Value value;
-      std::set<std::string> reads;
+      std::vector<std::string> reads;
     };
     std::vector<Change> updates;
     for (auto i : affected) {
       auto& binding = current.bindings[i];
-      std::set<std::string> reads;
+      std::vector<std::string> reads;
       auto value = EvaluateProperty(
           *binding.source, binding.property,
           Context(next, binding.has_item ? &binding.item : nullptr, binding.index, nullptr,
@@ -1088,10 +1087,11 @@ struct TemplateAssembler::Impl {
         Fail(binding.id + "." +
              (binding.property->domain == PropertyDomain::kProps ? "props." : "style.") +
              std::string(binding.property->name) + " " + error);
+      NormalizeReads(reads);
       updates.push_back({i, std::move(value), std::move(reads)});
     }
     auto dependencies = current.dependencies;
-    for (auto& update : updates) dependencies.Replace(update.index, DataReads(update.reads));
+    for (auto& update : updates) dependencies.Replace(update.index, update.reads);
     std::map<std::string, ElementData> node_updates;
     for (auto& update : updates) {
       auto& binding = current.bindings[update.index];

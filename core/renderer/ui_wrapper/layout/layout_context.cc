@@ -117,6 +117,7 @@ Status LayoutContext::Apply(const MutationBatch& mutations) {
             if (ComponentName(op.type).empty() && op.type != ComponentType::kCustom)
               return Status::InvalidArgument("invalid node type");
             auto node = std::make_shared<Impl::Node>();
+            node->id = op.id;
             node->generation = ++impl_->generation;
             node->data.type = op.type;
             node->data.custom_type = op.custom_type;

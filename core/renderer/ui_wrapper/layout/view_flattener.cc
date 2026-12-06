@@ -86,27 +86,25 @@ void DiffProperties(MutationBatch& batch, const std::string& id, PropertyDomain 
 
 // The longest increasing subsequence of old sibling indices is exactly the
 // largest set of surviving edges we can leave attached in the new order.
-void KeepOrderedEdges(const FlattenedNode& parent, const FlattenedNode& next_parent,
-                      const FlattenedTree& previous, const FlattenedTree& next,
-                      std::set<std::string>& kept) {
-  std::map<std::string, size_t> indices;
-  for (size_t i = 0; i < parent.children.size(); ++i) indices[parent.children[i]] = i;
-  std::vector<size_t> tails, predecessor(parent.children.size(), parent.children.size());
-  for (const auto& id : next_parent.children) {
-    auto old = indices.find(id);
-    if (old == indices.end() ||
-        previous.nodes.at(id).source->generation != next.nodes.at(id).source->generation)
-      continue;
-    auto pos = std::lower_bound(tails.begin(), tails.end(), old->second);
-    if (pos != tails.begin()) predecessor[old->second] = *(pos - 1);
+void KeepOrderedEdges(size_t parent, const FlattenedNode& next_parent,
+                      const FlattenedTree& previous, const std::vector<size_t>& old_indices,
+                      std::vector<uint8_t>& kept, std::vector<size_t>& tails,
+                      std::vector<size_t>& predecessor) {
+  tails.clear();
+  for (auto index : next_parent.children) {
+    auto old = old_indices[index];
+    if (old == kNoParent || previous.nodes[old].parent != parent) continue;
+    auto position = [&](size_t child) { return previous.nodes[old_indices[child]].sibling_index; };
+    auto pos = std::lower_bound(tails.begin(), tails.end(), position(index),
+                                [&](size_t child, size_t rank) { return position(child) < rank; });
+    if (pos != tails.begin()) predecessor[index] = *(pos - 1);
     if (pos == tails.end())
-      tails.push_back(old->second);
+      tails.push_back(index);
     else
-      *pos = old->second;
+      *pos = index;
   }
   if (!tails.empty())
-    for (size_t i = tails.back(); i < parent.children.size(); i = predecessor[i])
-      kept.insert(parent.children[i]);
+    for (size_t i = tails.back(); i != kNoParent; i = predecessor[i]) kept[i] = true;
 }
 }  // namespace
 
@@ -131,13 +129,16 @@ void RecordPaintProperty(LayoutNode& node, const SetProperty& property) {
 
 FlattenedTree FlattenViews(const LayoutNodes& nodes, const std::string& root,
                            const LayoutResult& layout) {
-  std::map<std::string, Rect> absolute;
-  for (const auto& frame : layout.frames) absolute.emplace(frame.component_id, frame.frame);
-  std::set<std::string> flatten;
+  std::unordered_map<std::string_view, size_t> frames;
+  frames.reserve(layout.frames.size());
+  for (size_t i = 0; i < layout.frames.size(); ++i)
+    frames.emplace(layout.frames[i].component_id, i);
+  std::vector<uint8_t> flatten(layout.frames.size());
   auto measure = [&](auto& self, const std::string& id, bool required) -> Bounds {
     const auto& node = *nodes.at(id);
     const auto& data = node.data;
-    const auto frame = absolute.at(id);
+    auto index = frames.at(id);
+    const auto& frame = layout.frames[index].frame;
     Bounds bounds{frame.x, frame.y, double(frame.x) + frame.width, double(frame.y) + frame.height,
                   data.border.Get().box_shadow.has_value() || data.type == ComponentType::kCard ||
                       !HasNativePainter(data.type)};
@@ -152,51 +153,69 @@ FlattenedTree FlattenViews(const LayoutNodes& nodes, const std::string& root,
     // Native hit testing also consults ancestor bounds for visible overflow.
     if (!required && CanFlatten(data) && inside &&
         (data.overflow == "visible" || !bounds.casts_shadow))
-      flatten.insert(id);
+      flatten[index] = true;
     return bounds;
   };
   measure(measure, root, true);
   FlattenedTree tree;
-  auto visit = [&](auto& self, const std::string& id, const std::string& parent) -> void {
+  tree.nodes.reserve(nodes.size());
+  tree.indices.reserve(nodes.size());
+  auto visit = [&](auto& self, const std::string& id, size_t parent, Rect origin) -> void {
     const auto& source = nodes.at(id);
-    bool retained = !flatten.contains(id);
-    if (retained) {
-      Rect frame = absolute.at(id);
-      if (!parent.empty()) {
-        auto origin = absolute.at(parent);
-        frame.x -= origin.x;
-        frame.y -= origin.y;
-        tree.nodes.at(parent).children.push_back(id);
+    auto frame_index = frames.at(id);
+    if (!flatten[frame_index]) {
+      auto frame = layout.frames[frame_index].frame;
+      auto relative = frame;
+      size_t index = tree.nodes.size(), sibling = 0;
+      if (parent != kNoParent) {
+        relative.x -= origin.x;
+        relative.y -= origin.y;
+        auto& children = tree.nodes[parent].children;
+        sibling = children.size();
+        children.push_back(index);
       }
-      tree.nodes.emplace(id, FlattenedNode{source, parent, {}, frame});
-      tree.preorder.push_back(id);
+      tree.indices.emplace(source->id, index);
+      tree.nodes.push_back({source, parent, sibling, {}, relative});
+      parent = index;
+      origin = frame;
     }
-    for (const auto& child : source->children) self(self, child, retained ? id : parent);
+    for (const auto& child : source->children) self(self, child, parent, origin);
   };
-  visit(visit, root, {});
+  visit(visit, root, kNoParent, {});
   return tree;
 }
 
 MutationBatch FlattenedDiff(const FlattenedTree& previous, const FlattenedTree& next) {
   MutationBatch batch;
-  std::set<std::string> kept;
-  auto survives = [&](const std::string& id) {
-    auto old = previous.nodes.find(id);
-    auto current = next.nodes.find(id);
-    return old != previous.nodes.end() && current != next.nodes.end() &&
-           old->second.source->generation == current->second.source->generation;
-  };
-  for (const auto& [id, parent] : previous.nodes)
-    if (!parent.children.empty() && survives(id))
-      KeepOrderedEdges(parent, next.nodes.at(id), previous, next, kept);
-  for (const auto& [id, node] : previous.nodes)
-    if (!node.parent.empty() && !kept.contains(id))
-      batch.emplace_back(RemoveChild{node.parent, id});
-  for (auto it = previous.preorder.rbegin(); it != previous.preorder.rend(); ++it)
-    if (!survives(*it)) batch.emplace_back(DeleteNode{*it});
-  for (const auto& id : next.preorder) {
-    const auto& source = *next.nodes.at(id).source;
-    const auto* old = survives(id) ? previous.nodes.at(id).source.get() : nullptr;
+  std::vector<size_t> old_indices(next.nodes.size(), kNoParent);
+  std::vector<size_t> new_indices(previous.nodes.size(), kNoParent);
+  std::vector<uint8_t> kept(next.nodes.size());
+  for (size_t i = 0; i < next.nodes.size(); ++i) {
+    const auto& source = *next.nodes[i].source;
+    auto old = previous.indices.find(source.id);
+    if (old != previous.indices.end() &&
+        previous.nodes[old->second].source->generation == source.generation) {
+      old_indices[i] = old->second;
+      new_indices[old->second] = i;
+    }
+  }
+  std::vector<size_t> tails, predecessor(next.nodes.size(), kNoParent);
+  for (size_t i = 0; i < next.nodes.size(); ++i)
+    if (old_indices[i] != kNoParent && !next.nodes[i].children.empty())
+      KeepOrderedEdges(old_indices[i], next.nodes[i], previous, old_indices, kept, tails,
+                       predecessor);
+  for (size_t i = 0; i < previous.nodes.size(); ++i) {
+    const auto& node = previous.nodes[i];
+    if (node.parent != kNoParent && (new_indices[i] == kNoParent || !kept[new_indices[i]]))
+      batch.emplace_back(RemoveChild{previous.nodes[node.parent].source->id, node.source->id});
+  }
+  for (size_t i = previous.nodes.size(); i-- > 0;)
+    if (new_indices[i] == kNoParent) batch.emplace_back(DeleteNode{previous.nodes[i].source->id});
+  for (size_t i = 0; i < next.nodes.size(); ++i) {
+    const auto& source = *next.nodes[i].source;
+    const auto& id = source.id;
+    const auto* old =
+        old_indices[i] == kNoParent ? nullptr : previous.nodes[old_indices[i]].source.get();
     if (old == &source) continue;
     if (!old) batch.emplace_back(CreateNode{id, source.data.type, source.data.custom_type});
     DiffProperties(batch, id, PropertyDomain::kProps, old ? &old->props : nullptr, source.props,
@@ -206,25 +225,25 @@ MutationBatch FlattenedDiff(const FlattenedTree& previous, const FlattenedTree& 
     if (old ? old->data.action != source.data.action : !source.data.action.empty())
       batch.emplace_back(SetEvent{id, source.data.action});
   }
-  const auto& root = next.preorder.front();
-  bool root_changed =
-      previous.preorder.empty() || previous.preorder.front() != root || !survives(root);
-  if (root_changed) batch.emplace_back(SetRoot{root});
-  for (const auto& id : next.preorder) {
-    const auto& node = next.nodes.at(id);
-    for (size_t i = 0; i < node.children.size(); ++i)
-      if (!kept.contains(node.children[i]))
-        batch.emplace_back(InsertChild{id, node.children[i], i});
+  const bool root_changed = old_indices.front() != 0;
+  if (root_changed) batch.emplace_back(SetRoot{next.nodes.front().source->id});
+  for (size_t index = 0; index < next.nodes.size(); ++index) {
+    const auto& node = next.nodes[index];
+    const auto& id = node.source->id;
+    for (auto child : node.children)
+      if (!kept[child])
+        batch.emplace_back(
+            InsertChild{id, next.nodes[child].source->id, next.nodes[child].sibling_index});
     const auto& f = node.relative_frame;
-    if (survives(id)) {
-      const auto& old = previous.nodes.at(id).relative_frame;
+    if (old_indices[index] != kNoParent) {
+      const auto& old = previous.nodes[old_indices[index]].relative_frame;
       if (old.x == f.x && old.y == f.y && old.width == f.width && old.height == f.height) continue;
     }
     batch.emplace_back(SetLayout{id, f.x, f.y, f.width, f.height});
   }
-  const auto& size = next.nodes.at(root).relative_frame;
-  if (root_changed || previous.nodes.at(root).relative_frame.width != size.width ||
-      previous.nodes.at(root).relative_frame.height != size.height)
+  const auto& size = next.nodes.front().relative_frame;
+  if (root_changed || previous.nodes.front().relative_frame.width != size.width ||
+      previous.nodes.front().relative_frame.height != size.height)
     batch.emplace_back(SetRootSize{size.width, size.height});
   return batch;
 }
