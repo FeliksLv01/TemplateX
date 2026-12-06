@@ -66,8 +66,7 @@ warning/error diagnostics through the same callback with a `[Yoga]` prefix.
 
 `TXTemplateEngine(context)` defaults to typed operations. Set `onBatch` before loading and
 pass each received array to `TXNativeRenderer.apply` on the UI thread. Core retains
-typed values through the UI queue; `platform/common/render_batch.cc` encodes only
-ordered operations at JNI. Successful renders do not generate tree snapshots or
+typed values through the UI queue. JNI sends ordered operations as one little-endian direct byte buffer. Successful renders do not generate tree snapshots or
 call DiffSnapshot. The existing request sequence remains a Shell ordering guard,
 not a rendering revision or acknowledgement.
 
@@ -104,3 +103,37 @@ TXTemplateEngine and full initial mount. reset/close cancel queued work before r
 the old Surface. Consumer failure closes both entries. The standalone screen
 still uses the DSL sample; A2UIEngineTest exercises JNI, TXNativeRenderer reuse,
 current action context, invalid input, delete/recreate/reset and callback failure.
+
+## Android V2 rendering and prefetch
+
+The JNI buffer is borrowed for one synchronous callback. TXView reads the nine
+mutation kinds directly. The public engine observer receives an owning JSONArray
+assembled from those same fields. Both paths preserve explicit null separately
+from property removal. Text measurement accepts typed UTF-8 text and font
+metrics. A synchronized 512-entry LRU holds layout and intrinsic dimensions.
+Cache keys include constraint mode, pixel width and paint attributes, including
+color because StaticLayout retains its paint. TXNativeTextView draws the layout
+with the node's border and padding offsets.
+
+Each renderer retains at most 32 detached views per supported component type
+(View, Row, Column, Text, Image and Card). A view returned through public
+`viewForId` remains exclusive to that node, so references held by the host cannot
+later act on another node. Closing a renderer discards its pool.
+
+```kotlin
+TXTemplatePrefetcher.prefetch("detail", txbBytes, dataJson, widthDp) {
+    view.loadBinaryTemplate(txbBytes, dataJson, "detail")
+}
+```
+
+Use the same key, input, width and theme for preparation and loading. JSON uses
+`prefetch(key, json, width)` and `loadTemplate(json, prefetchKey)`. Cancellation,
+batch limits and density fallback are described in the [public API](../../docs/public-api.md).
+
+The Lynx reference path is `core/renderer/dom/element.cc` (style updates),
+`core/renderer/ui_wrapper/layout/layout_node.cc` (dirty layout),
+`core/renderer/ui_wrapper/painting/android/painting_context_android.cc` and
+`platform/android/lynx_android/src/main/java/com/lynx/tasm/behavior/PaintingContext.java`
+(UI operations). Its `shadow/TextLayout.java` and `ui/text/UIText.java` separate
+layout from drawing. TemplateX encodes its closed JSON mutation vocabulary and
+uses Yoga frames, with intrinsic measurement on the layout runner.

@@ -19,10 +19,21 @@ class TXTemplateEngine(context: Context, private val debugSnapshots: Boolean = f
          */
         internal fun setLogCallback(callback: ((TXLogLevel, String) -> Unit)?): Boolean =
             setLogSink(callback?.let { LogSink(it) })
-        @JvmStatic private external fun create(runtime: TXTemplateEngine, debugSnapshots: Boolean): Long
+        @JvmStatic private fun measure(runtime: TXTemplateEngine?, text: ByteArray, size: Float, weight: Int,
+            lines: Int, align: Int, lineHeight: Float, spacing: Float, width: Float, mode: Int): FloatArray {
+            val alignment = when (align) { 1 -> "center"; 2 -> "right"; else -> "left" }
+            return (runtime?.textMeasurer ?: TXNativeTextMeasurer.standard).measure(
+                text.toString(Charsets.UTF_8), size, weight, lines, alignment, lineHeight, spacing, width, mode)
+        }
+        @JvmStatic private external fun create(runtime: TXTemplateEngine, debugSnapshots: Boolean, standardDensity: Boolean): Long
         @JvmStatic private external fun destroy(handle: Long)
         @JvmStatic private external fun runTask(task: Long)
-        @JvmStatic private external fun load(handle: Long, json: ByteArray, width: Float)
+        @JvmStatic private external fun load(handle: Long, input: ByteArray, data: ByteArray?, width: Float, key: ByteArray?)
+        @JvmStatic @JvmName("reservePrefetch") internal external fun reservePrefetch(key: ByteArray): Long
+        @JvmStatic @JvmName("preparePrefetch") internal external fun preparePrefetch(key: ByteArray, ticket: Long, input: ByteArray,
+            data: ByteArray?, width: Float, count: Int, theme: ByteArray): Boolean
+        @JvmStatic @JvmName("cancelPrefetch") internal external fun cancelPrefetch(key: ByteArray)
+        @JvmStatic @JvmName("clearPrefetch") internal external fun clearPrefetch()
         @JvmStatic private external fun registerComponent(handle: Long, manifest: ByteArray)
         @JvmStatic private external fun dispatch(handle: Long, event: ByteArray, payload: ByteArray)
         @JvmStatic private external fun update(handle: Long, json: ByteArray)
@@ -45,9 +56,10 @@ class TXTemplateEngine(context: Context, private val debugSnapshots: Boolean = f
         }
     }
     private val main = Handler(Looper.getMainLooper())
-    val textMeasurer = TXNativeTextMeasurer(context)
+    val textMeasurer = TXNativeTextMeasurer.forContext(context)
     val components = TXNativeComponentRegistry(this)
     var onSnapshot: ((JSONObject) -> Unit)? = null
+    internal var onParcel: ((java.nio.ByteBuffer) -> Unit)? = null
     var onBatch: ((JSONArray) -> Unit)? = null
     var onError: ((String) -> Unit)? = null
     private var handle = 0L
@@ -55,7 +67,7 @@ class TXTemplateEngine(context: Context, private val debugSnapshots: Boolean = f
     val isClosed: Boolean get() { ui(); return handle == 0L }
     private var committed = 0L
     init {
-        ui(); handle = create(this, debugSnapshots); check(handle != 0L)
+        ui(); handle = create(this, debugSnapshots, textMeasurer === TXNativeTextMeasurer.standard); check(handle != 0L)
         updateTheme(handle, TXConfiguration.themeJSON.toByteArray())
         val weak = java.lang.ref.WeakReference(this)
         themeObserver = TXConfiguration.observe { json ->
@@ -76,16 +88,12 @@ class TXTemplateEngine(context: Context, private val debugSnapshots: Boolean = f
         return true
     }
     @Suppress("unused")
-    private fun measure(json: ByteArray, w: Float, wm: Int, h: Float, hm: Int): FloatArray {
-        check(Looper.myLooper() != Looper.getMainLooper()) { "Layout must run on the engine worker" }
-        return textMeasurer.measure(json, w, wm, h, hm)
-    }
-    @Suppress("unused")
-    private fun applyBatch(batch: ByteArray): Boolean {
+    private fun applyBatch(batch: java.nio.ByteBuffer): Boolean {
         ui()
         if (handle == 0L) return false
         return try {
-            onBatch?.invoke(JSONArray(batch.toString(Charsets.UTF_8)))
+            onParcel?.invoke(batch)
+            onBatch?.invoke(TXRenderParcel(batch).toJSONArray())
             handle != 0L
         } catch (failure: Exception) {
             val report = onError
@@ -122,17 +130,36 @@ class TXTemplateEngine(context: Context, private val debugSnapshots: Boolean = f
             close(); report?.invoke(failure.toString())
         }
     }
-    fun load(json: ByteArray, width: Float) { alive(); nativeCall { load(handle, json, width) } }
+    private var layoutWidth = 390f
+
+    fun loadTemplate(json: String, prefetchKey: String? = null) = loadTemplate(json, layoutWidth, prefetchKey)
+    fun loadBinaryTemplate(txbBytes: ByteArray, dataJson: String, prefetchKey: String? = null) =
+        loadBinaryTemplate(txbBytes, dataJson, layoutWidth, prefetchKey)
+
+    fun load(json: ByteArray, width: Float) = loadTemplate(json, width)
+    fun loadTemplate(json: ByteArray, width: Float, prefetchKey: String? = null) {
+        alive(); if (width in 160f..4096f) layoutWidth = width
+        nativeCall { load(handle, json, null, width, prefetchKey?.toByteArray()) }
+    }
+    fun loadTemplate(json: String, width: Float, prefetchKey: String? = null) =
+        loadTemplate(json.toByteArray(), width, prefetchKey)
+    fun loadBinaryTemplate(txbBytes: ByteArray, dataJson: String, width: Float, prefetchKey: String? = null) {
+        alive(); if (width in 160f..4096f) layoutWidth = width
+        nativeCall { load(handle, txbBytes, dataJson.toByteArray(), width, prefetchKey?.toByteArray()) }
+    }
     fun registerComponent(manifest: String) { alive(); nativeCall { registerComponent(handle, manifest.toByteArray()) } }
     fun dispatch(event: String, payload: String = "{}") { alive(); nativeCall { dispatch(handle, event.toByteArray(), payload.toByteArray()) } }
     fun updateData(json: String) { alive(); nativeCall { update(handle, json.toByteArray()) } }
     fun setListWindow(id: String, first: Int, count: Int) { alive(); nativeCall { setListWindow(handle, id.toByteArray(), first, count) } }
-    fun resize(width: Float) { alive(); nativeCall { resize(handle, width) } }
+    fun resize(width: Float) {
+        alive(); if (width in 160f..4096f) layoutWidth = width
+        nativeCall { resize(handle, width) }
+    }
     override fun close() {
         ui()
         themeObserver?.close(); themeObserver = null
         val old = handle
-        handle = 0L; onSnapshot = null; onBatch = null; onError = null
+        handle = 0L; onSnapshot = null; onBatch = null; onParcel = null; onError = null
         if (old != 0L) destroy(old)
     }
 }

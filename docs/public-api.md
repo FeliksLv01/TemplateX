@@ -74,3 +74,21 @@ Use `cancel(key:)` for an explicit key or `clear()` for all entries and outstand
 ## Native binary templates
 
 The host compiler and native runtime support TXB1. C++ callers can use `CompileTemplateToBinary`, `CompileTemplateToBinaryCached`, `TemplateAssembler::LoadBinary` and `Shell::LoadBinary`. At the C boundary pass a pointer and byte count to `TemplateXLoadBinary`; compiler output is borrowed from the engine. Swift exposes compilation through `TXTemplateEngine.compileTemplateToBinary(_:cacheDirectory:)` and loading through `TXView.loadBinaryTemplate(_:data:prefetchKey:)`. Binary prefetch accepts the same bytes, data, width and key as the eventual mount. See the [wire and cache details](../core/binary/README.md).
+
+### Android prefetch and binary loading
+
+Submit `TXTemplatePrefetcher.prefetch(key, json, width)` or
+`prefetch(key, txbBytes, dataJson, width)` on the main thread. The completion
+receives a Boolean on the main thread. The list overload accepts mixed
+`Request.Json` and `Request.Binary` entries, processes the first 20 on one
+background executor, and returns flags in input order. Each request can set
+`initialListCount` (default 16). Use a nonempty key, `cancel(key)` to invalidate
+one reservation, or `clear()` to discard all pending and ready entries.
+
+Use `TXView.loadTemplate(json, prefetchKey)` or
+`TXView.loadBinaryTemplate(txbBytes, dataJson, prefetchKey)` to consume a matching
+first load. The engine also accepts an explicit logical width. A hit mounts
+synchronously once the width is known. Differences in content, business data,
+width, theme, or measurement policy fall back to ordinary loading. Preparation
+uses the system display density. Hosts with a different context density measure
+on their own layout runner. Both formats support subsequent data updates.

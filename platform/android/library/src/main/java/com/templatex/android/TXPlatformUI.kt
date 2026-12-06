@@ -12,6 +12,7 @@ import org.json.JSONObject
 import kotlin.math.roundToInt
 
 internal open class TXPlatformUI(val node: TXRenderNode, val border: TXBorderDrawable) {
+    var exposedToHost = false
     var view: View? = null
     var mountView: TXShadowFrameLayout? = null
 
@@ -36,7 +37,17 @@ internal open class TXPlatformUI(val node: TXRenderNode, val border: TXBorderDra
         if (view is Button) view.isEnabled = !node.typed.buttonProperties.disabled && (onAction != null || node.event.isNotEmpty())
     }
 
+    open fun resetReusableView() {
+        (view as? TXClipFrameLayout)?.apply {
+            removeAllViews()
+            borderDrawable = null
+            clipsContent = false
+        }
+    }
+
     open fun release() {
+        view?.setOnClickListener(null)
+        view?.isClickable = false
         mountView?.let { mount ->
             (mount.parent as? android.view.ViewGroup)?.removeView(mount)
             view?.let(mount::removeView)
@@ -66,6 +77,8 @@ private class TXTextUI(node: TXRenderNode, border: TXBorderDrawable) : TXPlatfor
     override fun makeView(context: Context, runtime: TXTemplateEngine, imageLoader: TXImageLoader): View =
         TXNativeTextView(context, runtime.textMeasurer)
 
+    override fun resetReusableView() { (view as? TXNativeTextView)?.reset() }
+
     override fun updateComponent(runtime: TXTemplateEngine) {
         (view as? TXNativeTextView)?.configure(node.typed.textProperties, node.width.toFloat(), border.widths())
     }
@@ -86,8 +99,19 @@ internal class TXImageUI(node: TXRenderNode, border: TXBorderDrawable) : TXPlatf
         }
     }
 
+    override fun resetReusableView() {
+        (view as? TXNativeImageView)?.apply {
+            borderDrawable = null
+            clipsContent = true
+        }
+    }
+
     override fun release() {
-        (view as? TXNativeImageView)?.release()
+        (view as? TXNativeImageView)?.apply {
+            onLoad = null
+            onError = null
+            release()
+        }
         super.release()
     }
 }
@@ -113,6 +137,16 @@ private class TXButtonUI(node: TXRenderNode, border: TXBorderDrawable, private v
 }
 
 private class TXCardUI(node: TXRenderNode, border: TXBorderDrawable) : TXPlatformUI(node, border) {
+    override fun resetReusableView() {
+        (view as? TXNativeCardView)?.apply {
+            contentView.removeAllViews()
+            contentView.foreground = null
+            contentView.borderDrawable = null
+            setContentColor(Color.WHITE)
+            configure(12.0, true)
+            shadowEnabled = true
+        }
+    }
     override val childContainer get() = (view as? TXNativeCardView)?.contentView
     override fun makeView(context: Context, runtime: TXTemplateEngine, imageLoader: TXImageLoader): View = TXNativeCardView(context)
 }

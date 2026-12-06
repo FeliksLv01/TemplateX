@@ -88,6 +88,8 @@ class TXNativeImageView(context: Context, private val loader: TXImageLoader) : I
         placeholderTask = null
         currentUrl = null
         currentPlaceholder = null
+        fit = "fill"
+        updateScaleType()
         setImageDrawable(null)
     }
 

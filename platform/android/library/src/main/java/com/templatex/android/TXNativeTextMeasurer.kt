@@ -9,14 +9,42 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
-import org.json.JSONObject
+import android.util.JsonReader
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
 
-class TXNativeTextMeasurer(context: Context) {
-    private val density = context.resources.displayMetrics.density
-    internal fun layout(spec: TXTextSpec, width: Float, undefined: Boolean = false): StaticLayout {
+class TXNativeTextMeasurer private constructor(private val density: Float) {
+    constructor(context: Context) : this(context.resources.displayMetrics.density)
+
+    internal companion object {
+        // Prefetched Yoga trees require a context-free, stable measurement policy.
+        val standard = TXNativeTextMeasurer(android.content.res.Resources.getSystem().displayMetrics.density)
+        fun forContext(context: Context) =
+            if (context.resources.displayMetrics.density == standard.density) standard else TXNativeTextMeasurer(context)
+    }
+
+    private data class Key(val spec: TXTextSpec, val pixels: Int, val mode: Int)
+    private data class Entry(val layout: StaticLayout, val width: Float, val height: Float)
+    private val cache = object : LinkedHashMap<Key, Entry>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Key, TXNativeTextMeasurer.Entry>?) = size > 512
+    }
+
+    @Synchronized
+    private fun entry(spec: TXTextSpec, width: Float, mode: Int): Entry {
+        val pixels = if (mode == 0) -1 else floor(max(0f, width) * density).toInt()
+        val key = Key(spec, pixels, mode)
+        return cache.getOrPut(key) {
+            val layout = build(spec, pixels)
+            val measuredWidth = (0 until layout.lineCount).maxOfOrNull { layout.getLineWidth(it) } ?: 0f
+            Entry(layout, ceil(measuredWidth) / density, layout.height / density)
+        }
+    }
+
+    internal fun layout(spec: TXTextSpec, width: Float, undefined: Boolean = false): StaticLayout =
+        entry(spec, width, if (undefined) 0 else 1).layout
+
+    private fun build(spec: TXTextSpec, availablePixels: Int): StaticLayout {
         val paint = TextPaint(TextPaint.ANTI_ALIAS_FLAG).apply {
             textSize = spec.fontSize.toFloat() * this@TXNativeTextMeasurer.density
             val weight = spec.fontWeight
@@ -26,8 +54,8 @@ class TXNativeTextMeasurer(context: Context) {
             letterSpacing = spec.letterSpacing.toFloat() / spec.fontSize.toFloat()
         }
         val text = spec.text
-        val pixels = if (undefined) ceil(Layout.getDesiredWidth(text, paint)).toInt()
-                     else floor(max(0f, width) * density).toInt()
+        val pixels = if (availablePixels < 0) ceil(Layout.getDesiredWidth(text, paint)).toInt()
+                     else availablePixels
         val maxLines = spec.maxLines
         return StaticLayout.Builder.obtain(text, 0, text.length, paint, max(1, pixels))
             .setIncludePad(false)
@@ -45,13 +73,43 @@ class TXNativeTextMeasurer(context: Context) {
             .build()
     }
 
-    // Called on the layout runner. Each call owns its paint and StaticLayout.
+    fun measure(text: String, fontSize: Float, fontWeight: Int, maxLines: Int, textAlign: String,
+        lineHeight: Float, letterSpacing: Float, width: Float, widthMode: Int): FloatArray =
+        measure(TXTextSpec(text, fontSize.toDouble(), fontWeight, maxLines, textAlign,
+            lineHeight.toDouble(), letterSpacing.toDouble(), ""), width, widthMode)
+
+    /** Compatibility for clients that still own a serialized text specification. */
+    @Deprecated("Use the typed measure overload")
     @Suppress("UNUSED_PARAMETER")
     fun measure(json: ByteArray, width: Float, widthMode: Int, height: Float, heightMode: Int): FloatArray {
-        val spec = TXTextSpec.from(JSONObject(json.toString(Charsets.UTF_8)))
+        var text: String? = null
+        var size: Double? = null
+        var weight: Int? = null
+        var lines: Int? = null
+        var align = "left"
+        var lineHeight = 0.0
+        var spacing = 0.0
+        JsonReader(json.inputStream().reader(Charsets.UTF_8)).use { reader ->
+            reader.beginObject()
+            while (reader.hasNext()) when (reader.nextName()) {
+                "text" -> text = reader.nextString()
+                "fontSize" -> size = reader.nextDouble()
+                "fontWeight" -> weight = reader.nextInt()
+                "maxLines" -> lines = reader.nextInt()
+                "textAlign" -> align = reader.nextString()
+                "lineHeight" -> lineHeight = reader.nextDouble()
+                "letterSpacing" -> spacing = reader.nextDouble()
+                else -> reader.skipValue()
+            }
+            reader.endObject()
+        }
+        return measure(TXTextSpec(requireNotNull(text), requireNotNull(size), requireNotNull(weight),
+            requireNotNull(lines), align, lineHeight, spacing, ""), width, widthMode)
+    }
+
+    internal fun measure(spec: TXTextSpec, width: Float, mode: Int): FloatArray {
         if (spec.text.isEmpty()) return floatArrayOf(0f, 0f)
-        val layout = layout(spec, width, widthMode == 0)
-        val measuredWidth = (0 until layout.lineCount).maxOfOrNull { layout.getLineWidth(it) } ?: 0f
-        return floatArrayOf(ceil(measuredWidth) / density, layout.height / density)
+        val entry = entry(spec, width, mode)
+        return floatArrayOf(entry.width, entry.height)
     }
 }

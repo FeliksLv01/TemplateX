@@ -8,7 +8,8 @@ import org.json.JSONObject
 internal class TXTemplateRender(host: FrameLayout, imageLoader: TXImageLoader) : AutoCloseable {
     private val engine = TXTemplateEngine(host.context)
     private val renderer = TXNativeRenderer(host, engine, imageLoader)
-    private var pendingTemplate: ByteArray? = null
+    private data class Input(val bytes: ByteArray, val data: String?, val key: String?)
+    private var pendingTemplate: Input? = null
     private val pendingPatches = mutableListOf<String>()
     private var hasTemplate = false
     private var width: Float? = null
@@ -18,7 +19,7 @@ internal class TXTemplateRender(host: FrameLayout, imageLoader: TXImageLoader) :
     val isClosed: Boolean get() = engine.isClosed
 
     init {
-        engine.onBatch = { operations ->
+        engine.onParcel = { operations ->
             if (!isClosed) {
                 renderer.apply(operations)
                 onRendered?.invoke(renderedSize)
@@ -30,9 +31,9 @@ internal class TXTemplateRender(host: FrameLayout, imageLoader: TXImageLoader) :
         }
     }
 
-    fun loadTemplate(input: ByteArray, width: Float) {
+    fun loadTemplate(input: ByteArray, width: Float, key: String? = null, data: String? = null) {
         if (isClosed) return
-        pendingTemplate = input.copyOf()
+        pendingTemplate = Input(input.copyOf(), data, key)
         pendingPatches.clear()
         resize(width)
     }
@@ -51,10 +52,12 @@ internal class TXTemplateRender(host: FrameLayout, imageLoader: TXImageLoader) :
             pendingTemplate = null
             this.width = width
             hasTemplate = true
-            engine.load(input, width)
             val patches = pendingPatches.toList()
             pendingPatches.clear()
-            patches.forEach(engine::updateData)
+            val key = input.key.takeIf { patches.isEmpty() }
+            if (input.data == null) engine.loadTemplate(input.bytes, width, key)
+            else engine.loadBinaryTemplate(input.bytes, input.data, width, key)
+            if (!isClosed) patches.forEach(engine::updateData)
         } else if (hasTemplate && this.width != width) {
             this.width = width
             engine.resize(width)

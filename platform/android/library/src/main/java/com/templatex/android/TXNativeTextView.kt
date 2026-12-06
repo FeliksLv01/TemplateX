@@ -2,19 +2,9 @@ package com.templatex.android
 
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.Typeface
-import android.graphics.text.LineBreaker
-import android.os.Build
-import android.text.Layout
 import android.text.StaticLayout
-import android.text.TextPaint
-import android.text.TextUtils
 import android.view.View
 import org.json.JSONObject
-import kotlin.math.ceil
-import kotlin.math.floor
-import kotlin.math.max
 
 internal data class TXTextSpec(val text: String, val fontSize: Double, val fontWeight: Int, val maxLines: Int,
     val textAlign: String, val lineHeight: Double, val letterSpacing: Double, val color: String) {
@@ -55,6 +45,14 @@ class TXNativeTextView(context: Context, private val measurer: TXNativeTextMeasu
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
         invalidate()
     }
+    internal fun reset() {
+        textLayout = null
+        borderDrawable = null
+        clipsContent = true
+        insetX = 0f
+        insetY = 0f
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val save = canvas.save()

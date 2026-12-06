@@ -49,6 +49,13 @@ class TXView(context: Context, imageLoader: TXImageLoader) : FrameLayout(context
 
     fun loadTemplate(input: String) = loadTemplate(input.toByteArray(Charsets.UTF_8))
     fun loadTemplate(input: ByteArray) { ui(); templateRender.loadTemplate(input, contentWidth()) }
+    fun loadTemplate(json: String, prefetchKey: String?) = loadTemplate(json.toByteArray(), prefetchKey)
+    fun loadTemplate(input: ByteArray, prefetchKey: String?) {
+        ui(); templateRender.loadTemplate(input, contentWidth(), prefetchKey)
+    }
+    fun loadBinaryTemplate(txbBytes: ByteArray, dataJson: String, prefetchKey: String? = null) {
+        ui(); templateRender.loadTemplate(txbBytes, contentWidth(), prefetchKey, dataJson)
+    }
     fun updateData(patch: String) { ui(); templateRender.updateData(patch) }
     fun registerComponent(manifest: String, factory: TXNativeComponentRegistry.Factory) {
         ui(); templateRender.registerComponent(manifest, factory)

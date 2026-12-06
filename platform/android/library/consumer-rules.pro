@@ -2,9 +2,9 @@
     native <methods>;
     private boolean postTask(long);
     private boolean postFrameTask(long);
-    private float[] measure(byte[], float, int, float, int);
+    private static float[] measure(com.templatex.android.TXTemplateEngine, byte[], float, int, int, int, float, float, float, int);
     private void commit(long, byte[], byte[]);
-    private boolean applyBatch(byte[]);
+    private boolean applyBatch(java.nio.ByteBuffer);
     private void operation(long, byte[]);
 }
 -keep class com.templatex.android.TXTemplateEngine$LogSink {
