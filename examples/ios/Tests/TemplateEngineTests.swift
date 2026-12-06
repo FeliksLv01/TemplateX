@@ -188,6 +188,31 @@ final class TemplateEngineTests: XCTestCase {
     }
 
     @MainActor
+    func testNativeBatchOwnsNestedValuesAfterClose() async {
+        let engine = TXTemplateEngine()
+        let received = expectation(description: "typed payload")
+        var retained: TXJSONValue?
+        engine.onError = { XCTFail($0) }
+        engine.onBatch = { operations in
+            for case .property(_, .props, "payload", let value) in operations {
+                retained = value
+                engine.close()
+                received.fulfill()
+                return
+            }
+        }
+        engine.registerComponent(#"{"name":"TestPayload","props":{"payload":"object"}}"#)
+        engine.load(
+            #"{"template":{"root":{"id":"x","type":"TestPayload","style":{"height":40},"props":{"payload":{"entries":[true,3.5,null,"a\u0000b"]}}}},"data":{}}"#,
+            width: 320)
+        await fulfillment(of: [received], timeout: 5)
+        guard case .object(let fields) = retained, case .array(let entries) = fields["entries"], entries.count == 4,
+            case .boolean(true) = entries[0], case .number(3.5) = entries[1], case .null = entries[2],
+            case .string("a\0b") = entries[3]
+        else { return XCTFail("native batch lost nested property values") }
+    }
+
+    @MainActor
     func testAsyncShellEventOrderAndCallbackClose() async throws {
         let loaded = expectation(description: "initial snapshot")
         let updated = expectation(description: "updated snapshot")
@@ -357,5 +382,25 @@ final class TemplateEngineTests: XCTestCase {
             XCTAssertThrowsError(try other.dispatch(newHandle))
             XCTAssertEqual(try other.render(width: 320).nodes.count, 22)
         }
+    }
+}
+
+extension TemplateEngineTests {
+    @MainActor
+    func testGlobalTextMeasureCacheSharesSizesAcrossEnginesAndSeparatesInputs() throws {
+        let text = String(repeating: "Measured text with spaces ", count: 16)
+        func measure(_ width: CGFloat, _ font: Int) throws -> CGFloat {
+            let engine = TXSynchronousTemplateEngine()
+            try engine.load(
+                #"{"template":{"root":{"id":"t","type":"Text","props":{"text":"\#(text)"},"style":{"fontSize":\#(font)}}},"data":{}}"#
+            )
+            return try engine.render(width: width).height
+        }
+        let narrow = try measure(180, 16)
+        let hits = TXSynchronousTemplateEngine.textMeasurementCacheHits
+        XCTAssertEqual(try measure(180, 16), narrow)
+        XCTAssertGreaterThan(TXSynchronousTemplateEngine.textMeasurementCacheHits, hits)
+        XCTAssertLessThan(try measure(350, 16), narrow)
+        XCTAssertGreaterThan(try measure(180, 28), narrow)
     }
 }

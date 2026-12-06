@@ -6,7 +6,18 @@ final class TXTemplateRender {
     private let renderer: TXNativeRenderer
     private let components: TXNativeComponentRegistry
     private var pendingTemplate: String?
-    private var pendingPatches: [String] = []
+    private enum Update {
+        case patch(String)
+        case listEdit(String)
+
+        @MainActor func apply(to engine: TXTemplateEngine) {
+            switch self {
+            case .patch(let json): engine.updateData(json)
+            case .listEdit(let json): engine.applyListEdit(json)
+            }
+        }
+    }
+    private var pendingUpdates: [Update] = []
     private var hasTemplate = false
     private var width: CGFloat?
 
@@ -20,9 +31,9 @@ final class TXTemplateRender {
         self.engine = engine
         self.components = components ?? TXNativeComponentRegistry()
         renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: imageLoader, components: self.components)
-        engine.onBatch = { [weak self] operations in
+        renderer.retainsSnapshotProperties = false
+        engine.renderBatches(with: renderer) { [weak self] in
             guard let self, !self.isClosed else { return }
-            try self.renderer.apply(operations)
             self.onRendered?(self.size)
         }
         engine.onError = { [weak self] message in
@@ -35,16 +46,19 @@ final class TXTemplateRender {
     func loadTemplate(_ input: String, width: CGFloat) {
         guard !isClosed else { return }
         pendingTemplate = input
-        pendingPatches.removeAll()
+        pendingUpdates.removeAll()
         resize(width)
     }
 
-    func updateData(_ patch: String) {
+    func updateData(_ patch: String) { submit(.patch(patch)) }
+    func applyListEdit(_ edit: String) { submit(.listEdit(edit)) }
+
+    private func submit(_ update: Update) {
         guard !isClosed else { return }
         if pendingTemplate != nil {
-            pendingPatches.append(patch)
+            pendingUpdates.append(update)
         } else if hasTemplate {
-            engine.updateData(patch)
+            update.apply(to: engine)
         } else {
             onError?("Load a template before updating data")
         }
@@ -57,9 +71,9 @@ final class TXTemplateRender {
             self.width = width
             hasTemplate = true
             engine.load(input, width: width)
-            let patches = pendingPatches
-            pendingPatches.removeAll()
-            for patch in patches { engine.updateData(patch) }
+            let patches = pendingUpdates
+            pendingUpdates.removeAll()
+            for update in patches { update.apply(to: engine) }
         } else if hasTemplate, self.width != width {
             self.width = width
             engine.resize(width)
@@ -80,7 +94,7 @@ final class TXTemplateRender {
 
     func close() {
         pendingTemplate = nil
-        pendingPatches.removeAll()
+        pendingUpdates.removeAll()
         onRendered = nil
         onError = nil
         engine.close()

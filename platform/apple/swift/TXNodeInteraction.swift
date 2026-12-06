@@ -35,17 +35,20 @@ final class TXNodeInteraction: NSObject, UIGestureRecognizerDelegate {
                     else { return }
                     self.dispatch(id, current.event)
                 }, for: .touchUpInside)
-        } else {
-            let tap = UITapGestureRecognizer(target: self, action: #selector(handleTap(_:)))
-            tap.cancelsTouchesInView = false
-            tap.delegate = self
-            view.addGestureRecognizer(tap)
-            taps[ObjectIdentifier(view)] = tap
         }
     }
 
     func update(_ view: UIView, node: TXRenderNode) {
-        taps[ObjectIdentifier(view)]?.isEnabled = !node.event.isEmpty
+        let key = ObjectIdentifier(view)
+        if let tap = taps[key] {
+            tap.isEnabled = !node.event.isEmpty
+        } else if !node.event.isEmpty, node.type != "CheckBox", !(view is UIButton) {
+            let tap = UITapGestureRecognizer(target: self, action: #selector(handleTap(_:)))
+            tap.cancelsTouchesInView = false
+            tap.delegate = self
+            view.addGestureRecognizer(tap)
+            taps[key] = tap
+        }
     }
 
     func detach(_ view: UIView) {

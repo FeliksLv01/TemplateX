@@ -140,11 +140,12 @@ Shell::Shell(TaskRunners runners, TextMeasureCallback measure, void* context,
       runners.engine, [] { return std::make_unique<EngineActor>(); }, failed);
 }
 Shell::~Shell() { Close(); }
-void Shell::Load(std::string json, float width) {
-  impl_->Submit([json = std::move(json), width](EngineActor& actor) {
+void Shell::Load(std::string json, float width) { Load(std::move(json), width, 0); }
+void Shell::Load(std::string json, float width, size_t initial_root_list_count) {
+  impl_->Submit([json = std::move(json), width, initial_root_list_count](EngineActor& actor) {
     if (!std::isfinite(width) || width < 160 || width > 4096)
       return std::string("{\"error\":\"invalid width\"}");
-    auto result = actor.assembler.Load(json);
+    auto result = actor.assembler.Load(json, initial_root_list_count);
     if (result == "{}") {
       actor.width = width;
       actor.loaded = true;
@@ -160,6 +161,10 @@ void Shell::RegisterComponent(std::string manifest) {
 void Shell::UpdateData(std::string patch) {
   impl_->Submit(
       [patch = std::move(patch)](EngineActor& actor) { return actor.assembler.UpdateData(patch); });
+}
+void Shell::ApplyListEdit(std::string edit) {
+  impl_->Submit(
+      [edit = std::move(edit)](EngineActor& actor) { return actor.assembler.ApplyListEdit(edit); });
 }
 void Shell::UpdateTheme(std::string snapshot) {
   impl_->Submit([snapshot = std::move(snapshot)](

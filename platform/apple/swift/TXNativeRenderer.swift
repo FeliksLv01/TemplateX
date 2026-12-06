@@ -1,5 +1,7 @@
 import UIKit
 
+@_implementationOnly import TemplateXCore
+
 @MainActor
 public final class TXNativeRenderer: NSObject {
     public struct Failure: LocalizedError {
@@ -9,12 +11,14 @@ public final class TXNativeRenderer: NSObject {
     private let host: UIView
     private let dispatch: (String, String, String) -> Void
     private let setListWindow: (String, Int, Int) -> Void
+    private let visibleWindowMiss: (String, Bool) -> Void
     private let requiresEventHandle: Bool
     private let components: TXNativeComponentRegistry
     private let imageLoader: TXImageLoader
     private var uis: [String: TXPlatformUI] = [:]
     private var root: String?
     private var closed = false
+    private let pool = TXViewReusePool()
     private let styler = TXViewStyler()
     private lazy var interaction = TXNodeInteraction(
         requiresEventHandle: requiresEventHandle,
@@ -30,6 +34,7 @@ public final class TXNativeRenderer: NSObject {
         self.host = host
         self.imageLoader = imageLoader
         self.components = components ?? TXNativeComponentRegistry()
+        self.visibleWindowMiss = { engine.setVisibleWindowMiss($0, missing: $1) }
         self.requiresEventHandle = true
         self.dispatch = { _, handle, payload in engine.dispatch(handle, payload: payload) }
         self.setListWindow = { id, first, count in engine.setListWindow(id, first: first, count: count) }
@@ -42,6 +47,7 @@ public final class TXNativeRenderer: NSObject {
         self.host = host
         self.imageLoader = imageLoader
         self.components = components ?? TXNativeComponentRegistry()
+        self.visibleWindowMiss = { _, _ in }
         self.requiresEventHandle = false
         self.dispatch = { id, _, _ in engine.dispatch(id) }
         self.setListWindow = { _, _, _ in }
@@ -56,7 +62,7 @@ public final class TXNativeRenderer: NSObject {
     }
     private func materialize(_ ui: TXPlatformUI) throws -> UIView {
         if let view = ui.view { return view }
-        let view = try ui.makeView(imageLoader: imageLoader, components: components)
+        let view = try pool.take(for: ui.node) ?? ui.makeView(imageLoader: imageLoader, components: components)
         view.accessibilityIdentifier = ui.node.id
         ui.view = view
         ui.childFrames = { [weak self, weak ui] in
@@ -68,6 +74,8 @@ public final class TXNativeRenderer: NSObject {
                 guard let self else { throw Failure(message: "Renderer is closed") }
                 return try self.materializeSubtree(id)
             }
+            let id = ui.node.id
+            list.visibleWindowMiss = { [weak self] in self?.visibleWindowMiss(id, $0) }
             list.cellSize = { [weak self] id in self?.uis[id]?.node.frame.size ?? .zero }
             list.requestWindow = { [weak self] id, first, count in self?.setListWindow(id, first, count) }
         }
@@ -150,119 +158,158 @@ public final class TXNativeRenderer: NSObject {
     }
 
     public func apply(_ operations: [TXRenderOperation]) throws {
+        try applyBatch { consume, _ in
+            for operation in operations { try consume(operation) }
+        }
+    }
+
+    func apply(_ operations: UnsafeBufferPointer<TXAppleOp>, values: UnsafeBufferPointer<TXAppleValue>) throws {
+        try applyBatch { consume, property in
+            for op in operations {
+                if op.kind == TXAppleProperty {
+                    let (id, domain, name, input) = try TXNativeBatch.property(op, values: values)
+                    try property(id, domain, name, input)
+                } else {
+                    try consume(TXNativeBatch.operation(op, values: values))
+                }
+            }
+        }
+    }
+
+    // The private TXView renderer exposes views only. External renderers also
+    // maintain the raw property projection used by resolvedNode.
+    var retainsSnapshotProperties = true
+
+    private func applyBatch(
+        _ visit: (
+            (TXRenderOperation) throws -> Void,
+            (String, TXRenderOperation.Domain, String, TXPropertyInput) throws -> Void
+        ) throws -> Void
+    ) throws {
         guard !closed else { throw Failure(message: "Renderer is closed") }
         var changed = Set<String>()
         var contentChanged = Set<String>()
         var appearanceChanged = Set<String>()
         var eventChanged = Set<String>()
-        for operation in operations {
-            switch operation {
-            case .create(let id, let type):
-                guard uis[id] == nil else { throw Failure(message: "Duplicate node: \(id)") }
-                uis[id] = TXPlatformUI.create(TXRenderNode(id, type))
+        func property(_ id: String, _ domain: TXRenderOperation.Domain, _ name: String, _ input: TXPropertyInput) throws
+        {
+            let node = try ui(id).node
+            let update = node.applyProperty(
+                domain, name: name, input: input, retainRaw: retainsSnapshotProperties || components.supports(node.type)
+            )
+            if node.type != "View" && node.type != "Row" && node.type != "Column"
+                && node.type != "List" && node.type != "Card" && node.type != "Text"
+                && node.type != "Image" && node.type != "Button"
+            {
+                contentChanged.insert(id)
+                appearanceChanged.insert(id)
+            } else if update == .component {
+                contentChanged.insert(id)
+            } else if update == .appearance {
+                appearanceChanged.insert(id)
+            } else if update == .componentAndAppearance {
+                contentChanged.insert(id)
+                appearanceChanged.insert(id)
+            } else if update == .interaction {
+                eventChanged.insert(id)
+            } else if update == TXGeneratedUpdate.none {
+                return
+            } else {
                 changed.insert(id)
-            case .property(let id, let domain, let name, let value):
-                let node = try ui(id).node
-                let update = node.applyProperty(domain, name: name, value: value)
-                if node.type != "View" && node.type != "Row" && node.type != "Column"
-                    && node.type != "List" && node.type != "Card" && node.type != "Text"
-                    && node.type != "Image" && node.type != "Button"
-                {
-                    contentChanged.insert(id)
-                    appearanceChanged.insert(id)
-                } else if update == .component {
-                    contentChanged.insert(id)
-                } else if update == .appearance {
-                    appearanceChanged.insert(id)
-                } else if update == .componentAndAppearance {
-                    contentChanged.insert(id)
-                    appearanceChanged.insert(id)
-                } else if update == .interaction {
-                    eventChanged.insert(id)
-                } else if update == TXGeneratedUpdate.none {
-                    break
-                } else {
-                    changed.insert(id)
-                }
-            case .event(let id, let handle):
-                let target = try ui(id)
-                target.node.event = handle
-                target.updateEvent(interaction: interaction, requiresEventHandle: requiresEventHandle)
-            case .insert(let parentID, let childID, let index):
-                let parentUI = try ui(parentID)
-                let childUI = try ui(childID)
-                let parent = parentUI.node
-                let child = childUI.node
-                guard child.parent == nil, index >= 0, index <= parent.children.count else {
-                    throw Failure(message: "Invalid insert")
-                }
-                parent.children.insert(childID, at: index)
-                child.parent = parentID
-                changed.insert(parentID)
-                changed.insert(childID)
-                if (parentUI as? TXListUI)?.isVirtual != true
-                    && (parentUI.view != nil || !isDeferred(parent))
-                {
-                    let parentView = try materialize(parentUI)
-                    let childView = try materialize(childUI)
-                    let container = parentUI.childContainer ?? parentView
-                    container.insertSubview(childView, at: index)
-                }
-            case .remove(let parentID, let childID):
-                let parent = try ui(parentID).node
-                let child = try ui(childID).node
-                guard child.parent == parentID, let index = parent.children.firstIndex(of: childID) else {
-                    throw Failure(message: "Invalid remove")
-                }
-                parent.children.remove(at: index)
-                child.parent = nil
-                uis[childID]?.view?.removeFromSuperview()
-                changed.insert(parentID)
-                changed.insert(childID)
-            case .delete(let id):
-                let ui = try ui(id)
-                let node = ui.node
-                guard node.parent == nil, node.children.isEmpty else {
-                    throw Failure(message: "Delete requires detached leaf")
-                }
-                ui.release()
-                if let view = ui.view { interaction.detach(view) }
-                uis.removeValue(forKey: id)
-                changed.remove(id)
-                if root == id { root = nil }
-            case .root(let id):
-                if let root { uis[root]?.view?.removeFromSuperview() }
-                root = id.isEmpty ? nil : id
-                if let root {
-                    let ui = try ui(root)
-                    guard ui.node.parent == nil else { throw Failure(message: "Root has a parent") }
-                    host.addSubview(try materialize(ui))
-                }
-            case .layout(let id, let frame):
-                let ui = try ui(id)
-                let node = ui.node
-                let oldFrame = node.frame
-                node.frame = frame
-                if oldFrame != frame, let parent = node.parent,
-                    uis[parent] is TXScrollUI || uis[parent] is TXListUI
-                {
-                    contentChanged.insert(parent)
-                }
-                if let view = ui.view {
-                    view.frame =
-                        node.parent.flatMap({ uis[$0] as? TXListUI })?.isVirtual == true
-                        ? CGRect(origin: .zero, size: frame.size) : frame
-                } else if !isDeferred(node) {
-                    try materialize(ui).frame = frame
-                }
-                if oldFrame.size != frame.size || components.supports(node.type)
-                    || (oldFrame.origin != frame.origin && node.typed.boxShadow != nil)
-                {
-                    changed.insert(id)
-                }
-            case .size(let size): self.size = size
             }
         }
+        try visit(
+            { operation in
+                switch operation {
+                case .create(let id, let type):
+                    guard uis[id] == nil else { throw Failure(message: "Duplicate node: \(id)") }
+                    uis[id] = TXPlatformUI.create(TXRenderNode(id, type))
+                    changed.insert(id)
+                case .property(let id, let domain, let name, let value):
+                    try property(id, domain, name, .owned(value))
+                case .event(let id, let handle):
+                    let target = try ui(id)
+                    target.node.event = handle
+                    target.updateEvent(interaction: interaction, requiresEventHandle: requiresEventHandle)
+                case .insert(let parentID, let childID, let index):
+                    let parentUI = try ui(parentID)
+                    let childUI = try ui(childID)
+                    let parent = parentUI.node
+                    let child = childUI.node
+                    guard child.parent == nil, index >= 0, index <= parent.children.count else {
+                        throw Failure(message: "Invalid insert")
+                    }
+                    parent.children.insert(childID, at: index)
+                    child.parent = parentID
+                    changed.insert(parentID)
+                    changed.insert(childID)
+                    if (parentUI as? TXListUI)?.isVirtual != true
+                        && (parentUI.view != nil || !isDeferred(parent))
+                    {
+                        let parentView = try materialize(parentUI)
+                        let childView = try materialize(childUI)
+                        let container = parentUI.childContainer ?? parentView
+                        container.insertSubview(childView, at: index)
+                    }
+                case .remove(let parentID, let childID):
+                    let parent = try ui(parentID).node
+                    let child = try ui(childID).node
+                    guard child.parent == parentID, let index = parent.children.firstIndex(of: childID) else {
+                        throw Failure(message: "Invalid remove")
+                    }
+                    parent.children.remove(at: index)
+                    child.parent = nil
+                    uis[childID]?.view?.removeFromSuperview()
+                    changed.insert(parentID)
+                    changed.insert(childID)
+                case .delete(let id):
+                    let ui = try ui(id)
+                    let node = ui.node
+                    guard node.parent == nil, node.children.isEmpty else {
+                        throw Failure(message: "Delete requires detached leaf")
+                    }
+                    ui.release()
+                    if let view = ui.view {
+                        interaction.detach(view)
+                        pool.recycle(ui, view: view)
+                        ui.view = nil
+                    }
+                    uis.removeValue(forKey: id)
+                    changed.remove(id)
+                    if root == id { root = nil }
+                case .root(let id):
+                    if let root { uis[root]?.view?.removeFromSuperview() }
+                    root = id.isEmpty ? nil : id
+                    if let root {
+                        let ui = try ui(root)
+                        guard ui.node.parent == nil else { throw Failure(message: "Root has a parent") }
+                        host.addSubview(try materialize(ui))
+                    }
+                case .layout(let id, let frame):
+                    let ui = try ui(id)
+                    let node = ui.node
+                    let oldFrame = node.frame
+                    node.frame = frame
+                    if oldFrame != frame, let parent = node.parent,
+                        uis[parent] is TXScrollUI || uis[parent] is TXListUI
+                    {
+                        contentChanged.insert(parent)
+                    }
+                    if let view = ui.view {
+                        view.frame =
+                            node.parent.flatMap({ uis[$0] as? TXListUI })?.isVirtual == true
+                            ? CGRect(origin: .zero, size: frame.size) : frame
+                    } else if !isDeferred(node) {
+                        try materialize(ui).frame = frame
+                    }
+                    if oldFrame.size != frame.size || components.supports(node.type)
+                        || (oldFrame.origin != frame.origin && node.typed.boxShadow != nil)
+                    {
+                        changed.insert(id)
+                    }
+                case .size(let size): self.size = size
+                }
+            }, property)
         for id in changed {
             guard let ui = uis[id] else { continue }
             if ui.view == nil && ui.node.parent != nil { continue }
@@ -286,6 +333,7 @@ public final class TXNativeRenderer: NSObject {
         guard !closed else { return }
         closed = true
         for ui in uis.values { ui.release() }
+        pool.clear()
         interaction.clear()
         uis.removeAll()
         root = nil

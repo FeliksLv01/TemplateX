@@ -20,6 +20,10 @@ The hosted XCTest target imports the SDK without separately linking it. Its Debu
 
 The packaging boundary follows Lynx's single primary engine entry rather than exposing the internal C++/platform split to consumers. The corresponding reference is `platform/darwin/ios/lynx/Podspecs.gni` and its `Framework` entry. TemplateX retains its own Swift/UIKit implementation and host-provided image loader; it does not introduce a scripting runtime.
 
+## Local CocoaPods consumer
+
+After generating the SDK above, a CocoaPods host can declare `pod 'TemplateX', :path => '../TemplateX'` using the checkout path relative to its Podfile. The podspec links the same generated static XCFramework and libc++; it does not compile Core or expose private headers to the host. Consumers still use `import TemplateX` and do not enable C++ interoperability. Rebuild the SDK after changing its source before installing the pod.
+
 ## Public iOS API
 
 `TXView` is the application-facing UIView. It owns an internal `TXTemplateRender`, which assembles the existing engine, component registry and UIKit renderer for one view. Applications do not wire their own batch callback to use this entry point.
@@ -129,10 +133,8 @@ content is now a real child UIView with a parent-relative Yoga frame.
 ## Typed asynchronous rendering (2026-09-28)
 
 `TXTemplateEngine()` defaults to ordered typed operations. Set `onBatch` before
-loading and pass each batch to `TXNativeRenderer.apply`. The Apple C boundary uses
-the same operation encoder as Android; it owns the encoded string for the callback
-duration and Swift immediately decodes owning values. It does not encode a tree,
-and DiffSnapshot has been removed. `TXRenderOperation.property`
+loading and pass each batch to `TXNativeRenderer.apply`. The Apple C boundary lends operation and value records for the callback duration.
+The public Swift handler receives owning values. `TXRenderOperation.property`
 distinguishes missing/removal from an explicit TXJSONValue.null.
 
 TXNativeRenderer owns UIKit nodes, resolved props/style and parent/child relations
@@ -183,3 +185,33 @@ spanning the input adapter and asynchronous layout/application.
 NativeRendererTests covers real Shell-to-UIKit hierarchy, relative frames, moves,
 deletion/recreation, root replacement, events, stale View rejection, typed null
 vs removal, custom creation, image lifetime and consumer-failure shutdown.
+
+## Borrowed UIKit batches and viewport scheduling
+
+The default TXView renderer consumes Apple operation and value buffers during the
+Core callback. Primitive setters read borrowed records directly. Swift retains
+strings used by component state and decodes composite values for their consumers.
+A registered public `onBatch` handler receives an owning array that can outlive
+the callback. Custom components retain their raw inputs.
+
+Each renderer can retain 32 detached views per built-in container, text, image,
+or card type. Deletion cancels image requests and removes gesture and painter
+state before recycling. A recreated key receives a different view from the one
+just deleted for that key. Renderer closure and application memory warnings
+drain the pool. Both Apple measurement callbacks share a 512-entry LRU of sizes
+keyed by the evaluated specification and both Yoga constraints and modes.
+
+The reference path runs through Lynx `core/renderer/dom/element.cc`,
+`core/renderer/ui_wrapper/layout/layout_context.cc`,
+`core/renderer/ui_wrapper/painting/ios/painting_context_darwin.mm`, and
+`platform/darwin/ios/lynx/ui/list/container/LynxUIListContainer.mm`.
+TemplateX checks the current collection layout against the children delivered by
+its bounded JSON list window. Missing visible rows request a window immediately
+and expedite ready main-thread commits. Adjacent-row preloading keeps its
+display-link budget.
+
+On the iPhone 18 Pro simulator (iOS 27.0), 25 fresh mounts of the synthetic
+240-row text list measured 0.60 ms P50 and 1.45 ms P95 from setting the scroll
+offset at row 8 to observing its view attached to the destination cell. Each
+mount began with seven rows in the Core window. This measures UIKit attachment
+in the simulator. Physical display presentation latency remains unmeasured.

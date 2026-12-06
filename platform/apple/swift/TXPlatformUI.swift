@@ -141,3 +141,75 @@ private final class TXCustomUI: TXPlatformUI {
         components.update(view, node: node.componentInput)
     }
 }
+
+@MainActor
+final class TXViewReusePool: NSObject {
+    private struct Entry {
+        let previousID: String
+        let view: UIView
+    }
+    private var buckets: [String: [Entry]] = [:]
+
+    override init() {
+        super.init()
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(clear), name: UIApplication.didReceiveMemoryWarningNotification, object: nil)
+    }
+
+    @objc func clear() { buckets.removeAll() }
+
+    func take(for node: TXRenderNode) -> UIView? {
+        // A delete followed by recreation of the same key starts a new view lifetime.
+        guard let index = buckets[node.type]?.lastIndex(where: { $0.previousID != node.id }) else { return nil }
+        return buckets[node.type]?.remove(at: index).view
+    }
+
+    func recycle(_ ui: TXPlatformUI, view: UIView) {
+        switch ui.node.type {
+        case "View", "Row", "Column", "Text", "Image", "Card": break
+        default: return
+        }
+        guard buckets[ui.node.type, default: []].count < 32 else { return }
+        ui.border.remove()
+        reset(view)
+        if let card = view as? TXNativeCardView {
+            reset(card.contentView)
+            card.resetForReuse()
+        } else if let image = view as? TXNativeImageView {
+            image.resetForReuse()
+        } else {
+            for child in view.subviews { child.removeFromSuperview() }
+            (view as? TXNativeTextView)?.resetForReuse()
+        }
+        buckets[ui.node.type, default: []].append(Entry(previousID: ui.node.id, view: view))
+    }
+
+    private func reset(_ view: UIView) {
+        for gesture in view.gestureRecognizers ?? [] { view.removeGestureRecognizer(gesture) }
+        view.layer.removeAllAnimations()
+        view.transform = .identity
+        view.bounds = .zero
+        view.frame = .zero
+        view.alpha = 1
+        view.layer.opacity = 1
+        view.isHidden = false
+        view.isUserInteractionEnabled = true
+        view.backgroundColor = .clear
+        view.clipsToBounds = false
+        view.layer.mask = nil
+        view.layer.cornerRadius = 0
+        view.layer.borderWidth = 0
+        view.layer.borderColor = nil
+        view.layer.shadowPath = nil
+        view.layer.shadowColor = nil
+        view.layer.shadowRadius = 3
+        view.layer.shadowOffset = CGSize(width: 0, height: -3)
+        view.layer.shadowOpacity = 0
+        view.isAccessibilityElement = false
+        view.accessibilityIdentifier = nil
+        view.accessibilityLabel = nil
+        view.accessibilityValue = nil
+        view.accessibilityHint = nil
+        view.accessibilityTraits = []
+    }
+}

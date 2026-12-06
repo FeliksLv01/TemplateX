@@ -55,6 +55,39 @@ int main() {
   assert(store.Replace(std::move(candidate)).ok());
   assert(*store.ReadTopLevel("nested") == nested && *store.ReadTopLevel("other") == Value(true));
 
+  StateStore keyed;
+  auto row = [](std::string key, double value) {
+    return Value(Value::Object{{"key", Value(std::move(key))}, {"value", Value(value)}});
+  };
+  assert(
+      keyed.Replace(Value(Value::Object{{"rows", Value(Value::Array{row("a", 1), row("b", 2)})}}))
+          .ok());
+  const auto* array_storage = &keyed.ReadTopLevel("rows")->storage();
+  auto commit = [](size_t, const Value&) { return Status::Ok(); };
+  assert(keyed.EditRow("rows", "a", row("a", 3), false, {}, commit).ok());
+  assert(&keyed.ReadTopLevel("rows")->storage() == array_storage);
+  auto snapshot = keyed.root();
+  auto last_revision = keyed.revision();
+  assert(!keyed
+              .EditRow("rows", "c", row("c", 4), true, "a",
+                       [](size_t index, const Value&) {
+                         assert(index == 0);
+                         return Status::InvalidArgument("invalid binding");
+                       })
+              .ok());
+  assert(keyed.root() == snapshot && keyed.revision() == last_revision);
+  assert(keyed.EditRow("rows", "c", row("c", 4), true, "a", commit).ok());
+  assert(keyed
+             .EditRow("rows", "b", row("b", 5), false, {},
+                      [](size_t index, const Value& old) {
+                        assert(index == 2 &&
+                               std::get<Value::Object>(old.storage()).at("value") == Value(2.0));
+                        return Status::Ok();
+                      })
+             .ok());
+  assert(std::get<Value::Array>(std::get<Value::Object>(snapshot.storage()).at("rows").storage())
+             .size() == 2);
+
   DependencyIndex index;
   index.Replace(0, {"/data/a/name"});
   index.Replace(1, {"/data/ab"});

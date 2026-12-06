@@ -6,6 +6,8 @@ import Foundation
 @_spi(Testing)
 @MainActor
 public final class TXSynchronousTemplateEngine {
+    public static var textMeasurementCacheHits: Int { TXTextMeasureCache.shared.hitCount }
+
     public init() {}
     private var runtime = templatex.Runtime()
     private let decoder = JSONDecoder()
@@ -63,14 +65,6 @@ public final class TXSynchronousTemplateEngine {
             from: checked(
                 runtime.renderMeasured(
                     Float(width),
-                    { _, json, width, mode, _, _, outWidth, outHeight in
-                        guard let json, let outWidth, let outHeight,
-                            let spec = try? JSONDecoder().decode(
-                                TXTextSpec.self, from: Data(String(cString: json).utf8))
-                        else { return }
-                        let layout = TXNativeTextLayout(spec: spec, width: mode == 0 ? 1_000_000 : CGFloat(width))
-                        outWidth.pointee = Float(layout.size.width)
-                        outHeight.pointee = Float(layout.size.height)
-                    })))
+                    txMeasureText)))
     }
 }

@@ -1,6 +1,6 @@
 import UIKit
 
-struct TXTextSpec: Decodable {
+struct TXTextSpec: Decodable, Equatable {
     let text: String
     let fontSize: CGFloat
     let fontWeight: Int
@@ -85,13 +85,32 @@ final class TXNativeTextLayout {
 public final class TXNativeTextView: UIView {
     private var textLayout: TXNativeTextLayout?
 
+    private var layoutSpec: TXTextSpec?
+    private var layoutWidth: CGFloat = 0
+
+    func resetForReuse() {
+        textLayout = nil
+        layoutSpec = nil
+        layoutWidth = 0
+        textInset = .zero
+        layer.contents = nil
+        setNeedsDisplay()
+    }
+
+    private func updateLayout(spec: TXTextSpec, width: CGFloat) {
+        if layoutWidth == width, layoutSpec == spec { return }
+        textLayout = TXNativeTextLayout(spec: spec, width: width)
+        layoutSpec = spec
+        layoutWidth = width
+    }
+
     func configure(_ parameters: TXGeneratedTextProperties, border: UIEdgeInsets) {
         let text = parameters.text
         let padding = parameters.padding
         isAccessibilityElement = true
         accessibilityTraits.insert(.staticText)
         accessibilityLabel = text
-        textLayout = TXNativeTextLayout(
+        updateLayout(
             spec: TXTextSpec(
                 text: text,
                 fontSize: parameters.fontSize,
@@ -112,7 +131,7 @@ public final class TXNativeTextView: UIView {
         accessibilityLabel = node.text
         backgroundColor = .clear
         clipsToBounds = true
-        textLayout = TXNativeTextLayout(
+        updateLayout(
             spec: TXTextSpec(
                 text: node.text, fontSize: node.fontSize,
                 fontWeight: node.fontWeight, maxLines: node.maxLines,

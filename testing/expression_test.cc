@@ -57,8 +57,41 @@ void Error(const std::string& source, std::string code, bool compile_error = fal
   Check(!s.ok() && s.message().find(code) != std::string::npos,
         source + " expected " + code + " got " + s.message());
 }
+void CheckCachedInput() {
+  ExpressionInputCache cache;
+  const Value data(Value::Object{{"rows", Value(Value::Array{Value(std::string("one"))})}});
+  const Value context(Value::Object{{"data", data}, {"item", Value(3.0)}});
+  auto compare = [&](const Value& input, ExpressionLimits limits, bool valid) {
+    std::shared_ptr<const CompiledExpression> expr;
+    Check(CompiledExpression::Compile("item", &expr, limits).ok(), "cache fixture compiles");
+    ExpressionResult cached, plain;
+    auto expected = expr->Evaluate(input, &plain);
+    auto actual = expr->Evaluate(input, &cached, cache);
+    Check(actual.ok() == valid && actual.code() == expected.code() &&
+              actual.message() == expected.message() && cached.value == plain.value &&
+              cached.steps == plain.steps && cached.reads == plain.reads,
+          "cached input matches uncached traversal");
+  };
+  compare(context, {}, true);
+  compare(Value(Value::Object{{"data", data}, {"item", Value(4.0)}}), {}, true);
+  ExpressionLimits limits;
+  limits.depth = 2;
+  compare(context, limits, false);
+  limits = {};
+  limits.value_nodes = 5;
+  compare(context, limits, false);
+  limits = {};
+  limits.string_bytes = 10;
+  compare(context, limits, false);
+  compare(
+      Value(Value::Object{{"data", Value(Value::Object{{"s", Value(std::string(1, char(0xff)))}})},
+                          {"item", Value(3.0)}}),
+      {}, false);
+  compare(context, {}, true);
+}
 }  // namespace
 int main() {
+  CheckCachedInput();
   Bool("'1' == 1", false);
   Bool("false && (1 / 0 > 0)", false);
   Number("0 ?? 10", 0);
@@ -161,6 +194,18 @@ int main() {
            .ok(),
       "finite context");
   Check(!compiled->Evaluate(Value(1.0), &failed).ok(), "object context required");
+  Value large_context(Value::Object{
+      {"data", Value(Value::Object{{"rows", Value(Value::Array{Value(std::string(70000, 'x'))})},
+                                   {"title", Value(std::string("ok"))}})}});
+  for (const auto* source : {"data.title", "len(data.rows)"}) {
+    Check(CompiledExpression::Compile(source, &compiled).ok() &&
+              compiled->EvaluateValidated(large_context, &failed).ok() &&
+              compiled->Evaluate(large_context, &failed).ok(),
+          "budget only the accessed value");
+  }
+  Check(CompiledExpression::Compile("data.rows[0]", &compiled).ok() &&
+            !compiled->EvaluateValidated(large_context, &failed).ok(),
+        "budget large accessed string");
   auto engine = ExpressionEngine::Create();
   Value result;
   Check(engine->Evaluate("1+2", Context(), &result).ok(), "compatibility API");

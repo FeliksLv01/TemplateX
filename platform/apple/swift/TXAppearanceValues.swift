@@ -33,12 +33,6 @@ private func txString(_ value: TXJSONValue?) -> String? {
     return nil
 }
 
-private func txItems(_ value: TXJSONValue?) -> [TXJSONValue]? {
-    guard let value else { return nil }
-    if case .array(let items) = value { return items }
-    return [value]
-}
-
 private func txExpand<T>(_ values: [T]?) -> [T]? {
     guard let values, !values.isEmpty else { return nil }
     switch values.count {
@@ -49,48 +43,47 @@ private func txExpand<T>(_ values: [T]?) -> [T]? {
     }
 }
 
-private func txLength(_ value: TXJSONValue) -> TXRadiusLength? {
-    if case .number(let number) = value { return TXRadiusLength(value: CGFloat(number), percent: false) }
-    if case .string(let string) = value, string.hasSuffix("%"), let percent = Double(string.dropLast()) {
+private func txLength(_ input: TXPropertyInput) -> TXRadiusLength? {
+    if let number = input.number { return TXRadiusLength(value: CGFloat(number), percent: false) }
+    if let text = input.text, text.hasSuffix("%"), let percent = Double(text.dropLast()) {
         return TXRadiusLength(value: CGFloat(percent), percent: true)
     }
     return nil
 }
 
-func txParseCornerRadius(_ value: TXJSONValue?) -> TXCornerRadius? {
-    guard let value else { return nil }
-    if case .array(let pair) = value, pair.count == 2,
-        let horizontal = txLength(pair[0]), let vertical = txLength(pair[1])
+func txParseCornerRadius(_ input: TXPropertyInput) -> TXCornerRadius? {
+    if case .owned(.array(let pair)) = input, pair.count == 2,
+        let horizontal = txLength(.owned(pair[0])), let vertical = txLength(.owned(pair[1]))
     {
         return TXCornerRadius(horizontal: horizontal, vertical: vertical)
     }
-    guard let length = txLength(value) else { return nil }
+    guard let length = txLength(input) else { return nil }
     return TXCornerRadius(horizontal: length, vertical: length)
 }
 
-func txParseCornerRadii(_ value: TXJSONValue?) -> [TXCornerRadius]? {
-    guard let items = txItems(value), items.count <= 4 else { return nil }
-    let parsed = items.compactMap { txParseCornerRadius($0) }
+private func txEdges<T>(_ input: TXPropertyInput, parse: (TXPropertyInput) -> T?) -> [T]? {
+    guard case .owned(.array(let items)) = input else {
+        return parse(input).map { Array(repeating: $0, count: 4) }
+    }
+    guard items.count <= 4 else { return nil }
+    let parsed = items.compactMap { parse(.owned($0)) }
     return parsed.count == items.count ? txExpand(parsed) : nil
 }
 
-func txParseEdgeNumbers(_ value: TXJSONValue?) -> [CGFloat]? {
-    guard let items = txItems(value), items.count <= 4 else { return nil }
-    let parsed = items.compactMap { txNumber($0) }
-    return parsed.count == items.count ? txExpand(parsed) : nil
+func txParseCornerRadii(_ input: TXPropertyInput) -> [TXCornerRadius]? {
+    txEdges(input, parse: txParseCornerRadius)
 }
 
-func txParseEdgeStrings(_ value: TXJSONValue?) -> [String]? {
-    guard let items = txItems(value), items.count <= 4 else { return nil }
-    let parsed = items.compactMap { txString($0) }
-    return parsed.count == items.count ? txExpand(parsed) : nil
+func txParseEdgeNumbers(_ input: TXPropertyInput) -> [CGFloat]? {
+    txEdges(input) { $0.number.map { CGFloat($0) } }
 }
 
-func txParseOptionalNumber(_ value: TXJSONValue?) -> CGFloat? { txNumber(value) }
-func txParseOptionalString(_ value: TXJSONValue?) -> String? { txString(value) }
+func txParseEdgeStrings(_ input: TXPropertyInput) -> [String]? {
+    txEdges(input) { $0.text }
+}
 
-func txParseShadowLayers(_ value: TXJSONValue?) -> [TXShadowLayer]? {
-    guard case .array(let items)? = value else { return nil }
+func txParseShadowLayers(_ input: TXPropertyInput) -> [TXShadowLayer]? {
+    guard case .owned(.array(let items)) = input else { return nil }
     let parsed = items.compactMap { item -> TXShadowLayer? in
         guard case .array(let tuple) = item, tuple.count == 6,
             let x = txNumber(tuple[0]), let y = txNumber(tuple[1]),

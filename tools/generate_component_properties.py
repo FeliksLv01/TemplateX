@@ -322,7 +322,7 @@ def swift(properties, catalog_components):
             suffix = "," if index < len(fields) - 1 else ""
             lines.append(f'            {prop["name"]}: {prop["name"]}{suffix}')
         lines += ["        )", "    }"]
-    lines += ["", "    mutating func apply(_ component: String, domain: TXRenderOperation.Domain, name: String, value: TXJSONValue?)", "        -> TXGeneratedUpdate?", "    {", "        switch (domain, name) {"]
+    lines += ["", "    mutating func apply(_ component: String, domain: TXRenderOperation.Domain, name: String, value: TXPropertyInput)", "        -> TXGeneratedUpdate?", "    {", "        switch (domain, name) {"]
     for prop in properties:
         name, kind = prop["name"], prop["type"]
         lines.append(f'        case (.{prop["domain"]}, "{name}"):')
@@ -343,18 +343,21 @@ def swift(properties, catalog_components):
             lines += [f'            guard [{components}].contains(component) else {{', '                return nil', '            }']
         else:
             lines.append(f'            guard [{components}].contains(component) else {{ return nil }}')
-        if kind in SPECIAL_TYPES:
+        if kind == "optionalNumber":
+            lines.append(f'            {name} = value.number.map {{ CGFloat($0) }}')
+        elif kind == "optionalString":
+            lines.append(f'            {name} = value.text')
+        elif kind in SPECIAL_TYPES:
             lines.append(f'            {name} = tx{SPECIAL_TYPES[kind][3][0].upper() + SPECIAL_TYPES[kind][3][1:]}(value)')
         else:
-            pattern = {"string": ".string", "boolean": ".boolean", "number": ".number", "integer": ".number"}[kind]
-            converted = "CGFloat(typed)" if kind == "number" else "Int(typed)" if kind == "integer" else "typed"
-            target = 'self.value' if name == 'value' else name
-            assignment = f'            if case {pattern}(let typed)? = value {{ {target} = {converted} }} else {{ {target} = {default_literal(prop, "swift")} }}'
-            if len(assignment) > 120:
-                lines += [f'            if case {pattern}(let typed)? = value {{', f'                {target} = {converted}',
-                          '            } else {', f'                {target} = {default_literal(prop, "swift")}', '            }']
-            else:
-                lines.append(assignment)
+            accessor = {"string": "text", "boolean": "boolean", "number": "number", "integer": "number"}[kind]
+            converted = f"value.{accessor}"
+            if kind == "integer":
+                converted += ".map { Int($0) }"
+            elif kind == "number":
+                converted += ".map { CGFloat($0) }"
+            target = "self.value" if name == "value" else name
+            lines.append(f'            {target} = {converted} ?? {default_literal(prop, "swift")}')
         lines.append(f'            return TXGeneratedUpdate.{prop["update"]}')
     lines += ["        default: return nil", "        }", "    }", "}", ""]
     lines += ["enum TXGeneratedCatalogManifest {", "    static func value(for name: String) -> String? {", "        switch name {"]

@@ -50,12 +50,57 @@ typedef bool (*TemplateXAppleApply)(void*, const char*);
 typedef void (*TemplateXAppleOperation)(void*, uint64_t, const char*);
 typedef void (*TemplateXAppleRelease)(void*);
 typedef void (*TemplateXAppleScheduleFrame)(void*, void (*)(void*), void*);
+// Views borrow the immutable Core batch and are valid only during the callback.
+struct TXAppleString {
+  const uint8_t* bytes;
+  size_t count;
+};
+enum TXAppleValueKind {
+  TXAppleNull,
+  TXAppleBool,
+  TXAppleNumber,
+  TXAppleText,
+  TXAppleArray,
+  TXAppleObject
+};
+struct TXAppleValue {
+  TXAppleValueKind kind;
+  TXAppleString key, text;
+  double number;
+  size_t children;
+};
+enum TXAppleOpKind {
+  TXAppleCreate,
+  TXAppleProperty,
+  TXAppleEvent,
+  TXAppleInsert,
+  TXAppleRemove,
+  TXAppleDelete,
+  TXAppleRoot,
+  TXAppleLayout,
+  TXAppleSize
+};
+struct TXAppleOp {
+  TXAppleOpKind kind;
+  TXAppleString id, argument;
+  bool style, hasValue;
+  size_t index;
+  float x, y, width, height;
+};
+typedef bool (*TXAppleApplyBatch)(void*, const TXAppleOp*, size_t, const TXAppleValue*, size_t);
+void* TemplateXAppleAsyncCreateWithBatch(void* context, templatex::TextMeasureCallback measure,
+                                         TemplateXAppleCommit commit,
+                                         TemplateXAppleOperation operation,
+                                         TemplateXAppleRelease release,
+                                         TemplateXAppleScheduleFrame frame, bool debug_snapshots,
+                                         TXAppleApplyBatch apply);
 void* TemplateXAppleAsyncCreate(void* context, templatex::TextMeasureCallback measure,
                                 TemplateXAppleCommit commit, TemplateXAppleOperation operation,
                                 TemplateXAppleRelease release, TemplateXAppleScheduleFrame frame,
                                 bool debug_snapshots, TemplateXAppleApply apply);
 void TemplateXAppleAsyncLoad(void* handle, const char* json, float width);
 void TemplateXAppleAsyncRegisterComponent(void* handle, const char* manifest);
+void TemplateXAppleAsyncListEdit(void* handle, const char* edit);
 void TemplateXAppleAsyncUpdate(void* handle, const char* patch);
 void TemplateXAppleAsyncUpdateTheme(void* handle, const char* snapshot);
 void TemplateXAppleAsyncDispatch(void* handle, const char* event, const char* payload);

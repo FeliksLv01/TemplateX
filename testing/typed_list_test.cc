@@ -13,6 +13,57 @@ int main() {
   std::ifstream input(fixture);
   assert(input.good());
   const std::string source(std::istreambuf_iterator<char>{input}, {});
+  templatex::TemplateAssembler initial_window;
+  assert(initial_window.Load(source, 1) == "{}");
+  assert(initial_window.FindElement("feed/a/title/cell/root"));
+  assert(!initial_window.FindElement("feed/b/note/cell/root"));
+  assert(initial_window.Load(source, 1) == "{}");
+  assert(!initial_window.FindElement("feed/a/title/cell/root"));
+
+  templatex::TemplateAssembler invalid_first_cell;
+  auto bad_row = source;
+  bad_row.replace(bad_row.find("\"First title\""), sizeof("\"First title\"") - 1, "123");
+  assert(invalid_first_cell.Load(bad_row, 1) == "{}");
+  assert(!invalid_first_cell.FindElement("feed/a/title/cell/root"));
+  assert(invalid_first_cell.SetListWindow("feed", 0, 1) != "{}");
+  assert(invalid_first_cell.SetListWindow("feed", 1, 1) == "{}");
+
+  templatex::TemplateAssembler edits;
+  assert(edits.Load(source, 3) == "{}");
+  const auto* a = edits.FindElement("feed/a/title/cell/root");
+  assert(edits.ApplyListEdit(
+             R"({"field":"rows","replace":{"key":"a","type":"title","title":"Edited"}})") == "{}");
+  assert(a == edits.FindElement("feed/a/title/cell/root") && a->text == "Edited");
+  assert(
+      edits.ApplyListEdit(
+          R"({"field":"rows","before":"a","insert":{"key":"z","type":"title","title":"New"}})") ==
+      "{}");
+  assert(edits.FindElement("feed/z/title/cell/root") &&
+         edits.FindElement("feed/a/title/cell/root") == a);
+  const auto before_error = edits.RenderTree();
+  for (const char* bad : {R"({"field":"rows","replace":{"key":"missing"}})",
+                          R"({"field":"rows","insert":{"key":"a"}})",
+                          R"({"field":"rows","before":"absent","insert":{"key":"q"}})",
+                          R"({"field":"rows","replace":{"key":"a","type":"title","title":8}})"}) {
+    assert(edits.ApplyListEdit(bad) != "{}" && before_error == edits.RenderTree());
+  }
+  assert(edits.ApplyListEdit(
+             R"({"field":"rows","insert":{"key":"q","type":"title","title":"Last"}})") == "{}");
+  assert(edits.SetListWindow("feed", 4, 1) == "{}");
+  assert(edits.FindElement("feed/q/title/cell/root"));
+  // An unchanged keyed row must still rebind if its expression read the old index.
+  auto indexed_source = source;
+  const std::string title_binding = "${item.title}";
+  indexed_source.replace(indexed_source.find(title_binding), title_binding.size(),
+                         "${index == 0 ? 'first' : item.title}");
+  templatex::TemplateAssembler indexed;
+  assert(indexed.Load(indexed_source, 3) == "{}");
+  assert(indexed.FindElement("feed/a/title/cell/root")->text == "first");
+  assert(indexed.ApplyListEdit(
+             R"({"field":"rows","before":"a","insert":{"key":"z","type":"title","title":"Z"}})") ==
+         "{}");
+  assert(indexed.FindElement("feed/a/title/cell/root")->text == "First title");
+
   templatex::TemplateAssembler instance;
   assert(instance.Load(source) == "{}");
   assert(instance.FindElement("feed") && !instance.FindElement("feed/a/title/cell/root"));
@@ -55,10 +106,11 @@ int main() {
 
   templatex::TemplateAssembler large;
   std::string rows;
-  for (int i = 0; i < 500; ++i) {
+  for (int i = 0; i < 1000; ++i) {
     if (i) rows += ',';
     rows += "{\"key\":\"" + std::to_string(i) + "\",\"type\":\"title\",\"title\":\"Row " +
-            std::to_string(i) + "\"}";
+            std::to_string(i) + "\",\"details\":{\"tags\":[0,1,2,3,4,5],\"summary\":\"" +
+            std::string(96, 'x') + "\"}}";
   }
   auto expanded = source;
   auto begin = expanded.find("\"rows\": [");
@@ -66,6 +118,33 @@ int main() {
   auto start = expanded.find('[', begin);
   auto end = expanded.find(']', start);
   expanded.replace(start + 1, end - start - 1, rows);
+  templatex::TemplateAssembler first_page;
+  assert(first_page.Load(expanded, 3) == "{}");
+  const auto* neighbor = first_page.FindElement("feed/1/title/cell/root");
+  assert(neighbor);
+  auto original_layout = first_page.Render(320);
+  assert(original_layout.find("Row 0") != std::string::npos);
+  auto before_replace = first_page.BindingEvaluations();
+  assert(first_page.ApplyListEdit(
+             R"({"field":"rows","replace":{"key":"0","type":"title","title":"Edit0"}})") == "{}");
+  assert(first_page.BindingEvaluations() == before_replace + 2);
+  assert(neighbor == first_page.FindElement("feed/1/title/cell/root") && !neighbor->NeedsLayout());
+  auto changed_layout = first_page.Render(320);
+  original_layout.replace(original_layout.find("Row 0"), 5, "Edit0");
+  assert(original_layout.substr(original_layout.find("\"height\"")) ==
+         changed_layout.substr(changed_layout.find("\"height\"")));
+  before_replace = first_page.BindingEvaluations();
+  assert(first_page.ApplyListEdit(
+             R"({"field":"rows","replace":{"key":"999","type":"title","title":"Last"}})") == "{}");
+  assert(first_page.BindingEvaluations() == before_replace && first_page.TakeMutations().empty());
+  assert(
+      first_page.ApplyListEdit(
+          R"({"field":"rows","before":"0","insert":{"key":"head","type":"title","title":"Head"}})") ==
+      "{}");
+  assert(first_page.FindElement("feed/head/title/cell/root"));
+  assert(first_page.FindElement("feed/1/title/cell/root") == neighbor);
+  assert(first_page.SetListWindow("feed", 1000, 1) == "{}");
+  assert(first_page.FindElement("feed/999/title/cell/root")->text == "Last");
   assert(large.Load(expanded) == "{}");
   assert(large.NodeStatistics().created - large.NodeStatistics().removed <= 2);
   assert(large.SetListWindow("feed", 240, 16) == "{}");
@@ -91,7 +170,7 @@ int main() {
       large.UpdateData("{\"rows\":[{\"key\":\"new\",\"type\":\"title\",\"title\":\"Inserted\"}," +
                        rows + "]}") == "{}");
   assert(large.FindElement("feed/300/title/cell/root") == anchored);
-  assert(large.FindElement("feed")->list_items.size() == 501);
+  assert(large.FindElement("feed")->list_items.size() == 1001);
   assert(!large.FindElement("feed/new/title/cell/root"));
 
   templatex::TemplateAssembler variable_height;

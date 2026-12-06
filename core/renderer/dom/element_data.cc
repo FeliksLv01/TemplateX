@@ -19,20 +19,23 @@ Value SideValue(const std::optional<Value>& shorthand, const std::optional<Value
 }  // namespace
 
 void ElementData::RecalculateBorder() {
+  const auto& appearance = border.Get();
   for (size_t i = 0; i < 4; ++i) {
-    const auto base_width = border_width       ? border_width
-                            : border_shorthand ? std::optional(Value(border_shorthand->width))
-                                               : std::nullopt;
-    const auto base_style = border_style       ? border_style
-                            : border_shorthand ? std::optional(Value(border_shorthand->style))
-                                               : std::nullopt;
-    const auto side_width = side_border_width[i] ? side_border_width[i]
-                            : side_border_shorthand[i]
-                                ? std::optional(Value(side_border_shorthand[i]->width))
+    const auto base_width = appearance.border_width ? appearance.border_width
+                            : appearance.border_shorthand
+                                ? std::optional(Value(appearance.border_shorthand->width))
                                 : std::nullopt;
-    const auto side_style = side_border_style[i] ? side_border_style[i]
-                            : side_border_shorthand[i]
-                                ? std::optional(Value(side_border_shorthand[i]->style))
+    const auto base_style = appearance.border_style ? appearance.border_style
+                            : appearance.border_shorthand
+                                ? std::optional(Value(appearance.border_shorthand->style))
+                                : std::nullopt;
+    const auto side_width = appearance.side_border_width[i] ? appearance.side_border_width[i]
+                            : appearance.side_border_shorthand[i]
+                                ? std::optional(Value(appearance.side_border_shorthand[i]->width))
+                                : std::nullopt;
+    const auto side_style = appearance.side_border_style[i] ? appearance.side_border_style[i]
+                            : appearance.side_border_shorthand[i]
+                                ? std::optional(Value(appearance.side_border_shorthand[i]->style))
                                 : std::nullopt;
     const auto width = SideValue(base_width, side_width, i, Value(0.0));
     const auto style = SideValue(base_style, side_style, i, Value(std::string("solid")));
@@ -44,22 +47,27 @@ void ElementData::RecalculateBorder() {
 }
 
 Value::Object ElementData::BorderStyles() const {
+  if (!border.HasValue()) return {};
+  const auto& appearance = border.Get();
   Value::Object values;
-  if (border_radius) values.emplace("borderRadius", *border_radius);
+  if (appearance.border_radius) values.emplace("borderRadius", *appearance.border_radius);
   constexpr const char* corner_names[] = {"borderTopLeftRadius", "borderTopRightRadius",
                                           "borderBottomRightRadius", "borderBottomLeftRadius"};
-  for (size_t i = 0; i < corner_radius.size(); ++i)
-    if (corner_radius[i]) values.emplace(corner_names[i], *corner_radius[i]);
+  for (size_t i = 0; i < appearance.corner_radius.size(); ++i)
+    if (appearance.corner_radius[i]) values.emplace(corner_names[i], *appearance.corner_radius[i]);
   auto base = [&](const char* name, const std::optional<Value>& explicit_value,
                   const Value& shorthand_value) {
     if (explicit_value)
       values.emplace(name, *explicit_value);
-    else if (border_shorthand)
+    else if (appearance.border_shorthand)
       values.emplace(name, shorthand_value);
   };
-  base("borderWidth", border_width, Value(border_shorthand ? border_shorthand->width : 0.0));
-  base("borderColor", border_color, Value(border_shorthand ? border_shorthand->color : ""));
-  base("borderStyle", border_style, Value(border_shorthand ? border_shorthand->style : ""));
+  base("borderWidth", appearance.border_width,
+       Value(appearance.border_shorthand ? appearance.border_shorthand->width : 0.0));
+  base("borderColor", appearance.border_color,
+       Value(appearance.border_shorthand ? appearance.border_shorthand->color : ""));
+  base("borderStyle", appearance.border_style,
+       Value(appearance.border_shorthand ? appearance.border_shorthand->style : ""));
   constexpr const char* width_names[] = {"borderTopWidth", "borderRightWidth", "borderBottomWidth",
                                          "borderLeftWidth"};
   constexpr const char* color_names[] = {"borderTopColor", "borderRightColor", "borderBottomColor",
@@ -67,17 +75,17 @@ Value::Object ElementData::BorderStyles() const {
   constexpr const char* style_names[] = {"borderTopStyle", "borderRightStyle", "borderBottomStyle",
                                          "borderLeftStyle"};
   for (size_t i = 0; i < 4; ++i) {
-    const auto& declaration = side_border_shorthand[i];
-    if (side_border_width[i])
-      values.emplace(width_names[i], *side_border_width[i]);
+    const auto& declaration = appearance.side_border_shorthand[i];
+    if (appearance.side_border_width[i])
+      values.emplace(width_names[i], *appearance.side_border_width[i]);
     else if (declaration)
       values.emplace(width_names[i], Value(declaration->width));
-    if (side_border_color[i])
-      values.emplace(color_names[i], *side_border_color[i]);
+    if (appearance.side_border_color[i])
+      values.emplace(color_names[i], *appearance.side_border_color[i]);
     else if (declaration)
       values.emplace(color_names[i], Value(declaration->color));
-    if (side_border_style[i])
-      values.emplace(style_names[i], *side_border_style[i]);
+    if (appearance.side_border_style[i])
+      values.emplace(style_names[i], *appearance.side_border_style[i]);
     else if (declaration)
       values.emplace(style_names[i], Value(declaration->style));
   }
@@ -85,11 +93,11 @@ Value::Object ElementData::BorderStyles() const {
 }
 
 Value::Object ElementData::Props() const {
-  if (type == ComponentType::kCustom) return custom_props;
+  if (type == ComponentType::kCustom) return custom_props.Get();
   Value::Object values;
   if (type == ComponentType::kList && virtual_list) {
     values.emplace("virtualList", Value(true));
-    values.emplace("listItems", Value(list_items));
+    values.emplace("listItems", list_items.Snapshot());
   }
   if (type == ComponentType::kList || type == ComponentType::kScroll)
     values.emplace("orientation", Value(list_orientation));
@@ -144,7 +152,7 @@ Value::Object ElementData::Style() const {
   values.emplace("padding", Value(double(layout.padding)));
   values.emplace("gap", Value(double(layout.gap)));
   if (!background_color.empty()) values.emplace("backgroundColor", Value(background_color));
-  if (box_shadow) values.emplace("boxShadow", *box_shadow);
+  if (border.Get().box_shadow) values.emplace("boxShadow", *border.Get().box_shadow);
   for (auto& [name, value] : BorderStyles()) values.emplace(name, value);
   values.emplace("overflow", Value(overflow));
   values.emplace("display", Value(std::string(layout.display_none ? "none" : "flex")));
@@ -179,7 +187,7 @@ Status ElementData::ApplyProperty(PropertyDomain domain, std::string_view name,
   if (domain == PropertyDomain::kProps && type == ComponentType::kList && name == "listItems") {
     if (value && !std::get_if<Value::Array>(&value->storage()))
       return Status::InvalidArgument("invalid virtual list items");
-    list_items = value ? std::get<Value::Array>(value->storage()) : Value::Array{};
+    list_items.Assign(value);
     return Status::Ok();
   }
   if (domain == PropertyDomain::kProps && type == ComponentType::kList && name == "virtualList") {
@@ -225,9 +233,9 @@ Status ElementData::ApplyProperty(PropertyDomain domain, std::string_view name,
   }
   if (domain == PropertyDomain::kProps && type == ComponentType::kCustom) {
     if (value)
-      custom_props.insert_or_assign(std::string(name), *value);
+      custom_props.Write().insert_or_assign(std::string(name), *value);
     else
-      custom_props.erase(std::string(name));
+      custom_props.Write().erase(std::string(name));
     return Status::Ok();
   }
   // This is an internal resolved style, not a new public DSL property.
@@ -291,27 +299,27 @@ Status ElementData::ApplyProperty(PropertyDomain domain, std::string_view name,
   else if (id == PropertyId::kOverflow)
     overflow = value ? std::get<std::string>(value->storage()) : defaults.overflow;
   else if (id == PropertyId::kBoxShadow)
-    box_shadow = value;
+    border.Write().box_shadow = value;
   else if (id == PropertyId::kBorderRadius)
-    border_radius = value;
+    border.Write().border_radius = value;
   else if (id == PropertyId::kBorderTopLeftRadius)
-    corner_radius[0] = value;
+    border.Write().corner_radius[0] = value;
   else if (id == PropertyId::kBorderTopRightRadius)
-    corner_radius[1] = value;
+    border.Write().corner_radius[1] = value;
   else if (id == PropertyId::kBorderBottomRightRadius)
-    corner_radius[2] = value;
+    border.Write().corner_radius[2] = value;
   else if (id == PropertyId::kBorderBottomLeftRadius)
-    corner_radius[3] = value;
+    border.Write().corner_radius[3] = value;
   else if (id == PropertyId::kBorderWidth) {
-    border_width = value;
+    border.Write().border_width = value;
     RecalculateBorder();
   } else if (id == PropertyId::kBorderColor)
-    border_color = value;
+    border.Write().border_color = value;
   else if (id == PropertyId::kBorderStyle) {
-    border_style = value;
+    border.Write().border_style = value;
     RecalculateBorder();
   } else if (id == PropertyId::kBorder) {
-    border_shorthand =
+    border.Write().border_shorthand =
         value ? ParseBorderShorthand(std::get<std::string>(value->storage())) : std::nullopt;
     RecalculateBorder();
   } else if (id == PropertyId::kBorderTop || id == PropertyId::kBorderRight ||
@@ -320,7 +328,7 @@ Status ElementData::ApplyProperty(PropertyDomain domain, std::string_view name,
                         : id == PropertyId::kBorderRight  ? 1
                         : id == PropertyId::kBorderBottom ? 2
                                                           : 3;
-    side_border_shorthand[side] =
+    border.Write().side_border_shorthand[side] =
         value ? ParseBorderShorthand(std::get<std::string>(value->storage())) : std::nullopt;
     RecalculateBorder();
   } else if (id == PropertyId::kBorderTopWidth || id == PropertyId::kBorderRightWidth ||
@@ -329,7 +337,7 @@ Status ElementData::ApplyProperty(PropertyDomain domain, std::string_view name,
                         : id == PropertyId::kBorderRightWidth  ? 1
                         : id == PropertyId::kBorderBottomWidth ? 2
                                                                : 3;
-    side_border_width[side] = value;
+    border.Write().side_border_width[side] = value;
     RecalculateBorder();
   } else if (id == PropertyId::kBorderTopColor || id == PropertyId::kBorderRightColor ||
              id == PropertyId::kBorderBottomColor || id == PropertyId::kBorderLeftColor) {
@@ -337,14 +345,14 @@ Status ElementData::ApplyProperty(PropertyDomain domain, std::string_view name,
                         : id == PropertyId::kBorderRightColor  ? 1
                         : id == PropertyId::kBorderBottomColor ? 2
                                                                : 3;
-    side_border_color[side] = value;
+    border.Write().side_border_color[side] = value;
   } else if (id == PropertyId::kBorderTopStyle || id == PropertyId::kBorderRightStyle ||
              id == PropertyId::kBorderBottomStyle || id == PropertyId::kBorderLeftStyle) {
     const size_t side = id == PropertyId::kBorderTopStyle      ? 0
                         : id == PropertyId::kBorderRightStyle  ? 1
                         : id == PropertyId::kBorderBottomStyle ? 2
                                                                : 3;
-    side_border_style[side] = value;
+    border.Write().side_border_style[side] = value;
     RecalculateBorder();
   } else if (id == PropertyId::kColor)
     color = value ? std::get<std::string>(value->storage()) : defaults.color;

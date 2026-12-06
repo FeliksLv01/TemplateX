@@ -69,7 +69,7 @@ class RecordingRenderer final : public Renderer {
 };
 
 const char* instance =
-    R"({"template":{"root":{"id":"root","type":"Column","style":{"padding":10},"children":[{"id":"container","type":"Column","style":{"padding":5},"children":[{"id":"image","type":"Image","style":{"width":40,"height":20},"props":{"url":"${data.url}"}}]}]}},"data":{"url":"one"}})";
+    R"({"template":{"root":{"id":"root","type":"Column","style":{"padding":10},"children":[{"id":"container","type":"Column","style":{"padding":5,"backgroundColor":"#FFFFFF"},"children":[{"id":"image","type":"Image","style":{"width":40,"height":20},"props":{"url":"${data.url}"}}]}]}},"data":{"url":"one"}})";
 
 int main() {
   // Actor failures are terminal and release their implementation on its runner.
@@ -178,7 +178,7 @@ int main() {
   for (const auto& op : recovered.mutations)
     if (auto* property = std::get_if<SetProperty>(&op); property && property->name == "text")
       texts.push_back(std::get<std::string>(property->value->storage()));
-  assert((texts == std::vector<std::string>{"first", "second"}));
+  assert((texts == std::vector<std::string>{"second"}));
 
   auto ui = std::make_shared<ManualRunner>();
   std::deque<Task> frames;

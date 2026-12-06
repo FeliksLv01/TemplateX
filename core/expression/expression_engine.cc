@@ -285,12 +285,31 @@ struct ReadValue {
   std::optional<std::string> path;
   bool short_circuited = false;
 };
-struct Evaluator {
+}  // namespace
+
+struct ExpressionEvaluator {
   const ExpressionLimits& limits;
   const Value& context;
   ExpressionResult& result;
   size_t value_nodes = 0, bytes = 0;
-  void Scan(const Value& v, size_t depth = 0) {
+  void ScanData(const Value& data, ExpressionInputCache& cache) {
+    // This subtree is always at depth one. Fall back to the original traversal
+    // if replay could exceed a limit, preserving the first error and location.
+    if (cache.nodes_ && &data.storage() == &cache.data_.storage() &&
+        limits.depth >= cache.depth_limit_ && cache.nodes_ <= limits.value_nodes - value_nodes &&
+        cache.bytes_ <= limits.string_bytes - bytes) {
+      value_nodes += cache.nodes_;
+      bytes += cache.bytes_;
+      return;
+    }
+    const size_t previous_nodes = value_nodes, previous_bytes = bytes;
+    Scan(data, 1);
+    cache.data_ = data;
+    cache.nodes_ = value_nodes - previous_nodes;
+    cache.bytes_ = bytes - previous_bytes;
+    cache.depth_limit_ = limits.depth;
+  }
+  void Scan(const Value& v, size_t depth = 0, ExpressionInputCache* input_cache = nullptr) {
     if (++value_nodes > limits.value_nodes || depth > limits.depth)
       Fail("BudgetError: value nodes/depth");
     if (auto p = std::get_if<double>(&v.storage())) NumberPolicy(*p);
@@ -306,7 +325,10 @@ struct Evaluator {
         bytes += key.size();
         if (bytes > limits.string_bytes) Fail("BudgetError: string bytes");
         Scalars(key);
-        Scan(item, depth + 1);
+        if (input_cache && key == "data" && std::holds_alternative<Value::Object>(item.storage()))
+          ScanData(item, *input_cache);
+        else
+          Scan(item, depth + 1);
       }
   }
   void Present(const ReadValue& v) {
@@ -347,12 +369,17 @@ struct Evaluator {
     }
     return true;
   }
-  ReadValue Run(const Node& n, size_t depth = 0) {
+  ReadValue Run(const Node& n, size_t depth = 0, bool receiver = false) {
     if (++result.steps > limits.steps || depth > limits.depth)
       Fail("BudgetError: evaluation steps/depth", n.line, n.column);
     try {
-      auto v = Eval(n, depth);
-      Scan(v.value);
+      auto v = Eval(n, depth, receiver);
+      if (receiver && v.path &&
+          (std::holds_alternative<Value::Object>(v.value.storage()) ||
+           std::holds_alternative<Value::Array>(v.value.storage()))) {
+        if (++value_nodes > limits.value_nodes) Fail("BudgetError: value nodes/depth");
+      } else
+        Scan(v.value);
       return v;
     } catch (const Failure& f) {
       // Preserve the innermost AST location; helpers use an unlocated default.
@@ -363,7 +390,7 @@ struct Evaluator {
       throw Failure{std::move(message)};
     }
   }
-  ReadValue Eval(const Node& n, size_t depth) {
+  ReadValue Eval(const Node& n, size_t depth, bool receiver) {
     auto child = [&](size_t i) { return Run(*n.children[i], depth + 1); };
     auto value = [](Value v) { return ReadValue{std::move(v), false, std::nullopt}; };
     if (n.kind == Node::Literal) return value(n.literal);
@@ -375,12 +402,12 @@ struct Evaluator {
       return {i == obj.end() ? Value() : i->second, i == obj.end(), path};
     }
     if (n.kind == Node::Chain) {
-      auto base = child(0);
+      auto base = Run(*n.children[0], depth + 1, receiver);
       base.short_circuited = false;
       return base;
     }
     if (n.kind == Node::Access) {
-      auto base = child(0);
+      auto base = Run(*n.children[0], depth + 1, true);
       if (base.short_circuited) return base;
       if (n.optional && (base.missing || base.value.is_null())) {
         base.value = Value();
@@ -460,7 +487,7 @@ struct Evaluator {
     }
     std::vector<ReadValue> args;
     for (size_t i = 0; i < n.children.size(); ++i) {
-      args.push_back(child(i));
+      args.push_back(Run(*n.children[i], depth + 1, n.name == "len"));
       Present(args.back());
     }
     if (n.name == "len") {
@@ -497,6 +524,9 @@ struct Evaluator {
     return value(Value(d));
   }
 };
+
+namespace {
+
 void CheckDepth(const Node& n, size_t max, size_t depth = 0) {
   if (depth > max) Fail("BudgetError: AST depth", n.line, n.column);
   for (auto& child : n.children) CheckDepth(*child, max, depth + 1);
@@ -638,13 +668,40 @@ Status CompiledExpression::Compile(std::string_view source,
   }
 }
 Status CompiledExpression::Evaluate(const Value& context, ExpressionResult* output) const {
+  return EvaluateImpl(context, output, nullptr);
+}
+Status CompiledExpression::Evaluate(const Value& context, ExpressionResult* output,
+                                    ExpressionInputCache& cache) const {
+  return EvaluateImpl(context, output, &cache);
+}
+Status CompiledExpression::EvaluateValidated(const Value& context, ExpressionResult* output) const {
+  return EvaluateImpl(context, output, nullptr, true);
+}
+Status CompiledExpression::EvaluateImpl(const Value& context, ExpressionResult* output,
+                                        ExpressionInputCache* cache, bool validated) const {
   if (!output) return Status::InvalidArgument("null output");
   *output = {};
   try {
     if (!std::holds_alternative<Value::Object>(context.storage()))
       Fail("TypeError: context must be object");
-    Evaluator evaluator{impl_->limits, context, *output};
-    evaluator.Scan(context);
+    ExpressionEvaluator evaluator{impl_->limits, context, *output};
+    if (!validated) {
+      // Standalone callers may supply arbitrary Values, including invalid UTF-8
+      // and unsafe numbers. Validate their input independently of AST work.
+      // Explicit input limits retain their context-plus-evaluation semantics.
+      const ExpressionLimits defaults;
+      const auto& limits = impl_->limits;
+      if (limits.value_nodes != defaults.value_nodes ||
+          limits.string_bytes != defaults.string_bytes || limits.depth != defaults.depth) {
+        evaluator.Scan(context, 0, cache);
+      } else {
+        auto input_limits = limits;
+        input_limits.value_nodes = kMaxDataNodes;
+        input_limits.string_bytes = kMaxJsonBytes;
+        ExpressionEvaluator input{input_limits, context, *output};
+        input.Scan(context, 0, cache);
+      }
+    }
     auto result = evaluator.Run(*impl_->root);
     evaluator.Present(result);
     output->value = std::move(result.value);

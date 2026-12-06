@@ -37,17 +37,34 @@ struct ExpressionResult {
   std::set<std::string> reads;
   size_t steps = 0;
 };
+// Owned by one assembler. Counts from a successful scan can be charged again
+// when another binding evaluates against the same immutable data snapshot.
+class ExpressionInputCache final {
+ private:
+  friend struct ExpressionEvaluator;
+  Value data_;
+  size_t nodes_ = 0;
+  size_t bytes_ = 0;
+  size_t depth_limit_ = 0;
+};
+
 class CompiledExpression final {
  public:
   struct Impl;
   static Status Compile(std::string_view source, std::shared_ptr<const CompiledExpression>* output,
                         ExpressionLimits limits = {});
   Status Evaluate(const Value& context, ExpressionResult* output) const;
+  Status Evaluate(const Value& context, ExpressionResult* output,
+                  ExpressionInputCache& cache) const;
+  // The assembler validates JSON once at ingestion. Charge only evaluated values.
+  Status EvaluateValidated(const Value& context, ExpressionResult* output) const;
   // Non-optional member chain with literal string keys; empty for computed expressions.
   const std::vector<std::string>& StaticMemberPath() const;
   ~CompiledExpression();
 
  private:
+  Status EvaluateImpl(const Value&, ExpressionResult*, ExpressionInputCache*,
+                      bool validated = false) const;
   explicit CompiledExpression(std::unique_ptr<Impl> impl);
   std::unique_ptr<Impl> impl_;
 };

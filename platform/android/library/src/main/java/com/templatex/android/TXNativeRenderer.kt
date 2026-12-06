@@ -164,7 +164,7 @@ class TXNativeRenderer(private val host: FrameLayout, private val runtime: TXTem
                     check(child.parent == null)
                     val index = op.getInt("index"); parent.children.add(index, childID); child.parent = parentID
                     if ((parentUI as? TXListUI)?.isVirtual == true) contentChanged.add(parentID)
-                    if ((parentUI as? TXListUI)?.isVirtual != true && !isDeferred(parent)) {
+                    if ((parentUI as? TXListUI)?.isVirtual != true && (parentUI.view != null || !isDeferred(parent))) {
                         val parentView = materialize(parentUI); materialize(childUI)
                         val group = parentUI.childContainer
                             ?: error("Parent is not a container: $parentID")

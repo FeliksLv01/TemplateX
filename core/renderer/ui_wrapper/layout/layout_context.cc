@@ -11,7 +11,7 @@
 
 #include "core/base/logging.h"
 #include "core/layout/yoga/yoga_layout_engine.h"
-#include "core/renderer/dom/element.h"
+#include "core/renderer/ui_wrapper/layout/view_flattener.h"
 
 namespace templatex {
 namespace {
@@ -58,22 +58,18 @@ void Check(Status status) {
 }  // namespace
 
 struct LayoutContext::Impl {
-  struct Node {
-    ElementData data;
-    std::string parent;
-    std::vector<std::string> children;
-  };
-  // Published records are immutable within this runner. Only touched records
-  // are copied while validating a batch; failure leaves current records intact.
-  std::map<std::string, std::shared_ptr<const Node>, std::less<>> nodes;
+  using Node = painting::LayoutNode;
+  painting::LayoutNodes nodes;
+  uint64_t generation = 0;
   std::string root;
   std::set<std::string> dirty;
   bool rebuild_yoga = false;
   bool collect_painting = false;
   bool painting_ready = false;
   RenderBatch pending;
-  std::map<std::string, Rect, std::less<>> painting_frames;
-  std::optional<Size> root_size;
+  painting::FlattenedTree previous;
+  std::optional<painting::FlattenedTree> next_paint;
+  bool paint_dirty = true;
 };
 
 LayoutContext::LayoutContext(bool collect_painting_operations)
@@ -84,7 +80,11 @@ LayoutContext::~LayoutContext() = default;
 
 RenderBatch LayoutContext::TakeRenderBatch() {
   RenderBatch batch;
-  if (impl_->painting_ready) batch.mutations.swap(impl_->pending.mutations);
+  if (impl_->painting_ready && impl_->next_paint) {
+    batch.mutations.swap(impl_->pending.mutations);
+    impl_->previous = std::move(*impl_->next_paint);
+    impl_->next_paint.reset();
+  }
   impl_->painting_ready = false;
   return batch;
 }
@@ -116,6 +116,7 @@ Status LayoutContext::Apply(const MutationBatch& mutations) {
             if (ComponentName(op.type).empty() && op.type != ComponentType::kCustom)
               return Status::InvalidArgument("invalid node type");
             auto node = std::make_shared<Impl::Node>();
+            node->generation = ++impl_->generation;
             node->data.type = op.type;
             node->data.custom_type = op.custom_type;
             next.emplace(op.id, node);
@@ -127,6 +128,7 @@ Status LayoutContext::Apply(const MutationBatch& mutations) {
             if (!node) return Status::InvalidArgument("property node missing");
             auto status = node->data.ApplyProperty(op.domain, op.name, op.value);
             if (!status.ok()) return status;
+            if (impl_->collect_painting) painting::RecordPaintProperty(*node, op);
             const auto* property = FindProperty(node->data.type, op.domain, op.name);
             if ((property && AffectsLayout(property->scope)) ||
                 (op.domain == PropertyDomain::kStyle && op.name == "flexDirection")) {
@@ -235,13 +237,7 @@ Status LayoutContext::Apply(const MutationBatch& mutations) {
   if (needs_layout || structural) layout_valid = false;
   if (impl_->collect_painting) {
     impl_->painting_ready = false;
-    impl_->pending.mutations.insert(impl_->pending.mutations.end(), mutations.begin(),
-                                    mutations.end());
-    for (const auto& mutation : mutations) {
-      if (const auto* removed = std::get_if<DeleteNode>(&mutation))
-        impl_->painting_frames.erase(removed->id);
-      if (std::holds_alternative<SetRoot>(mutation)) impl_->root_size.reset();
-    }
+    impl_->paint_dirty = true;
   }
   applied_mutations += mutations.size();
   return Status::Ok();
@@ -345,32 +341,11 @@ std::string LayoutContext::Render(float requested_width, TextMeasureCallback cal
       width = requested_width;
       layout_valid = true;
     }
-    if (impl_->collect_painting && layout_changed) {
-      std::map<std::string, Rect, std::less<>> absolute;
-      for (const auto& frame : layout.frames) absolute.emplace(frame.component_id, frame.frame);
-      for (const auto& frame : layout.frames) {
-        auto relative = frame.frame;
-        const auto& parent = impl_->nodes.at(frame.component_id)->parent;
-        if (!parent.empty()) {
-          const auto& origin = absolute.at(parent);
-          relative.x -= origin.x;
-          relative.y -= origin.y;
-        }
-        auto previous = impl_->painting_frames.find(frame.component_id);
-        if (previous == impl_->painting_frames.end() || previous->second.x != relative.x ||
-            previous->second.y != relative.y || previous->second.width != relative.width ||
-            previous->second.height != relative.height) {
-          impl_->pending.mutations.emplace_back(SetLayout{
-              frame.component_id, relative.x, relative.y, relative.width, relative.height});
-          impl_->painting_frames.insert_or_assign(frame.component_id, relative);
-        }
-      }
-      const auto& root_frame = absolute.at(impl_->root);
-      if (!impl_->root_size || impl_->root_size->width != root_frame.width ||
-          impl_->root_size->height != root_frame.height) {
-        impl_->pending.mutations.emplace_back(SetRootSize{root_frame.width, root_frame.height});
-        impl_->root_size = Size{root_frame.width, root_frame.height};
-      }
+    if (impl_->collect_painting && (impl_->paint_dirty || layout_changed)) {
+      auto next = painting::FlattenViews(impl_->nodes, impl_->root, layout);
+      impl_->pending.mutations = painting::FlattenedDiff(impl_->previous, next);
+      impl_->next_paint = std::move(next);
+      impl_->paint_dirty = false;
     }
     if (!emit_snapshot) {
       impl_->painting_ready = true;
@@ -423,7 +398,7 @@ std::string LayoutContext::Render(float requested_width, TextMeasureCallback cal
       }
       if (e.type == ComponentType::kCustom) {
         w.Key("props");
-        WriteValue(w, Value(e.custom_props));
+        WriteValue(w, Value(e.custom_props.Get()));
       }
       w.Key("fontSize");
       w.Double(e.font_size);

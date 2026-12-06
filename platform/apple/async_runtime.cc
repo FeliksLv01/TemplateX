@@ -10,6 +10,104 @@
 #include "platform/common/render_batch.h"
 
 namespace {
+TXAppleString Bytes(std::string_view text) {
+  return {reinterpret_cast<const uint8_t*>(text.data()), text.size()};
+}
+
+// Property values are preorder records. Object members carry their own key.
+void AppendValue(std::vector<TXAppleValue>& out, const templatex::Value& value,
+                 std::string_view key = {}) {
+  TXAppleValue record{};
+  record.key = Bytes(key);
+  std::visit(
+      [&](const auto& v) {
+        using T = std::decay_t<decltype(v)>;
+        if constexpr (std::is_same_v<T, templatex::Value::Array> ||
+                      std::is_same_v<T, templatex::Value::Object>) {
+          constexpr bool array = std::is_same_v<T, templatex::Value::Array>;
+          record.kind = array ? TXAppleArray : TXAppleObject;
+          record.children = v.size();
+          out.push_back(record);
+          for (const auto& child : v) {
+            if constexpr (array)
+              AppendValue(out, child);
+            else
+              AppendValue(out, child.second, child.first);
+          }
+        } else {
+          if constexpr (std::is_same_v<T, std::string>) {
+            record.kind = TXAppleText;
+            record.text = Bytes(v);
+          } else if constexpr (std::is_same_v<T, bool> || std::is_same_v<T, double>) {
+            record.kind = std::is_same_v<T, bool> ? TXAppleBool : TXAppleNumber;
+            record.number = v;
+          } else {
+            record.kind = TXAppleNull;
+          }
+          out.push_back(record);
+        }
+      },
+      value.storage());
+}
+
+bool ApplyBatch(const templatex::RenderBatch& batch, TXAppleApplyBatch apply, void* context) {
+  using namespace templatex;
+  std::vector<TXAppleOp> operations;
+  std::vector<TXAppleValue> values;
+  operations.reserve(batch.mutations.size());
+  for (const auto& mutation : batch.mutations) {
+    TXAppleOp op{};
+    std::visit(
+        [&](const auto& m) {
+          using T = std::decay_t<decltype(m)>;
+          if constexpr (std::is_same_v<T, InsertChild> || std::is_same_v<T, RemoveChild>) {
+            op.id = Bytes(m.parent);
+            op.argument = Bytes(m.child);
+            if constexpr (std::is_same_v<T, InsertChild>) {
+              op.kind = TXAppleInsert;
+              op.index = m.index;
+            } else
+              op.kind = TXAppleRemove;
+          } else if constexpr (std::is_same_v<T, SetRootSize>) {
+            op.kind = TXAppleSize;
+            op.width = m.width;
+            op.height = m.height;
+          } else {
+            op.id = Bytes(m.id);
+            if constexpr (std::is_same_v<T, CreateNode>) {
+              op.kind = TXAppleCreate;
+              op.argument = m.type == ComponentType::kCustom ? Bytes(m.custom_type)
+                                                             : Bytes(ComponentName(m.type));
+            } else if constexpr (std::is_same_v<T, SetProperty>) {
+              op.kind = TXAppleProperty;
+              op.argument = Bytes(m.name);
+              op.style = m.domain == PropertyDomain::kStyle;
+              op.hasValue = m.value.has_value();
+              op.index = values.size();
+              if (m.value) AppendValue(values, *m.value);
+            } else if constexpr (std::is_same_v<T, SetEvent>) {
+              op.kind = TXAppleEvent;
+              op.argument = Bytes(m.handle);
+            } else if constexpr (std::is_same_v<T, DeleteNode>)
+              op.kind = TXAppleDelete;
+            else if constexpr (std::is_same_v<T, SetRoot>)
+              op.kind = TXAppleRoot;
+            else {
+              static_assert(std::is_same_v<T, SetLayout>);
+              op.kind = TXAppleLayout;
+              op.x = m.x;
+              op.y = m.y;
+              op.width = m.width;
+              op.height = m.height;
+            }
+          }
+        },
+        mutation);
+    operations.push_back(op);
+  }
+  return apply(context, operations.data(), operations.size(), values.data(), values.size());
+}
+
 struct Context {
   void* value;
   TemplateXAppleCommit commit;
@@ -50,13 +148,18 @@ struct Runtime {
   std::shared_ptr<Context> context;
   std::unique_ptr<templatex::Shell> shell;
   Runtime(std::shared_ptr<Context> retained_context, templatex::TextMeasureCallback measure,
-          bool debug_snapshots, TemplateXAppleApply apply)
+          bool debug_snapshots, TemplateXAppleApply apply, TXAppleApplyBatch typed_apply)
       : context(std::move(retained_context)) {
     auto ui = std::make_shared<MainRunner>();
     auto runners = templatex::TaskRunners::Create(templatex::ThreadStrategy::kMostOnEngine, ui);
     auto retained = context;
     auto renderer = std::make_shared<templatex::CallbackRenderer>(
-        [retained, apply](const templatex::RenderBatch& batch) {
+        [retained, apply, typed_apply](const templatex::RenderBatch& batch) {
+          if (typed_apply) {
+            return ApplyBatch(batch, typed_apply, retained->value)
+                       ? templatex::Status::Ok()
+                       : templatex::Status::Internal("Apple renderer failed");
+          }
           const auto payload = templatex::EncodeRenderBatch(batch);
           return apply && apply(retained->value, payload.c_str())
                      ? templatex::Status::Ok()
@@ -117,20 +220,37 @@ extern "C" void* TemplateXAppleAsyncCreate(void* context, templatex::TextMeasure
   Context owned(context, commit, operation, release, frame);
   try {
     if (!commit || !operation || !frame || (!debug_snapshots && !apply)) return nullptr;
+    return new Runtime(std::make_shared<Context>(std::move(owned)), measure, debug_snapshots, apply,
+                       nullptr);
+  } catch (...) {
+    return nullptr;
+  }
+}
+extern "C" void* TemplateXAppleAsyncCreateWithBatch(
+    void* context, templatex::TextMeasureCallback measure, TemplateXAppleCommit commit,
+    TemplateXAppleOperation operation, TemplateXAppleRelease release,
+    TemplateXAppleScheduleFrame frame, bool debug_snapshots, TXAppleApplyBatch apply) {
+  Context owned(context, commit, operation, release, frame);
+  try {
+    if (!commit || !operation || !frame || (!debug_snapshots && !apply)) return nullptr;
     return new Runtime(std::make_shared<Context>(std::move(owned)), measure, debug_snapshots,
-                       apply);
+                       nullptr, apply);
   } catch (...) {
     return nullptr;
   }
 }
 extern "C" void TemplateXAppleAsyncLoad(void* handle, const char* json, float width) {
-  Invoke(handle, [&](auto& shell) { shell.Load(json ? json : "", width); });
+  // Cap speculative root cells. The assembler narrows this using known list dimensions.
+  Invoke(handle, [&](auto& shell) { shell.Load(json ? json : "", width, 16); });
 }
 extern "C" void TemplateXAppleAsyncRegisterComponent(void* handle, const char* manifest) {
   Invoke(handle, [&](auto& shell) { shell.RegisterComponent(manifest ? manifest : ""); });
 }
 extern "C" void TemplateXAppleAsyncUpdateTheme(void* handle, const char* snapshot) {
   Invoke(handle, [&](auto& shell) { shell.UpdateTheme(snapshot ? snapshot : ""); });
+}
+extern "C" void TemplateXAppleAsyncListEdit(void* handle, const char* edit) {
+  Invoke(handle, [&](auto& shell) { shell.ApplyListEdit(edit ? edit : ""); });
 }
 extern "C" void TemplateXAppleAsyncUpdate(void* handle, const char* patch) {
   Invoke(handle, [&](auto& shell) { shell.UpdateData(patch ? patch : ""); });

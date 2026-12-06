@@ -2,8 +2,14 @@ import UIKit
 
 @MainActor
 final class TXBorderPainter {
-    private let borderLayer = CALayer()
-    private let clipLayer = CAShapeLayer()
+    private var borderLayer: CALayer?
+    private var clipLayer: CAShapeLayer?
+
+    func remove() {
+        borderLayer?.removeFromSuperlayer()
+        borderLayer = nil
+        clipLayer = nil
+    }
 
     private func radii(_ style: TXGeneratedNodeProperties, fallback: CGFloat, size: CGSize) -> [CGFloat] {
         let length = TXRadiusLength(value: fallback, percent: false)
@@ -192,7 +198,13 @@ final class TXBorderPainter {
         ]
     }
 
+    private func hasWidth(_ style: TXGeneratedNodeProperties) -> Bool {
+        style.borderWidth != nil || style.borderTopWidth != nil || style.borderRightWidth != nil
+            || style.borderBottomWidth != nil || style.borderLeftWidth != nil
+    }
+
     func contentInsets(style: TXGeneratedNodeProperties, defaultBorder: Bool = false) -> UIEdgeInsets {
+        if !defaultBorder && !hasWidth(style) { return .zero }
         let widthValues = style.borderWidth ?? Array(repeating: defaultBorder ? 1 : 0, count: 4)
         let styleValues = style.borderStyle ?? Array(repeating: "solid", count: 4)
         let sideStyles = [style.borderTopStyle, style.borderRightStyle, style.borderBottomStyle, style.borderLeftStyle]
@@ -324,7 +336,30 @@ final class TXBorderPainter {
     ) {
         let bounds = view.bounds
         guard bounds.width > 0, bounds.height > 0 else { return }
+        let shapedCorners =
+            defaultRadius != 0 || style.borderRadius != nil || style.borderTopLeftRadius != nil
+            || style.borderTopRightRadius != nil || style.borderBottomLeftRadius != nil
+            || style.borderBottomRightRadius != nil
+        let needsMask = clipsContent && !(view is UIScrollView) && (shapedCorners || !view.clipsToBounds)
+        let needsBorder = defaultBorder || hasWidth(style)
+        if !needsMask, let clipLayer {
+            if view.layer.mask === clipLayer { view.layer.mask = nil }
+            self.clipLayer = nil
+        }
+        borderLayer?.removeFromSuperlayer()
+        guard needsMask || needsBorder else {
+            borderLayer = nil
+            return
+        }
         let radius = scaledRadii(radii(style, fallback: defaultRadius, size: bounds.size), size: bounds.size)
+        if needsMask {
+            let mask = clipLayer ?? CAShapeLayer()
+            clipLayer = mask
+            mask.frame = bounds
+            mask.path = path(bounds, radius).cgPath
+            view.layer.mask = mask
+        }
+        guard needsBorder else { return }
         let widthValues = style.borderWidth ?? Array(repeating: defaultBorder ? 1 : 0, count: 4)
         let colorValues = style.borderColor ?? Array(repeating: defaultBorder ? "#e1e9e3" : "#000000", count: 4)
         let styleValues = style.borderStyle ?? Array(repeating: "solid", count: 4)
@@ -343,17 +378,11 @@ final class TXBorderPainter {
             let hex = sideColors[i] ?? colorValues[i]
             colors.append(UIColor(templateXHex: hex) ?? .black)
         }
-        if clipsContent, !(view is UIScrollView) {
-            clipLayer.frame = bounds
-            clipLayer.path = path(bounds, radius).cgPath
-            view.layer.mask = clipLayer
-        } else if view.layer.mask === clipLayer {
-            view.layer.mask = nil
-        }
-        borderLayer.removeFromSuperlayer()
-        borderLayer.frame = bounds
-        borderLayer.contentsScale = UIScreen.main.scale
         if widths.contains(where: { $0 > 0 }) {
+            let borderLayer = self.borderLayer ?? CALayer()
+            self.borderLayer = borderLayer
+            borderLayer.frame = bounds
+            borderLayer.contentsScale = UIScreen.main.scale
             let renderer = UIGraphicsImageRenderer(size: bounds.size)
             let image = renderer.image { imageContext in
                 draw(imageContext.cgContext, bounds, radius, widths, colors, styles)

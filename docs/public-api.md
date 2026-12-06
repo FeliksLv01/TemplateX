@@ -43,3 +43,15 @@ Old public names are removed rather than retained as aliases. Update imports, fi
 - Web: production build, full Chrome regression (including 22 TemplateView lifecycle assertions), generated contract/format checks, Electron 38.1.2 DSL/A2UI application verification and the isolated exported-package consumer passed. The latter compiles the new configuration, theme, loader, log and diagnostic types with library checking enabled, then bundles and exercises the package in Chrome. Vite retains its existing large-chunk warning.
 
 This pass changes naming, source ownership and an Android logging facade. It does not change shared Core/C ABI, template data, expression behavior or drawing. Physical devices, Android API 26, additional browsers/React versions and performance measurements were not rerun.
+
+
+## iOS keyed list edits
+
+`TXView.applyListEdit(_:)` and `TXTemplateEngine.applyListEdit(_:)` accept a JSON edit against a top-level data array. Each row must have a unique, nonempty string key. Replacement supplies the complete new row. Insertion can specify the key to insert before, or omit it to append.
+
+```swift
+view.applyListEdit(#"{"field":"rows","replace":{"key":"a","type":"article","title":"Edited"}}"#)
+view.applyListEdit(#"{"field":"rows","before":"a","insert":{"key":"b","type":"article","title":"New"}}"#)
+```
+
+Edits are ordered with data patches, including while a view is waiting for its first nonzero width. Missing targets, duplicate insertions and invalid bindings report an error through the existing callback. The engine validates the candidate before publishing it. Only the edit crosses the input boundary; validation and structural bindings can still inspect the full array. UIKit applies a contiguous insertion to the collection view when the retained metadata matches, then restores the reading anchor.

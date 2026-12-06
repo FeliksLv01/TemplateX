@@ -23,8 +23,10 @@ class Shell final {
   Shell(const Shell&) = delete;
   Shell& operator=(const Shell&) = delete;
   void Load(std::string json, float width);
+  void Load(std::string json, float width, size_t initial_root_list_count);
   void RegisterComponent(std::string manifest);
   void UpdateData(std::string patch);
+  void ApplyListEdit(std::string patch);
   void UpdateTheme(std::string snapshot);
   void SetListWindow(std::string list_id, size_t first, size_t count);
   void Dispatch(std::string event_handle, std::string payload = "{}");

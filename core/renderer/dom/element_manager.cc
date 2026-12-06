@@ -39,9 +39,26 @@ void AppendMount(MutationBatch& batch, const Element& root) {
 }
 }  // namespace
 
+ElementManager::~ElementManager() {
+  for (auto& [id, node] : nodes_) node->handle = 0;
+}
+
 Element* ElementManager::Find(std::string_view id) const {
   auto it = nodes_.find(id);
   return it == nodes_.end() ? nullptr : it->second.get();
+}
+
+void ElementManager::EditListMetadata(Element& list, size_t position, bool insert, Value metadata) {
+  if (!insert && list.list_items.Get().at(position) == metadata) return;
+  auto& items = list.list_items.Write();
+  if (insert)
+    items.insert(items.begin() + position, std::move(metadata));
+  else
+    items[position] = std::move(metadata);
+  list.MarkDirty(UpdateScope::kStructure);
+  if (recording_mutations_)
+    pending_mutations_.emplace_back(
+        SetProperty{list.id, PropertyDomain::kProps, "listItems", list.list_items.Snapshot()});
 }
 
 void ElementManager::ClearDirty() {
@@ -105,6 +122,8 @@ Status ElementManager::Reconcile(const std::shared_ptr<Element>& candidate, bool
           return Status::InvalidArgument("invalid or duplicate element");
         if (depth > 32 || next.size() >= 1000)
           return Status::InvalidArgument("element tree budget exceeded");
+        if (source->handle && !live.contains(source.get()))
+          return Status::InvalidArgument("element already belongs to another manager");
         if (live.contains(source.get()) && !replaced_parent)
           return Status::InvalidArgument("candidate must be detached");
         auto existing = nodes_.find(source->id);
@@ -211,6 +230,9 @@ Status ElementManager::Reconcile(const std::shared_ptr<Element>& candidate, bool
   for (auto& [id, node] : nodes_) {
     auto retained = next.find(id);
     if (retained == next.end() || retained->second != node) {
+      handles_[node->handle] = nullptr;
+      free_handles_.push_back(node->handle);
+      node->handle = 0;
       node->parent = nullptr;
       node->children.clear();
     }
@@ -220,6 +242,16 @@ Status ElementManager::Reconcile(const std::shared_ptr<Element>& candidate, bool
   }
   statistics_.removed += nodes_.size() - reused;
   for (auto& update : updates) {
+    if (!live.contains(update.target.get())) {
+      if (free_handles_.empty()) {
+        update.target->handle = static_cast<NodeHandle>(handles_.size());
+        handles_.push_back(update.target.get());
+      } else {
+        update.target->handle = free_handles_.back();
+        free_handles_.pop_back();
+        handles_[update.target->handle] = update.target.get();
+      }
+    }
     update.target->parent = update.parent;
     if (update.replace_children) update.target->children = std::move(update.children);
   }

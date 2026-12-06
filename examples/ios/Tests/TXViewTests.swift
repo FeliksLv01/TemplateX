@@ -69,6 +69,28 @@ final class TXViewTests: XCTestCase {
     }
 
     @MainActor
+    func testKeyedEditsQueueWithPatchesAndPreserveOrder() async {
+        let view = TXView(imageLoader: ViewImageLoader())
+        defer { view.close() }
+        view.onError = { XCTFail($0) }
+        view.loadTemplate(
+            #"{"template":{"root":{"id":"title","type":"Text","props":{"text":"${data.rows[0].title}"}}},"data":{"rows":[{"key":"a","title":"Initial"}]}}"#
+        )
+        view.applyListEdit(#"{"field":"rows","before":"a","insert":{"key":"b","title":"First"}}"#)
+        view.updateData(#"{"rows":[{"key":"c","title":"Reset"}]}"#)
+        view.applyListEdit(#"{"field":"rows","replace":{"key":"c","title":"Queued"}}"#)
+        await committed(view, when: { view.view(for: "title")?.accessibilityLabel == "Queued" }) {
+            view.frame = CGRect(x: 0, y: 0, width: 300, height: 100)
+            view.layoutIfNeeded()
+        }
+        await committed(view, when: { view.view(for: "title")?.accessibilityLabel == "Update 31" }) {
+            for i in 0..<32 {
+                view.applyListEdit("{\"field\":\"rows\",\"replace\":{\"key\":\"c\",\"title\":\"Update \(i)\"}}")
+            }
+        }
+    }
+
+    @MainActor
     func testDefersLoadAndDataUntilWidthIsAvailable() async {
         let view = TXView(imageLoader: ViewImageLoader())
         defer { view.close() }

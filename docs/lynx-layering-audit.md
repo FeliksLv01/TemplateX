@@ -304,3 +304,22 @@ writeback, following Lynx UI Checkbox/Button ownership. Native controls and Web
 SVG indicators consume generated typed props; common outer appearance stays in
 existing painters. Round/square geometry uses shared normalized indicator paths. See [CheckBox](check-box.md) for public source correspondence,
 intentional differences, and cross-platform verification.
+
+## Native view flattening (2026-12-06)
+
+Lynx marks layout-only candidates in `core/renderer/dom/fiber/view_element.cc`.
+Its `core/renderer/dom/element_container.cc` walks layout-only descendants in
+sibling order, computes coordinates in the painting parent's space and
+reinserts children when an element gains a platform view. The resulting
+operations reach `core/renderer/ui_wrapper/painting/ios/painting_context_darwin.mm`
+and `core/renderer/ui_wrapper/painting/android/painting_context_android.cc`.
+
+TemplateX evaluates the same distinction after Yoga has produced absolute
+frames. The JSON runtime can both add and remove visual properties, so the
+native batch compares the next platform hierarchy against the last drained
+one in both directions. Scroll content roots and virtual list rows keep their
+native identity. Group opacity, potential clipped shadows and out-of-bounds
+descendants retain their enclosing view. Native List consumes gap for cell
+spacing, and registered component factories still receive their raw styles.
+Web continues to use DOM layout. The diagnostic snapshot retains the logical
+tree and absolute Yoga frames.

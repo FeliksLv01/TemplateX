@@ -593,7 +593,7 @@ struct TXGeneratedNodeProperties {
         )
     }
 
-    mutating func apply(_ component: String, domain: TXRenderOperation.Domain, name: String, value: TXJSONValue?)
+    mutating func apply(_ component: String, domain: TXRenderOperation.Domain, name: String, value: TXPropertyInput)
         -> TXGeneratedUpdate?
     {
         switch (domain, name) {
@@ -606,7 +606,7 @@ struct TXGeneratedNodeProperties {
             else {
                 return nil
             }
-            if case .number(let typed)? = value { padding = CGFloat(typed) } else { padding = 0 }
+            padding = value.number.map { CGFloat($0) } ?? 0
             return TXGeneratedUpdate.component
         case (.style, "gap"):
             guard
@@ -617,7 +617,7 @@ struct TXGeneratedNodeProperties {
             else {
                 return nil
             }
-            if case .number(let typed)? = value { gap = CGFloat(typed) } else { gap = 0 }
+            gap = value.number.map { CGFloat($0) } ?? 0
             return TXGeneratedUpdate.component
         case (.style, "position"):
             guard
@@ -628,7 +628,7 @@ struct TXGeneratedNodeProperties {
             else {
                 return nil
             }
-            if case .string(let typed)? = value { position = typed } else { position = "relative" }
+            position = value.text ?? "relative"
             return TXGeneratedUpdate.none
         case (.style, "top"):
             guard
@@ -639,7 +639,7 @@ struct TXGeneratedNodeProperties {
             else {
                 return nil
             }
-            top = txParseOptionalNumber(value)
+            top = value.number.map { CGFloat($0) }
             return TXGeneratedUpdate.none
         case (.style, "right"):
             guard
@@ -650,7 +650,7 @@ struct TXGeneratedNodeProperties {
             else {
                 return nil
             }
-            right = txParseOptionalNumber(value)
+            right = value.number.map { CGFloat($0) }
             return TXGeneratedUpdate.none
         case (.style, "bottom"):
             guard
@@ -661,7 +661,7 @@ struct TXGeneratedNodeProperties {
             else {
                 return nil
             }
-            bottom = txParseOptionalNumber(value)
+            bottom = value.number.map { CGFloat($0) }
             return TXGeneratedUpdate.none
         case (.style, "left"):
             guard
@@ -672,7 +672,7 @@ struct TXGeneratedNodeProperties {
             else {
                 return nil
             }
-            left = txParseOptionalNumber(value)
+            left = value.number.map { CGFloat($0) }
             return TXGeneratedUpdate.none
         case (.style, "display"):
             guard
@@ -683,7 +683,7 @@ struct TXGeneratedNodeProperties {
             else {
                 return nil
             }
-            if case .string(let typed)? = value { display = typed } else { display = "flex" }
+            display = value.text ?? "flex"
             return TXGeneratedUpdate.appearance
         case (.style, "opacity"):
             guard
@@ -694,7 +694,7 @@ struct TXGeneratedNodeProperties {
             else {
                 return nil
             }
-            if case .number(let typed)? = value { opacity = CGFloat(typed) } else { opacity = 1 }
+            opacity = value.number.map { CGFloat($0) } ?? 1
             return TXGeneratedUpdate.appearance
         case (.style, "overflow"):
             guard
@@ -705,7 +705,7 @@ struct TXGeneratedNodeProperties {
             else {
                 return nil
             }
-            if case .string(let typed)? = value { overflow = typed } else { overflow = "hidden" }
+            overflow = value.text ?? "hidden"
             return TXGeneratedUpdate.appearance
         case (.style, "backgroundColor"):
             guard
@@ -716,7 +716,7 @@ struct TXGeneratedNodeProperties {
             else {
                 return nil
             }
-            if case .string(let typed)? = value { backgroundColor = typed } else { backgroundColor = "" }
+            backgroundColor = value.text ?? ""
             return TXGeneratedUpdate.appearance
         case (.style, "borderRadius"):
             guard
@@ -793,7 +793,7 @@ struct TXGeneratedNodeProperties {
             else {
                 return nil
             }
-            borderTopWidth = txParseOptionalNumber(value)
+            borderTopWidth = value.number.map { CGFloat($0) }
             return TXGeneratedUpdate.componentAndAppearance
         case (.style, "borderRightWidth"):
             guard
@@ -804,7 +804,7 @@ struct TXGeneratedNodeProperties {
             else {
                 return nil
             }
-            borderRightWidth = txParseOptionalNumber(value)
+            borderRightWidth = value.number.map { CGFloat($0) }
             return TXGeneratedUpdate.componentAndAppearance
         case (.style, "borderBottomWidth"):
             guard
@@ -815,7 +815,7 @@ struct TXGeneratedNodeProperties {
             else {
                 return nil
             }
-            borderBottomWidth = txParseOptionalNumber(value)
+            borderBottomWidth = value.number.map { CGFloat($0) }
             return TXGeneratedUpdate.componentAndAppearance
         case (.style, "borderLeftWidth"):
             guard
@@ -826,7 +826,7 @@ struct TXGeneratedNodeProperties {
             else {
                 return nil
             }
-            borderLeftWidth = txParseOptionalNumber(value)
+            borderLeftWidth = value.number.map { CGFloat($0) }
             return TXGeneratedUpdate.componentAndAppearance
         case (.style, "borderColor"):
             guard
@@ -848,7 +848,7 @@ struct TXGeneratedNodeProperties {
             else {
                 return nil
             }
-            borderTopColor = txParseOptionalString(value)
+            borderTopColor = value.text
             return TXGeneratedUpdate.appearance
         case (.style, "borderRightColor"):
             guard
@@ -859,7 +859,7 @@ struct TXGeneratedNodeProperties {
             else {
                 return nil
             }
-            borderRightColor = txParseOptionalString(value)
+            borderRightColor = value.text
             return TXGeneratedUpdate.appearance
         case (.style, "borderBottomColor"):
             guard
@@ -870,7 +870,7 @@ struct TXGeneratedNodeProperties {
             else {
                 return nil
             }
-            borderBottomColor = txParseOptionalString(value)
+            borderBottomColor = value.text
             return TXGeneratedUpdate.appearance
         case (.style, "borderLeftColor"):
             guard
@@ -881,7 +881,7 @@ struct TXGeneratedNodeProperties {
             else {
                 return nil
             }
-            borderLeftColor = txParseOptionalString(value)
+            borderLeftColor = value.text
             return TXGeneratedUpdate.appearance
         case (.style, "borderStyle"):
             guard
@@ -903,7 +903,7 @@ struct TXGeneratedNodeProperties {
             else {
                 return nil
             }
-            borderTopStyle = txParseOptionalString(value)
+            borderTopStyle = value.text
             return TXGeneratedUpdate.componentAndAppearance
         case (.style, "borderRightStyle"):
             guard
@@ -914,7 +914,7 @@ struct TXGeneratedNodeProperties {
             else {
                 return nil
             }
-            borderRightStyle = txParseOptionalString(value)
+            borderRightStyle = value.text
             return TXGeneratedUpdate.componentAndAppearance
         case (.style, "borderBottomStyle"):
             guard
@@ -925,7 +925,7 @@ struct TXGeneratedNodeProperties {
             else {
                 return nil
             }
-            borderBottomStyle = txParseOptionalString(value)
+            borderBottomStyle = value.text
             return TXGeneratedUpdate.componentAndAppearance
         case (.style, "borderLeftStyle"):
             guard
@@ -936,7 +936,7 @@ struct TXGeneratedNodeProperties {
             else {
                 return nil
             }
-            borderLeftStyle = txParseOptionalString(value)
+            borderLeftStyle = value.text
             return TXGeneratedUpdate.componentAndAppearance
         case (.style, "boxShadow"):
             guard
@@ -951,123 +951,119 @@ struct TXGeneratedNodeProperties {
             return TXGeneratedUpdate.appearance
         case (.props, "text"):
             guard ["Text", "Button"].contains(component) else { return nil }
-            if case .string(let typed)? = value { text = typed } else { text = "" }
+            text = value.text ?? ""
             return TXGeneratedUpdate.component
         case (.style, "fontSize"):
             guard ["Text", "Button", "TextField"].contains(component) else { return nil }
-            if case .number(let typed)? = value { fontSize = CGFloat(typed) } else { fontSize = 15 }
+            fontSize = value.number.map { CGFloat($0) } ?? 15
             return TXGeneratedUpdate.component
         case (.style, "fontWeight"):
             guard ["Text", "Button", "TextField"].contains(component) else { return nil }
-            if case .number(let typed)? = value { fontWeight = Int(typed) } else { fontWeight = 400 }
+            fontWeight = value.number.map { Int($0) } ?? 400
             return TXGeneratedUpdate.component
         case (.style, "maxLines"):
             guard ["Text", "Button"].contains(component) else { return nil }
-            if case .number(let typed)? = value { maxLines = Int(typed) } else { maxLines = 0 }
+            maxLines = value.number.map { Int($0) } ?? 0
             return TXGeneratedUpdate.component
         case (.style, "textAlign"):
             guard ["Text", "TextField"].contains(component) else { return nil }
-            if case .string(let typed)? = value { textAlign = typed } else { textAlign = "left" }
+            textAlign = value.text ?? "left"
             return TXGeneratedUpdate.component
         case (.style, "lineHeight"):
             guard ["Text"].contains(component) else { return nil }
-            if case .number(let typed)? = value { lineHeight = CGFloat(typed) } else { lineHeight = 0 }
+            lineHeight = value.number.map { CGFloat($0) } ?? 0
             return TXGeneratedUpdate.component
         case (.style, "letterSpacing"):
             guard ["Text", "TextField"].contains(component) else { return nil }
-            if case .number(let typed)? = value { letterSpacing = CGFloat(typed) } else { letterSpacing = 0 }
+            letterSpacing = value.number.map { CGFloat($0) } ?? 0
             return TXGeneratedUpdate.component
         case (.style, "color"):
             guard ["Text", "Button", "TextField"].contains(component) else { return nil }
-            if case .string(let typed)? = value { color = typed } else { color = "" }
+            color = value.text ?? ""
             return TXGeneratedUpdate.component
         case (.props, "disabled"):
             guard ["Button", "CheckBox", "TextField"].contains(component) else { return nil }
-            if case .boolean(let typed)? = value { disabled = typed } else { disabled = false }
+            disabled = value.boolean ?? false
             return TXGeneratedUpdate.interaction
         case (.props, "url"):
             guard ["Image"].contains(component) else { return nil }
-            if case .string(let typed)? = value { url = typed } else { url = "" }
+            url = value.text ?? ""
             return TXGeneratedUpdate.component
         case (.props, "placeholder"):
             guard ["Image", "TextField"].contains(component) else { return nil }
-            if case .string(let typed)? = value { placeholder = typed } else { placeholder = "" }
+            placeholder = value.text ?? ""
             return TXGeneratedUpdate.component
         case (.props, "description"):
             guard ["Image", "CheckBox"].contains(component) else { return nil }
-            if case .string(let typed)? = value { description = typed } else { description = "" }
+            description = value.text ?? ""
             return TXGeneratedUpdate.component
         case (.props, "fit"):
             guard ["Image"].contains(component) else { return nil }
-            if case .string(let typed)? = value { fit = typed } else { fit = "fill" }
+            fit = value.text ?? "fill"
             return TXGeneratedUpdate.component
         case (.props, "loadAction"):
             guard ["Image"].contains(component) else { return nil }
-            if case .string(let typed)? = value { loadAction = typed } else { loadAction = "" }
+            loadAction = value.text ?? ""
             return TXGeneratedUpdate.none
         case (.props, "errorAction"):
             guard ["Image"].contains(component) else { return nil }
-            if case .string(let typed)? = value { errorAction = typed } else { errorAction = "" }
+            errorAction = value.text ?? ""
             return TXGeneratedUpdate.none
         case (.props, "scrollBarEnable"):
             guard ["List", "Scroll"].contains(component) else { return nil }
-            if case .boolean(let typed)? = value { scrollBarEnable = typed } else { scrollBarEnable = true }
+            scrollBarEnable = value.boolean ?? true
             return TXGeneratedUpdate.component
         case (.props, "orientation"):
             guard ["List", "Scroll"].contains(component) else { return nil }
-            if case .string(let typed)? = value { orientation = typed } else { orientation = "vertical" }
+            orientation = value.text ?? "vertical"
             return TXGeneratedUpdate.component
         case (.props, "label"):
             guard ["CatalogBadge"].contains(component) else { return nil }
-            if case .string(let typed)? = value { label = typed } else { label = "" }
+            label = value.text ?? ""
             return TXGeneratedUpdate.component
         case (.props, "checked"):
             guard ["CheckBox"].contains(component) else { return nil }
-            if case .boolean(let typed)? = value { checked = typed } else { checked = false }
+            checked = value.boolean ?? false
             return TXGeneratedUpdate.component
         case (.props, "indeterminate"):
             guard ["CheckBox"].contains(component) else { return nil }
-            if case .boolean(let typed)? = value { indeterminate = typed } else { indeterminate = false }
+            indeterminate = value.boolean ?? false
             return TXGeneratedUpdate.component
         case (.props, "shape"):
             guard ["CheckBox"].contains(component) else { return nil }
-            if case .string(let typed)? = value { shape = typed } else { shape = "circle" }
+            shape = value.text ?? "circle"
             return TXGeneratedUpdate.component
         case (.props, "changeAction"):
             guard ["CheckBox"].contains(component) else { return nil }
-            if case .string(let typed)? = value { changeAction = typed } else { changeAction = "" }
+            changeAction = value.text ?? ""
             return TXGeneratedUpdate.component
         case (.style, "checkedColor"):
             guard ["CheckBox"].contains(component) else { return nil }
-            if case .string(let typed)? = value { checkedColor = typed } else { checkedColor = "#3077F1" }
+            checkedColor = value.text ?? "#3077F1"
             return TXGeneratedUpdate.component
         case (.style, "uncheckedBorderColor"):
             guard ["CheckBox"].contains(component) else { return nil }
-            if case .string(let typed)? = value {
-                uncheckedBorderColor = typed
-            } else {
-                uncheckedBorderColor = "#CCCCCC"
-            }
+            uncheckedBorderColor = value.text ?? "#CCCCCC"
             return TXGeneratedUpdate.component
         case (.style, "checkmarkColor"):
             guard ["CheckBox"].contains(component) else { return nil }
-            if case .string(let typed)? = value { checkmarkColor = typed } else { checkmarkColor = "#FFFFFF" }
+            checkmarkColor = value.text ?? "#FFFFFF"
             return TXGeneratedUpdate.component
         case (.style, "disabledFillColor"):
             guard ["CheckBox"].contains(component) else { return nil }
-            if case .string(let typed)? = value { disabledFillColor = typed } else { disabledFillColor = "#F2F2F2" }
+            disabledFillColor = value.text ?? "#F2F2F2"
             return TXGeneratedUpdate.component
         case (.props, "value"):
             guard ["TextField"].contains(component) else { return nil }
-            if case .string(let typed)? = value { self.value = typed } else { self.value = "" }
+            self.value = value.text ?? ""
             return TXGeneratedUpdate.component
         case (.props, "readOnly"):
             guard ["TextField"].contains(component) else { return nil }
-            if case .boolean(let typed)? = value { readOnly = typed } else { readOnly = false }
+            readOnly = value.boolean ?? false
             return TXGeneratedUpdate.component
         case (.props, "inputAction"):
             guard ["TextField"].contains(component) else { return nil }
-            if case .string(let typed)? = value { inputAction = typed } else { inputAction = "" }
+            inputAction = value.text ?? ""
             return TXGeneratedUpdate.component
         default: return nil
         }

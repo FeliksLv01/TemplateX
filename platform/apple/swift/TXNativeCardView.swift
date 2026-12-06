@@ -18,6 +18,14 @@ public final class TXNativeCardView: UIView {
         configure()
     }
 
+    func resetForReuse() {
+        shadowShape = nil
+        for child in subviews where child !== contentView { child.removeFromSuperview() }
+        for child in contentView.subviews { child.removeFromSuperview() }
+        contentView.backgroundColor = .white
+        configure()
+    }
+
     private func configure() {
         backgroundColor = .clear
         layer.cornerRadius = 0
@@ -27,7 +35,7 @@ public final class TXNativeCardView: UIView {
         layer.shadowOpacity = Float(0x14) / 255
         layer.shadowRadius = 8
         layer.shadowOffset = CGSize(width: 0, height: 3)
-        addSubview(contentView)
+        if contentView.superview !== self { addSubview(contentView) }
         configure(radius: 12, clipsContent: true)
     }
 

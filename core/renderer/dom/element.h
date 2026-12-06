@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
@@ -12,14 +13,67 @@
 
 namespace templatex {
 
-// Resolved values owned by a node, never pointers into the input JSON.
-struct ElementData {
-  ComponentType type = ComponentType::kView;
-  LayoutStyle layout;
-  std::string text, action, load_action, error_action, url, description, fit = "fill", placeholder;
-  std::string background_color, color, text_align = "left";
-  std::string overflow = "hidden";
-  double opacity = 1;
+using NodeHandle = uint32_t;
+
+// Empty payloads share a read-only default. Copies detach only on write.
+template <class T>
+class ColdPayload {
+ public:
+  bool HasValue() const { return bool(data_); }
+  const T& Get() const {
+    static const T defaults{};
+    return data_ ? *data_ : defaults;
+  }
+  T& Write() {
+    if (!data_)
+      data_ = std::make_shared<T>();
+    else if (data_.use_count() != 1)
+      data_ = std::make_shared<T>(*data_);
+    return *data_;
+  }
+  bool operator==(const ColdPayload& other) const {
+    return data_ == other.data_ || Get() == other.Get();
+  }
+
+ private:
+  std::shared_ptr<T> data_;
+};
+
+// Component strings retain their diagnostics field names. Defaults share storage across nodes.
+class ComponentString {
+ public:
+  ComponentString() = default;
+  template <const std::string& persistent>
+  static ComponentString Default() {
+    ComponentString result;
+    result.text_ = std::shared_ptr<const std::string>(std::shared_ptr<void>{}, &persistent);
+    return result;
+  }
+  ComponentString& operator=(std::string text) {
+    if (text.empty())
+      text_.reset();
+    else
+      text_ = std::make_shared<const std::string>(std::move(text));
+    return *this;
+  }
+  operator const std::string&() const {
+    static const std::string empty;
+    return text_ ? *text_ : empty;
+  }
+  operator std::string_view() const { return std::string_view(data(), size()); }
+  bool empty() const { return size() == 0; }
+  size_t size() const { return text_ ? text_->size() : 0; }
+  const char* data() const { return text_ ? text_->data() : ""; }
+  bool operator==(const ComponentString& other) const {
+    return text_ == other.text_ || std::string_view(*this) == std::string_view(other);
+  }
+  bool operator==(std::string_view other) const { return std::string_view(*this) == other; }
+
+ private:
+  std::shared_ptr<const std::string> text_;
+};
+
+struct BorderData {
   std::optional<Value> border_radius;
   std::optional<Value> box_shadow;
   std::array<std::optional<Value>, 4> corner_radius;
@@ -27,23 +81,80 @@ struct ElementData {
   std::array<std::optional<Value>, 4> side_border_width, side_border_color, side_border_style;
   std::optional<BorderShorthand> border_shorthand;
   std::array<std::optional<BorderShorthand>, 4> side_border_shorthand;
+  bool operator==(const BorderData&) const = default;
+};
+
+// Mutation batches and layout records can retain an immutable metadata snapshot.
+class ListItems {
+ public:
+  const Value& Snapshot() const {
+    static const Value empty(Value::Array{});
+    return items_.HasValue() ? items_.Get() : empty;
+  }
+  void Assign(const std::optional<Value>& array) {
+    if (array)
+      items_.Write() = *array;
+    else
+      items_ = {};
+  }
+  Value::Array& Write() {
+    if (!items_.HasValue()) items_.Write() = Value(Value::Array{});
+    return items_.Write().MutableContainer<Value::Array>();
+  }
+  const Value::Array& Get() const { return std::get<Value::Array>(Snapshot().storage()); }
+  bool HasValue() const { return items_.HasValue(); }
+  bool operator==(const ListItems& other) const { return Snapshot() == other.Snapshot(); }
+  size_t size() const { return Get().size(); }
+  bool empty() const { return Get().empty(); }
+  const Value& operator[](size_t i) const { return Get()[i]; }
+
+ private:
+  ColdPayload<Value> items_;
+};
+
+struct CustomProps : ColdPayload<Value::Object> {
+  const Value& at(const std::string& key) const { return Get().at(key); }
+  bool contains(const std::string& key) const { return Get().contains(key); }
+  void emplace(std::string key, Value value) { Write().emplace(std::move(key), std::move(value)); }
+};
+
+// Resolved values owned by a node, never pointers into the input JSON.
+struct ElementData {
+  inline static const std::string kOrientation = "vertical";
+  inline static const std::string kDisabledFill = "#F2F2F2";
+  inline static const std::string kCheckmark = "#FFFFFF";
+  inline static const std::string kUncheckedColor = "#CCCCCC";
+  inline static const std::string kCheckedColor = "#3077F1";
+  inline static const std::string kShape = "circle";
+  inline static const std::string kFit = "fill";
+  ComponentType type = ComponentType::kView;
+  LayoutStyle layout;
+  std::string text, action;
+  ComponentString load_action, error_action, url, description,
+      fit = ComponentString::Default<kFit>(), placeholder;
+  std::string background_color, color, text_align = "left";
+  std::string overflow = "hidden";
+  double opacity = 1;
+  ColdPayload<BorderData> border;
   bool checked = false, indeterminate = false;
-  std::string shape = "circle", change_action;
-  std::string checked_color = "#3077F1", unchecked_border_color = "#CCCCCC";
-  std::string checkmark_color = "#FFFFFF", disabled_fill_color = "#F2F2F2";
-  std::string value, input_action;
+  ComponentString shape = ComponentString::Default<kShape>(), change_action;
+  ComponentString checked_color = ComponentString::Default<kCheckedColor>(),
+                  unchecked_border_color = ComponentString::Default<kUncheckedColor>();
+  ComponentString checkmark_color = ComponentString::Default<kCheckmark>(),
+                  disabled_fill_color = ComponentString::Default<kDisabledFill>();
+  ComponentString value, input_action;
   bool read_only = false;
   bool disabled = false;
   bool virtual_list = false;
-  std::string list_orientation = "vertical";
+  ComponentString list_orientation = ComponentString::Default<kOrientation>();
   bool scroll_bar_enable = true;
-  Value::Array list_items;
+  ListItems list_items;
   float font_size = 15;
   float line_height = 0, letter_spacing = 0;
   int font_weight = 400;
   int max_lines = 0;
-  std::string custom_type;
-  Value::Object custom_props;
+  ComponentString custom_type;
+  CustomProps custom_props;
   bool operator==(const ElementData&) const = default;
   Value::Object Props() const;
   Value::Object Style() const;
@@ -57,6 +168,7 @@ struct ElementData {
 // ElementManager coordinates replacement/moves so retained nodes keep identity.
 struct Element final : ElementData {
   ~Element();
+  NodeHandle handle = 0;
   std::string id;
   Element* parent = nullptr;
   std::vector<std::shared_ptr<Element>> children;

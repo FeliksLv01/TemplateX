@@ -16,6 +16,65 @@ std::shared_ptr<Element> Node(std::string id, ComponentType type = ComponentType
 }  // namespace
 
 int main() {
+  ElementManager slots;
+  auto first = Node("first");
+  assert(!slots.Find(NodeHandle{0}) && !slots.Find(NodeHandle{100}));
+  assert(slots.Apply(first).ok());
+  auto handle = first->handle;
+  assert(handle == 1 && slots.Find(handle) == first.get());
+  assert(first->Clone()->handle == 0);
+  assert(slots.Apply(nullptr).ok() && !slots.Find(handle) && !first->handle);
+  auto second = Node("second");
+  assert(slots.Apply(second).ok() && second->handle == handle &&
+         slots.Find(handle) == second.get());
+
+  for (auto type : {ComponentType::kView, ComponentType::kRow, ComponentType::kColumn,
+                    ComponentType::kText, ComponentType::kImage, ComponentType::kCheckBox,
+                    ComponentType::kTextField, ComponentType::kList, ComponentType::kCustom}) {
+    auto node = Node("component", type);
+    const ElementData defaults = *node;
+    assert(!node->border.HasValue() && !node->list_items.HasValue() &&
+           !node->custom_props.HasValue());
+    assert(node->ApplyProperty(PropertyDomain::kStyle, "borderWidth", Value(3.0)).ok());
+    const auto clone = node->Clone();
+    assert(*clone == *node && clone->Props() == node->Props() && clone->Style() == node->Style());
+    assert(clone->BorderStyles() == node->BorderStyles() && clone->layout.border[0] == 3);
+    assert(clone->ApplyProperty(PropertyDomain::kStyle, "borderWidth", std::nullopt).ok());
+    assert(*clone == defaults && *clone != *node && clone->layout.border[0] == 0);
+  }
+  struct PropertyCase {
+    ComponentType type;
+    PropertyDomain domain;
+    const char* name;
+    Value value;
+  };
+  for (const auto& property :
+       {PropertyCase{ComponentType::kText, PropertyDomain::kProps, "text",
+                     Value(std::string("text"))},
+        PropertyCase{ComponentType::kImage, PropertyDomain::kProps, "url",
+                     Value(std::string("asset://test"))},
+        PropertyCase{ComponentType::kCheckBox, PropertyDomain::kProps, "shape",
+                     Value(std::string("square"))},
+        PropertyCase{ComponentType::kTextField, PropertyDomain::kProps, "value",
+                     Value(std::string("value"))},
+        PropertyCase{ComponentType::kList, PropertyDomain::kProps, "listItems",
+                     Value(Value::Array{Value(1.0)})},
+        PropertyCase{ComponentType::kCustom, PropertyDomain::kProps, "extra", Value(true)},
+        PropertyCase{
+            ComponentType::kView, PropertyDomain::kStyle, "boxShadow",
+            Value(Value::Array{Value(Value::Array{Value(1.0), Value(2.0), Value(3.0), Value(0.0),
+                                                  Value(0.0), Value(std::string("#123456"))})})}}) {
+    auto node = Node("property", property.type);
+    node->virtual_list = property.type == ComponentType::kList;
+    const ElementData defaults = *node;
+    assert(node->ApplyProperty(property.domain, property.name, property.value).ok());
+    auto clone = node->Clone();
+    const auto projected =
+        property.domain == PropertyDomain::kProps ? clone->Props() : clone->Style();
+    assert(*clone == *node && projected.at(property.name) == property.value);
+    assert(clone->ApplyProperty(property.domain, property.name, std::nullopt).ok());
+    assert(*clone == defaults && *clone != *node);
+  }
   ElementManager manager;
   assert(manager
              .Apply(Node(

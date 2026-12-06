@@ -7,14 +7,15 @@ final class TXListUI: TXPlatformUI {
     var cellView: ((String) throws -> UIView)?
     var cellSize: ((String) -> CGSize)?
     var requestWindow: ((String, Int, Int) -> Void)?
-    var itemCount: Int { isVirtual ? node.listItems.count : node.children.count }
+    var visibleWindowMiss: ((Bool) -> Void)?
+    var itemCount: Int { isVirtual ? displayedItems.count : node.children.count }
     func id(at index: Int) -> String {
-        isVirtual ? node.listItems[index].id : node.children[index]
+        isVirtual ? displayedItems[index].id : node.children[index]
     }
-    func type(at index: Int) -> String { node.listItems.indices.contains(index) ? node.listItems[index].type : "cell" }
+    func type(at index: Int) -> String { displayedItems.indices.contains(index) ? displayedItems[index].type : "cell" }
     private lazy var coordinator = TXListCoordinator(self)
-    private var previousItems: [TXListItem] = []
-    private var availableChildren = Set<String>()
+    fileprivate var displayedItems: [TXListItem] = []
+    fileprivate var availableChildren = Set<String>()
     private var previousOrientation = "vertical"
     private var previousCrossSize: CGFloat = 0
 
@@ -58,7 +59,7 @@ final class TXListUI: TXPlatformUI {
         if orientationChanged || previousCrossSize != crossSize { coordinator.clearSizes() }
         previousCrossSize = crossSize
         let metadataChanged =
-            previousItems != node.listItems || previousOrientation != node.typed.listProperties.orientation
+            displayedItems != node.listItems || previousOrientation != node.typed.listProperties.orientation
         if layout.scrollDirection != direction { layout.scrollDirection = direction }
         let reset = node.children.isEmpty || orientationChanged
         if reset {
@@ -68,17 +69,31 @@ final class TXListUI: TXPlatformUI {
         }
         if metadataChanged { coordinator.updateMetadata() }
         let sizesChanged = coordinator.updateSizes()
-        let anchor = reset || (!metadataChanged && !sizesChanged) ? nil : coordinator.captureAnchor(previousItems)
+        let anchor = reset || (!metadataChanged && !sizesChanged) ? nil : coordinator.captureAnchor(displayedItems)
         let currentChildren = Set(node.children)
         let newlyAvailable = currentChildren.subtracting(availableChildren)
-        previousItems = node.listItems
         previousOrientation = node.typed.listProperties.orientation
         availableChildren = currentChildren
         coordinator.preloaded = coordinator.preloaded.intersection(node.children)
         if node.children.isEmpty { coordinator.resetWindow() }
         if metadataChanged {
             coordinator.resetWindow()
-            collectionView.reloadData()
+            let incoming = node.listItems
+            if !reset, !displayedItems.isEmpty,
+                collectionView.numberOfItems(inSection: 0) == displayedItems.count,
+                let range = insertedRange(in: incoming)
+            {
+                let paths = range.map { IndexPath(item: $0, section: 0) }
+                UIView.performWithoutAnimation {
+                    collectionView.performBatchUpdates {
+                        self.displayedItems = incoming
+                        self.collectionView.insertItems(at: paths)
+                    }
+                }
+            } else {
+                displayedItems = incoming
+                collectionView.reloadData()
+            }
         }
         if sizesChanged { layout.invalidateLayout() }
         collectionView.layoutIfNeeded()
@@ -86,9 +101,21 @@ final class TXListUI: TXPlatformUI {
         collectionView.layoutIfNeeded()
         coordinator.refreshVisibleCells(newlyAvailable)
         coordinator.isApplying = false
+        if metadataChanged, reset || anchor == nil, currentChildren.count == newlyAvailable.count {
+            coordinator.adoptInitialWindow()
+        }
         coordinator.updateVisibleWindow()
         coordinator.requestInitialWindow()
         coordinator.materializePrefetched()
+    }
+
+    // A contiguous insertion leaves the other keys, reuse types and estimates intact.
+    private func insertedRange(in incoming: [TXListItem]) -> Range<Int>? {
+        let added = incoming.count - displayedItems.count
+        guard added > 0 else { return nil }
+        let first = displayedItems.indices.first { displayedItems[$0] != incoming[$0] } ?? displayedItems.count
+        guard displayedItems[first...].elementsEqual(incoming[(first + added)...]) else { return nil }
+        return first..<(first + added)
     }
 
     override func release() {
@@ -99,6 +126,7 @@ final class TXListUI: TXPlatformUI {
         }
         coordinator.preloaded.removeAll()
         coordinator.clearSizes()
+        visibleWindowMiss?(false)
         coordinator.cancelPreload()
         super.release()
     }
@@ -254,7 +282,7 @@ private final class TXListCoordinator: NSObject, UICollectionViewDataSource, UIC
         let id = owner.id(at: indexPath.item)
         let measured = measuredSizes[id] ?? owner.cellSize?(id) ?? .zero
         let estimate =
-            owner.node.listItems.indices.contains(indexPath.item) ? owner.node.listItems[indexPath.item] : nil
+            owner.displayedItems.indices.contains(indexPath.item) ? owner.displayedItems[indexPath.item] : nil
         if owner.isHorizontal {
             return CGSize(
                 width: max(1, measured.width > 0 ? measured.width : estimate?.estimatedWidth ?? 44),
@@ -357,8 +385,18 @@ private final class TXListCoordinator: NSObject, UICollectionViewDataSource, UIC
     private var requestedWindow: Int?
     private var lastOffset: CGFloat?
     func resetWindow() {
+        pendingWindow = nil
         requestedWindow = nil
         lastOffset = nil
+    }
+    func adoptInitialWindow() {
+        guard requestedWindow == nil, let owner else { return }
+        let children = owner.node.children
+        guard !children.isEmpty, children.count <= owner.itemCount,
+            children.indices.allSatisfy({ children[$0] == owner.id(at: $0) })
+        else { return }
+        requestedWindow = 0
+        requestedCount = children.count
     }
     func requestInitialWindow() {
         if !ownerItemsEmpty, requestedWindow == nil { requestWindow(start: 0) }
@@ -369,17 +407,31 @@ private final class TXListCoordinator: NSObject, UICollectionViewDataSource, UIC
         let offset = owner.isHorizontal ? scrollView.contentOffset.x : scrollView.contentOffset.y
         let direction = offset - (lastOffset ?? offset)
         lastOffset = offset
-        let visible = owner.collectionView.indexPathsForVisibleItems.map(\.item).sorted()
+        guard owner.isVirtual else { return }
+        // During a programmatic jump the visible cell wrappers can still describe
+        // the previous viewport. Query layout attributes at the new bounds.
+        let visible =
+            (owner.collectionView.collectionViewLayout.layoutAttributesForElements(in: scrollView.bounds) ?? [])
+            .filter { $0.representedElementCategory == .cell && $0.indexPath.item < owner.itemCount }
+            .map { $0.indexPath.item }.sorted()
+        let missing = visible.contains { !owner.availableChildren.contains(owner.id(at: $0)) }
+        owner.visibleWindowMiss?(missing)
         guard let first = visible.first, let last = visible.last else { return }
-        let movement = direction != 0 ? direction : 1
-        let count = min(32, max(16, last - first + 9))
-        if let requestedWindow, first >= requestedWindow + (movement < 0 ? 4 : 0),
-            last < requestedWindow + requestedCount - (movement > 0 ? 4 : 0)
+        if !missing, direction == 0, let requestedWindow, first >= requestedWindow,
+            last < requestedWindow + requestedCount
         {
             return
         }
+        let movement = direction != 0 ? direction : 1
+        let count = min(32, max(16, last - first + 9))
+        if !missing, let requestedWindow, first >= requestedWindow + (movement < 0 ? 4 : 0),
+            last < requestedWindow + requestedCount - (movement > 0 ? 4 : 0)
+        {
+            pendingWindow = nil
+            return
+        }
         let start = max(0, movement > 0 ? first - 2 : last - count + 3)
-        if let requestedWindow, first >= requestedWindow, last < requestedWindow + requestedCount {
+        if !missing, let requestedWindow, first >= requestedWindow, last < requestedWindow + requestedCount {
             pendingWindow = (start, count)
             ensureDisplayLink()
         } else {

@@ -47,6 +47,7 @@ public final class TXView: UIView {
     }
 
     public func loadTemplate(_ input: String) { templateRender.loadTemplate(input, width: bounds.width) }
+    public func applyListEdit(_ edit: String) { templateRender.applyListEdit(edit) }
     public func updateData(_ patch: String) { templateRender.updateData(patch) }
 
     public func registerComponent(_ manifest: String, factory: TXNativeComponentRegistry.Factory) throws {

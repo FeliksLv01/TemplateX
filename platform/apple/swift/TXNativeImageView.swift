@@ -119,6 +119,19 @@ public final class TXNativeImageView: UIView {
         if window == nil && !rendererOwned { releaseImage() }
     }
 
+    func resetForReuse() {
+        onLoad = nil
+        onError = nil
+        fit = "fill"
+        borderInsets = .zero
+        contentClipPath = nil
+        contentMask.path = nil
+        contentImageView.layer.mask = nil
+        contentImageView.frame = .zero
+        for child in subviews where child !== contentImageView { child.removeFromSuperview() }
+        updateContentMode()
+    }
+
     func releaseImage() {
         generation += 1
         task?.cancel()

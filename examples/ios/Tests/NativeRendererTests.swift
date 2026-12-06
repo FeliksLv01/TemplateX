@@ -409,7 +409,10 @@ final class NativeRendererTests: XCTestCase {
         XCTAssertEqual(collection.numberOfItems(inSection: 0), 24)
         _ = try XCTUnwrap(
             displayCell(collection, item: 0))
-        XCTAssertNotNil(renderer.view(for: "feed/0/photo/cell/header"))
+        XCTAssertNil(renderer.view(for: "feed/0/photo/cell/header"))
+        let rowRoot = try XCTUnwrap(renderer.view(for: "feed/0/photo/cell/root"))
+        let title = try XCTUnwrap(renderer.view(for: "feed/0/photo/cell/title"))
+        XCTAssertTrue(title.superview === rowRoot)
         XCTAssertNotNil(renderer.view(for: "feed/0/photo/cell/image-frame"))
         let image = try XCTUnwrap(renderer.view(for: "feed/0/photo/cell/image") as? TXNativeImageView)
         XCTAssertGreaterThan(loader.requests.count, 0)
@@ -489,7 +492,10 @@ final class NativeRendererTests: XCTestCase {
         engine.onError = { XCTFail($0) }
         engine.onBatch = { operations in
             try renderer.apply(operations)
-            if !initialSeen, renderer.resolvedNode("feed/0/title/cell/root") != nil {
+            if !initialSeen, renderer.resolvedNode("feed") != nil {
+                XCTAssertNotNil(renderer.resolvedNode("feed/0/title/cell/root"))
+                XCTAssertNotNil(renderer.resolvedNode("feed/3/title/cell/root"))
+                XCTAssertNil(renderer.resolvedNode("feed/4/title/cell/root"))
                 initialSeen = true
                 initial.fulfill()
             }
@@ -653,6 +659,67 @@ final class NativeRendererTests: XCTestCase {
             XCTAssertEqual(label.layer.presentation()?.opacity ?? label.layer.opacity, 1, accuracy: 0.01)
             XCTAssertTrue(label.layer.animationKeys()?.isEmpty ?? true)
         }
+    }
+
+    @MainActor
+    func testTextLayoutRefreshesForWidthAndStyleOnSameView() throws {
+        let engine = TXTemplateEngine()
+        let renderer = TXNativeRenderer(host: UIView(), engine: engine, imageLoader: RendererImageLoader())
+        defer {
+            renderer.close()
+            engine.close()
+        }
+        let wide = CGRect(x: 0, y: 0, width: 150, height: 100)
+        let narrow = CGRect(x: 0, y: 0, width: 60, height: 100)
+        try renderer.apply([
+            .create("t", "Text"), .root("t"), .property("t", .props, "text", .string("one two three four")),
+            .layout("t", wide),
+        ])
+        let view = try XCTUnwrap(renderer.view(for: "t") as? TXNativeTextView)
+        func pixels() -> Data {
+            UIGraphicsImageRenderer(size: wide.size).pngData { _ in view.draw(view.bounds) }
+        }
+        let initial = pixels()
+        try renderer.apply([.layout("t", narrow)])
+        XCTAssertNotEqual(pixels(), initial)
+        try renderer.apply([.layout("t", wide)])
+        XCTAssertEqual(pixels(), initial)
+        try renderer.apply([.property("t", .style, "color", .string("#ff0000"))])
+        XCTAssertNotEqual(pixels(), initial)
+    }
+
+    @MainActor
+    func testPlainViewAddsAndClearsOptionalDrawingAndInteraction() throws {
+        let engine = TXTemplateEngine()
+        let renderer = TXNativeRenderer(host: UIView(), engine: engine, imageLoader: RendererImageLoader())
+        defer {
+            renderer.close()
+            engine.close()
+        }
+        try renderer.apply([
+            .create("v", "View"), .root("v"),
+            .layout("v", CGRect(x: 0, y: 0, width: 80, height: 40)),
+        ])
+        let view = try XCTUnwrap(renderer.view(for: "v"))
+        XCTAssertTrue(view.clipsToBounds)
+        XCTAssertNil(view.layer.mask)
+        XCTAssertTrue(view.gestureRecognizers?.isEmpty ?? true)
+        try renderer.apply([
+            .property("v", .style, "borderTopLeftRadius", .number(8)),
+            .property("v", .style, "borderWidth", .number(2)), .event("v", "tap"),
+        ])
+        XCTAssertNotNil(view.layer.mask)
+        let border = try XCTUnwrap(view.layer.sublayers?.first)
+        let tap = try XCTUnwrap(view.gestureRecognizers?.first)
+        XCTAssertTrue(tap.isEnabled)
+        try renderer.apply([
+            .property("v", .style, "borderTopLeftRadius", nil),
+            .property("v", .style, "borderWidth", nil), .event("v", ""),
+        ])
+        XCTAssertNil(view.layer.mask)
+        XCTAssertNil(border.superlayer)
+        XCTAssertTrue(view.clipsToBounds)
+        XCTAssertFalse(tap.isEnabled)
     }
 
     @MainActor
@@ -1361,5 +1428,190 @@ final class NativeRendererTests: XCTestCase {
         XCTAssertEqual(renderer.view(for: "status")?.accessibilityLabel, "pending")
         await commit { loader.completions[1](nil) }
         XCTAssertEqual(renderer.view(for: "status")?.accessibilityLabel, "failed")
+    }
+}
+
+extension NativeRendererTests {
+    @MainActor
+    func testRecycledTextViewStartsWithFreshContentAppearanceAndEvents() throws {
+        let engine = TXTemplateEngine()
+        let renderer = TXNativeRenderer(host: UIView(), engine: engine, imageLoader: RendererImageLoader())
+        defer {
+            renderer.close()
+            engine.close()
+        }
+        let frame = CGRect(x: 2, y: 3, width: 150, height: 48)
+        try renderer.apply([
+            .create("old", "Text"), .root("old"), .layout("old", frame),
+            .property("old", .props, "text", .string("Old text")),
+            .property("old", .style, "backgroundColor", .string("#112233")),
+            .property("old", .style, "borderRadius", .number(8)),
+            .property("old", .style, "borderWidth", .number(3)),
+            .property("old", .style, "borderStyle", .string("solid")),
+            .property("old", .style, "opacity", .number(0.5)), .event("old", "oldAction"),
+        ])
+        let old = try XCTUnwrap(renderer.view(for: "old"))
+        XCTAssertEqual(old.accessibilityLabel, "Old text")
+        XCTAssertEqual(old.gestureRecognizers?.count, 1)
+        XCTAssertEqual(old.layer.cornerRadius, 8)
+        old.transform = CGAffineTransform(scaleX: 2, y: 2)
+        old.addSubview(UIView())
+        try renderer.apply([.delete("old"), .create("new", "Text"), .root("new")])
+        let new = try XCTUnwrap(renderer.view(for: "new"))
+        XCTAssertTrue(old === new)
+        XCTAssertEqual(new.accessibilityIdentifier, "new")
+        XCTAssertEqual(new.accessibilityLabel, "")
+        XCTAssertEqual(new.frame, .zero)
+        XCTAssertEqual(new.transform, .identity)
+        XCTAssertTrue(new.gestureRecognizers?.isEmpty ?? true)
+        XCTAssertTrue(new.subviews.isEmpty)
+        XCTAssertEqual(new.layer.opacity, 1)
+        XCTAssertEqual(new.layer.cornerRadius, 0)
+        XCTAssertEqual(new.layer.borderWidth, 0)
+        XCTAssertNil(new.layer.mask)
+        XCTAssertTrue(new.layer.sublayers?.isEmpty ?? true)
+        XCTAssertEqual(new.backgroundColor, .clear)
+        try renderer.apply([.delete("new")])
+        NotificationCenter.default.post(name: UIApplication.didReceiveMemoryWarningNotification, object: nil)
+        try renderer.apply([.create("afterWarning", "Text"), .root("afterWarning")])
+        XCTAssertFalse(renderer.view(for: "afterWarning") === new)
+    }
+
+    @MainActor
+    func testBorrowedUIKitBatchMatchesOwnedBatch() async throws {
+        let frame = CGRect(x: 0, y: 0, width: 320, height: 180)
+        let native = TXView(frame: frame, imageLoader: RendererImageLoader())
+        let engine = TXTemplateEngine()
+        let owned = TXNativeRenderer(host: UIView(frame: frame), engine: engine, imageLoader: RendererImageLoader())
+        defer {
+            native.close()
+            owned.close()
+            engine.close()
+        }
+        let source = #"""
+            {"template":{"root":{"id":"root","type":"Card","children":[{"id":"label","type":"Text",
+            "props":{"text":"${data.label}"},"style":{"fontSize":21,"opacity":0.6,"backgroundColor":"#112233",
+            "borderRadius":5}}]}},"data":{"label":"Before"}}
+            """#
+        for initial in [true, false] {
+            let direct = expectation(description: "borrowed")
+            let array = expectation(description: "owned")
+            native.onError = { XCTFail($0) }
+            engine.onError = { XCTFail($0) }
+            native.onRendered = { _ in direct.fulfill() }
+            engine.onBatch = { ops in
+                try owned.apply(ops)
+                array.fulfill()
+            }
+            if initial {
+                native.loadTemplate(source)
+                engine.load(source, width: frame.width)
+            } else {
+                native.updateData(#"{"label":"After"}"#)
+                engine.updateData(#"{"label":"After"}"#)
+            }
+            await fulfillment(of: [direct, array], timeout: 5)
+            XCTAssertEqual(native.renderedSize, owned.size)
+            for id in ["root", "label"] {
+                let a = try XCTUnwrap(native.view(for: id))
+                let b = try XCTUnwrap(owned.view(for: id))
+                XCTAssertEqual(a.frame, b.frame)
+                XCTAssertEqual(a.accessibilityLabel, b.accessibilityLabel)
+                XCTAssertEqual(a.backgroundColor, b.backgroundColor)
+                XCTAssertEqual(a.layer.opacity, b.layer.opacity)
+                XCTAssertEqual(a.layer.cornerRadius, b.layer.cornerRadius)
+            }
+        }
+    }
+
+    private var jumpFixture: String {
+        let rows = (0..<240).map { #"{"key":"\#($0)","type":"text"}"# }.joined(separator: ",")
+        return #"""
+            {"template":{"components":{"Cell":{"props":{},"root":{"id":"root","type":"Text","props":{"text":"Row"},"style":{"height":44}}}},
+            "root":{"id":"feed","type":"List","props":{"items":"${data.rows}"},"style":{"height":240},
+            "cells":{"text":{"component":"Cell","props":{}}}}},"data":{"rows":[\#(rows)]}}
+            """#
+    }
+
+    @MainActor
+    func testFirstJumpPastSevenRowsFlushesReadyWindowImmediately() async throws {
+        let engine = TXTemplateEngine()
+        let host = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 240))
+        let renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: RendererImageLoader())
+        defer {
+            engine.close()
+            renderer.close()
+        }
+        let mounted = expectation(description: "initial window")
+        engine.onError = { XCTFail($0) }
+        engine.onBatch = { ops in
+            try renderer.apply(ops)
+            mounted.fulfill()
+        }
+        engine.load(jumpFixture, width: 320)
+        await fulfillment(of: [mounted], timeout: 5)
+        let list = try XCTUnwrap(renderer.view(for: "feed") as? UICollectionView)
+        XCTAssertNotNil(renderer.resolvedNode("feed/6/text/cell/root"))
+        XCTAssertNil(renderer.resolvedNode("feed/8/text/cell/root"))
+        let before = engine.urgentWindowFlushCount
+        let updated = expectation(description: "visible row bound by urgent commit")
+        engine.onBatch = { ops in
+            try renderer.apply(ops)
+            if renderer.view(for: "feed/8/text/cell/root")?.superview != nil { updated.fulfill() }
+        }
+        list.setContentOffset(CGPoint(x: 0, y: 8 * 44), animated: false)
+        list.layoutIfNeeded()
+        list.delegate?.scrollViewDidScroll?(list)
+        await fulfillment(of: [updated], timeout: 5)
+        XCTAssertGreaterThan(engine.urgentWindowFlushCount, before)
+    }
+
+    @MainActor
+    func testColdJumpLatencyOnBorrowedUIKitPath() async throws {
+        let source = jumpFixture
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let controller = UIViewController()
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = controller
+        window.isHidden = false
+        defer { window.isHidden = true }
+        var samples: [Double] = []
+        for _ in 0..<25 {
+            let view = TXView(frame: CGRect(x: 0, y: 0, width: 320, height: 240), imageLoader: RendererImageLoader())
+            controller.view.addSubview(view)
+            defer {
+                view.close()
+                view.removeFromSuperview()
+            }
+            view.onError = { XCTFail($0) }
+            let mount = expectation(description: "first seven rows")
+            view.onRendered = { _ in mount.fulfill() }
+            view.loadTemplate(source)
+            await fulfillment(of: [mount], timeout: 5)
+            let list = try XCTUnwrap(view.view(for: "feed") as? UICollectionView)
+            XCTAssertNil(view.view(for: "feed/8/text/cell/root"))
+            let bound = expectation(description: "jump destination has content")
+            var elapsed: Double?
+            let start = CACurrentMediaTime()
+            view.onRendered = { _ in
+                guard elapsed == nil,
+                    let cell = list.cellForItem(at: IndexPath(item: 8, section: 0)),
+                    let row = view.view(for: "feed/8/text/cell/root"),
+                    row.isDescendant(of: cell.contentView)
+                else { return }
+                elapsed = (CACurrentMediaTime() - start) * 1000
+                bound.fulfill()
+            }
+            list.setContentOffset(CGPoint(x: 0, y: 8 * 44), animated: false)
+            list.layoutIfNeeded()
+            await fulfillment(of: [bound], timeout: 5)
+            samples.append(try XCTUnwrap(elapsed))
+            list.setContentOffset(.zero, animated: false)
+            list.layoutIfNeeded()
+        }
+        samples.sort()
+        // Wall time includes Core and UIKit. The scheduler assertion in the
+        // adjacent test checks frame bypass independently of simulator load.
+        print("TX cold jump (25 samples): P50=\(samples[12]) ms, P95=\(samples[23]) ms")
     }
 }

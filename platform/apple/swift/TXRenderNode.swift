@@ -27,13 +27,17 @@ final class TXRenderNode {
     }
 
     @discardableResult
-    func applyProperty(_ domain: TXRenderOperation.Domain, name: String, value: TXJSONValue?) -> TXGeneratedUpdate? {
-        if domain == .props { props[name] = value } else { style[name] = value }
+    func applyProperty(_ domain: TXRenderOperation.Domain, name: String, input: TXPropertyInput, retainRaw: Bool)
+        -> TXGeneratedUpdate?
+    {
+        if retainRaw {
+            if domain == .props { props[name] = input.json } else { style[name] = input.json }
+        }
         if type == "List" && domain == .props {
             if name == "virtualList" {
-                if case .boolean(let enabled)? = value { virtualList = enabled } else { virtualList = false }
+                virtualList = input.boolean ?? false
             } else if name == "listItems" {
-                if case .array(let rows)? = value {
+                if case .array(let rows)? = input.json {
                     listItems = rows.compactMap { row in
                         guard case .object(let fields) = row,
                             case .string(let id)? = fields["id"],
@@ -59,7 +63,7 @@ final class TXRenderNode {
                 }
             }
         }
-        return typed.apply(type, domain: domain, name: name, value: value)
+        return typed.apply(type, domain: domain, name: name, value: input)
     }
 
     func string(_ name: String, in values: [String: TXJSONValue]) -> String? {

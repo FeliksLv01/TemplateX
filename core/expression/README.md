@@ -69,6 +69,8 @@ This is not full JavaScript: Missing is not serialized as undefined; outputting 
 
 Default limits: 8,192 source bytes, 512 tokens including EOF, 512 AST nodes, depth 64, 10,000 execution steps, 10,000 cumulative value nodes, and 65,536 cumulative string bytes. The value budget covers input validation and intermediate results, not only final output; structural comparisons also consume steps. Source/token/parenthesis-depth checks run before compilation, followed by an AST check for left-associative-chain depth. Compilation limits may only be tightened; trusted hosts may configure other budgets.
 
+The native template assembler keeps the validation cost of its most recently scanned immutable `data` object. Bindings over the same snapshot reuse the node and string-byte counts. Every evaluation still charges those counts to its own budget. A new snapshot, a tighter depth limit, or insufficient remaining budget triggers the original traversal, preserving the first validation error. Item, index, props, theme, and event inputs are checked for each evaluation.
+
 ## WASM verification
 
 With the Emscripten SDK active, run the same C++ tests:

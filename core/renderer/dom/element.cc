@@ -74,8 +74,9 @@ void Element::UpdateResolvedData(ElementData data) {
       error_action != data.error_action || input_action != data.input_action ||
       change_action != data.change_action)
     MarkDirty(UpdateScope::kEvent);
-  if (overflow != data.overflow || border_radius != data.border_radius ||
-      corner_radius != data.corner_radius || box_shadow != data.box_shadow ||
+  if (overflow != data.overflow || border.Get().border_radius != data.border.Get().border_radius ||
+      border.Get().corner_radius != data.border.Get().corner_radius ||
+      border.Get().box_shadow != data.border.Get().box_shadow ||
       BorderStyles() != data.BorderStyles() || custom_props != data.custom_props)
     MarkDirty(UpdateScope::kPaint);
   // Custom props are paint-only today: custom components have explicit sizing
