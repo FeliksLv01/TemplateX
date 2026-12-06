@@ -32,7 +32,7 @@ Android also shows an expression-inspection panel under the card. It displays th
 
 ## Prerequisites
 
-Run the commands below from the TemplateX root unless a `cd` is shown. The scripts require Python 3, CMake 3.24+, Ninja, Clang and Java 17+. See the [build guide](../cmake/README.md) for SDK discovery, sanitizer and editor configuration.
+Run the commands below from the TemplateX root unless a `cd` is shown. The scripts require Python 3, CMake 3.24+, Ninja and Clang. See the [build guide](../cmake/README.md) for SDK discovery, sanitizer and editor configuration.
 
 ```sh
 python3 tools/sync_deps.py
@@ -44,7 +44,7 @@ The sync script pins and verifies dependency archive hashes. Mobile Core and the
 
 The Demo renders through the public React `TemplateView` entry, using the same `platform/web/index.ts` exports as an independent package consumer. It no longer wires an engine callback to a renderer. The view owns engine setup/teardown; the host retains its application modes and A2UI delivery policy.
 
-Requires Node.js 22.12+, npm, Java 17, and the pinned ANTLR tool from dependency sync. Emscripten is only needed for optional WASM comparisons.
+Requires Node.js 22.12+, npm, Java 17, and the pinned ANTLR tool from `python3 tools/sync_deps.py --web-parser`. Emscripten is only needed for optional WASM comparisons.
 
 ```sh
 python3 tools/generate_expression_ts.py --check
@@ -76,7 +76,7 @@ Tests cover the initial three items, both reusable-composition instances and the
 
 ## iOS
 
-Requires Xcode 15+, XcodeGen, xcsift, and a JDK for expression generation. The default build targets an arm64 simulator. `App.swift` uses the public `TXView` entry point; its internal `TXTemplateRender` assembles the existing `TXTemplateEngine` and native renderer. `TXTemplateEngine` commits Shell updates on display frames. The synchronous `TXSynchronousTemplateEngine` is available through Testing SPI for direct Swift/C++ tests. Apple's integration uses a Clang module, a small C++ facade, and asynchronous C callbacks—no Objective-C++ screen implementation.
+Requires Xcode 15+, XcodeGen and xcsift. The default build targets an arm64 simulator. `App.swift` uses the public `TXView` entry point; its internal `TXTemplateRender` assembles the existing `TXTemplateEngine` and native renderer. `TXTemplateEngine` commits Shell updates on display frames. The synchronous `TXSynchronousTemplateEngine` is available through Testing SPI for direct Swift/C++ tests. Apple's integration uses a Clang module, a small C++ facade, and asynchronous C callbacks—no Objective-C++ screen implementation.
 
 For simulator UI regressions, run one test session per simulator with `-parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 120 -maximum-test-execution-time-allowance 180`. Keep the original gesture and visibility assertions. If XCTest cannot launch its runner or synthesize an event, capture the failure and restart the affected simulator before rerunning; a timeout is not a pass.
 
@@ -128,9 +128,9 @@ python3 tools/check_yoga_symbols.py out/cmake/ios/lib/libTemplateX.a
 ## Current boundaries
 
 - View, Row, Column, List, Text, Button, Image, Card, and a limited set of styles are supported. Card is a single-child visual container; Image accepts URL/src, fit/mode, placeholder, accessibility description, typed aspect ratio, and target-only `load`/`error` events. Mobile projects aspect ratio into Yoga; Web projects it into CSS. General CSS strings are not accepted; colors use `#RRGGBB`.
-- The source now uses ANTLR expressions: `props`/`style` accept a whole-string `${...}` value, `$${...}` escapes it, and mixed-string interpolation is unsupported. Templates and data are separate. Event params are evaluated on click; renderers retain only a handle. The earlier `bind` and separate `layout` demo format has been replaced; other platform binaries need rebuilding before verification.
+- The source now uses template expressions: `props`/`style` accept a whole-string `${...}` value, `$${...}` escapes it, and mixed-string interpolation is unsupported. Templates and data are separate. Event params are evaluated on click; renderers retain only a handle. The earlier `bind` and separate `layout` demo format has been replaced; other platform binaries need rebuilding before verification.
 - Property and composition inputs use dependency indexing; unhit bindings with unchanged local scope reuse their evaluated values. Custom prop-only updates avoid structural expansion. Structural changes validate a detached candidate and coordinate by stable identity. All default platform commits consume typed mutations and retain views/DOM; full snapshots are explicit diagnostics and are never diffed.
-- TextKit and StaticLayout feed native text measurements into mobile Yoga, including auto height. Web DOM performs its own text measurement and reflow. Rich text, baselines, and shared typography caches are not supported. Typed `cells` Lists use bounded window creation and native holder reuse; legacy inline-template Lists remain eager.
+- TextKit and StaticLayout feed native text measurements into mobile Yoga, including auto height. Web DOM performs its own text measurement and reflow. Apple shares measured sizes across engine instances through a bounded cache. Typed `cells` Lists use bounded window creation and native holder reuse; legacy inline-template Lists remain eager.
 - Platform Runtime and measurers live under `platform`. Mobile demos use asynchronous Shell commits; Web/Electron now use a synchronous TypeScript template input API and accumulate typed operations in a microtask before per-node React subscriptions update on the browser main event loop. iOS retains synchronous TXSynchronousTemplateEngine for direct Swift/C++ calls. See the [platform guide](../platform/README.md).
 - A2UI streaming, the builder, arbitrary network requests, and business-host integration are out of scope. Image resources load over HTTPS in the demos. The demos verify a cross-platform integration loop, not production readiness.
 

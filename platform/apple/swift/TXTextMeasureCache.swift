@@ -7,7 +7,13 @@ final class TXTextMeasureCache {
 
     struct Key: Hashable {
         // Preserve exact UTF-8 (including combining characters) and undefined Yoga constraints.
-        let spec: Data
+        let text: Data
+        let fontSize: Float
+        let fontWeight: Int32
+        let maxLines: Int32
+        let alignment: UInt8
+        let lineHeight: Float
+        let letterSpacing: Float
         let width: UInt32
         let widthMode: Int32
         let height: UInt32
@@ -51,7 +57,7 @@ final class TXTextMeasureCache {
         if oldest == nil { oldest = entry }
     }
 
-    func measure(_ key: Key) -> CGSize? {
+    func measure(_ key: Key) -> CGSize {
         lock.lock()
         if let entry = entries[key] {
             unlink(entry)
@@ -61,7 +67,13 @@ final class TXTextMeasureCache {
             return entry.size
         }
         lock.unlock()
-        guard let spec = try? JSONDecoder().decode(TXTextSpec.self, from: key.spec) else { return nil }
+        let spec = TXTextSpec(
+            text: String(decoding: key.text, as: UTF8.self),
+            fontSize: CGFloat(key.fontSize), fontWeight: Int(key.fontWeight),
+            maxLines: Int(key.maxLines),
+            textAlign: key.alignment == TXTextCenter.rawValue
+                ? "center" : key.alignment == TXTextRight.rawValue ? "right" : "left",
+            lineHeight: CGFloat(key.lineHeight), letterSpacing: CGFloat(key.letterSpacing), color: nil)
         let width = key.widthMode == 0 ? 1_000_000 : CGFloat(Float(bitPattern: key.width))
         let size = TXNativeTextLayout(spec: spec, width: width).size
         lock.lock()
@@ -82,12 +94,15 @@ final class TXTextMeasureCache {
     }
 }
 
-let txMeasureText: templatex.TextMeasureCallback = { _, json, width, mode, height, heightMode, outWidth, outHeight in
-    guard let json, let outWidth, let outHeight else { return }
+let txMeasureText: TXTypedTextMeasurer = { _, request, width, mode, height, heightMode, outWidth, outHeight in
+    guard let spec = request?.pointee, let text = spec.text, let outWidth, let outHeight else { return }
     let key = TXTextMeasureCache.Key(
-        spec: Data(bytes: json, count: strlen(json)), width: width.bitPattern, widthMode: mode,
-        height: height.bitPattern, heightMode: heightMode)
-    guard let size = TXTextMeasureCache.shared.measure(key) else { return }
+        text: Data(bytes: text, count: spec.text_length), fontSize: spec.font_size, fontWeight: spec.font_weight,
+        maxLines: spec.max_lines, alignment: spec.text_align, lineHeight: spec.line_height,
+        letterSpacing: spec.letter_spacing,
+        width: mode == 0 ? 0 : width.bitPattern, widthMode: mode,
+        height: heightMode == 0 ? 0 : height.bitPattern, heightMode: heightMode)
+    let size = TXTextMeasureCache.shared.measure(key)
     outWidth.pointee = Float(size.width)
     outHeight.pointee = Float(size.height)
 }

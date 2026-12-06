@@ -1,10 +1,20 @@
 #ifndef TEMPLATEX_CORE_LAYOUT_YOGA_YOGA_LAYOUT_ENGINE_H_
 #define TEMPLATEX_CORE_LAYOUT_YOGA_YOGA_LAYOUT_ENGINE_H_
 
-#include "core/layout/layout_engine.h"
 #include <memory>
 
+#include "core/layout/layout_engine.h"
+
 namespace templatex {
+
+struct TextMeasureInput {
+  std::string text;
+  float font_size;
+  int32_t font_weight, max_lines;
+  uint8_t text_align;
+  float line_height, letter_spacing;
+  bool operator==(const TextMeasureInput&) const = default;
+};
 
 class YogaLayoutEngine final : public LayoutEngine {
  public:
@@ -16,6 +26,7 @@ class YogaLayoutEngine final : public LayoutEngine {
   Status Layout(const ComponentNode& root, Size constraint, LayoutResult* result) override;
   // LayoutContext validates transactions before applying these sparse changes.
   Status UpdateNode(const ComponentNode& node);
+  Status UpdateNode(const ComponentNode& node, std::shared_ptr<const TextMeasureInput> text_input);
   Status InsertChild(std::string_view parent, std::string_view child, size_t index);
   Status RemoveChild(std::string_view parent, std::string_view child);
   Status Layout(std::string_view root, Size constraint, LayoutResult* result);

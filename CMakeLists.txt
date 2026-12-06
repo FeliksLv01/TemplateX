@@ -30,7 +30,6 @@ add_custom_target(check_component_properties
 find_package(Threads REQUIRED)
 include(cmake/TemplateXCompilerOptions.cmake)
 add_subdirectory(third_party/rapidjson)
-add_subdirectory(third_party/antlr4)
 if(TEMPLATEX_ENABLE_YOGA)
   add_subdirectory(third_party/yoga)
 endif()
@@ -59,7 +58,6 @@ endif()
 
 add_library(templatex_expression_static STATIC
   $<TARGET_OBJECTS:templatex_base>
-  $<TARGET_OBJECTS:templatex_antlr4>
   $<TARGET_OBJECTS:templatex_expression>)
 set_target_properties(templatex_expression_static PROPERTIES OUTPUT_NAME TemplateXExpression EXPORT_NAME Expression)
 add_library(TemplateX::Expression ALIAS templatex_expression_static)

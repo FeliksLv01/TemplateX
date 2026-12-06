@@ -58,6 +58,11 @@ std::string Runtime::renderMeasured(float width, TextMeasureCallback measure) no
     return TemplateXRenderWithTextMeasurer(instance.get(), width, measure, nullptr);
   });
 }
+std::string Runtime::renderTyped(float width, TXTypedTextMeasurer measure) noexcept {
+  return Response([instance = instance_, width, measure] {
+    return TemplateXRenderWithTypedTextMeasurer(instance.get(), width, measure, nullptr);
+  });
+}
 A2UIProcessor::A2UIProcessor() noexcept { reset(); }
 std::string A2UIProcessor::applyMessage(const std::string& value) noexcept {
   return Response(

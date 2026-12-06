@@ -15,7 +15,7 @@ TemplateX/
 │   ├── catalog/            Component, function, and action capabilities
 │   ├── component/          Typed components, property catalog, and stable IDs
 │   ├── state/              Instance state and revisions
-│   ├── expression/         ANTLR4 parser, AST, type inference, budgeted evaluation
+│   ├── expression/         recursive-descent parser, AST, type inference, budgeted evaluation
 │   ├── shell/              Actors, UI/engine/layout scheduling, frame commits
 │   ├── binding/            Dependency index
 │   ├── surface/            Surface lifecycle
@@ -45,7 +45,7 @@ python3 tools/check_exported_symbols.py out/cmake/host/lib/libTemplateX.dylib
 python3 tools/check_yoga_symbols.py out/cmake/host/lib/libTemplateX.a
 ```
 
-The sync script pins Yoga 3.2.1, RapidJSON commit `24b5e7a8b27f42fa16b96fc70aade9106cf7102f`, and ANTLR4 4.13.2. ANTLR4 installs both the build-time parser generator JAR and the C++ runtime. The packaging flow applies the [minimal runtime patch](third_party/antlr4/README.md) to exclude ANTLR tree-pattern/XPath APIs unused by TemplateX on all targets. Generating the parser requires Java 17; the final TemplateX artifact does not require a Java runtime.
+Native dependency sync pins Yoga 3.2.1 and RapidJSON commit `24b5e7a8b27f42fa16b96fc70aade9106cf7102f`. The C++ expression parser uses the standard library.
 
 The expression library supports compiled, repeatable evaluation, short-circuiting, and dependency-read tracking. `TemplateAssembler` uses it for `props`/`style` bindings and event parameters evaluated on click. See the [expression guide](core/expression/README.md).
 

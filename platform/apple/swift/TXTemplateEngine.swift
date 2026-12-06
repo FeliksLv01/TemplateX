@@ -139,7 +139,7 @@ public final class TXTemplateEngine {
 
     public init(debugSnapshots: Bool = false) {
         let retained = Unmanaged.passRetained(callbacks).toOpaque()
-        runtime = TemplateXAppleAsyncCreateWithBatch(
+        runtime = TemplateXAppleAsyncCreateTyped(
             retained,
             txMeasureText,
             { context, snapshot, error in

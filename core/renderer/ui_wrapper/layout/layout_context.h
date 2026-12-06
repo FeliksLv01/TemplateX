@@ -3,10 +3,10 @@
 #include <memory>
 #include <string>
 
-#include "core/diff/mutation.h"
 #include "core/base/status.h"
-#include "core/layout/text_measure.h"
+#include "core/diff/mutation.h"
 #include "core/layout/layout_types.h"
+#include "core/layout/text_measure.h"
 #include "core/renderer/render_batch.h"
 
 namespace templatex {
@@ -19,7 +19,10 @@ class LayoutContext final {
   explicit LayoutContext(bool collect_painting_operations = false);
   ~LayoutContext();
   Status Apply(const MutationBatch& mutations);
-  std::string Render(float width, TextMeasureCallback measure, void* context, uint64_t data_revision, bool emit_snapshot = true);
+  std::string Render(float width, TextMeasureCallback measure, void* context,
+                     uint64_t data_revision, bool emit_snapshot = true);
+  std::string Render(float width, TextMeasureCallback measure, void* context,
+                     uint64_t data_revision, bool emit_snapshot, TXTypedTextMeasurer typed);
   // Drain after successful layout; failed layout retains operations for retry.
   RenderBatch TakeRenderBatch();
 

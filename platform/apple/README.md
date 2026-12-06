@@ -199,7 +199,13 @@ or card type. Deletion cancels image requests and removes gesture and painter
 state before recycling. A recreated key receives a different view from the one
 just deleted for that key. Renderer closure and application memory warnings
 drain the pool. Both Apple measurement callbacks share a 512-entry LRU of sizes
-keyed by the evaluated specification and both Yoga constraints and modes.
+keyed by the exact UTF-8 bytes, typography fields, and both Yoga constraint modes and defined bounds.
+Core borrows the typed fields for each synchronous measurement. Android JNI and legacy C callers
+can continue to use the JSON callback. Lynx resolves text properties in
+`core/renderer/dom/fiber/text_element.cc` and measures on each platform in
+`core/renderer/ui_wrapper/layout/ios/text_layout_darwin.mm` and
+`core/renderer/ui_wrapper/layout/android/text_layout_android.cc`. TemplateX passes the resolved
+fields of its single text leaf; its JSON grammar has no inline styled child runs.
 
 The reference path runs through Lynx `core/renderer/dom/element.cc`,
 `core/renderer/ui_wrapper/layout/layout_context.cc`,

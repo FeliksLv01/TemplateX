@@ -10,7 +10,7 @@
 
 ```text
 JSON 输入
-  → RapidJSON + ANTLR4 编译
+  → RapidJSON + native expression parser 编译
   → ElementData（core/renderer/dom/element.h：每节点固定 35+ 字段、15 个默认 std::string、16 个 optional<Value>）
   → ElementData::Props()/Style() 把强类型字段重新装箱回动态 Value::Object
   → 拆成大量 SetProperty{std::string id, PropertyDomain, std::string name, optional<Value>}
@@ -199,6 +199,6 @@ struct ElementCore {
 | Phase | 改造范围 | 关键交付物 | 验收门槛 |
 |---|---|---|---|
 | **Phase 1：数据分离与窄节点** | `CompiledTemplate` 与 `SharedData` 拆分；`NodeHandle(uint32_t)`；瘦身 `ElementCore` + `ComponentPayload`；O(1) keyed list 状态更新；拆分模板/数据预算 | 1,000 行列表不再触发 `BudgetError`；单行更新 Core 耗时与总行数解耦（O(1)） | 全量 Core CTest + iOS/Android/Web 既有测试 100% 通过 |
-| **Phase 2：`.txb` 编解码与本地缓存** | 实现 `.txb` 编译器、加载器、离线 CLI 与客户端 JSON→`.txb` 落盘缓存（含 `catalog_hash` 自动降级） | 二次加载 0 JSON 解析、0 ANTLR4 编译；二进制往返语义 100% 等价 | 新增 `.txb` 往返/损坏/版本不匹配降级单测 |
+| **Phase 2：`.txb` 编解码与本地缓存** | 实现 `.txb` 编译器、加载器、离线 CLI 与客户端 JSON→`.txb` 落盘缓存（含 `catalog_hash` 自动降级） | 二次加载 0 JSON 解析、0 expression 编译；二进制往返语义 100% 等价 | 新增 `.txb` 往返/损坏/版本不匹配降级单测 |
 | **Phase 3：C++ View Flattening + 5 指令 Diff** | 接入 `ViewFlattener` 与 `FlattenedDiff`；消除默认值下发；将碎 `SetProperty` 合并为节点级更新 | 典型复杂卡片 `UIView` 数下降 ≥ 40%，首屏渲染指令数下降 ≥ 65% | 越界裁剪、圆角、阴影、透明度叠加、点击命中、无障碍像素与行为回归全过 |
 | **Phase 4：零拷贝边界 + 平台绘制/并发** | Apple `TXBatchView` 零拷贝消费（移除 `TXJSONValue` 中转）；组件 `UIView` 复用池；CoreText 全局测量 LRU；Engine/Layout 队列解耦 | 首屏 P50 < 2.0 ms、P95 < 5.0 ms、消除 20 ms+ 单帧长尾，滚动稳帧 | 模拟器 + 真机长尾与连续滚动验证通过 |

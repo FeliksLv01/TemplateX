@@ -63,7 +63,7 @@ public final class TXSynchronousTemplateEngine {
         return try decoder.decode(
             TXRenderSnapshot.self,
             from: checked(
-                runtime.renderMeasured(
+                runtime.renderTyped(
                     Float(width),
                     txMeasureText)))
     }

@@ -387,6 +387,41 @@ final class TemplateEngineTests: XCTestCase {
 
 extension TemplateEngineTests {
     @MainActor
+    func testTypedTextCacheIsolatesTypographyAndExactUTF8() throws {
+        let base = "Cache specimen e\u{301}\nsecond line wraps across the available width"
+        let baseline: [String: Any] = [
+            "fontSize": 19, "fontWeight": 400, "lineHeight": 24, "letterSpacing": 0, "textAlign": "left", "maxLines": 0,
+        ]
+        func measure(_ text: String, _ style: [String: Any]) throws -> (CGFloat, Int) {
+            let node: [String: Any] = ["id": "probe", "type": "Text", "props": ["text": text], "style": style]
+            let data = try JSONSerialization.data(withJSONObject: ["template": ["root": node], "data": [:]])
+            let engine = TXSynchronousTemplateEngine()
+            try engine.load(String(decoding: data, as: UTF8.self))
+            let before = TXSynchronousTemplateEngine.textMeasurementCacheHits
+            let height = try engine.render(width: 193).height
+            return (height, TXSynchronousTemplateEngine.textMeasurementCacheHits - before)
+        }
+        // Each new engine performs Yoga measurement with an undefined height.
+        // Repeating a key hits even when its first layout needed multiple measurements.
+        func verify(_ text: String, _ style: [String: Any]) throws -> CGFloat {
+            let first = try measure(text, style)
+            let second = try measure(text, style)
+            XCTAssertEqual(first.0, second.0)
+            XCTAssertGreaterThan(second.1, first.1)
+            return first.0
+        }
+        let height = try verify(base, baseline)
+        XCTAssertLessThan(try verify(base, baseline.merging(["maxLines": 1]) { $1 }), height)
+        for change: [String: Any] in [
+            ["fontWeight": 700], ["letterSpacing": 2], ["lineHeight": 34], ["textAlign": "right"],
+            ["textAlign": "center"],
+        ] {
+            _ = try verify(base, baseline.merging(change) { $1 })
+        }
+        _ = try verify(base.precomposedStringWithCanonicalMapping, baseline)
+    }
+
+    @MainActor
     func testGlobalTextMeasureCacheSharesSizesAcrossEnginesAndSeparatesInputs() throws {
         let text = String(repeating: "Measured text with spaces ", count: 16)
         func measure(_ width: CGFloat, _ font: Int) throws -> CGFloat {

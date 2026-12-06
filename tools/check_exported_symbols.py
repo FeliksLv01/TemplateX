@@ -16,6 +16,7 @@ EXPECTED_SYMBOLS = {
     "TemplateXSetListWindow",
     "TemplateXRender",
     "TemplateXRenderWithTextMeasurer",
+    "TemplateXRenderWithTypedTextMeasurer",
     "TemplateXEngineCreate",
     "TemplateXEngineDestroy",
     "TemplateXGetVersion",

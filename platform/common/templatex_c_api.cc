@@ -96,6 +96,12 @@ const char* TemplateXRenderWithTextMeasurer(TemplateXEngine* engine, float width
   return Call(engine, [&] { return engine->assembler.Render(width, measure, context); });
 }
 
+const char* TemplateXRenderWithTypedTextMeasurer(TemplateXEngine* engine, float width,
+                                                 TXTypedTextMeasurer measure, void* context) {
+  if (!engine || !measure) return "{\"error\":\"null engine or text measurer\"}";
+  return Call(engine, [&] { return engine->assembler.RenderTyped(width, measure, context); });
+}
+
 const char* TemplateXUpdateData(TemplateXEngine* engine, const char* json) {
   if (!engine || !json) return "{\"error\":\"null argument\"}";
   return Call(engine, [&] { return engine->assembler.UpdateData(json); });

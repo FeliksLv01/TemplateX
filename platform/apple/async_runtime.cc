@@ -148,7 +148,8 @@ struct Runtime {
   std::shared_ptr<Context> context;
   std::unique_ptr<templatex::Shell> shell;
   Runtime(std::shared_ptr<Context> retained_context, templatex::TextMeasureCallback measure,
-          bool debug_snapshots, TemplateXAppleApply apply, TXAppleApplyBatch typed_apply)
+          bool debug_snapshots, TemplateXAppleApply apply, TXAppleApplyBatch typed_apply,
+          TXTypedTextMeasurer typed_measure = nullptr)
       : context(std::move(retained_context)) {
     auto ui = std::make_shared<MainRunner>();
     auto runners = templatex::TaskRunners::Create(templatex::ThreadStrategy::kMostOnEngine, ui);
@@ -187,7 +188,7 @@ struct Runtime {
               },
               pending);
         },
-        debug_snapshots, debug_snapshots ? nullptr : renderer);
+        debug_snapshots, debug_snapshots ? nullptr : renderer, typed_measure);
   }
 };
 Runtime* Instance(void* handle) { return static_cast<Runtime*>(handle); }
@@ -235,6 +236,21 @@ extern "C" void* TemplateXAppleAsyncCreateWithBatch(
     if (!commit || !operation || !frame || (!debug_snapshots && !apply)) return nullptr;
     return new Runtime(std::make_shared<Context>(std::move(owned)), measure, debug_snapshots,
                        nullptr, apply);
+  } catch (...) {
+    return nullptr;
+  }
+}
+extern "C" void* TemplateXAppleAsyncCreateTyped(void* context, TXTypedTextMeasurer measure,
+                                                TemplateXAppleCommit commit,
+                                                TemplateXAppleOperation operation,
+                                                TemplateXAppleRelease release,
+                                                TemplateXAppleScheduleFrame frame,
+                                                bool debug_snapshots, TXAppleApplyBatch apply) {
+  Context owned(context, commit, operation, release, frame);
+  try {
+    if (!commit || !operation || !frame || (!debug_snapshots && !apply)) return nullptr;
+    return new Runtime(std::make_shared<Context>(std::move(owned)), nullptr, debug_snapshots,
+                       nullptr, apply, measure);
   } catch (...) {
     return nullptr;
   }

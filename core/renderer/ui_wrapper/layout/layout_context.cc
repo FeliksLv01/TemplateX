@@ -65,6 +65,7 @@ struct LayoutContext::Impl {
   std::set<std::string> dirty;
   bool rebuild_yoga = false;
   bool collect_painting = false;
+  TXTypedTextMeasurer typed_measure = nullptr;
   bool painting_ready = false;
   RenderBatch pending;
   painting::FlattenedTree previous;
@@ -245,13 +246,19 @@ Status LayoutContext::Apply(const MutationBatch& mutations) {
 
 std::string LayoutContext::Render(float requested_width, TextMeasureCallback callback,
                                   void* context, uint64_t data_revision, bool emit_snapshot) {
+  return Render(requested_width, callback, context, data_revision, emit_snapshot, nullptr);
+}
+std::string LayoutContext::Render(float requested_width, TextMeasureCallback callback,
+                                  void* context, uint64_t data_revision, bool emit_snapshot,
+                                  TXTypedTextMeasurer typed) {
   impl_->painting_ready = false;
   try {
     if (!std::isfinite(requested_width) || requested_width < 160 || requested_width > 4096)
       return Error("width must be in [160,4096]");
     if (impl_->root.empty()) return Error("no template loaded");
-    if (measure != callback || measure_context != context) {
+    if (impl_->typed_measure != typed || measure != callback || measure_context != context) {
       impl_->rebuild_yoga = true;
+      impl_->typed_measure = typed;
       measure = callback;
       measure_context = context;
       layout_valid = false;
@@ -279,6 +286,7 @@ std::string LayoutContext::Render(float requested_width, TextMeasureCallback cal
         ++prepared_layout_nodes;
         const auto& record = *impl_->nodes.at(id);
         const auto& data = record.data;
+        std::shared_ptr<const TextMeasureInput> text_input;
         ComponentNode node;
         node.id = id;
         node.type = data.type;
@@ -289,9 +297,28 @@ std::string LayoutContext::Render(float requested_width, TextMeasureCallback cal
             impl_->nodes.at(record.parent)->data.type == ComponentType::kScroll)
           node.layout.flex_shrink = 0;
         if (data.type == ComponentType::kText || data.type == ComponentType::kTextField) {
-          if (!callback && !node.layout.height)
+          if (!typed && !callback && !node.layout.height)
             throw Failure{"auto-height Text requires platform text measurer"};
-          if (callback) {
+          if (typed) {
+            const bool field = data.type == ComponentType::kTextField;
+            const uint8_t alignment = data.text_align == "center"  ? TXTextCenter
+                                      : data.text_align == "right" ? TXTextRight
+                                                                   : TXTextLeft;
+            text_input = std::make_shared<TextMeasureInput>(TextMeasureInput{
+                field ? " " : data.text, data.font_size, data.font_weight,
+                field ? 1 : data.max_lines, alignment, data.line_height, data.letter_spacing});
+            node.measure = [typed, context, text_input](float w, MeasureMode wm, float h,
+                                                        MeasureMode hm) {
+              const auto& input = *text_input;
+              const TXTextMeasureSpec spec{input.text.data(), input.text.size(),   input.font_size,
+                                           input.font_weight, input.max_lines,     input.text_align,
+                                           input.line_height, input.letter_spacing};
+              MeasuredSize size{NAN, NAN};
+              typed(context, &spec, w, static_cast<int>(wm), h, static_cast<int>(hm), &size.width,
+                    &size.height);
+              return size;
+            };
+          } else if (callback) {
             json::StringBuffer b;
             Writer w(b);
             w.StartObject();
@@ -329,10 +356,10 @@ std::string LayoutContext::Render(float requested_width, TextMeasureCallback cal
           if (node.layout.aspect_ratio && !node.layout.height)
             node.layout.height = *node.layout.width / *node.layout.aspect_ratio;
         }
-        return node;
+        return engine->UpdateNode(node, std::move(text_input));
       };
       for (const auto& id : impl_->dirty)
-        if (impl_->nodes.contains(id)) Check(engine->UpdateNode(prepare(id)));
+        if (impl_->nodes.contains(id)) Check(prepare(id));
       impl_->dirty.clear();
       LayoutResult result;
       ++layout_requests;

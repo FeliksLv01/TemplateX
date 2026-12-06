@@ -3,7 +3,7 @@
 import hashlib
 import re
 import shutil
-import subprocess
+import argparse
 import tarfile
 import tempfile
 import urllib.request
@@ -16,10 +16,7 @@ YOGA_URL = f"https://github.com/facebook/yoga/archive/refs/tags/v{YOGA_VERSION}.
 YOGA_PATCH_LEVEL = "templatex-symbols-v3"
 YOGA_MARKER = f"{YOGA_VERSION}+{YOGA_PATCH_LEVEL}"
 ANTLR_VERSION = "4.13.2"
-ANTLR_MARKER = f"{ANTLR_VERSION}+templatex-minimal-v1"
-ANTLR_SOURCE_SHA256 = "9f18272a9b32b622835a3365f850dd1063d60f5045fb1e12ce475ae6e18a35bb"
 ANTLR_TOOL_SHA256 = "eae2dfa119a64327444672aff63e9ec35a20180dc5b8090b7a6ab85125df4d76"
-ANTLR_SOURCE_URL = f"https://github.com/antlr/antlr4/archive/refs/tags/{ANTLR_VERSION}.tar.gz"
 ANTLR_TOOL_URL = f"https://www.antlr.org/download/antlr-{ANTLR_VERSION}-complete.jar"
 
 
@@ -103,71 +100,26 @@ def sync_yoga(repository_root: Path) -> None:
         print(f"Synced Yoga {YOGA_MARKER} to {destination}")
 
 
-def apply_antlr_patch(repository_root: Path) -> None:
-    patch_file = repository_root / "third_party" / "antlr4" / "minimal-runtime.patch"
-    parser_header = repository_root / "third_party" / "antlr4" / "source" / "runtime" / "src" / "Parser.h"
-    if parser_header.exists() and "compileParseTreePattern" not in parser_header.read_text(encoding="utf-8"):
+def sync_web_generator(repository_root: Path) -> None:
+    jar = repository_root / "third_party/antlr4/tool" / f"antlr-{ANTLR_VERSION}-complete.jar"
+    if jar.is_file() and sha256(jar) == ANTLR_TOOL_SHA256:
         return
-    command = ["git", "apply", "--unidiff-zero", "--directory=third_party/antlr4/source"]
-    check = subprocess.run(command + ["--check", str(patch_file)],
-                           cwd=repository_root, capture_output=True, text=True)
-    if check.returncode != 0:
-        raise RuntimeError(f"ANTLR minimal-runtime patch does not apply: {check.stderr.strip()}")
-    subprocess.run(command + [str(patch_file)], cwd=repository_root, check=True)
-
-
-def sync_antlr(repository_root: Path) -> None:
-    dependency_root = repository_root / "third_party" / "antlr4"
-    source_destination = dependency_root / "source"
-    tool_destination = dependency_root / "tool" / f"antlr-{ANTLR_VERSION}-complete.jar"
-    marker = source_destination / ".templatex-version"
-    source_version = marker.read_text(encoding="utf-8").strip() if marker.exists() else ""
-    source_ready = source_version in (ANTLR_VERSION, ANTLR_MARKER)
-    tool_ready = tool_destination.exists() and sha256(tool_destination) == ANTLR_TOOL_SHA256
-    if source_ready and tool_ready:
-        apply_antlr_patch(repository_root)
-        marker.write_text(f"{ANTLR_MARKER}\n", encoding="utf-8")
-        print(f"ANTLR {ANTLR_MARKER} already synced")
-        return
-    if source_destination.exists() or tool_destination.exists():
-        raise RuntimeError(f"refusing to overwrite existing ANTLR dependency: {dependency_root}")
-
-    with tempfile.TemporaryDirectory(prefix="templatex-antlr-") as temp_directory:
-        temp = Path(temp_directory)
-        archive_path = temp / "antlr4.tar.gz"
-        tool_path = temp / tool_destination.name
-        urllib.request.urlretrieve(ANTLR_SOURCE_URL, archive_path)
-        urllib.request.urlretrieve(ANTLR_TOOL_URL, tool_path)
-        source_actual = sha256(archive_path)
-        tool_actual = sha256(tool_path)
-        if source_actual != ANTLR_SOURCE_SHA256:
-            raise RuntimeError(
-                f"ANTLR source checksum mismatch: expected {ANTLR_SOURCE_SHA256}, got {source_actual}"
-            )
-        if tool_actual != ANTLR_TOOL_SHA256:
-            raise RuntimeError(
-                f"ANTLR tool checksum mismatch: expected {ANTLR_TOOL_SHA256}, got {tool_actual}"
-            )
-
-        extracted = temp / "extracted"
-        extracted.mkdir()
-        with tarfile.open(archive_path, "r:gz") as archive:
-            safe_extract(archive, extracted)
-        upstream = extracted / f"antlr4-{ANTLR_VERSION}"
-        source_destination.mkdir(parents=True)
-        shutil.move(str(upstream / "runtime" / "Cpp" / "runtime"), str(source_destination / "runtime"))
-        shutil.copy2(upstream / "LICENSE.txt", source_destination / "LICENSE.txt")
-        apply_antlr_patch(repository_root)
-        marker.write_text(f"{ANTLR_MARKER}\n", encoding="utf-8")
-        tool_destination.parent.mkdir(parents=True)
-        shutil.move(str(tool_path), str(tool_destination))
-        print(f"Synced ANTLR {ANTLR_MARKER} runtime and generator")
+    jar.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=jar.parent) as directory:
+        download = Path(directory) / jar.name
+        urllib.request.urlretrieve(ANTLR_TOOL_URL, download)
+        if sha256(download) != ANTLR_TOOL_SHA256:
+            raise RuntimeError("Web parser generator checksum mismatch")
+        download.replace(jar)
 
 
 if __name__ == "__main__":
     repository_root = Path(__file__).resolve().parents[1]
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--web-parser", action="store_true", help="also fetch the TypeScript parser generator")
+    if parser.parse_args().web_parser:
+        sync_web_generator(repository_root)
     sync_yoga(repository_root)
-    sync_antlr(repository_root)
     destination = repository_root / "third_party/rapidjson/source"
     if not destination.exists():
         with tempfile.TemporaryDirectory(prefix="templatex-json-") as directory:

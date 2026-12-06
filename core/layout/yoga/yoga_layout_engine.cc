@@ -81,6 +81,7 @@ struct YogaLayoutEngine::Impl {
     LayoutStyle style;
     MeasureFunction measure;
     std::optional<std::string> measure_input;
+    std::shared_ptr<const TextMeasureInput> text_input;
     Impl* owner;
     Node(TemplateXYGConfigRef config, const ComponentNode& source, Impl* engine)
         : yoga(TemplateXYGNodeNewWithConfig(config)),
@@ -192,6 +193,7 @@ struct YogaLayoutEngine::Impl {
                                                    node.measure_input != source->measure_input);
       node.measure = source->measure;
       node.measure_input = source->measure_input;
+      node.text_input.reset();
       if (had_measure != has_measure) {
         if (had_measure) TemplateXYGNodeMarkDirty(node.yoga);
         TemplateXYGNodeSetMeasureFunc(node.yoga, has_measure ? Measure : nullptr);
@@ -230,6 +232,10 @@ YogaLayoutEngine::~YogaLayoutEngine() = default;
 YogaLayoutEngine::Statistics YogaLayoutEngine::statistics() const { return impl_->statistics; }
 
 Status YogaLayoutEngine::UpdateNode(const ComponentNode& source) {
+  return UpdateNode(source, nullptr);
+}
+Status YogaLayoutEngine::UpdateNode(const ComponentNode& source,
+                                    std::shared_ptr<const TextMeasureInput> text_input) {
   if (source.id.empty() || !source.children.empty())
     return Status::InvalidArgument("sparse layout update requires one node");
   auto found = impl_->nodes.find(source.id);
@@ -252,8 +258,11 @@ Status YogaLayoutEngine::UpdateNode(const ComponentNode& source) {
   }
   const bool had_measure = static_cast<bool>(node.measure),
              has_measure = static_cast<bool>(source.measure);
-  const bool changed = has_measure && (!had_measure || !source.measure_input ||
-                                       node.measure_input != source.measure_input);
+  const bool same_input = text_input
+                              ? node.text_input && *node.text_input == *text_input
+                              : source.measure_input && source.measure_input == node.measure_input;
+  const bool changed = has_measure && (!had_measure || !same_input);
+  node.text_input = std::move(text_input);
   node.measure = source.measure;
   node.measure_input = source.measure_input;
   if (had_measure != has_measure) {

@@ -20,6 +20,7 @@ class Runtime final {
   std::string setListWindow(const std::string& list_id, size_t first, size_t count) noexcept;
   std::string dispatch(const std::string& handle, const std::string& payload) noexcept;
   std::string render(float width) noexcept;
+  std::string renderTyped(float width, TXTypedTextMeasurer measure) noexcept;
   std::string renderMeasured(float width, TextMeasureCallback measure) noexcept;
 
  private:
@@ -94,6 +95,11 @@ void* TemplateXAppleAsyncCreateWithBatch(void* context, templatex::TextMeasureCa
                                          TemplateXAppleRelease release,
                                          TemplateXAppleScheduleFrame frame, bool debug_snapshots,
                                          TXAppleApplyBatch apply);
+void* TemplateXAppleAsyncCreateTyped(void* context, TXTypedTextMeasurer measure,
+                                     TemplateXAppleCommit commit, TemplateXAppleOperation operation,
+                                     TemplateXAppleRelease release,
+                                     TemplateXAppleScheduleFrame frame, bool debug_snapshots,
+                                     TXAppleApplyBatch apply);
 void* TemplateXAppleAsyncCreate(void* context, templatex::TextMeasureCallback measure,
                                 TemplateXAppleCommit commit, TemplateXAppleOperation operation,
                                 TemplateXAppleRelease release, TemplateXAppleScheduleFrame frame,

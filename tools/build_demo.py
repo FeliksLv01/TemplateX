@@ -6,16 +6,11 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
-from build_expression_wasm import find_java_home
 
 ROOT = Path(__file__).resolve().parents[1]
 
 def run(args):
-    env = os.environ.copy()
-    java_home = find_java_home()
-    if java_home:
-        env["JAVA_HOME"] = java_home
-    subprocess.run([str(x) for x in args], cwd=ROOT, env=env, check=True)
+    subprocess.run([str(x) for x in args], cwd=ROOT, check=True)
 
 def main():
     parser = argparse.ArgumentParser()

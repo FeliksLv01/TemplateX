@@ -120,6 +120,13 @@ int main() {
   Bool("[1, 2] != [2, 1]", true);
   Bool("null == null", true);
   Bool("true || missing", true);
+  Number(
+      "\xef\xbb\xbf"
+      "1",
+      1);
+  Number("1e-999", 0);
+  Bool("1e-310 > 0", true);
+  Error("0.00e311", "ArithmeticError", true);
   Number("false ? 1 / 0 : 8", 8);
   Number("true ? false ? 1 : 2 : 3", 2);
   Number("null ?? null ?? 3", 3);
@@ -157,6 +164,35 @@ int main() {
           : source == std::string("len()") ? "ArityError"
                                            : "SyntaxError",
           true);
+  Number(
+      "\xef\xbb\xbf"
+      "1",
+      1);
+  Number("1e-999", 0);
+  Bool("1e-310 > 0", true);
+  Error("0.00e311", "ArithmeticError", true);
+  Number("false ? 1 : true ? 2 : 3", 2);
+  Number("2e+1 - 12 / 3 * 2 % 5", 17);
+  Bool("(null ?? true) && (false || true)", true);
+  for (auto source : {"null ?? true && false", "true || null ?? true", "1.true", "01", "1e+", "1.",
+                      "'\\x20'", "{unquoted:1}", "[0,]", "len(1,)"})
+    Error(source, "SyntaxError", true);
+  auto diagnostic = [](std::string_view source, ExpressionLimits limits, std::string expected) {
+    std::shared_ptr<const CompiledExpression> expr;
+    Check(CompiledExpression::Compile(source, &expr, limits).message() == expected, expected);
+  };
+  diagnostic("1 +\n '猫' @", {}, "SyntaxError at 2:5");
+  diagnostic("unknown() +", {}, "SyntaxError at 1:11");
+  ExpressionLimits tight;
+  tight.tokens = 1;
+  diagnostic("0", tight, "BudgetError: tokens at 1:0");
+  tight = {};
+  tight.ast_nodes = 2;
+  diagnostic("a.b", tight, "BudgetError: AST nodes at 1:0");
+  tight = {};
+  tight.depth = 2;
+  diagnostic("(((1)))", tight, "BudgetError: parser nesting at 1:0");
+  diagnostic("((true)) ? 1 : 0", tight, "BudgetError: AST depth at 1:0");
   auto reads = Run("form.vip ? server.items[form.selected] : item.title").reads;
   Check(reads.contains("/form/vip") && reads.contains("/form/selected") &&
             reads.contains("/server/items/1") && !reads.contains("/item"),

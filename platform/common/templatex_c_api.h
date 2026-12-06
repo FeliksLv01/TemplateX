@@ -3,6 +3,7 @@
 
 #include <stddef.h>
 
+#include "core/layout/text_measure.h"
 #include "platform/common/templatex_export.h"
 #include "platform/common/templatex_logging.h"
 
@@ -44,6 +45,10 @@ typedef void (*TemplateXTextMeasurer)(void*, const char*, float, int, float, int
 TEMPLATEX_API const char* TemplateXRenderWithTextMeasurer(TemplateXEngine* engine, float width,
                                                           TemplateXTextMeasurer measure,
                                                           void* context);
+
+TEMPLATEX_API const char* TemplateXRenderWithTypedTextMeasurer(TemplateXEngine* engine, float width,
+                                                               TXTypedTextMeasurer measure,
+                                                               void* context);
 
 // Complete A2UI messages only. Returned UTF-8 is owned by processor until its next call.
 // The same serialization, reentry and active-call destruction rules apply here.

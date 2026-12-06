@@ -1,22 +1,16 @@
 #include "core/expression/expression_engine.h"
 
-#include <rapidjson/document.h>
-
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <optional>
+#include <sstream>
 #include <stdexcept>
 #include <vector>
 
-#include "HiExpressionLexer.h"
-#include "HiExpressionParser.h"
-
 namespace templatex {
 namespace {
-using Parser = templatex_expression_parser::HiExpressionParser;
-using Lexer = templatex_expression_parser::HiExpressionLexer;
-using Tree = antlr4::tree::ParseTree;
 struct Failure {
   std::string message;
 };
@@ -152,127 +146,310 @@ struct Node {
   size_t line = 1, column = 0;
 };
 using N = std::unique_ptr<Node>;
-struct Builder {
-  const ExpressionLimits& limits;
-  size_t nodes = 0;
-  N Make(Node::Kind kind, Tree* t, std::string name = {}) {
-    if (++nodes > limits.ast_nodes) Fail("BudgetError: AST nodes");
+enum class TokenKind { Symbol, Identifier, Number, String, Keyword, End };
+struct Token {
+  TokenKind kind;
+  std::string_view text;
+  size_t line, column;
+};
+bool Digit(char c) { return c >= '0' && c <= '9'; }
+bool Letter(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_'; }
+bool HexDigit(char c) { return Digit(c) || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'); }
+
+std::vector<Token> Tokenize(std::string_view source, const ExpressionLimits& limits) {
+  if (source.starts_with("\xef\xbb\xbf")) source.remove_prefix(3);
+  std::vector<Token> tokens;
+  size_t line = 1, column = 0, pos = 0;
+  auto at = [&](size_t index) { return index < source.size() ? source[index] : '\0'; };
+  while (pos < source.size()) {
+    size_t start = pos;
+    char c = source[pos++];
+    if (c == '\n') {
+      ++line;
+      column = 0;
+      continue;
+    }
+    if (c == ' ' || c == '\t' || c == '\r') {
+      ++column;
+      continue;
+    }
+    TokenKind kind = TokenKind::Symbol;
+    if (Letter(c)) {
+      while (Letter(at(pos)) || Digit(at(pos))) ++pos;
+      auto id = source.substr(start, pos - start);
+      kind = id == "true" || id == "false" || id == "null" ? TokenKind::Keyword
+                                                           : TokenKind::Identifier;
+    } else if (Digit(c)) {
+      kind = TokenKind::Number;
+      if (c != '0')
+        while (Digit(at(pos))) ++pos;
+      if (at(pos) == '.' && Digit(at(pos + 1))) {
+        ++pos;
+        while (Digit(at(pos))) ++pos;
+      }
+      if (at(pos) == 'e' || at(pos) == 'E') {
+        size_t exp = pos + 1;
+        if (at(exp) == '-' || at(exp) == '+') ++exp;
+        if (Digit(at(exp))) {
+          pos = exp + 1;
+          while (Digit(at(pos))) ++pos;
+        }
+      }
+    } else if (c == '"' || c == '\'') {
+      kind = TokenKind::String;
+      while (at(pos) != c) {
+        if (static_cast<unsigned char>(at(pos)) < 32) Fail("SyntaxError", line, column);
+        if (source[pos++] != '\\') continue;
+        char escape = at(pos++);
+        if (escape == 'u') {
+          for (int i = 0; i < 4; ++i)
+            if (!HexDigit(at(pos++))) Fail("SyntaxError", line, column);
+        } else if (std::string_view("\"'\\/bfnrt").find(escape) == std::string_view::npos)
+          Fail("SyntaxError", line, column);
+      }
+      ++pos;
+    } else {
+      auto pair = source.substr(start, 2);
+      if (pair == "??" || pair == "?." || pair == "||" || pair == "&&" || pair == "==" ||
+          pair == "!=" || pair == "<=" || pair == ">=")
+        ++pos;
+      else if (std::string_view("?:<>+-*/%!.[()]{},").find(c) == std::string_view::npos)
+        Fail("SyntaxError", line, column);
+    }
+    auto text = source.substr(start, pos - start);
+    tokens.push_back({kind, text, line, column});
+    column += kind == TokenKind::String ? Scalars(text) : text.size();
+  }
+  tokens.push_back({TokenKind::End, {}, line, column});
+  if (tokens.size() > limits.tokens) Fail("BudgetError: tokens");
+  size_t nesting = 0;
+  for (const auto& token : tokens) {
+    auto s = token.text;
+    if ((s == "(" || s == "[" || s == "{") && ++nesting > limits.depth)
+      Fail("BudgetError: parser nesting");
+    if ((s == ")" || s == "]" || s == "}") && nesting) --nesting;
+  }
+  return tokens;
+}
+
+double NumberLiteral(const Token& token) {
+  const auto text = token.text;
+  if (text.size() <= 15 && std::all_of(text.begin(), text.end(), Digit)) {
+    uint64_t integer = 0;
+    for (char digit : text) integer = 10 * integer + (digit - '0');
+    return static_cast<double>(integer);
+  }
+  // The numeric contract limits a positive exponent even on a zero mantissa.
+  const size_t exponent = text.find_first_of("eE");
+  if (exponent != text.npos && text[exponent + 1] != '-' &&
+      text.substr(0, exponent).find_first_not_of("0.") == text.npos) {
+    size_t decimal = text.find('.');
+    size_t limit = 308 + (decimal == text.npos ? 0 : exponent - decimal - 1);
+    size_t value = 0;
+    for (char c : text.substr(exponent + 1)) {
+      if (c == '+') continue;
+      value = value * 10 + (c - '0');
+      if (value > limit) Fail("ArithmeticError: invalid number", token.line, token.column);
+    }
+    return 0;
+  }
+  std::istringstream stream{std::string(text)};
+  stream.imbue(std::locale::classic());
+  double value = 0;
+  stream >> value;
+  // Some standard libraries set failbit for a correctly rounded subnormal or zero.
+  if (stream.fail() && value > std::numeric_limits<double>::min())
+    Fail("ArithmeticError: invalid number", token.line, token.column);
+  NumberPolicy(value);
+  return value;
+}
+
+class Parser {
+ public:
+  Parser(std::string_view source, const ExpressionLimits& limits)
+      : tokens_(Tokenize(source, limits)), limits_(limits) {}
+  N Parse() {
+    auto root = Expression(0);
+    if (Peek().kind != TokenKind::End) Syntax();
+    if (diagnostic_) throw *diagnostic_;
+    return root;
+  }
+
+ private:
+  const Token& Peek() const { return tokens_[pos_]; }
+  [[noreturn]] void Syntax() const { Fail("SyntaxError", Peek().line, Peek().column); }
+  bool Take(std::string_view s) {
+    if (Peek().text != s) return false;
+    ++pos_;
+    return true;
+  }
+  void Expect(std::string_view s) {
+    if (!Take(s)) Syntax();
+  }
+  N Make(Node::Kind kind, const Token& start, std::string_view name = {}) {
+    if (++nodes_ > limits_.ast_nodes && !diagnostic_)
+      diagnostic_ = Failure{"BudgetError: AST nodes at 1:0"};
     auto n = std::make_unique<Node>();
     n->kind = kind;
-    n->name = std::move(name);
-    auto rule = dynamic_cast<antlr4::ParserRuleContext*>(t);
-    if (rule) {
-      n->line = rule->getStart()->getLine();
-      n->column = rule->getStart()->getCharPositionInLine();
-    }
+    n->line = start.line;
+    n->column = start.column;
+    n->name = name;
     return n;
   }
-  N Build(Tree* t, size_t depth = 0) {
-    if (depth > limits.depth) Fail("BudgetError: AST depth");
-    auto r = dynamic_cast<antlr4::ParserRuleContext*>(t);
-    if (!r) Fail("InternalError: expected rule");
-    auto& c = r->children;
-    if (r->getRuleIndex() == Parser::RulePrimary) {
-      auto p = static_cast<Parser::PrimaryContext*>(r);
-      if (p->expression()) return Build(p->expression(), depth + 1);
-      if (p->Identifier()) {
-        auto n = Make(c.size() == 1 ? Node::Identifier : Node::Call, t, p->Identifier()->getText());
-        if (p->arguments())
-          for (auto a : p->arguments()->expression()) n->children.push_back(Build(a, depth + 1));
-        if (n->kind == Node::Call && (n->name != "len" && n->name != "concat" && n->name != "min" &&
-                                      n->name != "max" && n->name != "abs"))
-          Fail("UnknownFunction: " + n->name, n->line, n->column);
-        if (n->kind == Node::Call &&
-            ((n->name == "len" || n->name == "abs") ? n->children.size() != 1
-                                                    : n->children.empty()))
-          Fail("ArityError: " + n->name, n->line, n->column);
-        return n;
-      }
-      auto first = c.front()->getText();
-      if (first == "[" || first == "{") {
-        auto n = Make(first == "[" ? Node::Array : Node::Object, t);
-        if (p->arguments())
-          for (auto a : p->arguments()->expression()) n->children.push_back(Build(a, depth + 1));
-        std::set<std::string> keys;
-        if (p->members())
-          for (auto m : p->members()->member()) {
-            auto key = Decode(m->String()->getText());
-            if (!keys.insert(key).second) Fail("DuplicateKey: " + key, n->line, n->column);
-            n->keys.push_back(key);
-            n->children.push_back(Build(m->expression(), depth + 1));
-          }
-        return n;
-      }
-      auto n = Make(Node::Literal, t);
-      if (p->String())
-        n->literal = Value(Decode(first));
-      else if (p->Number()) {
-        templatex_rapidjson::Document parsed;
-        parsed.Parse<templatex_rapidjson::kParseFullPrecisionFlag>(first.data(), first.size());
-        if (parsed.HasParseError() || !parsed.IsNumber())
-          Fail("ArithmeticError: invalid number", n->line, n->column);
-        double d = parsed.GetDouble();
-        NumberPolicy(d);
-        n->literal = Value(d);
-      } else if (first != "null")
-        n->literal = Value(first == "true");
+  // Finish checking syntax even if a literal or function is invalid.
+  template <class Fn>
+  void Semantic(Fn fn) {
+    if (diagnostic_) return;
+    try {
+      fn();
+    } catch (const Failure& f) {
+      diagnostic_ = f;
+    }
+  }
+  void Depth(size_t depth) {
+    deepest_ = std::max(deepest_, depth);
+    if (depth > limits_.depth) Fail("BudgetError: AST depth");
+  }
+  static int Precedence(std::string_view op) {
+    if (op == "||") return 1;
+    if (op == "&&") return 2;
+    if (op == "==" || op == "!=") return 3;
+    if (op == "<" || op == "<=" || op == ">" || op == ">=") return 4;
+    if (op == "+" || op == "-") return 5;
+    if (op == "*" || op == "/" || op == "%") return 6;
+    return 0;
+  }
+  N BinaryTail(N left, const Token& start, int minimum, size_t depth) {
+    while (int prec = Precedence(Peek().text)) {
+      if (prec < minimum) break;
+      auto n = Make(Node::Binary, start, tokens_[pos_++].text);
+      n->children.push_back(std::move(left));
+      auto rhs = Peek();
+      auto right = Unary(depth + 1);
+      n->children.push_back(BinaryTail(std::move(right), rhs, prec + 1, depth + 1));
+      left = std::move(n);
+    }
+    return left;
+  }
+  N Coalesce(size_t depth, bool allow_logical) {
+    auto start = Peek();
+    auto left = BinaryTail(Unary(depth), start, 3, depth);
+    if (!Take("??")) {
+      return allow_logical ? BinaryTail(std::move(left), start, 1, depth) : std::move(left);
+    }
+    auto n = Make(Node::Binary, start, "??");
+    n->children.push_back(std::move(left));
+    n->children.push_back(Coalesce(depth + 1, false));
+    return n;
+  }
+  N Expression(size_t depth) {
+    auto start = Peek();
+    const size_t enclosing_depth = deepest_;
+    deepest_ = depth;
+    auto left = Coalesce(depth, true);
+    bool conditional = Take("?");
+    // The condition is one level below a ternary, including transparent groups.
+    if (conditional) Depth(deepest_ + 1);
+    deepest_ = std::max(deepest_, enclosing_depth);
+    if (!conditional) return left;
+    auto n = Make(Node::Conditional, start);
+    n->children.push_back(std::move(left));
+    n->children.push_back(Expression(depth + 1));
+    Expect(":");
+    n->children.push_back(Expression(depth + 1));
+    return n;
+  }
+  N Unary(size_t depth) {
+    Depth(depth);
+    auto start = Peek();
+    if (Take("!") || Take("-") || Take("+")) {
+      auto n = Make(Node::Unary, start, start.text);
+      n->children.push_back(Unary(depth + 1));
       return n;
     }
-    if (r->getRuleIndex() == Parser::RulePostfix) {
-      auto base = Build(c[0], depth);
-      bool has_optional = false;
-      for (size_t i = 1; i < c.size();) {
-        auto n = Make(Node::Access, t);
-        n->optional = c[i]->getText() == "?.";
-        has_optional |= n->optional;
-        if (n->optional) ++i;
-        n->children.push_back(std::move(base));
-        if (c[i]->getText() == "." || (n->optional && c[i]->getText() != "[")) {
-          auto key = Make(Node::Literal, t);
-          key->literal = Value(c[i + (n->optional ? 0 : 1)]->getText());
-          n->children.push_back(std::move(key));
-          i += n->optional ? 1 : 2;
-        } else {
-          n->children.push_back(Build(c[i + 1], depth + 1));
-          i += 3;
-        }
-        base = std::move(n);
-      }
-      // One postfix is one continuous chain. Parenthesized expressions build their
-      // own Chain node, so their short-circuit marker cannot escape the group.
-      if (has_optional) {
-        auto chain = Make(Node::Chain, t);
-        chain->children.push_back(std::move(base));
-        return chain;
-      }
-      return base;
-    }
-    if (r->getRuleIndex() == Parser::RuleUnary && c.size() == 2) {
-      auto n = Make(Node::Unary, t, c[0]->getText());
-      n->children.push_back(Build(c[1], depth + 1));
-      return n;
-    }
-    if (r->getRuleIndex() == Parser::RuleConditional && c.size() == 5) {
-      auto n = Make(Node::Conditional, t);
-      for (size_t i : {0u, 2u, 4u}) n->children.push_back(Build(c[i], depth + 1));
-      return n;
-    }
-    auto base = Build(c[0], depth);
-    if (r->getRuleIndex() == Parser::RuleParse) return base;
-    for (size_t i = 1; i + 1 < c.size(); i += 2) {
-      auto n = Make(Node::Binary, t, c[i]->getText());
+    auto base = Primary(depth);
+    bool chain = false;
+    while (Peek().text == "." || Peek().text == "?." || Peek().text == "[") {
+      auto n = Make(Node::Access, start);
+      bool dot = Take(".");
+      n->optional = !dot && Take("?.");
+      chain |= n->optional;
       n->children.push_back(std::move(base));
-      n->children.push_back(Build(c[i + 1], depth + 1));
+      if (!dot && Take("[")) {
+        n->children.push_back(Expression(depth + 1));
+        Expect("]");
+      } else {
+        if (Peek().kind != TokenKind::Identifier) Syntax();
+        auto key = Make(Node::Literal, start);
+        key->literal = Value(std::string(tokens_[pos_++].text));
+        n->children.push_back(std::move(key));
+      }
       base = std::move(n);
     }
-    return base;
+    if (!chain) return base;
+    auto n = Make(Node::Chain, start);
+    n->children.push_back(std::move(base));
+    return n;
   }
-};
-struct Listener : antlr4::BaseErrorListener {
-  void syntaxError(antlr4::Recognizer*, antlr4::Token*, size_t line, size_t column,
-                   const std::string&, std::exception_ptr) override {
-    Fail("SyntaxError", line, column);
+  N Primary(size_t depth) {
+    auto t = Peek();
+    if (Take("(")) {
+      auto n = Expression(depth + 1);
+      Expect(")");
+      return n;
+    }
+    if (t.kind == TokenKind::Identifier || t.text == "[" || t.text == "{") {
+      ++pos_;
+      if (t.kind == TokenKind::Identifier && !Take("(")) return Make(Node::Identifier, t, t.text);
+      bool object = t.text == "{";
+      bool call = t.kind == TokenKind::Identifier;
+      auto n = Make(call ? Node::Call : object ? Node::Object : Node::Array, t, call ? t.text : "");
+      auto end = call ? ")" : object ? "}" : "]";
+      std::set<std::string> keys;
+      if (!Take(end)) {
+        do {
+          if (object) {
+            if (Peek().kind != TokenKind::String) Syntax();
+            auto key_token = tokens_[pos_++];
+            Semantic([&] {
+              auto key = Decode(key_token.text);
+              if (!keys.insert(key).second) Fail("DuplicateKey: " + key, t.line, t.column);
+              n->keys.push_back(std::move(key));
+            });
+            Expect(":");
+          }
+          n->children.push_back(Expression(depth + 1));
+        } while (Take(","));
+        Expect(end);
+      }
+      if (call)
+        Semantic([&] {
+          if (t.text != "len" && t.text != "concat" && t.text != "min" && t.text != "max" &&
+              t.text != "abs")
+            Fail("UnknownFunction: " + n->name, t.line, t.column);
+          if ((t.text == "len" || t.text == "abs") ? n->children.size() != 1 : n->children.empty())
+            Fail("ArityError: " + n->name, t.line, t.column);
+        });
+      return n;
+    }
+    if (t.kind != TokenKind::Number && t.kind != TokenKind::String && t.kind != TokenKind::Keyword)
+      Syntax();
+    ++pos_;
+    auto n = Make(Node::Literal, t);
+    Semantic([&] {
+      if (t.kind == TokenKind::Number) {
+        n->literal = Value(NumberLiteral(t));
+      } else if (t.kind == TokenKind::String)
+        n->literal = Value(Decode(t.text));
+      else if (t.text != "null")
+        n->literal = Value(t.text == "true");
+    });
+    return n;
   }
+  std::vector<Token> tokens_;
+  const ExpressionLimits& limits_;
+  size_t pos_ = 0, nodes_ = 0, deepest_ = 0;
+  std::optional<Failure> diagnostic_;
 };
 std::string Pointer(std::string_view key) {
   std::string s;
@@ -609,34 +786,13 @@ Status CompiledExpression::Compile(std::string_view source,
                                    ExpressionLimits limits) {
   if (!output) return Status::InvalidArgument("null output");
   try {
-    // Hard ceilings protect ANTLR recursion before an AST exists; callers may tighten them.
+    // Hard ceilings protect parser recursion before an AST exists; callers may tighten them.
     if (limits.source_bytes > 8192 || limits.tokens > 512 || limits.depth > 64 ||
         limits.ast_nodes > 512)
       Fail("BudgetError: compile limits exceed hard ceiling");
     if (source.size() > limits.source_bytes) Fail("BudgetError: source bytes");
     Scalars(source);
-    antlr4::ANTLRInputStream input{std::string(source)};
-    Listener listener;
-    Lexer lexer(&input);
-    lexer.removeErrorListeners();
-    lexer.addErrorListener(&listener);
-    antlr4::CommonTokenStream tokens(&lexer);
-    tokens.fill();
-    if (tokens.getTokens().size() > limits.tokens) Fail("BudgetError: tokens");
-    size_t nesting = 0;
-    for (auto t : tokens.getTokens()) {
-      auto s = t->getText();
-      if (s == "(" || s == "[" || s == "{") {
-        if (++nesting > limits.depth) Fail("BudgetError: parser nesting");
-      }
-      if ((s == ")" || s == "]" || s == "}") && nesting) --nesting;
-    }
-    Parser parser(&tokens);
-    parser.removeErrorListeners();
-    parser.addErrorListener(&listener);
-    auto tree = parser.parse();
-    Builder builder{limits};
-    auto root = builder.Build(tree);
+    auto root = Parser(source, limits).Parse();
     CheckDepth(*root, limits.depth);
     Infer(*root);
     auto impl = std::make_unique<Impl>();

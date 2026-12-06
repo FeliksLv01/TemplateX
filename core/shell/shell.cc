@@ -49,6 +49,7 @@ struct Shell::Impl {
   std::shared_ptr<Actor<LayoutActor>> layout;
   std::shared_ptr<Actor<EngineActor>> engine;
   uint64_t sequence = 0;
+  TXTypedTextMeasurer typed_measure = nullptr;
   bool emit_snapshots = false;
 
   void Submit(std::function<std::string(EngineActor&)> operation, bool render_after = true) {
@@ -56,7 +57,7 @@ struct Shell::Impl {
     if (!alive->load()) return;
     auto seq = ++sequence;
     engine->Act([operation = std::move(operation), render_after, seq, layout = layout,
-                 native = native, alive = alive,
+                 native = native, alive = alive, typed_measure = typed_measure,
                  emit_snapshots = emit_snapshots](EngineActor& actor) {
       if (!alive->load()) return;
       auto error = operation(actor);
@@ -66,7 +67,7 @@ struct Shell::Impl {
       });
       if (!render_after || !actor.loaded) return;
       // Transfer ordered, owning node operations; never share Engine Elements.
-      auto task = actor.assembler.PrepareRender(actor.width, emit_snapshots);
+      auto task = actor.assembler.PrepareRender(actor.width, emit_snapshots, typed_measure);
       layout->Act([task = std::move(task), error = std::move(error), seq, native, alive,
                    emit_snapshots](LayoutActor& actor) {
         if (!alive->load()) return;
@@ -96,8 +97,17 @@ Shell::Shell(TaskRunners runners, TextMeasureCallback measure, void* context,
              std::function<void(uint64_t, const std::string&)> operation_result,
              std::function<void(Task)> schedule_frame, bool emit_snapshots,
              std::shared_ptr<Renderer> renderer)
+    : Shell(std::move(runners), measure, context, std::move(release), std::move(apply),
+            std::move(operation_result), std::move(schedule_frame), emit_snapshots,
+            std::move(renderer), nullptr) {}
+Shell::Shell(TaskRunners runners, TextMeasureCallback measure, void* context,
+             std::function<void()> release, std::function<void(RenderCommit)> apply,
+             std::function<void(uint64_t, const std::string&)> operation_result,
+             std::function<void(Task)> schedule_frame, bool emit_snapshots,
+             std::shared_ptr<Renderer> renderer, TXTypedTextMeasurer typed)
     : impl_(std::make_unique<Impl>()) {
   assert(runners.valid() && runners.ui->RunsTasksOnCurrentThread());
+  impl_->typed_measure = typed;
   impl_->runners = runners;
   impl_->emit_snapshots = emit_snapshots;
   auto alive = impl_->alive;

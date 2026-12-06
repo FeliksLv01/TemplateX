@@ -1,10 +1,10 @@
 # Expression engine
 
-This standalone C++ expression library has no dependency on the template runtime, Yoga, renderers, or platform objects. ANTLR4 4.13.2 handles only lexical and syntactic parsing; TemplateX owns the AST, type checking, value semantics, dependency reads, and execution budgets.
+This standalone C++ expression library has no dependency on the template runtime, Yoga, renderers, or platform objects. Its handwritten recursive-descent parser builds the AST. TemplateX owns type checking, value semantics, dependency reads, and execution budgets.
 
 ## Build and use
 
-Run from the TemplateX root (Java 17 is required only at build time):
+Run from the TemplateX root.
 
 ```sh
 python3 tools/sync_deps.py
@@ -13,7 +13,7 @@ cmake --build --preset host --target templatex_expression_static expression_test
 ctest --preset host -R '^expression_test$'
 ```
 
-`JAVA_HOME` may select the Java installation. The static library is `out/cmake/host/lib/libTemplateXExpression.a`. Installed consumers link `TemplateX::Expression`, a self-contained archive including the private ANTLR runtime.
+The static library is `out/cmake/host/lib/libTemplateXExpression.a`. Installed consumers link `TemplateX::Expression`, a self-contained archive.
 
 ```cpp
 std::shared_ptr<const templatex::CompiledExpression> expression;
@@ -27,7 +27,17 @@ else {
 }
 ```
 
-`context` is a `Value::Object` with explicitly supplied scopes such as server, form, host, and item. There are no implicit globals. The AST is independent of the ANTLR parse tree and can be evaluated repeatedly against new state; the expression library does not cache per-instance results.
+`context` is a `Value::Object` with explicitly supplied scopes such as server, form, host, and item. There are no implicit globals. The AST can be evaluated repeatedly against new state; the expression library does not cache per-instance results.
+
+## Native library size
+
+The macOS arm64 `host` Debug preset produced the following unstripped files with Apple Clang 21.
+The second build includes both the handwritten parser and typed text measurement.
+
+| File in `out/cmake/host/lib` | Before (bytes) | After (bytes) | Reduction |
+| --- | ---: | ---: | ---: |
+| libTemplateX.a | 93,824,104 | 43,699,216 | 53.4% |
+| libTemplateX.dylib | 10,277,168 | 6,518,112 | 36.6% |
 
 ## Implemented semantics
 
@@ -37,7 +47,7 @@ else {
 - No implicit coercion. `+` only adds numbers; use `concat` for strings. Numbers must be finite binary64 values, and integer absolute values, including operation results, must not exceed 2^53−1.
 - Allowlisted pure functions: `len`, `concat`, `min`, `max`, and `abs`. `len` counts Unicode scalar values, not bytes or visible grapheme clusters. Function names and arity are checked at compile time.
 - Static type inference from literals, operators, and function signatures rejects provable type errors even in unreachable branches. Unknown data-path types are checked at evaluation time; runtime errors such as division by zero are not executed during compilation.
-- Syntax, Unicode, type, missing-value, arithmetic, and budget errors are returned as Status values with categories and locations. Internal ANTLR/evaluator exceptions are caught at public API boundaries and are not thrown into the host. Callers add node/property context.
+- Syntax, Unicode, type, missing-value, arithmetic, and budget errors are returned as Status values with categories and locations. Internal parser/evaluator exceptions are caught at public API boundaries and are not thrown into the host. Callers add node/property context.
 
 ## Dependencies and budgets
 
@@ -81,7 +91,7 @@ cmake --build out/cmake/expression-test-web --target expression_test
 ctest --test-dir out/cmake/expression-test-web --output-on-failure
 ```
 
-The expression and ANTLR modules enable exceptions/RTTI locally without changing other core modules' defaults. Final WASM linking requires `-fexceptions`; tests use a 4 MiB stack. Do not treat unmeasured binary size or performance as a production result.
+The expression module enables exceptions locally. Final WASM linking requires `-fexceptions`; tests use a 4 MiB stack. Do not treat unmeasured binary size or performance as a production result.
 
 For browser playgrounds, TemplateX owns the JSON bridge and WebAssembly build. Export the self-contained runtime artifacts to a consumer project with:
 
@@ -95,7 +105,4 @@ Consumer repositories should commit or package the generated JavaScript and WebA
 
 Full schema-driven static type checking, user-defined pure-function registration, cache version keys, static dependency analysis, cycle detection for business-derived values, and structured error objects. The template runtime uses the expression engine for property bindings and click-time event parameters; this does not make the remaining capabilities complete.
 
-The runtime grammar is `HiExpression.g4` in this directory, initially copied from workspace `docs/contracts/HiExpression.g4`. CMake writes generated files under its build directory; generated parser sources are not committed. Future language changes should update the design appendix and tests rather than maintain two evaluators.
-## Runtime size note
-
-The ANTLR4 runtime is patched during dependency sync and demo packaging to remove the unused parse-tree pattern/XPath API. The grammar-generated lexer/parser and on-device expression compilation remain available on iOS, Android, and WASM. See [the dependency patch](../../third_party/antlr4/README.md).
+The language specification is `HiExpression.g4`. Keep the native parser, the generated TypeScript parser, and their fixtures aligned when changing the grammar.

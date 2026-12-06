@@ -1,8 +1,7 @@
 # Independent builds
 
-Requires CMake 3.24+, Ninja, a C++20 compiler, Python 3 and Java 17+.
-Run `python3 tools/sync_deps.py` once. Set `JAVA_HOME` when Java is not
-discoverable (on macOS with Homebrew: `export JAVA_HOME="$(brew --prefix openjdk@17)/libexec/openjdk.jdk/Contents/Home"`).
+Requires CMake 3.24+, Ninja, a C++20 compiler, and Python 3.
+Run `python3 tools/sync_deps.py` once.
 
 ```sh
 cmake --preset host
@@ -36,7 +35,7 @@ device runtime correctness. See [demo instructions](../examples/README.md).
 
 CMake always exports `compile_commands.json`. `.clangd` selects the host database
 for shared code and the matching iOS/Android/Web database for platform sources.
-Configure/build each relevant platform first so generated parser headers exist.
+Configure/build each relevant platform first to populate its compilation database.
 Core headers are explicitly parsed as C++, including when opened independently.
 Restart the editor language server after switching databases.
 
@@ -53,7 +52,7 @@ out/cmake/consumer/expression_consumer
 
 Consumers use `find_package(TemplateX CONFIG REQUIRED)` and link
 `TemplateX::Core` or the standalone `TemplateX::Expression`. Both archives are
-self-contained; private Yoga/ANTLR/RapidJSON definitions are not consumer flags.
+self-contained; private Yoga/RapidJSON definitions are not consumer flags.
 Use Core alone when both template and expression APIs are needed. The C ABI
 shared library is a host validation target; distributed targets are static.
 Installation must use a build configured for the consumer's platform/ABI.

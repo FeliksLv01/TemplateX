@@ -44,11 +44,13 @@ class TemplateAssembler final {
   MutationBatch TakeMutations();
 #ifndef TEMPLATEX_NO_YOGA
   std::string Render(float width, TextMeasureCallback measure = nullptr, void* context = nullptr);
+  std::string RenderTyped(float width, TXTypedTextMeasurer measure, void* context);
   // Transfers owned operations, not an Element tree. Tasks execute once, FIFO,
   // on the same RenderCache without accessing the instance or expression ASTs.
   // Do not discard prepared tasks while continuing that instance's render stream.
   using RenderTask = std::function<std::string(TextMeasureCallback, void*, RenderCache&)>;
   RenderTask PrepareRender(float width, bool emit_snapshot = true);
+  RenderTask PrepareRender(float width, bool emit_snapshot, TXTypedTextMeasurer typed);
 #endif
  private:
   struct Impl;

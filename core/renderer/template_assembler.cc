@@ -1671,7 +1671,16 @@ std::string TemplateAssembler::Render(float width, TextMeasureCallback measure, 
   if (!impl_->synchronous_layout) impl_->synchronous_layout = std::make_unique<RenderCache>();
   return PrepareRender(width)(measure, context, *impl_->synchronous_layout);
 }
+std::string TemplateAssembler::RenderTyped(float width, TXTypedTextMeasurer measure,
+                                           void* context) {
+  if (!impl_->synchronous_layout) impl_->synchronous_layout = std::make_unique<RenderCache>();
+  return PrepareRender(width, true, measure)(nullptr, context, *impl_->synchronous_layout);
+}
 TemplateAssembler::RenderTask TemplateAssembler::PrepareRender(float width, bool emit_snapshot) {
+  return PrepareRender(width, emit_snapshot, nullptr);
+}
+TemplateAssembler::RenderTask TemplateAssembler::PrepareRender(float width, bool emit_snapshot,
+                                                               TXTypedTextMeasurer typed) {
   if (!impl_->loaded)
     return [](TextMeasureCallback, void*, RenderCache&) { return Error("no template loaded"); };
   if (!std::isfinite(width) || width < 160 || width > 4096)
@@ -1682,7 +1691,7 @@ TemplateAssembler::RenderTask TemplateAssembler::PrepareRender(float width, bool
   auto revision = impl_->state.revision();
   impl_->elements.ClearDirty();
   return
-      [mutations = std::move(mutations), revision, width, emit_snapshot, consumed = false](
+      [mutations = std::move(mutations), revision, width, emit_snapshot, typed, consumed = false](
           TextMeasureCallback measure, void* context, RenderCache& layout) mutable -> std::string {
         if (consumed) return Error("render task already consumed");
         consumed = true;
@@ -1690,7 +1699,7 @@ TemplateAssembler::RenderTask TemplateAssembler::PrepareRender(float width, bool
           auto status = layout.Apply(mutations);
           if (!status.ok()) return Error(status.message());
           mutations.clear();
-          return layout.Render(width, measure, context, revision, emit_snapshot);
+          return layout.Render(width, measure, context, revision, emit_snapshot, typed);
         } catch (...) {
           return Error("internal render failure");
         }

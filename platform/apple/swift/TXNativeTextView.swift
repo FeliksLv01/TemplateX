@@ -1,6 +1,6 @@
 import UIKit
 
-struct TXTextSpec: Decodable, Equatable {
+struct TXTextSpec: Equatable {
     let text: String
     let fontSize: CGFloat
     let fontWeight: Int
