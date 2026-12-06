@@ -317,7 +317,13 @@ int main() {
     }
   }
   assert((urls == std::vector<std::string>{"one", "two", "three"}));
+  shell.UpdateData(R"({"url":"cancelled"})");
+  ui->Drain();
+  assert(frames.size() == 1);
+  auto applied_operations = shell_renderer.operations.size();
   shell.Close();
+  flush();  // The host can deliver a frame before the UI teardown task runs.
+  assert(shell_renderer.operations.size() == applied_operations && deliveries == 1);
   ui->Drain();
 
   class FailingRenderer final : public Renderer {

@@ -1,5 +1,7 @@
 #include <pthread.h>
 
+#include <array>
+#include <atomic>
 #include <memory>
 #include <utility>
 
@@ -149,15 +151,44 @@ struct Context {
   }
 };
 
+bool PostToQueue(dispatch_queue_t queue, templatex::Task task) {
+  auto* pending = new templatex::Task(std::move(task));
+  dispatch_async_f(queue, pending, [](void* pointer) {
+    std::unique_ptr<templatex::Task> owned(static_cast<templatex::Task*>(pointer));
+    (*owned)();
+  });
+  return true;
+}
+
+class DispatchTaskRunner final : public templatex::TaskRunner {
+ public:
+  explicit DispatchTaskRunner(const char* label) {
+    auto attr =
+        dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INITIATED, 0);
+    queue_ = dispatch_queue_create(label, dispatch_queue_attr_make_with_autorelease_frequency(
+                                              attr, DISPATCH_AUTORELEASE_FREQUENCY_WORK_ITEM));
+    dispatch_queue_set_specific(queue_, this, this, nullptr);
+  }
+
+  ~DispatchTaskRunner() override { dispatch_release(queue_); }
+  bool Post(templatex::Task task) override { return PostToQueue(queue_, std::move(task)); }
+  bool RunsTasksOnCurrentThread() const override { return dispatch_get_specific(this) == this; }
+
+ private:
+  dispatch_queue_t queue_;
+};
+
+std::shared_ptr<templatex::TaskRunner> NextWorker() {
+  static const std::array workers{std::make_shared<DispatchTaskRunner>("com.templatex.engine.0"),
+                                  std::make_shared<DispatchTaskRunner>("com.templatex.engine.1")};
+  static std::atomic_size_t next{0};
+  return workers[next.fetch_add(1, std::memory_order_relaxed) % workers.size()];
+}
+
 class MainRunner final : public templatex::TaskRunner {
  public:
   bool Post(templatex::Task task) override {
-    auto* pending = new templatex::Task(std::move(task));
-    dispatch_async_f(dispatch_get_main_queue(), pending, [](void* pointer) {
-      std::unique_ptr<templatex::Task> owned(static_cast<templatex::Task*>(pointer));
-      (*owned)();
-    });
-    return true;
+    return PostToQueue(dispatch_get_main_queue(), std::move(task));
   }
 
   bool RunsTasksOnCurrentThread() const override { return pthread_main_np() != 0; }
@@ -172,7 +203,8 @@ struct Runtime {
           TXTypedTextMeasurer typed_measure = nullptr)
       : context(std::move(retained_context)) {
     auto ui = std::make_shared<MainRunner>();
-    auto runners = templatex::TaskRunners::Create(templatex::ThreadStrategy::kMostOnEngine, ui);
+    auto worker = NextWorker();
+    templatex::TaskRunners runners{ui, worker, worker};
     auto retained = context;
     auto renderer = std::make_shared<templatex::CallbackRenderer>(
         [retained, apply, typed_apply](const templatex::RenderBatch& batch) {

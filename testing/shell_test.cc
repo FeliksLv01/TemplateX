@@ -1,9 +1,12 @@
 #include "core/shell/shell.h"
 
+#include <array>
 #include <cassert>
 #include <chrono>
 #include <condition_variable>
+#include <cstdlib>
 #include <deque>
+#include <future>
 #include <iostream>
 #include <mutex>
 #include <thread>
@@ -67,9 +70,63 @@ void CountMeasure(void* context, const char*, float, int, float, int, float* w, 
   *w = 80;
   *h = 20;
 }
+// Close one instance during native measurement and others before actor initialization.
+void TestSharedWorkerClose() {
+  auto ui = std::make_shared<ManualRunner>();
+  auto worker = CreateWorkerTaskRunner();
+  TaskRunners runners{ui, worker, worker};
+  struct Measurement {
+    std::promise<void> entered;
+    std::promise<void> resume;
+  } measurement;
+  auto measure = [](void* context, const char*, float, int, float, int, float* w, float* h) {
+    auto& gate = *static_cast<Measurement*>(context);
+    gate.entered.set_value();
+    if (gate.resume.get_future().wait_for(std::chrono::seconds(5)) != std::future_status::ready) {
+      std::abort();
+    }
+    *w = 80;
+    *h = 20;
+  };
+  constexpr size_t count = 50;
+  std::array<int, count> releases{};
+  std::vector<std::unique_ptr<Shell>> shells;
+  size_t survivor_sequence = 0;
+  for (size_t i = 0; i < count; ++i) {
+    shells.push_back(std::make_unique<Shell>(
+        runners, i == 0 ? +measure : Measure,
+        i == 0 ? static_cast<void*>(&measurement) : worker.get(),
+        [&, i] {
+          assert(worker->RunsTasksOnCurrentThread());
+          ++releases[i];
+        },
+        [&, i](RenderCommit commit) {
+          assert(i == count - 1 && ui->RunsTasksOnCurrentThread());
+          survivor_sequence = commit.request_id;
+        }));
+    shells.back()->Load(instance, 390);
+    if (i == 0 && measurement.entered.get_future().wait_for(std::chrono::seconds(5)) !=
+                      std::future_status::ready) {
+      std::abort();
+    }
+  }
+  shells.erase(shells.begin(), shells.end() - 1);
+  measurement.resume.set_value();
+  ui->Until([&] { return survivor_sequence == 1; });
+  shells.back()->UpdateData(R"({"title":"survived"})");
+  ui->Until([&] { return survivor_sequence == 2; });
+  shells.clear();
+  bool drained = false;
+  worker->Post([&] { ui->Post([&] { drained = true; }); });
+  ui->Until([&] { return drained; });
+  for (int released : releases) {
+    assert(released == 1);
+  }
+}
 }  // namespace
 
 int main() {
+  TestSharedWorkerClose();
   {
     auto ui = std::make_shared<ManualRunner>();
     int measures = 0;

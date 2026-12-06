@@ -2,7 +2,9 @@ package com.templatex.android
 
 import android.content.Context
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.Looper
+import android.os.Process
 import android.view.Choreographer
 import org.json.JSONObject
 import org.json.JSONArray
@@ -55,6 +57,11 @@ class TXTemplateEngine(context: Context, private val debugSnapshots: Boolean = f
             callback(if (level == 1) TXLogLevel.WARNING else TXLogLevel.ERROR, message.toString(Charsets.UTF_8))
         }
     }
+    private object EngineQueue {
+        private val thread = HandlerThread("TemplateX-Engine", Process.THREAD_PRIORITY_DISPLAY).apply { start() }
+        val handler = Handler(thread.looper)
+    }
+    private val worker = EngineQueue.handler
     private val main = Handler(Looper.getMainLooper())
     val textMeasurer = TXNativeTextMeasurer.forContext(context)
     val components = TXNativeComponentRegistry(this)
@@ -81,6 +88,16 @@ class TXTemplateEngine(context: Context, private val debugSnapshots: Boolean = f
     // Called by any native runner. Teardown tasks must still run after close.
     @Suppress("unused")
     private fun postTask(task: Long): Boolean = main.post { nativeCall { runTask(task) } }
+    @Suppress("unused")
+    private fun postWorkerTask(task: Long): Boolean = worker.post {
+        try {
+            runTask(task)
+        } catch (failure: Exception) {
+            main.post { if (!isClosed) handleNativeFailure(failure) }
+        }
+    }
+    @Suppress("unused")
+    private fun isWorkerThread(): Boolean = Looper.myLooper() == worker.looper
     @Suppress("unused")
     private fun postFrameTask(task: Long): Boolean {
         ui()
@@ -125,10 +142,12 @@ class TXTemplateEngine(context: Context, private val debugSnapshots: Boolean = f
         }
     }
     private inline fun nativeCall(operation: () -> Unit) {
-        try { operation() } catch (failure: Exception) {
-            val report = onError
-            close(); report?.invoke(failure.toString())
-        }
+        try { operation() } catch (failure: Exception) { handleNativeFailure(failure) }
+    }
+    private fun handleNativeFailure(failure: Exception) {
+        val report = onError
+        close()
+        report?.invoke(failure.toString())
     }
     private var layoutWidth = 390f
 

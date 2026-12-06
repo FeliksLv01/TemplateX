@@ -17,11 +17,12 @@ Actor implementation objects are created, used, and destroyed on their respectiv
 | kPartOnLayout | Main thread | Main thread | Worker queue A |
 | kMultiThreads | Main thread | Worker queue A | Worker queue B |
 
-Queues need not map one-to-one to physical threads. Android and Apple demos use `kMostOnEngine`, sharing a background worker for engine and layout. Web/Electron do not instantiate Shell. The browser host still runs JavaScript, but the engine has no additional JS execution thread.
+Mobile hosts inject `TaskRunners{ui, worker, worker}` directly. Apple assigns each Shell to one of two shared GCD serial queues. Android uses one process-wide HandlerThread. Close invalidates only that Shell’s mailboxes and posts their destruction without draining or stopping the shared queue. The strategy factory and `CreateWorkerTaskRunner()` remain available for pure C++ hosts. Web/Electron do not instantiate Shell. The browser host still runs JavaScript, but the engine has no additional JS execution thread.
 
 ## Deliberate differences and boundaries
 
 - Reference: local Lynx commit `60e55bc5873216ca602773d9d66c80380dc065a0`, especially `base/include/lynx_actor.h`, `core/base/threading/task_runner_manufactor.*`, `core/shell/README.md`, and `lynx_ui_operation_queue.h`. This is not a copy of the complete Lynx runtime.
+- Lynx assigns shared runners in `core/base/threading/task_runner_manufactor.cc` and passes them to actors in `core/shell/lynx_shell.cc`. TemplateX uses platform queues for its combined Engine/Layout role so native measurement runs with GCD work-item autorelease semantics or on a JVM-attached Looper.
 - Act always queues FIFO, even on the same thread, to avoid synchronous reentrancy. There is no ActSync, cross-queue blocking wait, or JS Actor.
 - The engine reevaluates only bindings whose expression reads intersect the data patch. A changed list `items` binding still reevaluates a candidate structure. Text and layout-style changes invalidate layout; unrelated changes reuse previous Yoga frames. No layout version counter is used.
 - The UI queue accumulates typed operations in order, including all intermediate create/delete/recreate and frame changes. Layout output uses parent-relative frames, followed by root size when changed. On layout failure, pending operations stay on the Layout runner until a successful layout. This is not renderer replay or acknowledgement.
@@ -33,4 +34,4 @@ Queues need not map one-to-one to physical threads. Android and Apple demos use 
 
 ## Verification
 
-`testing/shell_test.cc` covers all four strategies, owning task isolation, typed operation retention, sparse layout preparation, diagnostic snapshots, independent layout errors, close cancellation and owner-runner resource release. `testing/painting_queue_test.cc` checks relative frames, delete/recreate, measurement-failure retention, ordered frame accumulation, duplicate rejection, callback close, Actor failures and the actual Shell → PaintingContext → RecordingRenderer path. See IMPLEMENTATION.md for current platform verification; no physical-device performance claim is made.
+`testing/shell_test.cc` covers 50 live Shells sharing one worker, close during measurement and before initialization, continued rendering by the surviving Shell, all four strategies, owning task isolation, typed operation retention, sparse layout preparation, diagnostic snapshots, independent layout errors, close cancellation and owner-runner resource release. `testing/painting_queue_test.cc` checks relative frames, delete/recreate, measurement-failure retention, ordered frame accumulation, duplicate rejection, callback close, Actor failures and the actual Shell → PaintingContext → RecordingRenderer path. See IMPLEMENTATION.md for current platform verification; no physical-device performance claim is made.

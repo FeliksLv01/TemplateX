@@ -1,5 +1,7 @@
 # Apple integration
 
+Each Shell assigns Engine and Layout to the same worker, selected round-robin from two process-wide serial GCD queues. Each queue uses user-initiated QoS and a per-work-item autorelease pool. Queue-specific data identifies the active runner even when GCD changes threads. Closing a view schedules its actor teardown while other views continue using the queue.
+
 ## Binary SDK delivery
 
 Run `python3 tools/build_apple_xcframework.py` from the repository root (Xcode, XcodeGen, xcsift, CMake/Ninja and synced dependencies are required). The only distributed module is `out/apple-sdk/TemplateX.xcframework`.

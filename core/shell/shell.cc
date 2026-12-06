@@ -317,6 +317,8 @@ void Shell::Close() {
   impl_->alive->store(false);
   impl_->engine->Close();
   impl_->layout->Close();
+  // A host frame callback can run before the queued facade destruction.
+  impl_->native->ActNow([](NativeFacade& facade) { facade.queue.Close(); });
   impl_->native->Close();
 }
 }  // namespace templatex

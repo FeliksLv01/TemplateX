@@ -16,15 +16,16 @@
 
 namespace {
 // JNIEnv is thread-local; only JavaVM and global references cross runners.
-class Environment {
+// Only the process-wide logger can be called by a foreign native thread.
+class LogEnvironment {
  public:
-  explicit Environment(JavaVM* vm) : vm_(vm) {
+  explicit LogEnvironment(JavaVM* vm) : vm_(vm) {
     if (vm_->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) == JNI_EDETACHED) {
       attached_ = vm_->AttachCurrentThread(&env, nullptr) == JNI_OK;
     }
   }
 
-  ~Environment() {
+  ~LogEnvironment() {
     if (attached_) {
       vm_->DetachCurrentThread();
     }
@@ -37,12 +38,19 @@ class Environment {
   bool attached_ = false;
 };
 
+JNIEnv* CurrentEnv(JavaVM* vm) {
+  JNIEnv* env = nullptr;
+  return vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) == JNI_OK ? env : nullptr;
+}
+
 struct Methods {
   JavaVM* vm{};
   jclass engine{};
   jclass log{};
   jclass failure{};
   jmethodID post{};
+  jmethodID post_worker{};
+  jmethodID is_worker{};
   jmethodID frame{};
   jmethodID measure{};
   jmethodID commit{};
@@ -60,7 +68,7 @@ struct LogSink {
   jmethodID method;
 
   ~LogSink() {
-    Environment scope(vm);
+    LogEnvironment scope(vm);
     if (scope.env) {
       scope.env->DeleteGlobalRef(object);
     }
@@ -70,7 +78,7 @@ struct LogSink {
 
   static void Emit(void* context, int level, const char* message, size_t length) {
     auto& sink = *static_cast<LogSink*>(context);
-    Environment scope(sink.vm);
+    LogEnvironment scope(sink.vm);
     auto env = scope.env;
     // Never erase an exception that was pending before entering the logger.
     if (!env || env->ExceptionCheck() ||
@@ -136,17 +144,15 @@ struct Bridge {
   Bridge(JNIEnv* env, jobject object) : runtime(env->NewGlobalRef(object)) {}
 
   ~Bridge() {
-    Environment scope(vm);
-    if (scope.env) {
-      scope.env->DeleteGlobalRef(runtime);
+    if (auto env = CurrentEnv(vm)) {
+      env->DeleteGlobalRef(runtime);
     }
   }
 };
 
 void Measure(void* context, const TXTextMeasureSpec* spec, float width, int mode, float, int,
              float* out_width, float* out_height) noexcept {
-  Environment scope(methods.vm);
-  auto env = scope.env;
+  auto env = CurrentEnv(methods.vm);
   if (!env || spec->text_length > static_cast<size_t>(std::numeric_limits<jsize>::max())) {
     return;
   }
@@ -184,46 +190,14 @@ void MeasureDisplay(void* context, const TXTextMeasureSpec* spec, float w, int w
   Measure(context, spec, w, wm, h, hm, ow, oh);
 }
 
-class MainRunner final : public templatex::TaskRunner {
- public:
-  explicit MainRunner(std::shared_ptr<Bridge> bridge) : bridge_(std::move(bridge)) {}
-
-  bool RunsTasksOnCurrentThread() const override { return owner_ == std::this_thread::get_id(); }
-
-  bool Post(templatex::Task task) override {
-    auto pending = std::make_unique<templatex::Task>(std::move(task));
-    Environment scope(bridge_->vm);
-    auto env = scope.env;
-    if (!env) {
-      return false;
-    }
-    auto accepted = env->CallBooleanMethod(bridge_->runtime, methods.post,
-                                           reinterpret_cast<jlong>(pending.get()));
-    if (env->ExceptionCheck()) {
-      env->ExceptionClear();
-      return false;
-    }
-    if (!accepted) {
-      return false;
-    }
-    pending.release();
-    return true;
-  }
-
- private:
-  std::shared_ptr<Bridge> bridge_;
-  const std::thread::id owner_ = std::this_thread::get_id();
-};
-
-bool ScheduleFrame(const std::shared_ptr<Bridge>& bridge, templatex::Task task) {
+bool PostToHandler(const std::shared_ptr<Bridge>& bridge, jmethodID method, templatex::Task task) {
   auto pending = std::make_unique<templatex::Task>(std::move(task));
-  Environment scope(bridge->vm);
-  auto env = scope.env;
+  auto env = CurrentEnv(bridge->vm);
   if (!env) {
     return false;
   }
-  auto accepted = env->CallBooleanMethod(bridge->runtime, methods.frame,
-                                         reinterpret_cast<jlong>(pending.get()));
+  auto accepted =
+      env->CallBooleanMethod(bridge->runtime, method, reinterpret_cast<jlong>(pending.get()));
   if (env->ExceptionCheck()) {
     env->ExceptionClear();
     return false;
@@ -234,6 +208,38 @@ bool ScheduleFrame(const std::shared_ptr<Bridge>& bridge, templatex::Task task) 
   pending.release();
   return true;
 }
+
+class MainRunner final : public templatex::TaskRunner {
+ public:
+  explicit MainRunner(std::shared_ptr<Bridge> bridge) : bridge_(std::move(bridge)) {}
+
+  bool RunsTasksOnCurrentThread() const override { return owner_ == std::this_thread::get_id(); }
+
+  bool Post(templatex::Task task) override {
+    return PostToHandler(bridge_, methods.post, std::move(task));
+  }
+
+ private:
+  std::shared_ptr<Bridge> bridge_;
+  const std::thread::id owner_ = std::this_thread::get_id();
+};
+
+class AndroidWorkerTaskRunner final : public templatex::TaskRunner {
+ public:
+  explicit AndroidWorkerTaskRunner(std::shared_ptr<Bridge> bridge) : bridge_(std::move(bridge)) {}
+
+  bool Post(templatex::Task task) override {
+    return PostToHandler(bridge_, methods.post_worker, std::move(task));
+  }
+
+  bool RunsTasksOnCurrentThread() const override {
+    auto env = CurrentEnv(bridge_->vm);
+    return env && env->CallBooleanMethod(bridge_->runtime, methods.is_worker);
+  }
+
+ private:
+  std::shared_ptr<Bridge> bridge_;
+};
 
 templatex::Shell* Shell(jlong handle) { return reinterpret_cast<templatex::Shell*>(handle); }
 }  // namespace
@@ -262,6 +268,8 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void*) {
     return env->GetMethodID(methods.engine, name, descriptor);
   };
   if (!(methods.post = method("postTask", "(J)Z")) ||
+      !(methods.post_worker = method("postWorkerTask", "(J)Z")) ||
+      !(methods.is_worker = method("isWorkerThread", "()Z")) ||
       !(methods.frame = method("postFrameTask", "(J)Z")) ||
       !(methods.measure = env->GetStaticMethodID(
             methods.engine, "measure", "(Lcom/templatex/android/TXTemplateEngine;[BFIIIFFFI)[F")) ||
@@ -299,11 +307,11 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_templatex_android_TXTemplateEngine_c
     return 0;
   }
   auto ui = std::make_shared<MainRunner>(bridge);
-  auto runners = templatex::TaskRunners::Create(templatex::ThreadStrategy::kMostOnEngine, ui);
+  auto worker = std::make_shared<AndroidWorkerTaskRunner>(bridge);
+  templatex::TaskRunners runners{ui, worker, worker};
   auto renderer =
       std::make_shared<templatex::CallbackRenderer>([bridge](const templatex::RenderBatch& batch) {
-        Environment scope(bridge->vm);
-        auto env = scope.env;
+        auto env = CurrentEnv(bridge->vm);
         if (!env) {
           return templatex::Status::Internal("JNI renderer thread unavailable");
         }
@@ -329,8 +337,7 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_templatex_android_TXTemplateEngine_c
   return reinterpret_cast<jlong>(new templatex::Shell(
       runners, nullptr, standard_density ? nullptr : bridge.get(), [bridge] {},
       [bridge, debug_snapshots](templatex::RenderCommit commit) {
-        Environment scope(bridge->vm);
-        auto env = scope.env;
+        auto env = CurrentEnv(bridge->vm);
         if (!env) {
           return;
         }
@@ -367,8 +374,7 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_templatex_android_TXTemplateEngine_c
         }
       },
       [bridge](uint64_t sequence, const std::string& error) {
-        Environment scope(bridge->vm);
-        auto env = scope.env;
+        auto env = CurrentEnv(bridge->vm);
         if (!env) {
           return;
         }
@@ -385,7 +391,7 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_templatex_android_TXTemplateEngine_c
         }
       },
       [bridge](templatex::Task task) {
-        if (!ScheduleFrame(bridge, std::move(task))) {
+        if (!PostToHandler(bridge, methods.frame, std::move(task))) {
           throw std::runtime_error("Android UI rejected frame task");
         }
       },
