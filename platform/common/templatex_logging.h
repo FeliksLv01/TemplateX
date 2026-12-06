@@ -2,6 +2,7 @@
 #define TEMPLATEX_PLATFORM_COMMON_TEMPLATEX_LOGGING_H_
 
 #include <stddef.h>
+
 #include "platform/common/templatex_export.h"
 
 #ifdef __cplusplus
@@ -9,6 +10,7 @@ extern "C" {
 #endif
 
 enum TemplateXLogLevel { TemplateXLogWarning = 1, TemplateXLogError = 2 };
+
 typedef void (*TemplateXLogCallback)(void* context, int level, const char* message, size_t length);
 typedef void (*TemplateXLogRelease)(void* context);
 
@@ -20,7 +22,8 @@ typedef void (*TemplateXLogRelease)(void* context);
 // any emitting/releasing thread. They must be thread-safe, prompt and nonthrowing.
 // UTF-8 bytes are borrowed only during the call, not necessarily NUL-terminated.
 // No UI calls, default output or dispatch queue is provided by this API.
-TEMPLATEX_API int TemplateXSetLogCallback(void* context, TemplateXLogCallback callback, TemplateXLogRelease release);
+TEMPLATEX_API int TemplateXSetLogCallback(void* context, TemplateXLogCallback callback,
+                                          TemplateXLogRelease release);
 
 #ifdef __cplusplus
 }

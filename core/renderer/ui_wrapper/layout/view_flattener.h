@@ -1,4 +1,5 @@
-#pragma once
+#ifndef TEMPLATEX_CORE_RENDERER_UI_WRAPPER_LAYOUT_VIEW_FLATTENER_H_
+#define TEMPLATEX_CORE_RENDERER_UI_WRAPPER_LAYOUT_VIEW_FLATTENER_H_
 
 #include <map>
 #include <memory>
@@ -19,8 +20,10 @@ struct LayoutNode {
   std::string parent;
   std::vector<std::string> children;
   uint64_t generation = 0;
-  Value::Object props, style;
+  Value::Object props;
+  Value::Object style;
 };
+
 using LayoutNodes = std::map<std::string, std::shared_ptr<const LayoutNode>, std::less<>>;
 
 inline constexpr size_t kNoParent = SIZE_MAX;
@@ -45,3 +48,5 @@ FlattenedTree FlattenViews(const LayoutNodes& nodes, const std::string& root,
 MutationBatch FlattenedDiff(const FlattenedTree& previous, const FlattenedTree& next);
 
 }  // namespace templatex::painting
+
+#endif  // TEMPLATEX_CORE_RENDERER_UI_WRAPPER_LAYOUT_VIEW_FLATTENER_H_

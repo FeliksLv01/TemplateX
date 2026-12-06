@@ -57,11 +57,11 @@ int main() {
   assert(FindEvent(view->type, "press") && FindEvent(label->type, "press"));
   assert(FindEvent(view->type, "press")->payload_type == EventPayloadType::kObject);
   assert(!FindEvent(view->type, "invented"));
-  constexpr std::array placeholders = {
+  constexpr std::array kPlaceholders = {
       "AudioPlayer", "ChoicePicker", "DateTimeInput", "Divider", "Icon",
       "Modal",       "Slider",       "Tabs",          "Video",
   };
-  for (auto name : placeholders) {
+  for (auto name : kPlaceholders) {
     auto* component = FindComponent(name);
     assert(component && component->support == ComponentSupport::kPlaceholder);
     assert(ComponentName(component->type) == name);
@@ -253,8 +253,8 @@ int main() {
   assert(remote_image.find("\"fit\":\"cover\"") != std::string::npos);
   assert(remote_image.find("480x320/2563eb") != std::string::npos);
   assert(remote_image.find("320x320/d97706") != std::string::npos);
-  assert(instance.UpdateData(
-             R"({"src":"https://placehold.co/400x480/059669/ffffff.png"})") == "{}");
+  assert(instance.UpdateData(R"({"src":"https://placehold.co/400x480/059669/ffffff.png"})") ==
+         "{}");
   assert(instance.Render(200).find("400x480/059669") != std::string::npos);
   assert(
       instance.Load(

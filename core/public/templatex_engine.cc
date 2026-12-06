@@ -12,7 +12,8 @@ Engine::Engine(std::unique_ptr<LayoutRuntime> runtime) : runtime_(std::move(runt
 
 std::unique_ptr<Engine> Engine::Create() {
   auto layout_engine = std::make_unique<YogaLayoutEngine>();
-  return std::unique_ptr<Engine>(new Engine(std::make_unique<LayoutRuntime>(std::move(layout_engine))));
+  return std::unique_ptr<Engine>(
+      new Engine(std::make_unique<LayoutRuntime>(std::move(layout_engine))));
 }
 
 Status Engine::Layout(const ComponentNode& root, Size constraint, LayoutResult* result) {

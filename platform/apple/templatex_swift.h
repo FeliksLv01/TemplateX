@@ -1,4 +1,5 @@
-#pragma once
+#ifndef TEMPLATEX_PLATFORM_APPLE_TEMPLATEX_SWIFT_H_
+#define TEMPLATEX_PLATFORM_APPLE_TEMPLATEX_SWIFT_H_
 
 #include <cstdint>
 #include <memory>
@@ -35,6 +36,7 @@ class A2UIProcessor final {
   std::string applyMessage(const std::string& message) noexcept;
   std::string event(const std::string& component_id) const noexcept;
   bool reset() noexcept;
+
   void close() noexcept { surface_.reset(); }
 
  private:
@@ -51,11 +53,13 @@ typedef bool (*TemplateXAppleApply)(void*, const char*);
 typedef void (*TemplateXAppleOperation)(void*, uint64_t, const char*);
 typedef void (*TemplateXAppleRelease)(void*);
 typedef void (*TemplateXAppleScheduleFrame)(void*, void (*)(void*), void*);
+
 // Views borrow the immutable Core batch and are valid only during the callback.
 struct TXAppleString {
   const uint8_t* bytes;
   size_t count;
 };
+
 enum TXAppleValueKind {
   TXAppleNull,
   TXAppleBool,
@@ -64,12 +68,15 @@ enum TXAppleValueKind {
   TXAppleArray,
   TXAppleObject
 };
+
 struct TXAppleValue {
   TXAppleValueKind kind;
-  TXAppleString key, text;
+  TXAppleString key;
+  TXAppleString text;
   double number;
   size_t children;
 };
+
 enum TXAppleOpKind {
   TXAppleCreate,
   TXAppleProperty,
@@ -81,13 +88,20 @@ enum TXAppleOpKind {
   TXAppleLayout,
   TXAppleSize
 };
+
 struct TXAppleOp {
   TXAppleOpKind kind;
-  TXAppleString id, argument;
-  bool style, hasValue;
+  TXAppleString id;
+  TXAppleString argument;
+  bool style;
+  bool hasValue;
   size_t index;
-  float x, y, width, height;
+  float x;
+  float y;
+  float width;
+  float height;
 };
+
 typedef bool (*TXAppleApplyBatch)(void*, const TXAppleOp*, size_t, const TXAppleValue*, size_t);
 void* TemplateXAppleAsyncCreateWithBatch(void* context, templatex::TextMeasureCallback measure,
                                          TemplateXAppleCommit commit,
@@ -127,3 +141,5 @@ void TemplateXAppleAsyncSetListWindow(void* handle, const char* list_id, size_t 
                                       size_t count);
 void TemplateXAppleAsyncDestroy(void* handle);
 }
+
+#endif  // TEMPLATEX_PLATFORM_APPLE_TEMPLATEX_SWIFT_H_

@@ -3,6 +3,7 @@
 
 #include "core/renderer/template_assembler.h"
 using namespace templatex;
+
 int main() {
   TemplateAssembler d;
   const std::string source =

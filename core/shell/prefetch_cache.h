@@ -1,4 +1,5 @@
-#pragma once
+#ifndef TEMPLATEX_CORE_SHELL_PREFETCH_CACHE_H_
+#define TEMPLATEX_CORE_SHELL_PREFETCH_CACHE_H_
 
 #include <list>
 #include <mutex>
@@ -9,7 +10,8 @@
 namespace templatex {
 // The typed measurer must accept a null context and be independent of host views.
 struct PrefetchedTemplate {
-  std::string json, theme;
+  std::string json;
+  std::string theme;
   float width;
   TXTypedTextMeasurer measurer;
   std::unique_ptr<TemplateAssembler> assembler;
@@ -47,3 +49,5 @@ class PrefetchCache final {
   std::list<std::pair<std::string, std::unique_ptr<PrefetchedTemplate>>> ready_;
 };
 }  // namespace templatex
+
+#endif  // TEMPLATEX_CORE_SHELL_PREFETCH_CACHE_H_

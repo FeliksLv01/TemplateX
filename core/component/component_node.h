@@ -16,10 +16,12 @@ enum class ComponentType : uint8_t {
 };
 
 enum class MeasureMode { kUndefined = 0, kExactly = 1, kAtMost = 2 };
+
 struct MeasuredSize {
   float width;
   float height;
 };
+
 using MeasureFunction = std::function<MeasuredSize(float, MeasureMode, float, MeasureMode)>;
 
 enum class FlexDirection {

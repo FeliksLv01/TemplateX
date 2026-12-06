@@ -4,8 +4,12 @@ namespace templatex {
 namespace {
 Value SideValue(const std::optional<Value>& shorthand, const std::optional<Value>& side,
                 size_t index, Value fallback) {
-  if (side) return *side;
-  if (!shorthand) return fallback;
+  if (side) {
+    return *side;
+  }
+  if (!shorthand) {
+    return fallback;
+  }
   if (auto parts = std::get_if<Value::Array>(&shorthand->storage())) {
     const auto count = parts->size();
     const size_t selection = count == 1   ? 0
@@ -47,20 +51,28 @@ void ElementData::RecalculateBorder() {
 }
 
 Value::Object ElementData::BorderStyles() const {
-  if (!border.HasValue()) return {};
+  if (!border.HasValue()) {
+    return {};
+  }
   const auto& appearance = border.Get();
   Value::Object values;
-  if (appearance.border_radius) values.emplace("borderRadius", *appearance.border_radius);
-  constexpr const char* corner_names[] = {"borderTopLeftRadius", "borderTopRightRadius",
+  if (appearance.border_radius) {
+    values.emplace("borderRadius", *appearance.border_radius);
+  }
+  constexpr const char* kCornerNames[] = {"borderTopLeftRadius", "borderTopRightRadius",
                                           "borderBottomRightRadius", "borderBottomLeftRadius"};
-  for (size_t i = 0; i < appearance.corner_radius.size(); ++i)
-    if (appearance.corner_radius[i]) values.emplace(corner_names[i], *appearance.corner_radius[i]);
+  for (size_t i = 0; i < appearance.corner_radius.size(); ++i) {
+    if (appearance.corner_radius[i]) {
+      values.emplace(kCornerNames[i], *appearance.corner_radius[i]);
+    }
+  }
   auto base = [&](const char* name, const std::optional<Value>& explicit_value,
                   const Value& shorthand_value) {
-    if (explicit_value)
+    if (explicit_value) {
       values.emplace(name, *explicit_value);
-    else if (appearance.border_shorthand)
+    } else if (appearance.border_shorthand) {
       values.emplace(name, shorthand_value);
+    }
   };
   base("borderWidth", appearance.border_width,
        Value(appearance.border_shorthand ? appearance.border_shorthand->width : 0.0));
@@ -68,26 +80,29 @@ Value::Object ElementData::BorderStyles() const {
        Value(appearance.border_shorthand ? appearance.border_shorthand->color : ""));
   base("borderStyle", appearance.border_style,
        Value(appearance.border_shorthand ? appearance.border_shorthand->style : ""));
-  constexpr const char* width_names[] = {"borderTopWidth", "borderRightWidth", "borderBottomWidth",
+  constexpr const char* kWidthNames[] = {"borderTopWidth", "borderRightWidth", "borderBottomWidth",
                                          "borderLeftWidth"};
-  constexpr const char* color_names[] = {"borderTopColor", "borderRightColor", "borderBottomColor",
+  constexpr const char* kColorNames[] = {"borderTopColor", "borderRightColor", "borderBottomColor",
                                          "borderLeftColor"};
-  constexpr const char* style_names[] = {"borderTopStyle", "borderRightStyle", "borderBottomStyle",
+  constexpr const char* kStyleNames[] = {"borderTopStyle", "borderRightStyle", "borderBottomStyle",
                                          "borderLeftStyle"};
   for (size_t i = 0; i < 4; ++i) {
     const auto& declaration = appearance.side_border_shorthand[i];
-    if (appearance.side_border_width[i])
-      values.emplace(width_names[i], *appearance.side_border_width[i]);
-    else if (declaration)
-      values.emplace(width_names[i], Value(declaration->width));
-    if (appearance.side_border_color[i])
-      values.emplace(color_names[i], *appearance.side_border_color[i]);
-    else if (declaration)
-      values.emplace(color_names[i], Value(declaration->color));
-    if (appearance.side_border_style[i])
-      values.emplace(style_names[i], *appearance.side_border_style[i]);
-    else if (declaration)
-      values.emplace(style_names[i], Value(declaration->style));
+    if (appearance.side_border_width[i]) {
+      values.emplace(kWidthNames[i], *appearance.side_border_width[i]);
+    } else if (declaration) {
+      values.emplace(kWidthNames[i], Value(declaration->width));
+    }
+    if (appearance.side_border_color[i]) {
+      values.emplace(kColorNames[i], *appearance.side_border_color[i]);
+    } else if (declaration) {
+      values.emplace(kColorNames[i], Value(declaration->color));
+    }
+    if (appearance.side_border_style[i]) {
+      values.emplace(kStyleNames[i], *appearance.side_border_style[i]);
+    } else if (declaration) {
+      values.emplace(kStyleNames[i], Value(declaration->style));
+    }
   }
   return values;
 }
@@ -95,12 +110,13 @@ Value::Object ElementData::BorderStyles() const {
 namespace {
 template <class T>
 Value PropertyValue(const T& value) {
-  if constexpr (std::is_same_v<T, Value> || std::is_same_v<T, bool>)
+  if constexpr (std::is_same_v<T, Value> || std::is_same_v<T, bool>) {
     return Value(value);
-  else if constexpr (std::is_arithmetic_v<T>)
+  } else if constexpr (std::is_arithmetic_v<T>) {
     return Value(double(value));
-  else
+  } else {
     return Value(std::string(value));
+  }
 }
 }  // namespace
 
@@ -108,10 +124,11 @@ void ElementData::VisitPropertyChanges(PropertyDomain domain, const ElementData*
                                        const PropertyVisitor& visit) const {
   auto changed = [&](std::string_view name, const auto& value, bool present, bool was_present,
                      bool equal) {
-    if (present && (!was_present || !equal))
+    if (present && (!was_present || !equal)) {
       visit(name, PropertyValue(value));
-    else if (!present && was_present)
+    } else if (!present && was_present) {
       visit(name, std::nullopt);
+    }
   };
   auto field = [&](std::string_view name, auto member, bool present = true,
                    bool was_present = true) {
@@ -125,18 +142,25 @@ void ElementData::VisitPropertyChanges(PropertyDomain domain, const ElementData*
     for (const auto& [name, value] : next) {
       if (prior) {
         auto it = prior->find(name);
-        if (it != prior->end() && it->second == value) continue;
+        if (it != prior->end() && it->second == value) {
+          continue;
+        }
       }
       visit(name, value);
     }
-    if (prior)
-      for (const auto& [name, value] : *prior)
-        if (!next.contains(name)) visit(name, std::nullopt);
+    if (prior) {
+      for (const auto& [name, value] : *prior) {
+        if (!next.contains(name)) {
+          visit(name, std::nullopt);
+        }
+      }
+    }
   };
   if (domain == PropertyDomain::kProps) {
     if (type == ComponentType::kCustom) {
-      if (!old || old->custom_props != custom_props)
+      if (!old || old->custom_props != custom_props) {
         diff_object(custom_props.Get(), old ? &old->custom_props.Get() : nullptr);
+      }
       return;
     }
     if (type == ComponentType::kList) {
@@ -148,11 +172,13 @@ void ElementData::VisitPropertyChanges(PropertyDomain domain, const ElementData*
       field("orientation", &ElementData::list_orientation);
       field("scrollBarEnable", &ElementData::scroll_bar_enable);
     }
-    if (type == ComponentType::kButton || type == ComponentType::kText)
+    if (type == ComponentType::kButton || type == ComponentType::kText) {
       field("text", &ElementData::text);
+    }
     if (type == ComponentType::kButton || type == ComponentType::kCheckBox ||
-        type == ComponentType::kTextField)
+        type == ComponentType::kTextField) {
       field("disabled", &ElementData::disabled);
+    }
     if (type == ComponentType::kCheckBox) {
       field("checked", &ElementData::checked);
       field("indeterminate", &ElementData::indeterminate);
@@ -192,9 +218,10 @@ void ElementData::VisitPropertyChanges(PropertyDomain domain, const ElementData*
     length("maxHeight", &LayoutStyle::max_height);
     length("aspectRatio", &LayoutStyle::aspect_ratio);
 
-    constexpr const char* insets[] = {"top", "right", "bottom", "left"};
-    for (size_t i = 0; i < 4; ++i)
-      dimension(insets[i], layout.inset[i], old ? old->layout.inset[i] : std::nullopt);
+    constexpr const char* kInsets[] = {"top", "right", "bottom", "left"};
+    for (size_t i = 0; i < 4; ++i) {
+      dimension(kInsets[i], layout.inset[i], old ? old->layout.inset[i] : std::nullopt);
+    }
     auto scalar = [&](std::string_view name, auto member) {
       changed(name, layout.*member, true, old, old && layout.*member == old->layout.*member);
     };
@@ -202,18 +229,22 @@ void ElementData::VisitPropertyChanges(PropertyDomain domain, const ElementData*
     scalar("gap", &LayoutStyle::gap);
     scalar("flexGrow", &LayoutStyle::flex_grow);
     scalar("flexShrink", &LayoutStyle::flex_shrink);
-    if (!old || old->layout.flex_direction != layout.flex_direction)
+    if (!old || old->layout.flex_direction != layout.flex_direction) {
       visit("flexDirection",
             Value(std::string(layout.flex_direction == FlexDirection::kRow ? "row" : "column")));
-    if (!old || old->layout.display_none != layout.display_none)
+    }
+    if (!old || old->layout.display_none != layout.display_none) {
       visit("display", Value(std::string(layout.display_none ? "none" : "flex")));
-    if (!old || old->layout.absolute != layout.absolute)
+    }
+    if (!old || old->layout.absolute != layout.absolute) {
       visit("position", Value(std::string(layout.absolute ? "absolute" : "relative")));
+    }
   }
   if (old ? old->border != border : border.HasValue()) {
     const auto& shadow = border.Get().box_shadow;
-    if (old ? old->border.Get().box_shadow != shadow : shadow.has_value())
+    if (old ? old->border.Get().box_shadow != shadow : shadow.has_value()) {
       visit("boxShadow", shadow);
+    }
     const auto prior = old ? old->BorderStyles() : Value::Object{};
     diff_object(BorderStyles(), &prior);
   }
@@ -231,11 +262,15 @@ void ElementData::VisitPropertyChanges(PropertyDomain domain, const ElementData*
       type == ComponentType::kTextField) {
     field("fontSize", &ElementData::font_size);
     field("fontWeight", &ElementData::font_weight);
-    if (type != ComponentType::kTextField) field("maxLines", &ElementData::max_lines);
+    if (type != ComponentType::kTextField) {
+      field("maxLines", &ElementData::max_lines);
+    }
   }
   if (type == ComponentType::kText || type == ComponentType::kTextField) {
     field("textAlign", &ElementData::text_align);
-    if (type == ComponentType::kText) field("lineHeight", &ElementData::line_height);
+    if (type == ComponentType::kText) {
+      field("lineHeight", &ElementData::line_height);
+    }
     field("letterSpacing", &ElementData::letter_spacing);
   }
 }
@@ -250,20 +285,24 @@ Value::Object Snapshot(const ElementData& data, PropertyDomain domain) {
   return values;
 }
 }  // namespace
+
 Value::Object ElementData::Props() const { return Snapshot(*this, PropertyDomain::kProps); }
+
 Value::Object ElementData::Style() const { return Snapshot(*this, PropertyDomain::kStyle); }
 
 Status ElementData::ApplyProperty(PropertyDomain domain, std::string_view name,
                                   const std::optional<Value>& value) {
   if (domain == PropertyDomain::kProps && type == ComponentType::kList && name == "listItems") {
-    if (value && !std::get_if<Value::Array>(&value->storage()))
+    if (value && !std::get_if<Value::Array>(&value->storage())) {
       return Status::InvalidArgument("invalid virtual list items");
+    }
     list_items.Assign(value);
     return Status::Ok();
   }
   if (domain == PropertyDomain::kProps && type == ComponentType::kList && name == "virtualList") {
-    if (value && !std::get_if<bool>(&value->storage()))
+    if (value && !std::get_if<bool>(&value->storage())) {
       return Status::InvalidArgument("invalid virtual list marker");
+    }
     virtual_list = value && std::get<bool>(value->storage());
     return Status::Ok();
   }
@@ -271,8 +310,9 @@ Status ElementData::ApplyProperty(PropertyDomain domain, std::string_view name,
       (type == ComponentType::kList || type == ComponentType::kScroll) && name == "orientation") {
     if (value && (!std::get_if<std::string>(&value->storage()) ||
                   (std::get<std::string>(value->storage()) != "vertical" &&
-                   std::get<std::string>(value->storage()) != "horizontal")))
+                   std::get<std::string>(value->storage()) != "horizontal"))) {
       return Status::InvalidArgument("invalid list orientation");
+    }
     list_orientation = value ? std::get<std::string>(value->storage()) : "vertical";
     layout.flex_direction =
         list_orientation == "horizontal" ? FlexDirection::kRow : FlexDirection::kColumn;
@@ -280,15 +320,17 @@ Status ElementData::ApplyProperty(PropertyDomain domain, std::string_view name,
   }
   if (domain == PropertyDomain::kProps && type == ComponentType::kTextField &&
       name == "inputAction") {
-    if (value && !std::get_if<std::string>(&value->storage()))
+    if (value && !std::get_if<std::string>(&value->storage())) {
       return Status::InvalidArgument("invalid input event handle");
+    }
     input_action = value ? std::get<std::string>(value->storage()) : "";
     return Status::Ok();
   }
   if (domain == PropertyDomain::kProps && type == ComponentType::kCheckBox &&
       name == "changeAction") {
-    if (value && !std::get_if<std::string>(&value->storage()))
+    if (value && !std::get_if<std::string>(&value->storage())) {
       return Status::InvalidArgument("invalid change event handle");
+    }
     change_action = value ? std::get<std::string>(value->storage()) : "";
     return Status::Ok();
   }
@@ -296,17 +338,19 @@ Status ElementData::ApplyProperty(PropertyDomain domain, std::string_view name,
   // from template props. They travel through the existing property mutation.
   if (domain == PropertyDomain::kProps && type == ComponentType::kImage &&
       (name == "loadAction" || name == "errorAction")) {
-    if (value && !std::get_if<std::string>(&value->storage()))
+    if (value && !std::get_if<std::string>(&value->storage())) {
       return Status::InvalidArgument("invalid image event handle");
+    }
     auto& handle = name == "loadAction" ? load_action : error_action;
     handle = value ? std::get<std::string>(value->storage()) : "";
     return Status::Ok();
   }
   if (domain == PropertyDomain::kProps && type == ComponentType::kCustom) {
-    if (value)
+    if (value) {
       custom_props.Write().insert_or_assign(std::string(name), *value);
-    else
+    } else {
       custom_props.Write().erase(std::string(name));
+    }
     return Status::Ok();
   }
   // This is an internal resolved style, not a new public DSL property.
@@ -316,77 +360,81 @@ Status ElementData::ApplyProperty(PropertyDomain domain, std::string_view name,
       return Status::Ok();
     }
     auto text = std::get_if<std::string>(&value->storage());
-    if (!text || (*text != "row" && *text != "column"))
+    if (!text || (*text != "row" && *text != "column")) {
       return Status::InvalidArgument("invalid flex direction");
+    }
     layout.flex_direction = *text == "row" ? FlexDirection::kRow : FlexDirection::kColumn;
     return Status::Ok();
   }
   const auto* property = FindProperty(type, domain, name);
-  if (!property || property->id == PropertyId::kItems)
+  if (!property || property->id == PropertyId::kItems) {
     return Status::InvalidArgument("unsupported resolved property");
+  }
   if (value) {
     std::string error;
-    if (!ValidateProperty(*property, *value, &error)) return Status::InvalidArgument(error);
+    if (!ValidateProperty(*property, *value, &error)) {
+      return Status::InvalidArgument(error);
+    }
   }
   const ElementData defaults;
   const auto id = property->id;
-  if (id == PropertyId::kScrollBarEnable)
+  if (id == PropertyId::kScrollBarEnable) {
     scroll_bar_enable = value ? std::get<bool>(value->storage()) : defaults.scroll_bar_enable;
-  else if (id == PropertyId::kText)
+  } else if (id == PropertyId::kText) {
     text = value ? std::get<std::string>(value->storage()) : defaults.text;
-  else if (id == PropertyId::kUrl || id == PropertyId::kSrc)
+  } else if (id == PropertyId::kUrl || id == PropertyId::kSrc) {
     url = value ? std::get<std::string>(value->storage()) : defaults.url;
-  else if (id == PropertyId::kDescription)
+  } else if (id == PropertyId::kDescription) {
     description = value ? std::get<std::string>(value->storage()) : defaults.description;
-  else if (id == PropertyId::kFit)
+  } else if (id == PropertyId::kFit) {
     fit = value ? std::get<std::string>(value->storage()) : defaults.fit;
-  else if (id == PropertyId::kMode) {
-    if (!value)
+  } else if (id == PropertyId::kMode) {
+    if (!value) {
       fit = defaults.fit;
-    else {
+    } else {
       const auto& mode = std::get<std::string>(value->storage());
       fit = mode == "aspectFit"    ? "contain"
             : mode == "aspectFill" ? "cover"
             : mode == "center"     ? "none"
                                    : "fill";
     }
-  } else if (id == PropertyId::kPlaceholder)
+  } else if (id == PropertyId::kPlaceholder) {
     placeholder = value ? std::get<std::string>(value->storage()) : defaults.placeholder;
-  else if (id == PropertyId::kBackgroundColor)
+  } else if (id == PropertyId::kBackgroundColor) {
     background_color = value ? std::get<std::string>(value->storage()) : defaults.background_color;
-  else if (id == PropertyId::kDisplay)
+  } else if (id == PropertyId::kDisplay) {
     layout.display_none = value && std::get<std::string>(value->storage()) == "none";
-  else if (id == PropertyId::kPosition)
+  } else if (id == PropertyId::kPosition) {
     layout.absolute = value && std::get<std::string>(value->storage()) == "absolute";
-  else if (property->type == PropertyValueType::kOffset) {
+  } else if (property->type == PropertyValueType::kOffset) {
     const size_t side = id == PropertyId::kTop      ? 0
                         : id == PropertyId::kRight  ? 1
                         : id == PropertyId::kBottom ? 2
                                                     : 3;
     layout.inset[side] =
         value ? std::optional<float>(std::get<double>(value->storage())) : std::nullopt;
-  } else if (id == PropertyId::kOpacity)
+  } else if (id == PropertyId::kOpacity) {
     opacity = value ? std::get<double>(value->storage()) : defaults.opacity;
-  else if (id == PropertyId::kOverflow)
+  } else if (id == PropertyId::kOverflow) {
     overflow = value ? std::get<std::string>(value->storage()) : defaults.overflow;
-  else if (id == PropertyId::kBoxShadow)
+  } else if (id == PropertyId::kBoxShadow) {
     border.Write().box_shadow = value;
-  else if (id == PropertyId::kBorderRadius)
+  } else if (id == PropertyId::kBorderRadius) {
     border.Write().border_radius = value;
-  else if (id == PropertyId::kBorderTopLeftRadius)
+  } else if (id == PropertyId::kBorderTopLeftRadius) {
     border.Write().corner_radius[0] = value;
-  else if (id == PropertyId::kBorderTopRightRadius)
+  } else if (id == PropertyId::kBorderTopRightRadius) {
     border.Write().corner_radius[1] = value;
-  else if (id == PropertyId::kBorderBottomRightRadius)
+  } else if (id == PropertyId::kBorderBottomRightRadius) {
     border.Write().corner_radius[2] = value;
-  else if (id == PropertyId::kBorderBottomLeftRadius)
+  } else if (id == PropertyId::kBorderBottomLeftRadius) {
     border.Write().corner_radius[3] = value;
-  else if (id == PropertyId::kBorderWidth) {
+  } else if (id == PropertyId::kBorderWidth) {
     border.Write().border_width = value;
     RecalculateBorder();
-  } else if (id == PropertyId::kBorderColor)
+  } else if (id == PropertyId::kBorderColor) {
     border.Write().border_color = value;
-  else if (id == PropertyId::kBorderStyle) {
+  } else if (id == PropertyId::kBorderStyle) {
     border.Write().border_style = value;
     RecalculateBorder();
   } else if (id == PropertyId::kBorder) {
@@ -425,39 +473,40 @@ Status ElementData::ApplyProperty(PropertyDomain domain, std::string_view name,
                                                                : 3;
     border.Write().side_border_style[side] = value;
     RecalculateBorder();
-  } else if (id == PropertyId::kColor)
+  } else if (id == PropertyId::kColor) {
     color = value ? std::get<std::string>(value->storage()) : defaults.color;
-  else if (id == PropertyId::kTextAlign)
+  } else if (id == PropertyId::kTextAlign) {
     text_align = value ? std::get<std::string>(value->storage()) : defaults.text_align;
-  else if (id == PropertyId::kChecked)
+  } else if (id == PropertyId::kChecked) {
     checked = value ? std::get<bool>(value->storage()) : defaults.checked;
-  else if (id == PropertyId::kIndeterminate)
+  } else if (id == PropertyId::kIndeterminate) {
     indeterminate = value ? std::get<bool>(value->storage()) : defaults.indeterminate;
-  else if (id == PropertyId::kShape)
+  } else if (id == PropertyId::kShape) {
     shape = value ? std::get<std::string>(value->storage()) : defaults.shape;
-  else if (id == PropertyId::kCheckedColor)
+  } else if (id == PropertyId::kCheckedColor) {
     checked_color = value ? std::get<std::string>(value->storage()) : defaults.checked_color;
-  else if (id == PropertyId::kUncheckedBorderColor)
+  } else if (id == PropertyId::kUncheckedBorderColor) {
     unchecked_border_color =
         value ? std::get<std::string>(value->storage()) : defaults.unchecked_border_color;
-  else if (id == PropertyId::kCheckmarkColor)
+  } else if (id == PropertyId::kCheckmarkColor) {
     checkmark_color = value ? std::get<std::string>(value->storage()) : defaults.checkmark_color;
-  else if (id == PropertyId::kDisabledFillColor)
+  } else if (id == PropertyId::kDisabledFillColor) {
     disabled_fill_color =
         value ? std::get<std::string>(value->storage()) : defaults.disabled_fill_color;
-  else if (id == PropertyId::kValue)
+  } else if (id == PropertyId::kValue) {
     this->value = value ? std::get<std::string>(value->storage()) : defaults.value;
-  else if (id == PropertyId::kReadOnly)
+  } else if (id == PropertyId::kReadOnly) {
     read_only = value ? std::get<bool>(value->storage()) : defaults.read_only;
-  else if (id == PropertyId::kDisabled)
+  } else if (id == PropertyId::kDisabled) {
     disabled = value ? std::get<bool>(value->storage()) : defaults.disabled;
-  else if (property->type == PropertyValueType::kDimension) {
-    if (value)
+  } else if (property->type == PropertyValueType::kDimension) {
+    if (value) {
       ApplyDimensionProperty(id, *value, &layout);
-    else if (id == PropertyId::kWidth)
+    } else if (id == PropertyId::kWidth) {
       layout.width = type == ComponentType::kCheckBox ? std::optional<float>(20) : std::nullopt;
-    else
+    } else {
       layout.height = type == ComponentType::kCheckBox ? std::optional<float>(20) : std::nullopt;
+    }
   } else {
     const float number = value ? static_cast<float>(std::get<double>(value->storage())) : 0;
     switch (id) {

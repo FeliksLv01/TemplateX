@@ -1,4 +1,5 @@
-#pragma once
+#ifndef TEMPLATEX_CORE_SHELL_SHELL_H_
+#define TEMPLATEX_CORE_SHELL_SHELL_H_
 
 #include <functional>
 #include <memory>
@@ -12,6 +13,7 @@
 
 namespace templatex {
 class PrefetchCache;
+
 // UI-thread entry point. No JS runner. Host loops must outlive queued teardown.
 // Text measurer/context must remain valid until the layout actor is destroyed;
 // release_measure runs on that actor's runner after its final in-flight task.
@@ -52,3 +54,5 @@ class Shell final {
   std::unique_ptr<Impl> impl_;
 };
 }  // namespace templatex
+
+#endif  // TEMPLATEX_CORE_SHELL_SHELL_H_

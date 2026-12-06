@@ -2,8 +2,8 @@
 #include <cmath>
 #include <string>
 
-#include "core/renderer/template_assembler.h"
 #include "core/layout/yoga/yoga_layout_engine.h"
+#include "core/renderer/template_assembler.h"
 
 using namespace templatex;
 
@@ -29,7 +29,9 @@ int main() {
       assert(item.frame.x == 40 && item.frame.y == 10);
       assert(item.frame.width == 140 && item.frame.height == 80);
     }
-    if (item.component_id == "following") assert(item.frame.y == 20);
+    if (item.component_id == "following") {
+      assert(item.frame.y == 20);
+    }
   }
   TemplateAssembler instance;
   const std::string source =

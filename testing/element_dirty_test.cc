@@ -42,12 +42,14 @@ int main() {
     assert(clone->ApplyProperty(PropertyDomain::kStyle, "borderWidth", std::nullopt).ok());
     assert(*clone == defaults && *clone != *node && clone->layout.border[0] == 0);
   }
+
   struct PropertyCase {
     ComponentType type;
     PropertyDomain domain;
     const char* name;
     Value value;
   };
+
   for (const auto& property :
        {PropertyCase{ComponentType::kText, PropertyDomain::kProps, "text",
                      Value(std::string("text"))},

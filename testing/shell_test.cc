@@ -12,6 +12,8 @@
 #include "core/renderer/template_assembler.h"
 
 using namespace templatex;
+
+namespace {
 class ManualRunner final : public TaskRunner {
  public:
   bool Post(Task task) override {
@@ -22,7 +24,9 @@ class ManualRunner final : public TaskRunner {
     cv_.notify_one();
     return true;
   }
+
   bool RunsTasksOnCurrentThread() const override { return owner_ == std::this_thread::get_id(); }
+
   void Until(std::function<bool()> done) {
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
     while (!done()) {
@@ -46,22 +50,31 @@ class ManualRunner final : public TaskRunner {
   std::condition_variable cv_;
   std::deque<Task> tasks_;
 };
+
 const char* instance =
     R"({"template":{"root":{"id":"label","type":"Text","props":{"text":"${data.title}"}}},"data":{"title":"initial"}})";
+
 void Measure(void* context, const char*, float, int, float, int, float* w, float* h) {
-  if (context) assert(static_cast<TaskRunner*>(context)->RunsTasksOnCurrentThread());
+  if (context) {
+    assert(static_cast<TaskRunner*>(context)->RunsTasksOnCurrentThread());
+  }
   *w = 80;
   *h = 20;
 }
+
 void CountMeasure(void* context, const char*, float, int, float, int, float* w, float* h) {
   ++*static_cast<int*>(context);
   *w = 80;
   *h = 20;
 }
+}  // namespace
+
 int main() {
   {
     auto ui = std::make_shared<ManualRunner>();
-    int measures = 0, errors = 0, visuals = 0;
+    int measures = 0;
+    int errors = 0;
+    int visuals = 0;
     Shell shell(
         TaskRunners::Create(ThreadStrategy::kAllOnUI, ui),
         [](void* context, const char*, float, int, float, int, float* w, float* h) {
@@ -72,7 +85,9 @@ int main() {
         },
         &measures, [] {}, [&](RenderCommit) { ++visuals; },
         [&](uint64_t, const std::string& error) {
-          if (!error.empty()) ++errors;
+          if (!error.empty()) {
+            ++errors;
+          }
         });
     shell.Load(instance, 300);
     shell.UpdateData(R"({"title":"recovered"})");
@@ -144,7 +159,8 @@ int main() {
     uint64_t last = 0;
     bool released = false;
     int callbacks = 0;
-    size_t typed_creates = 0, typed_text_updates = 0;
+    size_t typed_creates = 0;
+    size_t typed_text_updates = 0;
     std::vector<uint64_t> reported;
     std::string last_error;
     {
@@ -161,12 +177,17 @@ int main() {
             ++callbacks;
             assert(commit.snapshot.find("error") == std::string::npos);
             for (const auto& mutation : commit.batch.mutations) {
-              if (std::holds_alternative<CreateNode>(mutation)) ++typed_creates;
+              if (std::holds_alternative<CreateNode>(mutation)) {
+                ++typed_creates;
+              }
               if (const auto* property = std::get_if<SetProperty>(&mutation);
-                  property && property->name == "text")
+                  property && property->name == "text") {
                 ++typed_text_updates;
+              }
             }
-            if (last == 3) assert(commit.snapshot.find("changed") != std::string::npos);
+            if (last == 3) {
+              assert(commit.snapshot.find("changed") != std::string::npos);
+            }
           },
           [&](uint64_t seq, const std::string& error) {
             assert(ui->RunsTasksOnCurrentThread());

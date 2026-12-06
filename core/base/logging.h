@@ -1,4 +1,5 @@
-#pragma once
+#ifndef TEMPLATEX_CORE_BASE_LOGGING_H_
+#define TEMPLATEX_CORE_BASE_LOGGING_H_
 
 #include <functional>
 #include <string_view>
@@ -19,3 +20,5 @@ void SetLogFunction(LogFunction callback);
 void Log(LogLevel level, std::string_view message) noexcept;
 
 }  // namespace templatex
+
+#endif  // TEMPLATEX_CORE_BASE_LOGGING_H_

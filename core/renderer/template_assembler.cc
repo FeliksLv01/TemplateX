@@ -1,9 +1,5 @@
 #include "core/renderer/template_assembler.h"
 
-#include <rapidjson/document.h>
-#include <rapidjson/stringbuffer.h>
-#include <rapidjson/writer.h>
-
 #include <algorithm>
 #include <atomic>
 #include <cctype>
@@ -12,6 +8,10 @@
 #include <map>
 #include <set>
 #include <vector>
+
+#include <rapidjson/document.h>
+#include <rapidjson/stringbuffer.h>
+#include <rapidjson/writer.h>
 
 #include "core/base/logging.h"
 #include "core/binary/decoded_template.h"
@@ -27,48 +27,61 @@ namespace {
 namespace json = templatex_rapidjson;
 using J = json::Value;
 using Allocator = json::Document::AllocatorType;
+
 struct ThemeReference {
   std::vector<std::string> keys;
   std::string path;
 };
+
 struct Cache {
   std::map<std::string, ThemeReference> theme_references;
   std::map<std::string, std::shared_ptr<const CompiledExpression>> expressions;
   mutable size_t evaluations = 0;
 };
+
 struct Failure {
   std::string message;
 };
+
 [[noreturn]] void Fail(std::string message) { throw Failure{std::move(message)}; }
+
 std::string String(const J& v) { return {v.GetString(), v.GetStringLength()}; }
+
 std::string Pointer(std::string key) {
   std::string out;
   out.reserve(key.size());
   for (char c : key) {
-    if (c == '~')
+    if (c == '~') {
       out += "~0";
-    else if (c == '/')
+    } else if (c == '/') {
       out += "~1";
-    else
+    } else {
       out += c;
+    }
   }
   return out;
 }
+
 const J* Field(const J& v, const char* key) {
-  if (!v.IsObject()) return nullptr;
+  if (!v.IsObject()) {
+    return nullptr;
+  }
   auto i = v.FindMember(key);
   return i == v.MemberEnd() ? nullptr : &i->value;
 }
+
 std::string Text(const J& v, const char* key) {
   auto p = Field(v, key);
   return p && p->IsString() ? String(*p) : std::string();
 }
+
 std::string Encode(const J& v) {
   json::StringBuffer b;
   json::Writer<json::StringBuffer> w(b);
   v.Accept(w);
   return {b.GetString(), b.GetSize()};
 }
+
 std::string Error(const std::string& message) {
   Log(LogLevel::kError, message);
   json::Document d;
@@ -76,112 +89,175 @@ std::string Error(const std::string& message) {
   d.AddMember("error", J(message.c_str(), d.GetAllocator()), d.GetAllocator());
   return Encode(d);
 }
+
 void Validate(const J& v, size_t& count, size_t depth = 0, size_t limit = 10000) {
-  if (++count > limit || depth > 32) Fail("JSON budget exceeded");
+  if (++count > limit || depth > 32) {
+    Fail("JSON budget exceeded");
+  }
   if (v.IsNumber() &&
       (!std::isfinite(v.GetDouble()) || (std::trunc(v.GetDouble()) == v.GetDouble() &&
-                                         std::abs(v.GetDouble()) > 9007199254740991.0)))
+                                         std::abs(v.GetDouble()) > 9007199254740991.0))) {
     Fail("invalid or unsafe number");
-  if (v.IsArray())
-    for (auto& x : v.GetArray()) Validate(x, count, depth + 1, limit);
+  }
+  if (v.IsArray()) {
+    for (auto& x : v.GetArray()) {
+      Validate(x, count, depth + 1, limit);
+    }
+  }
   if (v.IsObject()) {
     std::set<std::string> keys;
     for (auto i = v.MemberBegin(); i != v.MemberEnd(); ++i) {
-      if (!keys.insert(String(i->name)).second) Fail("duplicate JSON key");
+      if (!keys.insert(String(i->name)).second) {
+        Fail("duplicate JSON key");
+      }
       Validate(i->value, count, depth + 1, limit);
     }
   }
 }
+
 json::Document Parse(std::string_view input, bool business_data = false) {
-  if (input.size() > kMaxJsonBytes) Fail("JSON exceeds 1 MiB");
+  if (input.size() > kMaxJsonBytes) {
+    Fail("JSON exceeds 1 MiB");
+  }
   json::Document d;
   d.Parse<json::kParseValidateEncodingFlag | json::kParseIterativeFlag |
           json::kParseFullPrecisionFlag>(input.data(), input.size());
-  if (d.HasParseError()) Fail("invalid JSON");
+  if (d.HasParseError()) {
+    Fail("invalid JSON");
+  }
   size_t count = 0;
   Validate(d, count, 0, business_data ? kMaxDataNodes + 10000 : 10000);
   return d;
 }
+
 J ToJson(const Value& v, Allocator& a) {
-  if (v.is_null()) return J();
-  if (auto p = std::get_if<bool>(&v.storage())) return J(*p);
-  if (auto p = std::get_if<double>(&v.storage())) return J(*p);
-  if (auto p = std::get_if<std::string>(&v.storage()))
+  if (v.is_null()) {
+    return J();
+  }
+  if (auto p = std::get_if<bool>(&v.storage())) {
+    return J(*p);
+  }
+  if (auto p = std::get_if<double>(&v.storage())) {
+    return J(*p);
+  }
+  if (auto p = std::get_if<std::string>(&v.storage())) {
     return J(p->data(), static_cast<json::SizeType>(p->size()), a);
+  }
   if (auto p = std::get_if<Value::Array>(&v.storage())) {
     J out(json::kArrayType);
-    for (auto& x : *p) out.PushBack(ToJson(x, a), a);
+    for (auto& x : *p) {
+      out.PushBack(ToJson(x, a), a);
+    }
     return out;
   }
   J out(json::kObjectType);
-  for (auto& [k, x] : std::get<Value::Object>(v.storage()))
+  for (auto& [k, x] : std::get<Value::Object>(v.storage())) {
     out.AddMember(J(k.data(), static_cast<json::SizeType>(k.size()), a), ToJson(x, a), a);
+  }
   return out;
 }
+
 std::string Source(const J& v) {
-  if (!v.IsString()) return {};
+  if (!v.IsString()) {
+    return {};
+  }
   auto s = String(v);
-  if (!s.starts_with("${")) return {};
-  if (!s.ends_with("}") || s.size() <= 3) Fail("expression must occupy the entire value");
+  if (!s.starts_with("${")) {
+    return {};
+  }
+  if (!s.ends_with("}") || s.size() <= 3) {
+    Fail("expression must occupy the entire value");
+  }
   return s.substr(2, s.size() - 3);
 }
+
 ThemeReference ThemeReferenceFromPath(const std::vector<std::string>& keys) {
   const bool color = keys.size() == 3 && keys[0] == "theme" && keys[1] == "color";
   const bool font = keys.size() == 4 && keys[0] == "theme" && keys[1] == "font" &&
                     (keys[3] == "fontSize" || keys[3] == "fontWeight" || keys[3] == "lineHeight");
-  if (!color && !font) return {};
+  if (!color && !font) {
+    return {};
+  }
   ThemeReference reference{keys, {}};
-  for (const auto& key : keys) reference.path += "/" + Pointer(key);
+  for (const auto& key : keys) {
+    reference.path += "/" + Pointer(key);
+  }
   return reference;
 }
+
 void CompileValues(const J& v, Cache& cache) {
   auto source = Source(v);
   if (!source.empty() && !cache.expressions.contains(source)) {
-    if (cache.expressions.size() >= 256) Fail("expression cache budget exceeded");
+    if (cache.expressions.size() >= 256) {
+      Fail("expression cache budget exceeded");
+    }
     std::shared_ptr<const CompiledExpression> compiled;
     auto status = CompiledExpression::Compile(source, &compiled);
-    if (!status.ok()) Fail(status.message());
+    if (!status.ok()) {
+      Fail(status.message());
+    }
     auto reference = ThemeReferenceFromPath(compiled->StaticMemberPath());
     cache.expressions.emplace(source, std::move(compiled));
-    if (!reference.keys.empty()) cache.theme_references.emplace(source, std::move(reference));
+    if (!reference.keys.empty()) {
+      cache.theme_references.emplace(source, std::move(reference));
+    }
   }
-  if (v.IsArray())
-    for (auto& x : v.GetArray()) CompileValues(x, cache);
-  if (v.IsObject())
-    for (auto i = v.MemberBegin(); i != v.MemberEnd(); ++i) CompileValues(i->value, cache);
+  if (v.IsArray()) {
+    for (auto& x : v.GetArray()) {
+      CompileValues(x, cache);
+    }
+  }
+  if (v.IsObject()) {
+    for (auto i = v.MemberBegin(); i != v.MemberEnd(); ++i) {
+      CompileValues(i->value, cache);
+    }
+  }
 }
+
 Value Evaluate(const J& v, const Value& context, const Cache& cache, size_t depth = 0,
                std::vector<std::string>* reads = nullptr) {
-  if (depth > 32) Fail("binding depth exceeded");
+  if (depth > 32) {
+    Fail("binding depth exceeded");
+  }
   auto source = Source(v);
   if (!source.empty()) {
     auto i = cache.expressions.find(source);
-    if (i == cache.expressions.end()) Fail("expression not compiled");
+    if (i == cache.expressions.end()) {
+      Fail("expression not compiled");
+    }
     ++cache.evaluations;
     ExpressionResult result;
     auto status = reads ? i->second->EvaluateValidated(context, &result, *reads)
                         : i->second->EvaluateValidated(context, &result);
-    if (!status.ok()) Fail(status.message());
+    if (!status.ok()) {
+      Fail(status.message());
+    }
     return std::move(result.value);  // Evaluated strings/objects are data, never executed again.
   }
   if (v.IsString()) {
     auto s = String(v);
-    if (s.starts_with("$${") && s.ends_with("}")) s.erase(0, 1);
+    if (s.starts_with("$${") && s.ends_with("}")) {
+      s.erase(0, 1);
+    }
     return Value(std::move(s));
   }
   if (v.IsArray()) {
     Value::Array a;
-    for (auto& x : v.GetArray()) a.push_back(Evaluate(x, context, cache, depth + 1, reads));
+    for (auto& x : v.GetArray()) {
+      a.push_back(Evaluate(x, context, cache, depth + 1, reads));
+    }
     return Value(std::move(a));
   }
   if (v.IsObject()) {
     Value::Object o;
-    for (auto i = v.MemberBegin(); i != v.MemberEnd(); ++i)
+    for (auto i = v.MemberBegin(); i != v.MemberEnd(); ++i) {
       o.emplace(String(i->name), Evaluate(i->value, context, cache, depth + 1, reads));
+    }
     return Value(std::move(o));
   }
   return ValueFromJson(v);
 }
+
 Value EvaluateProperty(const J& value, const PropertyDefinition* property, const Value& context,
                        const Cache& cache, std::vector<std::string>* reads) {
   if (property && property->domain == PropertyDomain::kStyle) {
@@ -200,27 +276,41 @@ Value EvaluateProperty(const J& value, const PropertyDefinition* property, const
         const Value* current = &context;
         for (const auto& key : reference.keys) {
           const auto* object = std::get_if<Value::Object>(&current->storage());
-          if (!object) Fail("MissingError: " + reference.path);
+          if (!object) {
+            Fail("MissingError: " + reference.path);
+          }
           auto entry = object->find(key);
-          if (entry == object->end()) Fail("MissingError: " + reference.path);
+          if (entry == object->end()) {
+            Fail("MissingError: " + reference.path);
+          }
           current = &entry->second;
         }
-        if (reads) reads->push_back(reference.path);
+        if (reads) {
+          reads->push_back(reference.path);
+        }
         return *current;
       }
     }
   }
   return Evaluate(value, context, cache, 0, reads);
 }
+
 void Keys(const J& v, std::initializer_list<std::string_view> allowed) {
-  if (!v.IsObject()) Fail("expected object");
+  if (!v.IsObject()) {
+    Fail("expected object");
+  }
   for (auto i = v.MemberBegin(); i != v.MemberEnd(); ++i) {
     auto name = String(i->name);
     bool found = false;
-    for (auto key : allowed) found |= name == key;
-    if (!found) Fail("unsupported field: " + name);
+    for (auto key : allowed) {
+      found |= name == key;
+    }
+    if (!found) {
+      Fail("unsupported field: " + name);
+    }
   }
 }
+
 bool MatchesType(const Value& value, const std::string& expected) {
   return (expected == "string" && std::holds_alternative<std::string>(value.storage())) ||
          (expected == "number" && std::holds_alternative<double>(value.storage())) ||
@@ -228,17 +318,20 @@ bool MatchesType(const Value& value, const std::string& expected) {
          (expected == "object" && std::holds_alternative<Value::Object>(value.storage())) ||
          (expected == "array" && std::holds_alternative<Value::Array>(value.storage()));
 }
+
 bool ValidTypeName(const std::string& name) {
   return !name.empty() && name.size() <= 64 &&
          (std::isalpha(static_cast<unsigned char>(name.front())) || name.front() == '_') &&
          std::all_of(name.begin(), name.end(),
                      [](unsigned char c) { return std::isalnum(c) || c == '_'; });
 }
+
 struct CustomDefinition {
   std::map<std::string, std::string> props;
   bool can_have_children = false;
   bool catalog_component = false;
 };
+
 struct EventBinding {
   std::string name;
   std::string target_id;
@@ -251,6 +344,7 @@ struct EventBinding {
   bool has_item;
   Value component_props;
 };
+
 struct Binding {
   std::string id;
   const PropertyDefinition* property;
@@ -258,31 +352,45 @@ struct Binding {
   Value item;
   size_t index;
   bool has_item;
-  std::string custom_name = {}, custom_type = {};
-  Value evaluated = {}, component_props = {};
+  std::string custom_name = {};
+  std::string custom_type = {};
+  Value evaluated = {};
+  Value component_props = {};
   std::vector<std::string> reads = {};
 };
+
 void NormalizeReads(std::vector<std::string>& reads) {
   std::sort(reads.begin(), reads.end());
   reads.erase(std::unique(reads.begin(), reads.end()), reads.end());
   // Concrete reads shadow broad ancestor subscriptions. Item data is scoped to its binding.
   for (std::string_view ancestor : {"/data", "/theme", "/theme/color", "/theme/font"}) {
     auto it = std::lower_bound(reads.begin(), reads.end(), ancestor);
-    if (it == reads.end() || *it != ancestor) continue;
+    if (it == reads.end() || *it != ancestor) {
+      continue;
+    }
     if (std::any_of(it + 1, reads.end(), [&](std::string_view path) {
           return path.size() > ancestor.size() && path.starts_with(ancestor) &&
                  path[ancestor.size()] == '/';
-        }))
+        })) {
       reads.erase(it);
+    }
   }
   std::erase(reads, "/item");
 }
+
 std::string FitFromMode(const std::string& mode) {
-  if (mode == "aspectFit") return "contain";
-  if (mode == "aspectFill") return "cover";
-  if (mode == "center") return "none";
+  if (mode == "aspectFit") {
+    return "contain";
+  }
+  if (mode == "aspectFill") {
+    return "cover";
+  }
+  if (mode == "center") {
+    return "none";
+  }
   return "fill";
 }
+
 struct ListModel {
   const J* cells = nullptr;
   const J* composites = nullptr;
@@ -293,12 +401,14 @@ struct ListModel {
   std::vector<std::string> stack;
   size_t depth = 0;
 };
+
 struct RowEdit {
   const std::string& field;
   const std::string& key;
   size_t position;
   bool insert;
 };
+
 struct Snapshot {
   // Present only while building a structural candidate for a single validated edit.
   const RowEdit* edit = nullptr;
@@ -311,6 +421,7 @@ struct Snapshot {
   std::vector<Binding> bindings;
   DependencyIndex dependencies;
   std::map<std::pair<std::string, const J*>, size_t> binding_lookup;
+
   void Keep(const std::function<bool(const std::string&)>& keep) {
     std::erase_if(events, [&](const auto& entry) { return !keep(entry.second.target_id); });
     std::erase_if(event_templates,
@@ -322,25 +433,32 @@ struct Snapshot {
     binding_lookup.clear();
     dependencies = DependencyIndex();
     for (auto& binding : previous) {
-      if (!keep(binding.id)) continue;
+      if (!keep(binding.id)) {
+        continue;
+      }
       AddBinding(std::move(binding));
     }
   }
+
   void AddBinding(Binding binding) {
     binding_lookup.emplace(std::make_pair(binding.id, binding.source), bindings.size());
     dependencies.Replace(bindings.size(), binding.reads);
     bindings.push_back(std::move(binding));
   }
 };
+
 std::atomic<uint64_t> next_instance{0};
 }  // namespace
+
 struct TemplateAssembler::Impl {
   std::string Install(TemplateAssembler& owner, json::Document& next, Cache cache,
                       const Value& state, size_t initial_root_list_count,
                       std::shared_ptr<const std::string> owner_bytes) {
     StateStore candidate_state(kMaxDataNodes);
     auto state_status = candidate_state.Replace(state);
-    if (!state_status.ok()) Fail(state_status.message());
+    if (!state_status.ok()) {
+      Fail(state_status.message());
+    }
     auto old_windows = std::move(list_windows);
     list_windows.clear();
     Snapshot snapshot;
@@ -349,7 +467,9 @@ struct TemplateAssembler::Impl {
       for (const auto& [id, model] : snapshot.lists) {
         if (model->field) {
           state_status = candidate_state.IndexRows(*model->field);
-          if (!state_status.ok()) Fail(state_status.message());
+          if (!state_status.ok()) {
+            Fail(state_status.message());
+          }
         }
       }
       Publish(std::move(snapshot), true);
@@ -386,6 +506,7 @@ struct TemplateAssembler::Impl {
     }
     return "{}";
   }
+
   std::shared_ptr<const std::string> binary_owner;
   json::Document definition;
   StateStore state;
@@ -399,23 +520,29 @@ struct TemplateAssembler::Impl {
 #ifndef TEMPLATEX_NO_YOGA
   std::unique_ptr<RenderCache> synchronous_layout;
 #endif
-  uint64_t instance = ++next_instance, sequence = 0;
+  uint64_t instance = ++next_instance;
+  uint64_t sequence = 0;
   bool loaded = false;
+
   Value Context(const Value& state, const Value* item, size_t index, const Value* event = nullptr,
                 const Value* component_props = nullptr) {
     Value::Object context;
     context.emplace("theme", theme);
-    if (component_props)
+    if (component_props) {
       context.emplace("props", *component_props);
-    else
+    } else {
       context.emplace("data", state);
+    }
     if (item) {
       context.emplace("item", *item);
       context.emplace("index", Value(static_cast<double>(index)));
     }
-    if (event) context.emplace("event", *event);
+    if (event) {
+      context.emplace("event", *event);
+    }
     return Value(std::move(context));
   }
+
   Value Resolve(Binding binding, const Value& context, const Cache& expressions, Snapshot& out,
                 const Value* component_props, const std::set<size_t>* affected,
                 const PropertyDefinition* override_property = nullptr) {
@@ -428,7 +555,9 @@ struct TemplateAssembler::Impl {
           const auto& data = std::get<Value::Object>(
               std::get<Value::Object>(context.storage()).at("data").storage());
           auto it = data.find(path[1]);
-          if (it == data.end()) Fail("MissingError: missing list items");
+          if (it == data.end()) {
+            Fail("MissingError: missing list items");
+          }
           ++expressions.evaluations;
           binding.reads.push_back("/data/" + Pointer(path[1]));
           out.AddBinding(std::move(binding));
@@ -461,21 +590,29 @@ struct TemplateAssembler::Impl {
     }
     return value;
   }
+
   static Value ListMetadata(const std::string& list_id, const ListModel& model,
                             const Value::Object& obj, const std::string& id) {
-    if (id.empty() || id.find('/') != std::string::npos) Fail("invalid list item key");
+    if (id.empty() || id.find('/') != std::string::npos) {
+      Fail("invalid list item key");
+    }
     auto type = obj.find("type");
     auto type_name =
         type == obj.end() ? nullptr : std::get_if<std::string>(&type->second.storage());
-    if (!type_name || type_name->empty() || type_name->find('/') != std::string::npos)
+    if (!type_name || type_name->empty() || type_name->find('/') != std::string::npos) {
       Fail("list item type must be nonempty string without slash");
+    }
     auto cell = Field(*model.cells, type_name->c_str());
-    if (!cell) Fail("unknown list cell type: " + *type_name);
+    if (!cell) {
+      Fail("unknown list cell type: " + *type_name);
+    }
     auto prefix = list_id + "/" + id + "/" + *type_name + "/";
     Keys(*cell, {"component", "props"});
     auto component_name = Text(*cell, "component");
     auto definition = model.composites ? Field(*model.composites, component_name.c_str()) : nullptr;
-    if (!definition) Fail("unknown composite component: " + component_name);
+    if (!definition) {
+      Fail("unknown composite component: " + component_name);
+    }
     auto component_root = Field(*definition, "root");
     auto root_id = Text(*component_root, "id");
     auto root_style = Field(*component_root, "style");
@@ -489,11 +626,13 @@ struct TemplateAssembler::Impl {
                                {"estimatedHeight", Value(estimated_dimension("height"))},
                                {"estimatedWidth", Value(estimated_dimension("width"))}});
   }
+
   static const Value::Array& Rows(const ListModel& model, const Value& state) {
     const auto& value =
         model.field ? std::get<Value::Object>(state.storage()).at(*model.field) : model.rows;
     return std::get<Value::Array>(value.storage());
   }
+
   std::shared_ptr<Element> BuildListCell(const std::string& list_id, const ListModel& model,
                                          size_t i, const Value& state, const Cache& expressions,
                                          Snapshot& out,
@@ -510,29 +649,39 @@ struct TemplateAssembler::Impl {
     const auto* component_props =
         model.component_props.is_null() ? nullptr : &model.component_props;
     const auto& previous = current.handles;
-    if (std::find(stack.begin(), stack.end(), component_name) != stack.end())
+    if (std::find(stack.begin(), stack.end(), component_name) != stack.end()) {
       Fail("recursive composite component: " + component_name);
+    }
     auto parameters = Field(*definition, "props");
     auto supplied = Field(*cell, "props");
-    if (supplied && !supplied->IsObject()) Fail("component props must be object");
+    if (supplied && !supplied->IsObject()) {
+      Fail("component props must be object");
+    }
     Value::Object values;
     const auto parent_context = Context(state, &row, i, nullptr, component_props);
-    if (parameters)
+    if (parameters) {
       for (auto p = parameters->MemberBegin(); p != parameters->MemberEnd(); ++p) {
         auto name = String(p->name);
         auto source = supplied ? Field(*supplied, name.c_str()) : nullptr;
-        if (!source) Fail("missing component prop: " + component_name + "." + name);
+        if (!source) {
+          Fail("missing component prop: " + component_name + "." + name);
+        }
         auto value = Resolve({prefix + "cell", nullptr, source, row, i, true}, parent_context,
                              expressions, out, component_props, affected);
         auto expected = String(p->value);
-        if (!MatchesType(value, expected))
+        if (!MatchesType(value, expected)) {
           Fail("component prop " + component_name + "." + name + " must be " + expected);
+        }
         values.emplace(std::move(name), std::move(value));
       }
-    if (supplied)
-      for (auto p = supplied->MemberBegin(); p != supplied->MemberEnd(); ++p)
-        if (!parameters || !parameters->HasMember(p->name))
+    }
+    if (supplied) {
+      for (auto p = supplied->MemberBegin(); p != supplied->MemberEnd(); ++p) {
+        if (!parameters || !parameters->HasMember(p->name)) {
           Fail("unknown component prop: " + component_name + "." + String(p->name));
+        }
+      }
+    }
     auto next_stack = stack;
     next_stack.push_back(component_name);
     Value scope(std::move(values));
@@ -540,6 +689,7 @@ struct TemplateAssembler::Impl {
                  &row, i, prefix + "cell/", model.depth + 1, &scope, std::move(next_stack),
                  affected);
   }
+
   std::shared_ptr<Element> Build(const J& def, const J* composites, const Value& state,
                                  const Cache& expressions, Snapshot& out,
                                  const std::map<std::string, std::string>& previous,
@@ -548,119 +698,169 @@ struct TemplateAssembler::Impl {
                                  const Value* component_props = nullptr,
                                  std::vector<std::string> stack = {},
                                  const std::set<size_t>* affected = nullptr) {
-    if (depth > 32 || out.ids.size() >= 1000) Fail("template node budget exceeded");
+    if (depth > 32 || out.ids.size() >= 1000) {
+      Fail("template node budget exceeded");
+    }
+
     auto type_name = Text(def, "type");
-    if (type_name == "Component")
+    if (type_name == "Component") {
       Keys(def, {"id", "type", "component", "props", "style"});
-    else
+    } else {
       Keys(def, {"id", "type", "props", "style", "events", "children", "template", "cells"});
+    }
     auto local = Text(def, "id");
-    if (local.empty() || local.find('/') != std::string::npos)
+    if (local.empty() || local.find('/') != std::string::npos) {
       Fail("node id must be nonempty and contain no slash");
+    }
+
     if (type_name == "Component") {
       auto name = Text(def, "component");
-      if (!composites || name.empty()) Fail("component reference requires template.components");
+      if (!composites || name.empty()) {
+        Fail("component reference requires template.components");
+      }
       auto definition = Field(*composites, name.c_str());
-      if (!definition) Fail("unknown composite component: " + name);
-      if (std::find(stack.begin(), stack.end(), name) != stack.end())
+      if (!definition) {
+        Fail("unknown composite component: " + name);
+      }
+      if (std::find(stack.begin(), stack.end(), name) != stack.end()) {
         Fail("recursive composite component: " + name);
+      }
       stack.push_back(name);
       auto parameters = Field(*definition, "props");
       auto supplied = Field(def, "props");
-      if (supplied && !supplied->IsObject()) Fail("component props must be object");
+      if (supplied && !supplied->IsObject()) {
+        Fail("component props must be object");
+      }
       Value::Object values;
       const auto parent_context = Context(state, item, index, nullptr, component_props);
-      if (parameters)
+      if (parameters) {
         for (auto i = parameters->MemberBegin(); i != parameters->MemberEnd(); ++i) {
           auto key = String(i->name);
           auto source = supplied ? Field(*supplied, key.c_str()) : nullptr;
-          if (!source) Fail("missing component prop: " + name + "." + key);
+          if (!source) {
+            Fail("missing component prop: " + name + "." + key);
+          }
           auto value = Resolve(
               {prefix + local, nullptr, source, item ? *item : Value(), index, item != nullptr},
               parent_context, expressions, out, component_props, affected);
           // Component inputs trigger a candidate subtree only when their actual
           // data dependencies change; unrelated state never reevaluates it.
           auto expected = String(i->value);
-          if (!MatchesType(value, expected))
+          if (!MatchesType(value, expected)) {
             Fail("component prop " + name + "." + key + " must be " + expected);
+          }
           values.emplace(std::move(key), std::move(value));
         }
-      if (supplied)
-        for (auto i = supplied->MemberBegin(); i != supplied->MemberEnd(); ++i)
-          if (!parameters || !parameters->HasMember(i->name))
+      }
+      if (supplied) {
+        for (auto i = supplied->MemberBegin(); i != supplied->MemberEnd(); ++i) {
+          if (!parameters || !parameters->HasMember(i->name)) {
             Fail("unknown component prop: " + name + "." + String(i->name));
+          }
+        }
+      }
+
       Value scope(std::move(values));
       auto node =
           Build(*Field(*definition, "root"), composites, state, expressions, out, previous, item,
                 index, prefix + local + "/", depth + 1, &scope, std::move(stack), affected);
       if (auto style = Field(def, "style")) {
-        if (!style->IsObject()) Fail("component style must be object");
+        if (!style->IsObject()) {
+          Fail("component style must be object");
+        }
         auto* entry = node.get();
         for (auto i = style->MemberBegin(); i != style->MemberEnd(); ++i) {
           auto key = String(i->name);
           auto property = FindProperty(node->type, PropertyDomain::kStyle, key);
-          if (!property) Fail("component root style." + key + " is unsupported");
+          if (!property) {
+            Fail("component root style." + key + " is unsupported");
+          }
           auto value = Resolve(
               {prefix + local, nullptr, &i->value, item ? *item : Value(), index, item != nullptr},
               parent_context, expressions, out, component_props, affected, property);
           std::string error;
-          if (!ValidateProperty(*property, value, &error))
+          if (!ValidateProperty(*property, value, &error)) {
             Fail("component root style." + key + " " + error);
+          }
           auto status = entry->ApplyProperty(PropertyDomain::kStyle, key, value);
-          if (!status.ok()) Fail("component root style." + key + " " + status.message());
+          if (!status.ok()) {
+            Fail("component root style." + key + " " + status.message());
+          }
         }
       }
       return node;
     }
+
     auto result = std::make_shared<Element>();
     auto& node = *result;
     node.id = prefix + local;
-    if (!out.ids.insert(node.id).second) Fail("duplicate node id");
+    if (!out.ids.insert(node.id).second) {
+      Fail("duplicate node id");
+    }
+
     auto component = FindComponent(type_name);
     auto custom = custom_components.find(type_name);
-    if (!component && custom == custom_components.end())
+    if (!component && custom == custom_components.end()) {
       Fail("unsupported component: " + type_name);
-    if (component && component->support == ComponentSupport::kPlaceholder)
+    }
+    if (component && component->support == ComponentSupport::kPlaceholder) {
       Fail("component not implemented: " + type_name);
-    for (const auto* field : {"template", "cells"})
-      if (Field(def, field) && !CatalogSupportsNodeField(type_name, field))
+    }
+    for (const auto* field : {"template", "cells"}) {
+      if (Field(def, field) && !CatalogSupportsNodeField(type_name, field)) {
         Fail(std::string(field) + " is only supported on List");
+      }
+    }
+
     node.type = component ? component->type : ComponentType::kCustom;
-    bool text = node.type == ComponentType::kText, button = node.type == ComponentType::kButton,
-         list = node.type == ComponentType::kList, image = node.type == ComponentType::kImage,
-         card = node.type == ComponentType::kCard, is_custom = node.type == ComponentType::kCustom;
+    bool text = node.type == ComponentType::kText;
+    bool button = node.type == ComponentType::kButton;
+    bool list = node.type == ComponentType::kList;
+    bool image = node.type == ComponentType::kImage;
+    bool card = node.type == ComponentType::kCard;
+    bool is_custom = node.type == ComponentType::kCustom;
     node.layout.scroll_container = node.type == ComponentType::kScroll;
     const Value context = Context(state, item, index, nullptr, component_props);
     auto& entry = node;
-    if (is_custom) entry.custom_type = type_name;
+    if (is_custom) {
+      entry.custom_type = type_name;
+    }
+
     auto props = Field(def, "props");
     Value items_value;
     bool has_items = false;
     if (props) {
-      if (!props->IsObject()) Fail(node.id + ".props must be object");
+      if (!props->IsObject()) {
+        Fail(node.id + ".props must be object");
+      }
       for (auto i = props->MemberBegin(); i != props->MemberEnd(); ++i) {
         auto name = String(i->name);
         if (is_custom) {
           auto definition = custom->second.props.find(name);
-          if (definition == custom->second.props.end())
+          if (definition == custom->second.props.end()) {
             Fail(node.id + ".props." + name + " is unsupported");
+          }
           const auto& expected = definition->second;
           auto value = Resolve({node.id, nullptr, &i->value, item ? *item : Value(), index,
                                 item != nullptr, name, expected},
                                context, expressions, out, component_props, affected);
-          if (!MatchesType(value, expected))
+          if (!MatchesType(value, expected)) {
             Fail(node.id + ".props." + name + " must be " + expected);
+          }
           entry.custom_props.emplace(name, std::move(value));
           continue;
         }
         auto property = FindProperty(node.type, PropertyDomain::kProps, name);
-        if (!property) Fail(node.id + ".props." + name + " is unsupported");
+        if (!property) {
+          Fail(node.id + ".props." + name + " is unsupported");
+        }
         auto value =
             Resolve({node.id, property, &i->value, item ? *item : Value(), index, item != nullptr},
                     context, expressions, out, component_props, affected);
         std::string error;
-        if (!ValidateProperty(*property, value, &error))
+        if (!ValidateProperty(*property, value, &error)) {
           Fail(node.id + ".props." + name + " " + error);
+        }
         switch (property->id) {
           case PropertyId::kChecked:
             entry.checked = std::get<bool>(value.storage());
@@ -692,8 +892,9 @@ struct TemplateAssembler::Impl {
             break;
           case PropertyId::kOrientation:
             if (std::get<std::string>(value.storage()) != "vertical" &&
-                std::get<std::string>(value.storage()) != "horizontal")
+                std::get<std::string>(value.storage()) != "horizontal") {
               Fail(node.id + ".props.orientation must be vertical or horizontal");
+            }
             entry.list_orientation = std::get<std::string>(value.storage());
             break;
           case PropertyId::kUrl:
@@ -719,14 +920,17 @@ struct TemplateAssembler::Impl {
         }
       }
     }
-    if ((text || button) && (!props || !Field(*props, "text")))
+    if ((text || button) && (!props || !Field(*props, "text"))) {
       Fail(node.id + ".props.text is required");
-    if (image && (!props || (!Field(*props, "url") && !Field(*props, "src"))))
+    }
+    if (image && (!props || (!Field(*props, "url") && !Field(*props, "src")))) {
       Fail(node.id + ".props.url or src is required");
+    }
     if (image && props &&
         ((Field(*props, "url") && Field(*props, "src")) ||
-         (Field(*props, "fit") && Field(*props, "mode"))))
+         (Field(*props, "fit") && Field(*props, "mode")))) {
       Fail(node.id + ".props has duplicate image aliases");
+    }
     node.layout.flex_shrink = 0;
     node.layout.flex_direction =
         node.type == ComponentType::kRow || ((list || node.type == ComponentType::kScroll) &&
@@ -737,52 +941,75 @@ struct TemplateAssembler::Impl {
       node.layout.width = 20;
       node.layout.height = 20;
     }
-    if (button) node.layout.height = 44;
-    if (card) node.layout.padding = 16;
+    if (button) {
+      node.layout.height = 44;
+    }
+    if (card) {
+      node.layout.padding = 16;
+    }
+
     if (auto style = Field(def, "style")) {
-      if (!style->IsObject()) Fail(node.id + ".style must be object");
+      if (!style->IsObject()) {
+        Fail(node.id + ".style must be object");
+      }
       for (auto i = style->MemberBegin(); i != style->MemberEnd(); ++i) {
         auto name = String(i->name);
         auto property = FindProperty(node.type, PropertyDomain::kStyle, name);
-        if (!property) Fail(node.id + ".style." + name + " is unsupported");
+        if (!property) {
+          Fail(node.id + ".style." + name + " is unsupported");
+        }
         auto value =
             Resolve({node.id, property, &i->value, item ? *item : Value(), index, item != nullptr},
                     context, expressions, out, component_props, affected);
         std::string error;
-        if (!ValidateProperty(*property, value, &error))
+        if (!ValidateProperty(*property, value, &error)) {
           Fail(node.id + ".style." + name + " " + error);
+        }
         auto status = entry.ApplyProperty(PropertyDomain::kStyle, name, value);
-        if (!status.ok()) Fail(node.id + ".style." + name + " " + status.message());
+        if (!status.ok()) {
+          Fail(node.id + ".style." + name + " " + status.message());
+        }
       }
     }
     if (is_custom && !custom->second.can_have_children && !node.layout.height &&
-        !node.layout.aspect_ratio)
+        !node.layout.aspect_ratio) {
       Fail(node.id + " custom component requires style.height or style.aspectRatio");
+    }
+
     if (auto events = Field(def, "events")) {
       Keys(*events, {"press", "load", "error", "input", "change"});
       if (auto press = Field(*events, "press")) {
-        if (!FindEvent(node.type, "press") && !(is_custom && custom->second.catalog_component))
+        if (!FindEvent(node.type, "press") && !(is_custom && custom->second.catalog_component)) {
           Fail(node.id + ".events.press is unsupported");
+        }
         Keys(*press, {"action", "params", "capture", "stopPropagation"});
         auto params = Field(*press, "params");
         auto capture = Field(*press, "capture");
         if ((params == nullptr) != (Field(*press, "action") == nullptr) ||
-            (params && Text(*press, "action") != "set"))
+            (params && Text(*press, "action") != "set")) {
           Fail("press requires set action and params");
+        }
         const J* capture_params = nullptr;
         bool capture_stop = false;
         if (capture) {
           Keys(*capture, {"action", "params", "stopPropagation"});
           capture_params = Field(*capture, "params");
-          if (Text(*capture, "action") != "set" || !capture_params)
+          if (Text(*capture, "action") != "set" || !capture_params) {
             Fail("press.capture requires set action and params");
+          }
           auto stop = Field(*capture, "stopPropagation");
-          if (stop && !stop->IsBool()) Fail("press.capture.stopPropagation must be boolean");
+          if (stop && !stop->IsBool()) {
+            Fail("press.capture.stopPropagation must be boolean");
+          }
           capture_stop = stop && stop->GetBool();
         }
-        if (!params && !capture_params) Fail("press requires target or capture action");
+        if (!params && !capture_params) {
+          Fail("press requires target or capture action");
+        }
         auto stop = Field(*press, "stopPropagation");
-        if (stop && !stop->IsBool()) Fail("press.stopPropagation must be boolean");
+        if (stop && !stop->IsBool()) {
+          Fail("press.stopPropagation must be boolean");
+        }
         auto old = previous.find(node.id);
         entry.action = old == previous.end()
                            ? std::to_string(instance) + ":" + std::to_string(++sequence)
@@ -799,17 +1026,23 @@ struct TemplateAssembler::Impl {
                                   item != nullptr,
                                   component_props ? *component_props : Value()};
         out.event_templates.emplace(entry.action, event);
-        if (!entry.disabled) out.events.emplace(entry.action, event);
+        if (!entry.disabled) {
+          out.events.emplace(entry.action, event);
+        }
       }
       for (const char* name : {"load", "error", "input", "change"}) {
         auto source = Field(*events, name);
-        if (!source) continue;
-        if (!FindEvent(node.type, name) || is_custom)
+        if (!source) {
+          continue;
+        }
+        if (!FindEvent(node.type, name) || is_custom) {
           Fail(node.id + ".events." + name + " is unsupported");
+        }
         Keys(*source, {"action", "params"});
         auto params = Field(*source, "params");
-        if (Text(*source, "action") != "set" || !params)
+        if (Text(*source, "action") != "set" || !params) {
           Fail(std::string(name) + " requires set action and params");
+        }
         const auto key = node.id + "#" + name;
         auto old = previous.find(key);
         auto& handle = std::string_view(name) == "change"  ? entry.change_action
@@ -833,17 +1066,21 @@ struct TemplateAssembler::Impl {
         out.events.emplace(handle, event);
       }
     }
+
     if (list) {
       auto model = Field(def, "template");
       auto cells = Field(def, "cells");
       node.virtual_list = cells != nullptr;
-      if (!has_items || (model == nullptr) == (cells == nullptr) || Field(def, "children"))
+      if (!has_items || (model == nullptr) == (cells == nullptr) || Field(def, "children")) {
         Fail("List requires props.items and exactly one of template or cells, no children");
-      if (cells && (!cells->IsObject() || cells->MemberCount() == 0 || cells->MemberCount() > 64))
+      }
+      if (cells && (!cells->IsObject() || cells->MemberCount() == 0 || cells->MemberCount() > 64)) {
         Fail("List cells must be a nonempty object (max 64)");
+      }
       auto array = std::get_if<Value::Array>(&items_value.storage());
-      if (!array || (model && array->size() > 100) || array->size() > 10000)
+      if (!array || (model && array->size() > 100) || array->size() > 10000) {
         Fail("List items must evaluate to array (max 100 legacy, 10000 virtual)");
+      }
       std::shared_ptr<ListModel> list_model;
       if (cells) {
         list_model = std::make_shared<ListModel>();
@@ -852,9 +1089,13 @@ struct TemplateAssembler::Impl {
         const auto it = expressions.expressions.find(Source(*Field(*props, "items")));
         if (!component_props && it != expressions.expressions.end()) {
           const auto& path = it->second->StaticMemberPath();
-          if (path.size() == 2 && path.front() == "data") list_model->field = path[1];
+          if (path.size() == 2 && path.front() == "data") {
+            list_model->field = path[1];
+          }
         }
-        if (!list_model->field) list_model->rows = items_value;
+        if (!list_model->field) {
+          list_model->rows = items_value;
+        }
         list_model->component_props = component_props ? *component_props : Value();
         list_model->stack = stack;
         list_model->depth = depth;
@@ -874,20 +1115,26 @@ struct TemplateAssembler::Impl {
           if (out.edit->insert) {
             auto& items = node.list_items.Write();
             items.insert(items.begin() + i, std::move(metadata));
-          } else if (node.list_items[i] != metadata)
+          } else if (node.list_items[i] != metadata) {
             node.list_items.Write()[i] = std::move(metadata);
+          }
         }
       } else {
         std::set<std::string> keys;
         for (size_t i = 0; i < array->size(); ++i) {
           auto& row = (*array)[i];
           auto obj = std::get_if<Value::Object>(&row.storage());
-          if (!obj) Fail("list item must be object");
+          if (!obj) {
+            Fail("list item must be object");
+          }
           auto key = obj->find(cells ? "key" : "id");
           auto id = key == obj->end() ? nullptr : std::get_if<std::string>(&key->second.storage());
-          if (!id || id->empty() || id->find('/') != std::string::npos)
+          if (!id || id->empty() || id->find('/') != std::string::npos) {
             Fail("item key must be nonempty string without slash");
-          if (!keys.insert(*id).second) Fail("duplicate list item key: " + *id);
+          }
+          if (!keys.insert(*id).second) {
+            Fail("duplicate list item key: " + *id);
+          }
           auto prefix = node.id + "/" + *id + "/";
           if (model) {
             node.children.push_back(Build(*model, composites, state, expressions, out, previous,
@@ -901,58 +1148,80 @@ struct TemplateAssembler::Impl {
       auto window = list_windows.find(node.id);
       if (list_model && window != list_windows.end()) {
         auto [first, count] = window->second;
-        for (size_t i = first; i < array->size() && i - first < count; ++i)
+        for (size_t i = first; i < array->size() && i - first < count; ++i) {
           node.children.push_back(
               BuildListCell(node.id, *list_model, i, state, expressions, out, affected));
+        }
       }
     } else {
-      if (Field(def, "template")) Fail("template is only supported on List");
-      if (Field(def, "cells")) Fail("cells is only supported on List");
+      if (Field(def, "template")) {
+        Fail("template is only supported on List");
+      }
+      if (Field(def, "cells")) {
+        Fail("cells is only supported on List");
+      }
       if (auto children = Field(def, "children")) {
         if (!children->IsArray() ||
-            !(component ? component->can_have_children : custom->second.can_have_children))
+            !(component ? component->can_have_children : custom->second.can_have_children)) {
           Fail("invalid children");
-        for (auto& child : children->GetArray())
+        }
+        for (auto& child : children->GetArray()) {
           node.children.push_back(Build(child, composites, state, expressions, out, previous, item,
                                         index, prefix, depth + 1, component_props, stack,
                                         affected));
+        }
       }
-      if (node.type == ComponentType::kScroll && node.children.size() != 1)
+      if (node.type == ComponentType::kScroll && node.children.size() != 1) {
         Fail(node.id + " Scroll requires exactly one content child");
-      if (card && node.children.size() != 1) Fail(node.id + " Card requires exactly one child");
+      }
+      if (card && node.children.size() != 1) {
+        Fail(node.id + " Card requires exactly one child");
+      }
     }
-    for (auto& child : node.children) child->parent = &node;
+
+    for (auto& child : node.children) {
+      child->parent = &node;
+    }
     return result;
   }
+
   Snapshot BuildTree(const J& def, const Value& state, const Cache& expressions, bool preserve,
                      const std::set<size_t>* affected = nullptr, const RowEdit* edit = nullptr) {
     Keys(def, {"root", "components"});
-    if (!std::holds_alternative<Value::Object>(state.storage()) || !Field(def, "root"))
+    if (!std::holds_alternative<Value::Object>(state.storage()) || !Field(def, "root")) {
       Fail("template.root and object data required");
+    }
     auto composites = Field(def, "components");
     if (composites) {
-      if (!composites->IsObject() || composites->MemberCount() > 64)
+      if (!composites->IsObject() || composites->MemberCount() > 64) {
         Fail("template.components must be object (max 64)");
+      }
       for (auto i = composites->MemberBegin(); i != composites->MemberEnd(); ++i) {
         auto name = String(i->name);
         if (!ValidTypeName(name) || name == "Component" || FindComponent(name) ||
-            IsCatalogPlatformComponent(name) || custom_components.contains(name))
+            IsCatalogPlatformComponent(name) || custom_components.contains(name)) {
           Fail("invalid composite component name: " + name);
+        }
         Keys(i->value, {"props", "root"});
         auto root = Field(i->value, "root");
-        if (!root || !root->IsObject()) Fail("component root must be object: " + name);
+        if (!root || !root->IsObject()) {
+          Fail("component root must be object: " + name);
+        }
         auto props = Field(i->value, "props");
         if (props) {
-          if (!props->IsObject() || props->MemberCount() > 64)
+          if (!props->IsObject() || props->MemberCount() > 64) {
             Fail("component props must be object (max 64)");
+          }
           for (auto p = props->MemberBegin(); p != props->MemberEnd(); ++p) {
             auto key = String(p->name);
-            if (!ValidTypeName(key) || !p->value.IsString())
+            if (!ValidTypeName(key) || !p->value.IsString()) {
               Fail("invalid component prop definition");
+            }
             auto type = String(p->value);
             if (type != "string" && type != "number" && type != "boolean" && type != "object" &&
-                type != "array")
+                type != "array") {
               Fail("unsupported component prop type: " + type);
+            }
           }
         }
       }
@@ -966,19 +1235,25 @@ struct TemplateAssembler::Impl {
     result.edit = nullptr;
     return result;
   }
+
   void Publish(Snapshot candidate, bool reuse) {
     auto status = elements.Apply(candidate.root, reuse);
-    if (!status.ok()) Fail(status.message());
+    if (!status.ok()) {
+      Fail(status.message());
+    }
     // ElementManager is the only owner of the active tree. Snapshot carries
     // candidate nodes only while validating a structural update.
     candidate.root.reset();
     candidate.ids.clear();
     current = std::move(candidate);
   }
+
   void RefreshRow(const std::string& field, const std::string& key, size_t position, bool insert,
                   const Value& old) {
     const auto affected = current.dependencies.ConsumersFor("/data/" + Pointer(field));
-    if (affected.empty()) return;
+    if (affected.empty()) {
+      return;
+    }
     const auto& binding = current.bindings[*affected.begin()];
     auto found = current.lists.find(binding.id);
     if (affected.size() != 1 || !binding.property || binding.property->id != PropertyId::kItems ||
@@ -991,8 +1266,12 @@ struct TemplateAssembler::Impl {
     const auto& name = found->first;
     const auto& model = *found->second;
     const auto& rows = Rows(model, state.root());
-    if (rows.size() > 10000) Fail("virtual list exceeds 10000 rows");
-    if (!insert && rows[position] == old) return;
+    if (rows.size() > 10000) {
+      Fail("virtual list exceeds 10000 rows");
+    }
+    if (!insert && rows[position] == old) {
+      return;
+    }
     const auto& obj = std::get<Value::Object>(rows[position].storage());
     auto metadata = ListMetadata(name, model, obj, key);
     auto* list = elements.Find(name);
@@ -1032,10 +1311,11 @@ struct TemplateAssembler::Impl {
       if (cached != children.end()) {
         removed.insert(prefix);
         if (window != list_windows.end() && position >= window->second.first &&
-            position - window->second.first < window->second.second)
+            position - window->second.first < window->second.second) {
           rebuild.push_back(position);
-        else
+        } else {
           children.erase(cached);
+        }
       }
     }
     if (!removed.empty() || !rebuild.empty()) {
@@ -1046,41 +1326,55 @@ struct TemplateAssembler::Impl {
       });
       for (auto i : rebuild) {
         auto child = BuildListCell(name, model, i, state.root(), cache, candidate, &affected);
-        if (insert)
+        if (insert) {
           children.push_back(std::move(child));
-        else
+        } else {
           *std::find_if(children.begin(), children.end(), [&](const auto& node) {
             return node->id.starts_with(prefix);
           }) = std::move(child);
+        }
       }
       const auto status = elements.ReplaceChildren(name, children);
-      if (!status.ok()) Fail(status.message());
+      if (!status.ok()) {
+        Fail(status.message());
+      }
       candidate.ids.clear();
       current = std::move(candidate);
     }
     elements.EditListMetadata(*list, position, insert, std::move(metadata));
   }
+
   void Patch(const J& patch) {
-    if (!loaded || !patch.IsObject()) Fail("data patch must be object on loaded instance");
+    if (!loaded || !patch.IsObject()) {
+      Fail("data patch must be object on loaded instance");
+    }
     auto values = ValueFromJson(patch);
     PatchValues(values);
   }
+
   void PatchValues(const Value& values) {
     Value next;
     auto status = state.PreparePatch(values, &next);
-    if (!status.ok()) Fail(status.message());
+    if (!status.ok()) {
+      Fail(status.message());
+    }
     std::set<std::string> changed;
     for (const auto& [name, value] : std::get<Value::Object>(values.storage())) {
       auto old = state.ReadTopLevel(name);
-      if (!old || *old != value) changed.insert("/data/" + Pointer(name));
+      if (!old || *old != value) {
+        changed.insert("/data/" + Pointer(name));
+      }
     }
     RefreshBindings(std::move(next), changed);
   }
+
   void RefreshBindings(Value next, const std::set<std::string>& changed) {
     auto status = Status::Ok();
     if (changed.empty()) {
       status = state.Replace(std::move(next));
-      if (!status.ok()) Fail(status.message());
+      if (!status.ok()) {
+        Fail(status.message());
+      }
       return;
     }
     bool structural = false;
@@ -1101,14 +1395,18 @@ struct TemplateAssembler::Impl {
       auto snapshot = BuildTree(definition, next, cache, true, &affected);
       Publish(std::move(snapshot), true);
       status = state.Replace(std::move(next));
-      if (!status.ok()) Fail(status.message());
+      if (!status.ok()) {
+        Fail(status.message());
+      }
       return;
     }
+
     struct Change {
       size_t index;
       Value value;
       std::vector<std::string> reads;
     };
+
     std::vector<Change> updates;
     for (auto i : affected) {
       auto& binding = current.bindings[i];
@@ -1120,22 +1418,28 @@ struct TemplateAssembler::Impl {
           cache, &reads);
       std::string error;
       if (!binding.property) {
-        if (!MatchesType(value, binding.custom_type))
+        if (!MatchesType(value, binding.custom_type)) {
           Fail(binding.id + ".props." + binding.custom_name + " must be " + binding.custom_type);
-      } else if (!ValidateProperty(*binding.property, value, &error))
+        }
+      } else if (!ValidateProperty(*binding.property, value, &error)) {
         Fail(binding.id + "." +
              (binding.property->domain == PropertyDomain::kProps ? "props." : "style.") +
              std::string(binding.property->name) + " " + error);
+      }
       NormalizeReads(reads);
       updates.push_back({i, std::move(value), std::move(reads)});
     }
     auto dependencies = current.dependencies;
-    for (auto& update : updates) dependencies.Replace(update.index, update.reads);
+    for (auto& update : updates) {
+      dependencies.Replace(update.index, update.reads);
+    }
     std::map<std::string, ElementData> node_updates;
     for (auto& update : updates) {
       auto& binding = current.bindings[update.index];
       auto* node = elements.Find(binding.id);
-      if (!node) Fail("binding node missing");
+      if (!node) {
+        Fail("binding node missing");
+      }
       auto candidate =
           node_updates.try_emplace(binding.id, static_cast<const ElementData&>(*node)).first;
       auto* entry = &candidate->second;
@@ -1145,21 +1449,28 @@ struct TemplateAssembler::Impl {
       }
       auto status =
           entry->ApplyProperty(binding.property->domain, binding.property->name, update.value);
-      if (!status.ok()) Fail(binding.id + " property update " + status.message());
+      if (!status.ok()) {
+        Fail(binding.id + " property update " + status.message());
+      }
     }
     for (auto& [id, data] : node_updates) {
       auto* node = elements.Find(id);
       if (node->disabled != data.disabled && !data.action.empty()) {
-        if (data.disabled)
+        if (data.disabled) {
           current.events.erase(data.action);
-        else
+        } else {
           current.events[data.action] = current.event_templates.at(data.action);
+        }
       }
       auto update_status = elements.UpdateResolvedData(id, std::move(data));
-      if (!update_status.ok()) Fail(update_status.message());
+      if (!update_status.ok()) {
+        Fail(update_status.message());
+      }
     }
     status = state.Replace(std::move(next));
-    if (!status.ok()) Fail(status.message());
+    if (!status.ok()) {
+      Fail(status.message());
+    }
     for (auto& update : updates) {
       auto& binding = current.bindings[update.index];
       // Custom values may have been moved into node_updates above.
@@ -1171,48 +1482,62 @@ struct TemplateAssembler::Impl {
     current.dependencies = std::move(dependencies);
   }
 };
+
 TemplateAssembler::TemplateAssembler() : impl_(std::make_unique<Impl>()) {}
+
 TemplateAssembler::~TemplateAssembler() = default;
+
 const Element* TemplateAssembler::FindElement(std::string_view id) const {
   return impl_->elements.Find(id);
 }
+
 ElementManager::Statistics TemplateAssembler::NodeStatistics() const {
   return impl_->elements.statistics();
 }
+
 size_t TemplateAssembler::BindingEvaluations() const { return impl_->cache.evaluations; }
+
 MutationBatch TemplateAssembler::TakeMutations() { return impl_->elements.TakeMutations(); }
+
 std::string TemplateAssembler::UpdateTheme(std::string_view input) {
   try {
     auto snapshot = Parse(input);
     Keys(snapshot, {"color", "font"});
     for (const auto* group : {"color", "font"}) {
       auto entries = Field(snapshot, group);
-      if (!entries || !entries->IsObject() || entries->MemberCount() > 256)
+      if (!entries || !entries->IsObject() || entries->MemberCount() > 256) {
         Fail(std::string("theme.") + group + " must be object (max 256 tokens)");
+      }
       for (auto i = entries->MemberBegin(); i != entries->MemberEnd(); ++i) {
-        if (String(i->name).empty() || String(i->name).size() > 64)
+        if (String(i->name).empty() || String(i->name).size() > 64) {
           Fail("invalid theme token name");
+        }
         if (std::string_view(group) == "color") {
           auto property = FindProperty(ComponentType::kText, PropertyDomain::kStyle, "color");
           std::string error;
-          if (!ValidateProperty(*property, ValueFromJson(i->value), &error))
+          if (!ValidateProperty(*property, ValueFromJson(i->value), &error)) {
             Fail("theme.color " + error);
+          }
         } else {
           Keys(i->value, {"fontSize", "fontWeight", "lineHeight"});
-          if (!Field(i->value, "fontSize") || !Field(i->value, "fontWeight"))
+          if (!Field(i->value, "fontSize") || !Field(i->value, "fontWeight")) {
             Fail("theme.font requires fontSize and fontWeight");
+          }
           for (auto f = i->value.MemberBegin(); f != i->value.MemberEnd(); ++f) {
             auto property =
                 FindProperty(ComponentType::kText, PropertyDomain::kStyle, String(f->name));
             std::string error;
-            if (!property || !ValidateProperty(*property, ValueFromJson(f->value), &error))
+            if (!property || !ValidateProperty(*property, ValueFromJson(f->value), &error)) {
               Fail("theme.font " + error);
+            }
           }
         }
       }
     }
     auto next = ValueFromJson(snapshot);
-    if (next == impl_->theme) return "{}";
+    if (next == impl_->theme) {
+      return "{}";
+    }
     std::set<std::string> changed;
     const auto& old_groups = std::get<Value::Object>(impl_->theme.storage());
     for (const auto& [group, value] : std::get<Value::Object>(next.storage())) {
@@ -1220,16 +1545,22 @@ std::string TemplateAssembler::UpdateTheme(std::string_view input) {
       const auto& entries = std::get<Value::Object>(value.storage());
       for (const auto& [key, token] : entries) {
         auto prior = old.find(key);
-        if (prior == old.end() || prior->second != token)
+        if (prior == old.end() || prior->second != token) {
           changed.insert("/theme/" + group + "/" + Pointer(key));
+        }
       }
-      for (const auto& [key, token] : old)
-        if (!entries.contains(key)) changed.insert("/theme/" + group + "/" + Pointer(key));
+      for (const auto& [key, token] : old) {
+        if (!entries.contains(key)) {
+          changed.insert("/theme/" + group + "/" + Pointer(key));
+        }
+      }
     }
     auto previous = impl_->theme;
     impl_->theme = std::move(next);
     try {
-      if (impl_->loaded) impl_->RefreshBindings(impl_->state.root(), changed);
+      if (impl_->loaded) {
+        impl_->RefreshBindings(impl_->state.root(), changed);
+      }
     } catch (...) {
       impl_->theme = std::move(previous);
       throw;
@@ -1241,47 +1572,64 @@ std::string TemplateAssembler::UpdateTheme(std::string_view input) {
     return Error("internal theme update failure");
   }
 }
+
 std::string TemplateAssembler::RegisterComponent(std::string_view input) {
   try {
-    if (impl_->loaded) Fail("register components before load");
+    if (impl_->loaded) {
+      Fail("register components before load");
+    }
     auto manifest = Parse(input);
     Keys(manifest, {"name", "props", "children"});
     auto name = Text(manifest, "name");
-    if (!ValidTypeName(name) || name == "Component") Fail("invalid custom component name");
-    if (FindComponent(name) || impl_->custom_components.contains(name))
+    if (!ValidTypeName(name) || name == "Component") {
+      Fail("invalid custom component name");
+    }
+    if (FindComponent(name) || impl_->custom_components.contains(name)) {
       Fail("component name already registered: " + name);
+    }
     auto props = Field(manifest, "props");
-    if (!props || !props->IsObject() || props->MemberCount() > 64)
+    if (!props || !props->IsObject() || props->MemberCount() > 64) {
       Fail("custom component props must be object (max 64)");
+    }
     const bool catalog_component = IsCatalogPlatformComponent(name);
     auto children = Field(manifest, "children");
-    if (children && !children->IsBool()) Fail("component children must be boolean");
+    if (children && !children->IsBool()) {
+      Fail("component children must be boolean");
+    }
     const bool can_have_children = children && children->GetBool();
-    if (catalog_component && can_have_children != CatalogPlatformChildren(name))
+    if (catalog_component && can_have_children != CatalogPlatformChildren(name)) {
       Fail("catalog component child contract mismatch: " + name);
-    if (!catalog_component && can_have_children)
+    }
+    if (!catalog_component && can_have_children) {
       Fail("custom component children require a catalog entry");
-    if (catalog_component && props->MemberCount() != CatalogPlatformPropCount(name))
+    }
+    if (catalog_component && props->MemberCount() != CatalogPlatformPropCount(name)) {
       Fail("catalog component prop signature mismatch: " + name);
+    }
     CustomDefinition definition;
     definition.can_have_children = can_have_children;
     definition.catalog_component = catalog_component;
     for (auto i = props->MemberBegin(); i != props->MemberEnd(); ++i) {
       auto key = String(i->name);
-      if (key.empty() || key.size() > 64 || !i->value.IsString())
+      if (key.empty() || key.size() > 64 || !i->value.IsString()) {
         Fail("invalid custom prop definition");
+      }
       auto type = String(i->value);
       if (type != "string" && type != "number" && type != "boolean" && type != "object" &&
-          type != "array")
+          type != "array") {
         Fail("unsupported custom prop type: " + type);
+      }
       if (catalog_component) {
         auto expected = CatalogPlatformPropType(name, key);
-        if (!expected || *expected != type)
+        if (!expected || *expected != type) {
           Fail("catalog component prop signature mismatch: " + name + "." + key);
+        }
       }
       definition.props.emplace(std::move(key), std::move(type));
     }
-    if (impl_->custom_components.size() >= 64) Fail("custom component budget exceeded");
+    if (impl_->custom_components.size() >= 64) {
+      Fail("custom component budget exceeded");
+    }
     impl_->custom_components.emplace(std::move(name), std::move(definition));
     return "{}";
   } catch (const Failure& f) {
@@ -1290,13 +1638,18 @@ std::string TemplateAssembler::RegisterComponent(std::string_view input) {
     return Error("internal registration failure");
   }
 }
+
 std::string TemplateAssembler::Load(std::string_view input) { return Load(input, 0); }
+
 std::string TemplateAssembler::Load(std::string_view input, size_t initial_root_list_count) {
   try {
     auto envelope = Parse(input, true);
     Keys(envelope, {"template", "data"});
-    auto def = Field(envelope, "template"), data = Field(envelope, "data");
-    if (!def || !data) Fail("load requires separate template and data");
+    auto def = Field(envelope, "template");
+    auto data = Field(envelope, "data");
+    if (!def || !data) {
+      Fail("load requires separate template and data");
+    }
     size_t template_nodes = 0;
     Validate(*def, template_nodes);
     json::Document next;
@@ -1311,19 +1664,26 @@ std::string TemplateAssembler::Load(std::string_view input, size_t initial_root_
     return Error("internal load failure");
   }
 }
+
 std::string TemplateAssembler::LoadBinary(std::string_view bytes, std::string_view data,
                                           size_t count) {
   try {
-    if (bytes.size() > 4 * kMaxJsonBytes) Fail("TXB exceeds byte limit");
+    if (bytes.size() > 4 * kMaxJsonBytes) {
+      Fail("TXB exceeds byte limit");
+    }
     auto owner = std::make_shared<const std::string>(bytes);
     DecodedTemplate decoded;
     auto status = DecodeTemplate(*owner, &decoded);
-    if (!status.ok()) Fail(status.message());
+    if (!status.ok()) {
+      Fail(status.message());
+    }
     Cache cache;
     cache.expressions = std::move(decoded.expressions);
     for (auto& [key, expr] : cache.expressions) {
       auto reference = ThemeReferenceFromPath(expr->StaticMemberPath());
-      if (!reference.keys.empty()) cache.theme_references.emplace(key, std::move(reference));
+      if (!reference.keys.empty()) {
+        cache.theme_references.emplace(key, std::move(reference));
+      }
     }
     auto state = ValueFromJson(Parse(data, true));
     return impl_->Install(*this, decoded.definition, std::move(cache), state, count,
@@ -1334,16 +1694,24 @@ std::string TemplateAssembler::LoadBinary(std::string_view bytes, std::string_vi
     return Error("internal binary load failure");
   }
 }
+
 std::string TemplateAssembler::SetListWindow(std::string_view list_id, size_t first, size_t count) {
   try {
-    if (!impl_->loaded) Fail("no template loaded");
+    if (!impl_->loaded) {
+      Fail("no template loaded");
+    }
     auto* list = impl_->elements.Find(list_id);
-    if (!list || list->type != ComponentType::kList || !list->virtual_list)
+    if (!list || list->type != ComponentType::kList || !list->virtual_list) {
       Fail("unknown virtual list: " + std::string(list_id));
-    if (count > 32) Fail("virtual list window exceeds 32 cells");
+    }
+    if (count > 32) {
+      Fail("virtual list window exceeds 32 cells");
+    }
     auto name = std::string(list_id);
     auto old = impl_->list_windows.find(name);
-    if (old != impl_->list_windows.end() && old->second == std::pair(first, count)) return "{}";
+    if (old != impl_->list_windows.end() && old->second == std::pair(first, count)) {
+      return "{}";
+    }
     auto previous = old == impl_->list_windows.end() ? std::optional<std::pair<size_t, size_t>>()
                                                      : std::optional(old->second);
     impl_->list_windows[name] = {first, count};
@@ -1356,7 +1724,9 @@ std::string TemplateAssembler::SetListWindow(std::string_view list_id, size_t fi
       const auto& model = *candidate.lists.at(name);
       const auto& old_children = target->children;
       std::map<std::string, std::shared_ptr<Element>> available;
-      for (const auto& child : old_children) available.emplace(child->id, child);
+      for (const auto& child : old_children) {
+        available.emplace(child->id, child);
+      }
       std::set<std::string> retained;
       std::vector<size_t> missing;
       const auto row_count = Impl::Rows(model, impl_->state.root()).size();
@@ -1367,22 +1737,31 @@ std::string TemplateAssembler::SetListWindow(std::string_view list_id, size_t fi
         const auto& id = std::get<std::string>(metadata.at("id").storage());
         retained.insert(id);
         auto found = available.find(id);
-        if (found != available.end())
+        if (found != available.end()) {
           children.push_back(found->second);
-        else
+        } else {
           missing.push_back(i);
+        }
       }
       // Active cells have priority; a total of 32 roots bounds retained Core,
       // Yoga and native resource ownership independently of the item count.
       for (auto it = old_children.begin(); count != 0 && it != old_children.end(); ++it) {
-        if (retained.size() >= 32) break;
-        if (retained.insert((*it)->id).second) children.push_back(*it);
+        if (retained.size() >= 32) {
+          break;
+        }
+        if (retained.insert((*it)->id).second) {
+          children.push_back(*it);
+        }
       }
       auto keep = [&](const std::string& id) {
-        if (!id.starts_with(name + "/")) return true;
+        if (!id.starts_with(name + "/")) {
+          return true;
+        }
         for (const auto& root : retained) {
           const auto prefix = root.substr(0, root.rfind('/') + 1);
-          if (id.starts_with(prefix) || id == prefix.substr(0, prefix.size() - 1)) return true;
+          if (id.starts_with(prefix) || id == prefix.substr(0, prefix.size() - 1)) {
+            return true;
+          }
         }
         return false;
       };
@@ -1391,21 +1770,27 @@ std::string TemplateAssembler::SetListWindow(std::string_view list_id, size_t fi
       std::function<void(const Element&)> collect = [&](const auto& node) {
         candidate.ids.insert(node.id);
         const auto& subtree = &node == target ? children : node.children;
-        for (const auto& child : subtree) collect(*child);
+        for (const auto& child : subtree) {
+          collect(*child);
+        }
       };
       collect(*impl_->elements.root());
-      for (auto i : missing)
+      for (auto i : missing) {
         children.push_back(
             impl_->BuildListCell(name, model, i, impl_->state.root(), impl_->cache, candidate));
+      }
       const auto status = impl_->elements.ReplaceChildren(name, children);
-      if (!status.ok()) Fail(status.message());
+      if (!status.ok()) {
+        Fail(status.message());
+      }
       candidate.ids.clear();
       impl_->current = std::move(candidate);
     } catch (...) {
-      if (previous)
+      if (previous) {
         impl_->list_windows[name] = *previous;
-      else
+      } else {
         impl_->list_windows.erase(name);
+      }
       throw;
     }
     return "{}";
@@ -1415,22 +1800,33 @@ std::string TemplateAssembler::SetListWindow(std::string_view list_id, size_t fi
     return Error("internal virtual list failure");
   }
 }
+
 std::string TemplateAssembler::ApplyListEdit(std::string_view input) {
   try {
-    if (!impl_->loaded) Fail("load a template before editing a list");
+    if (!impl_->loaded) {
+      Fail("load a template before editing a list");
+    }
     auto edit = Parse(input);
     Keys(edit, {"field", "replace", "insert", "before"});
     const auto field = Text(edit, "field");
-    if (field.empty()) Fail("list edit requires a nonempty field");
+    if (field.empty()) {
+      Fail("list edit requires a nonempty field");
+    }
     const auto* insert = Field(edit, "insert");
     const auto* replace = Field(edit, "replace");
     const auto* before = Field(edit, "before");
-    if ((insert == nullptr) == (replace == nullptr) || (before && (!insert || !before->IsString())))
+    if ((insert == nullptr) == (replace == nullptr) ||
+        (before && (!insert || !before->IsString()))) {
       Fail("expected one replacement or insertion with optional before key");
+    }
     const auto& row = insert ? *insert : *replace;
-    if (!row.IsObject()) Fail("list edit requires a row object");
+    if (!row.IsObject()) {
+      Fail("list edit requires a row object");
+    }
     const auto key = Text(row, "key");
-    if (key.empty()) Fail("list edit requires a nonempty key");
+    if (key.empty()) {
+      Fail("list edit requires a nonempty key");
+    }
     auto status =
         impl_->state.EditRow(field, key, ValueFromJson(row), insert != nullptr,
                              before ? std::optional(String(*before)) : std::nullopt,
@@ -1444,7 +1840,9 @@ std::string TemplateAssembler::ApplyListEdit(std::string_view input) {
                                  return Status::Internal("internal list edit failure");
                                }
                              });
-    if (!status.ok()) Fail(status.message());
+    if (!status.ok()) {
+      Fail(status.message());
+    }
     return "{}";
   } catch (const Failure& f) {
     return Error(f.message);
@@ -1452,6 +1850,7 @@ std::string TemplateAssembler::ApplyListEdit(std::string_view input) {
     return Error("internal list edit failure");
   }
 }
+
 std::string TemplateAssembler::UpdateData(std::string_view input) {
   try {
     auto patch = Parse(input, true);
@@ -1463,43 +1862,63 @@ std::string TemplateAssembler::UpdateData(std::string_view input) {
     return Error("internal update failure");
   }
 }
+
 std::string TemplateAssembler::Dispatch(std::string_view handle, std::string_view payload) {
   try {
-    if (!impl_->loaded) Fail("no template loaded");
+    if (!impl_->loaded) {
+      Fail("no template loaded");
+    }
     auto i = impl_->current.events.find(std::string(handle));
-    if (i == impl_->current.events.end()) Fail("stale, disabled or unknown event handle");
+    if (i == impl_->current.events.end()) {
+      Fail("stale, disabled or unknown event handle");
+    }
     auto event_payload = Parse(payload);
-    if (!event_payload.IsObject()) Fail("event payload must be object");
+    if (!event_payload.IsObject()) {
+      Fail("event payload must be object");
+    }
     const auto& target_binding = i->second;
     auto* target = impl_->elements.Find(target_binding.target_id);
-    if (!target) Fail("event target missing");
+    if (!target) {
+      Fail("event target missing");
+    }
     if (target_binding.name == "change") {
-      if (target->disabled) Fail("change target is disabled");
+      if (target->disabled) {
+        Fail("change target is disabled");
+      }
       auto checked = Field(event_payload, "checked");
       auto indeterminate = Field(event_payload, "indeterminate");
-      if (!checked || !checked->IsBool()) Fail("change payload.checked must be boolean");
-      if (indeterminate && !indeterminate->IsBool())
+      if (!checked || !checked->IsBool()) {
+        Fail("change payload.checked must be boolean");
+      }
+      if (indeterminate && !indeterminate->IsBool()) {
         Fail("change payload.indeterminate must be boolean");
+      }
     }
-    if (target_binding.name == "input" && (target->disabled || target->read_only))
+    if (target_binding.name == "input" && (target->disabled || target->read_only)) {
       Fail("input target is disabled or read-only");
+    }
     if (target_binding.name == "input") {
       auto value = Field(event_payload, "value");
-      if (!value || !value->IsString()) Fail("input payload.value must be string");
+      if (!value || !value->IsString()) {
+        Fail("input payload.value must be string");
+      }
     }
     std::vector<const Element*> path;
     for (auto* node = target; node; node = node->parent) {
       if ((target_binding.name == "press" || target_binding.name == "input" ||
            target_binding.name == "change") &&
-          node->layout.display_none)
+          node->layout.display_none) {
         Fail("event target is hidden");
+      }
       path.push_back(node);
     }
     Value::Object merged;
     const auto payload_value = ValueFromJson(event_payload);
     auto invoke = [&](const Element* node, bool capture, std::string_view phase) {
       auto found = impl_->current.event_templates.find(node->action);
-      if (found == impl_->current.event_templates.end() || node->disabled) return false;
+      if (found == impl_->current.event_templates.end() || node->disabled) {
+        return false;
+      }
       const auto& binding = found->second;
       const J* params = capture ? binding.capture_params : binding.params;
       if (params) {
@@ -1513,22 +1932,30 @@ std::string TemplateAssembler::Dispatch(std::string_view handle, std::string_vie
             binding.component_props.is_null() ? nullptr : &binding.component_props);
         auto value = Evaluate(*params, context, impl_->cache);
         auto object = std::get_if<Value::Object>(&value.storage());
-        if (!object) Fail("event params must evaluate to object");
-        for (const auto& [key, entry] : *object) merged[key] = entry;
+        if (!object) {
+          Fail("event params must evaluate to object");
+        }
+        for (const auto& [key, entry] : *object) {
+          merged[key] = entry;
+        }
       }
       return capture ? binding.capture_stops_propagation : binding.stop_propagation;
     };
     // Evaluate every listener against one pre-action state. Any failure leaves state untouched.
     bool stopped = false;
     if (target_binding.name == "press") {
-      for (auto it = path.rbegin(); it != path.rend() && !stopped; ++it)
-        if (*it != target) stopped = invoke(*it, true, "capture");
+      for (auto it = path.rbegin(); it != path.rend() && !stopped; ++it) {
+        if (*it != target) {
+          stopped = invoke(*it, true, "capture");
+        }
+      }
       if (!stopped) {
         bool target_capture_stopped = invoke(target, true, "target");
         stopped = invoke(target, false, "target") || target_capture_stopped;
       }
-      for (size_t index = 1; index < path.size() && !stopped; ++index)
+      for (size_t index = 1; index < path.size() && !stopped; ++index) {
         stopped = invoke(path[index], false, "bubble");
+      }
     } else {
       Value event(Value::Object{{"type", Value(target_binding.name)},
                                 {"payload", payload_value},
@@ -1541,16 +1968,19 @@ std::string TemplateAssembler::Dispatch(std::string_view handle, std::string_vie
           target_binding.component_props.is_null() ? nullptr : &target_binding.component_props);
       auto value = Evaluate(*target_binding.params, context, impl_->cache);
       auto object = std::get_if<Value::Object>(&value.storage());
-      if (!object) Fail("event params must evaluate to object");
+      if (!object) {
+        Fail("event params must evaluate to object");
+      }
       merged = *object;
     }
     if (!merged.empty()) {
       json::Document patch;
       patch.SetObject();
-      for (const auto& [key, value] : merged)
+      for (const auto& [key, value] : merged) {
         patch.AddMember(
             J(key.data(), static_cast<json::SizeType>(key.size()), patch.GetAllocator()),
             ToJson(value, patch.GetAllocator()), patch.GetAllocator());
+      }
       impl_->Patch(patch);
     }
     return "{}";
@@ -1560,9 +1990,12 @@ std::string TemplateAssembler::Dispatch(std::string_view handle, std::string_vie
     return Error("internal dispatch failure");
   }
 }
+
 std::string TemplateAssembler::RenderTree() const {
   try {
-    if (!impl_->loaded) Fail("no template loaded");
+    if (!impl_->loaded) {
+      Fail("no template loaded");
+    }
     json::StringBuffer buffer;
     json::Writer<json::StringBuffer> writer(buffer);
     auto optional = [&](const char* name, const std::optional<float>& value) {
@@ -1638,7 +2071,9 @@ std::string TemplateAssembler::RenderTree() const {
       writer.Key("position");
       writer.String(style.absolute ? "absolute" : "relative");
       const char* inset_names[] = {"top", "right", "bottom", "left"};
-      for (size_t i = 0; i < 4; ++i) optional(inset_names[i], style.inset[i]);
+      for (size_t i = 0; i < 4; ++i) {
+        optional(inset_names[i], style.inset[i]);
+      }
       optional("width", style.width);
       optional("height", style.height);
       optional("minWidth", style.min_width);
@@ -1667,7 +2102,9 @@ std::string TemplateAssembler::RenderTree() const {
       writer.EndObject();
       writer.Key("children");
       writer.StartArray();
-      for (const auto& child : node.children) encode(*child);
+      for (const auto& child : node.children) {
+        encode(*child);
+      }
       writer.EndArray();
       writer.EndObject();
     };
@@ -1686,36 +2123,49 @@ std::string TemplateAssembler::RenderTree() const {
 }
 #ifndef TEMPLATEX_NO_YOGA
 std::string TemplateAssembler::Render(float width, TextMeasureCallback measure, void* context) {
-  if (!impl_->synchronous_layout) impl_->synchronous_layout = std::make_unique<RenderCache>();
+  if (!impl_->synchronous_layout) {
+    impl_->synchronous_layout = std::make_unique<RenderCache>();
+  }
   return PrepareRender(width)(measure, context, *impl_->synchronous_layout);
 }
+
 std::string TemplateAssembler::RenderTyped(float width, TXTypedTextMeasurer measure,
                                            void* context) {
-  if (!impl_->synchronous_layout) impl_->synchronous_layout = std::make_unique<RenderCache>();
+  if (!impl_->synchronous_layout) {
+    impl_->synchronous_layout = std::make_unique<RenderCache>();
+  }
   return PrepareRender(width, true, measure)(nullptr, context, *impl_->synchronous_layout);
 }
+
 TemplateAssembler::RenderTask TemplateAssembler::PrepareRender(float width, bool emit_snapshot) {
   return PrepareRender(width, emit_snapshot, nullptr);
 }
+
 TemplateAssembler::RenderTask TemplateAssembler::PrepareRender(float width, bool emit_snapshot,
                                                                TXTypedTextMeasurer typed) {
-  if (!impl_->loaded)
+  if (!impl_->loaded) {
     return [](TextMeasureCallback, void*, RenderCache&) { return Error("no template loaded"); };
-  if (!std::isfinite(width) || width < 160 || width > 4096)
+  }
+  if (!std::isfinite(width) || width < 160 || width > 4096) {
     return [](TextMeasureCallback, void*, RenderCache&) {
       return Error("width must be in [160,4096]");
     };
+  }
   auto mutations = TakeMutations();
   auto revision = impl_->state.revision();
   impl_->elements.ClearDirty();
   return
       [mutations = std::move(mutations), revision, width, emit_snapshot, typed, consumed = false](
           TextMeasureCallback measure, void* context, RenderCache& layout) mutable -> std::string {
-        if (consumed) return Error("render task already consumed");
+        if (consumed) {
+          return Error("render task already consumed");
+        }
         consumed = true;
         try {
           auto status = layout.Apply(mutations);
-          if (!status.ok()) return Error(status.message());
+          if (!status.ok()) {
+            return Error(status.message());
+          }
           mutations.clear();
           return layout.Render(width, measure, context, revision, emit_snapshot, typed);
         } catch (...) {

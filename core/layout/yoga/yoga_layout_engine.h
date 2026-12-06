@@ -10,17 +10,23 @@ namespace templatex {
 struct TextMeasureInput {
   std::string text;
   float font_size;
-  int32_t font_weight, max_lines;
+  int32_t font_weight;
+  int32_t max_lines;
   uint8_t text_align;
-  float line_height, letter_spacing;
+  float line_height;
+  float letter_spacing;
   bool operator==(const TextMeasureInput&) const = default;
 };
 
 class YogaLayoutEngine final : public LayoutEngine {
  public:
   struct Statistics {
-    size_t created = 0, removed = 0, measurements = 0, layouts = 0;
+    size_t created = 0;
+    size_t removed = 0;
+    size_t measurements = 0;
+    size_t layouts = 0;
   };
+
   YogaLayoutEngine();
   ~YogaLayoutEngine() override;
   Status Layout(const ComponentNode& root, Size constraint, LayoutResult* result) override;

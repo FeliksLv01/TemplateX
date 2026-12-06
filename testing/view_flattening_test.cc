@@ -10,13 +10,17 @@
 #include "core/renderer/ui_wrapper/layout/layout_context.h"
 
 using namespace templatex;
+
 namespace {
 
 template <class T>
 std::vector<T> Ops(const MutationBatch& batch) {
   std::vector<T> ops;
-  for (const auto& op : batch)
-    if (auto item = std::get_if<T>(&op)) ops.push_back(*item);
+  for (const auto& op : batch) {
+    if (auto item = std::get_if<T>(&op)) {
+      ops.push_back(*item);
+    }
+  }
   return ops;
 }
 
@@ -60,8 +64,9 @@ void CheckCard() {
   auto frames = Ops<SetLayout>(mount);
   assert(frames.size() == 19 && frames[1].id == "r0-0" && frames[1].x == 13 && frames[1].y == 13);
   assert(frames[2].id == "r0-1" && frames[2].x == 53);
-  for (const auto& prop : Ops<SetProperty>(mount))
+  for (const auto& prop : Ops<SetProperty>(mount)) {
     assert(prop.name == "text" || (prop.name == "padding" && prop.id == "root"));
+  }
   assert(mount.size() < full_count / 4);
   std::cout << "Mount: 36 -> 19 nodes; " << full_count << " -> " << mount.size() << " operations\n";
 
@@ -69,10 +74,11 @@ void CheckCard() {
     auto ops = render(std::move(edit));
     auto creates = Ops<CreateNode>(ops);
     auto deletes = Ops<DeleteNode>(ops);
-    if (retained)
+    if (retained) {
       assert(creates.size() == 1 && creates.front().id == "r0" && deletes.empty());
-    else
+    } else {
       assert(deletes.size() == 1 && deletes.front().id == "r0" && creates.empty());
+    }
     auto inserts = Ops<InsertChild>(ops);
     assert(inserts.size() == (retained ? 3 : 2));
     auto removes = Ops<RemoveChild>(ops);
@@ -151,8 +157,9 @@ void CheckClippingAndRows() {
   assert(context.Apply(initial).ok() && context.Render(300, nullptr, nullptr, 1, false) == "{}");
   auto batch = context.TakeRenderBatch().mutations;
   auto creates = Ops<CreateNode>(batch);
-  for (auto id : {"clip", "row"})
+  for (auto id : {"clip", "row"}) {
     assert(std::any_of(creates.begin(), creates.end(), [&](auto& n) { return n.id == id; }));
+  }
   auto properties = Ops<SetProperty>(batch);
   assert(std::any_of(properties.begin(), properties.end(),
                      [](auto& p) { return p.id == "list" && p.name == "gap"; }));
@@ -163,6 +170,7 @@ void CheckClippingAndRows() {
   assert(std::none_of(removed.begin(), removed.end(), [](auto& op) { return op.id == "row"; }));
 }
 }  // namespace
+
 int main() {
   CheckSharedCard();
   CheckCard();

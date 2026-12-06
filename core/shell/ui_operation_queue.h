@@ -1,4 +1,5 @@
-#pragma once
+#ifndef TEMPLATEX_CORE_SHELL_UI_OPERATION_QUEUE_H_
+#define TEMPLATEX_CORE_SHELL_UI_OPERATION_QUEUE_H_
 
 #include <atomic>
 #include <cassert>
@@ -25,7 +26,8 @@ struct RenderCommit {
 // but are never compared to generate render operations.
 class UIOperationQueue final {
   struct State {
-    bool closed = false, scheduled = false;
+    bool closed = false;
+    bool scheduled = false;
     uint64_t committed = 0;
     std::unique_ptr<RenderCommit> pending;
     std::function<void(RenderCommit)> apply;
@@ -43,14 +45,19 @@ class UIOperationQueue final {
         schedule_frame_(std::move(schedule_frame)) {
     state_->apply = std::move(apply);
     state_->failed = std::move(failed);
-    if (renderer) state_->painting = std::make_shared<PaintingContext>(std::move(renderer));
+    if (renderer) {
+      state_->painting = std::make_shared<PaintingContext>(std::move(renderer));
+    }
   }
+
   ~UIOperationQueue() { Close(); }
+
   void Submit(RenderCommit commit, bool immediate = false) {
     assert(ui_->RunsTasksOnCurrentThread());
     if (state_->closed || commit.request_id <= state_->committed ||
-        (state_->pending && commit.request_id <= state_->pending->request_id))
+        (state_->pending && commit.request_id <= state_->pending->request_id)) {
       return;
+    }
     if (state_->pending) {
       auto& pending = *state_->pending;
       pending.batch.mutations.insert(pending.batch.mutations.end(),
@@ -62,11 +69,15 @@ class UIOperationQueue final {
     } else {
       state_->pending = std::make_unique<RenderCommit>(std::move(commit));
     }
-    if (state_->scheduled) return;
+    if (state_->scheduled) {
+      return;
+    }
     state_->scheduled = true;
     auto flush = [state = state_] {
       state->scheduled = false;
-      if (state->closed || !state->pending) return;
+      if (state->closed || !state->pending) {
+        return;
+      }
       auto commit = std::move(state->pending);
       auto painting = state->painting;
       if (painting) {
@@ -78,34 +89,44 @@ class UIOperationQueue final {
           state->apply = {};
           state->failed = {};
           state->painting.reset();
-          if (failed) failed(commit->request_id, status.message());
+          if (failed) {
+            failed(commit->request_id, status.message());
+          }
           return;
         }
       }
       state->committed = commit->request_id;
-      if (state->closed) return;
+      if (state->closed) {
+        return;
+      }
       // Closing from inside the callback clears state->apply. Keep its captures
       // alive until the invocation returns, even if the queue itself is deleted.
       auto apply = state->apply;
-      if (apply) apply(std::move(*commit));
+      if (apply) {
+        apply(std::move(*commit));
+      }
     };
     // A completed initial layout can mount on the next UI task. Waiting for
     // another vsync adds latency without coalescing an already visible tree.
     // Later commits retain frame batching; initial commits still coalesce FIFO
     // until this task runs, and Close cancels it through shared state.
-    if (immediate)
+    if (immediate) {
       flush();
-    else if (schedule_frame_ && state_->committed != 0)
+    } else if (schedule_frame_ && state_->committed != 0) {
       schedule_frame_(std::move(flush));
-    else
+    } else {
       ui_->Post(std::move(flush));
+    }
   }
+
   void Close() {
     assert(ui_->RunsTasksOnCurrentThread());
     state_->closed = true;
     state_->pending.reset();
     state_->apply = {};
-    if (state_->painting) state_->painting->Close();
+    if (state_->painting) {
+      state_->painting->Close();
+    }
     state_->painting.reset();
     state_->failed = {};
   }
@@ -116,3 +137,5 @@ class UIOperationQueue final {
   std::function<void(Task)> schedule_frame_;
 };
 }  // namespace templatex
+
+#endif  // TEMPLATEX_CORE_SHELL_UI_OPERATION_QUEUE_H_

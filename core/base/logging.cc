@@ -22,16 +22,24 @@ void SetLogFunction(LogFunction callback) {
 }
 
 void Log(LogLevel level, std::string_view message) noexcept {
-  if (emitting) return;
+  if (emitting) {
+    return;
+  }
   try {
     std::shared_ptr<const LogFunction> callback;
     {
       std::lock_guard lock(callback_mutex);
       callback = log_function;
     }
-    if (!callback) return;
+    if (!callback) {
+      return;
+    }
     emitting = true;
-    struct ResetEmission { ~ResetEmission() { emitting = false; } } reset;
+
+    struct ResetEmission {
+      ~ResetEmission() { emitting = false; }
+    } reset;
+
     (*callback)(level, message);
   } catch (...) {
     // Do not log a logging failure or let host code unwind through the engine.

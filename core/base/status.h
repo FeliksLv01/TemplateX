@@ -17,6 +17,7 @@ enum class StatusCode {
 class Status final {
  public:
   Status() = default;
+
   Status(StatusCode code, std::string message) : code_(code), message_(std::move(message)) {}
 
   static Status Ok();
@@ -25,7 +26,9 @@ class Status final {
   static Status Internal(std::string message);
 
   bool ok() const { return code_ == StatusCode::kOk; }
+
   StatusCode code() const { return code_; }
+
   const std::string& message() const { return message_; }
 
  private:

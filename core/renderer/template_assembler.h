@@ -1,4 +1,5 @@
-#pragma once
+#ifndef TEMPLATEX_CORE_RENDERER_TEMPLATE_ASSEMBLER_H_
+#define TEMPLATEX_CORE_RENDERER_TEMPLATE_ASSEMBLER_H_
 
 #include <functional>
 #include <memory>
@@ -59,3 +60,5 @@ class TemplateAssembler final {
   std::unique_ptr<Impl> impl_;
 };
 }  // namespace templatex
+
+#endif  // TEMPLATEX_CORE_RENDERER_TEMPLATE_ASSEMBLER_H_

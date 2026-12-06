@@ -2,3 +2,15 @@ BasedOnStyle: Google
 ColumnLimit: 100
 DerivePointerAlignment: false
 PointerAlignment: Left
+InsertBraces: true
+ShortNamespaceLines: 0
+IncludeBlocks: Regroup
+IncludeCategories:
+  - Regex: '^<(stddef|stdint|pthread)\.h>'
+    Priority: 1
+  - Regex: '^<[[:alnum:]_]+>'
+    Priority: 2
+  - Regex: '^<|"third_party/'
+    Priority: 3
+  - Regex: '.*'
+    Priority: 4

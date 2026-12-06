@@ -1,10 +1,12 @@
-#pragma once
+#ifndef TEMPLATEX_CORE_LAYOUT_TEXT_MEASURE_H_
+#define TEMPLATEX_CORE_LAYOUT_TEXT_MEASURE_H_
 
 #include <stddef.h>
 #include <stdint.h>
 
 // Borrowed UTF-8 bytes valid only during the measurement callback.
 enum TXTextAlignment { TXTextLeft, TXTextCenter, TXTextRight };
+
 typedef struct TXTextMeasureSpec {
   const char* text;
   size_t text_length;
@@ -15,6 +17,7 @@ typedef struct TXTextMeasureSpec {
   float line_height;
   float letter_spacing;
 } TXTextMeasureSpec;
+
 typedef void (*TXTypedTextMeasurer)(void*, const TXTextMeasureSpec*, float, int, float, int, float*,
                                     float*);
 
@@ -28,3 +31,5 @@ using TextMeasureCallback = void (*)(void* context, const char* json, float widt
                                      float* measured_height);
 }  // namespace templatex
 #endif
+
+#endif  // TEMPLATEX_CORE_LAYOUT_TEXT_MEASURE_H_

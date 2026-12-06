@@ -3,8 +3,8 @@
 #include <map>
 #include <string>
 
-#include "core/renderer/template_assembler.h"
 #include "core/layout/yoga/yoga_layout_engine.h"
+#include "core/renderer/template_assembler.h"
 
 using namespace templatex;
 
@@ -23,6 +23,7 @@ void Equivalent(const ComponentNode& root, const LayoutResult& actual, Size size
            std::abs(a.frame.height - b.frame.height) < .001f);
   }
 }
+
 ComponentNode Leaf(std::string id, float height = 20) {
   ComponentNode node;
   node.id = std::move(id);
@@ -93,11 +94,13 @@ int main() {
   run();
 
   YogaLayoutEngine measured;
-  int a_calls = 0, b_calls = 0;
+  int a_calls = 0;
+  int b_calls = 0;
   ComponentNode texts;
   texts.id = "texts";
   texts.layout.width = 300;
-  auto a = Leaf("a"), b = Leaf("b");
+  auto a = Leaf("a");
+  auto b = Leaf("b");
   a.layout.height.reset();
   b.layout.height.reset();
   a.measure_input = "one";
@@ -112,7 +115,8 @@ int main() {
   };
   texts.children = {a, b};
   assert(measured.Layout(texts, {300, NAN}, &result).ok());
-  int first_a = a_calls, first_b = b_calls;
+  int first_a = a_calls;
+  int first_b = b_calls;
   assert(first_a > 0 && first_b > 0);
   assert(measured.Layout(texts, {300, NAN}, &result).ok());
   assert(a_calls == first_a && b_calls == first_b && measured.statistics().layouts == 1);
@@ -206,7 +210,9 @@ int main() {
   assert(instance.UpdateData(R"({"a":"two"})") == "{}");
   render();
   assert(calls.size() == 3);
-  for (const auto& [input, count] : initial) assert(calls.at(input) == count);
+  for (const auto& [input, count] : initial) {
+    assert(calls.at(input) == count);
+  }
   // Each task transfers its dirty work in Engine order; a later paint-only
   // task uses the frames produced by the preceding size change.
   TemplateAssembler queued;
@@ -267,11 +273,13 @@ int main() {
       retry.Load(
           R"({"template":{"root":{"id":"text","type":"Text","props":{"text":"${data.text}"}}},"data":{"text":"one"}})") ==
       "{}");
+
   struct Measurement {
     bool fail = false;
     int calls = 0;
     float height = 20;
   } measurement;
+
   auto retry_measure = [](void* context, const char*, float, int, float, int, float* w, float* h) {
     auto& state = *static_cast<Measurement*>(context);
     ++state.calls;
@@ -321,5 +329,7 @@ int main() {
   assert(composed.PrepareRender(300)(measure, &calls, composition_cache).find("error") ==
          std::string::npos);
   assert(calls.size() == 3);
-  for (const auto& [input, count] : initial) assert(calls.at(input) == count);
+  for (const auto& [input, count] : initial) {
+    assert(calls.at(input) == count);
+  }
 }

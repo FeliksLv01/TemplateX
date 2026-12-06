@@ -6,12 +6,14 @@
 #include <type_traits>
 
 #include "core/base/threading/actor.h"
-#include "core/renderer/template_assembler.h"
 #include "core/renderer/renderer.h"
+#include "core/renderer/template_assembler.h"
 #include "core/shell/shell.h"
 #include "platform/common/render_batch.h"
 
 using namespace templatex;
+
+namespace {
 
 class ManualRunner final : public TaskRunner {
  public:
@@ -19,7 +21,9 @@ class ManualRunner final : public TaskRunner {
     tasks.push_back(std::move(task));
     return true;
   }
+
   bool RunsTasksOnCurrentThread() const override { return true; }
+
   void Drain() {
     while (!tasks.empty()) {
       auto task = std::move(tasks.front());
@@ -27,6 +31,7 @@ class ManualRunner final : public TaskRunner {
       task();
     }
   }
+
   std::deque<Task> tasks;
 };
 
@@ -61,29 +66,41 @@ class RecordingRenderer final : public Renderer {
     }
     return Status::Ok();
   }
+
   std::set<std::string> nodes;
   std::map<std::string, Rect> frames;
   Size size;
-  size_t creates = 0, deletes = 0, layouts = 0;
+  size_t creates = 0;
+  size_t deletes = 0;
+  size_t layouts = 0;
   MutationBatch operations;
 };
 
 const char* instance =
     R"({"template":{"root":{"id":"root","type":"Column","style":{"padding":10},"children":[{"id":"container","type":"Column","style":{"padding":5,"backgroundColor":"#FFFFFF"},"children":[{"id":"image","type":"Image","style":{"width":40,"height":20},"props":{"url":"${data.url}"}}]}]}},"data":{"url":"one"}})";
 
+}  // namespace
+
 int main() {
   // Actor failures are terminal and release their implementation on its runner.
   for (bool factory_failure : {false, true}) {
     auto runner = std::make_shared<ManualRunner>();
-    int failures = 0, destroyed = 0, operations = 0;
+    int failures = 0;
+    int destroyed = 0;
+    int operations = 0;
+
     struct Owned {
       int& destroyed;
+
       ~Owned() { ++destroyed; }
     };
+
     Actor<Owned> actor(
         runner,
         [&]() -> std::unique_ptr<Owned> {
-          if (factory_failure) throw std::runtime_error("factory");
+          if (factory_failure) {
+            throw std::runtime_error("factory");
+          }
           return std::unique_ptr<Owned>(new Owned{destroyed});
         },
         [&] { ++failures; });
@@ -125,7 +142,8 @@ int main() {
   assert(renderer.size.width == 300 && renderer.size.height == 50);
   assert(layout.TakeRenderBatch().mutations.empty());
   assert(render().mutations.empty());
-  const auto requests = layout.layout_requests, prepared = layout.prepared_layout_nodes;
+  const auto requests = layout.layout_requests;
+  const auto prepared = layout.prepared_layout_nodes;
   assert(source.UpdateData(R"({"url":"two"})") == "{}");
   auto paint = render();
   assert(paint.mutations.size() == 1 &&
@@ -139,8 +157,11 @@ int main() {
   assert(source.Load(moved) == "{}");
   auto moved_batch = render();
   assert(renderer.creates == 3 && renderer.frames.at("container").x == 20);
-  for (const auto& op : moved_batch.mutations)
-    if (const auto* frame = std::get_if<SetLayout>(&op)) assert(frame->id != "image");
+  for (const auto& op : moved_batch.mutations) {
+    if (const auto* frame = std::get_if<SetLayout>(&op)) {
+      assert(frame->id != "image");
+    }
+  }
   // A recreated node needs a frame even if its ID, type and geometry are equal.
   assert(source.Load(
              R"({"template":{"root":{"id":"root","type":"Column","children":[]}},"data":{}})") ==
@@ -148,9 +169,11 @@ int main() {
   assert(source.Load(moved) == "{}");
   auto recreated = render();
   bool image_frame = false;
-  for (const auto& op : recreated.mutations)
-    if (const auto* frame = std::get_if<SetLayout>(&op); frame && frame->id == "image")
+  for (const auto& op : recreated.mutations) {
+    if (const auto* frame = std::get_if<SetLayout>(&op); frame && frame->id == "image") {
       image_frame = true;
+    }
+  }
   assert(image_frame && renderer.creates == 5 && renderer.deletes == 2);
 
   // A failed measurement must not lose the mount or its later property update.
@@ -175,9 +198,11 @@ int main() {
   assert(recovered_renderer.Apply(recovered).ok() && recovered_renderer.creates == 1 &&
          recovered_renderer.layouts == 1);
   std::vector<std::string> texts;
-  for (const auto& op : recovered.mutations)
-    if (auto* property = std::get_if<SetProperty>(&op); property && property->name == "text")
+  for (const auto& op : recovered.mutations) {
+    if (auto* property = std::get_if<SetProperty>(&op); property && property->name == "text") {
       texts.push_back(std::get<std::string>(property->value->storage()));
+    }
+  }
   assert((texts == std::vector<std::string>{"second"}));
 
   auto ui = std::make_shared<ManualRunner>();
@@ -226,7 +251,9 @@ int main() {
       ui,
       [&](RenderCommit commit) {
         reentrant_ids.push_back(commit.request_id);
-        if (commit.request_id == 1) reentrant_pointer->Submit({2, "", "", {}});
+        if (commit.request_id == 1) {
+          reentrant_pointer->Submit({2, "", "", {}});
+        }
       },
       [&](Task task) { frames.push_back(std::move(task)); });
   reentrant_pointer = &reentrant;
@@ -264,7 +291,8 @@ int main() {
   // Real Shell caller delivers the typed stream, not only compatibility JSON.
   auto platform_renderer = std::make_shared<RecordingRenderer>();
   auto& shell_renderer = *platform_renderer;
-  size_t results = 0, deliveries = 0;
+  size_t results = 0;
+  size_t deliveries = 0;
   Shell shell(
       TaskRunners::Create(ThreadStrategy::kAllOnUI, ui), nullptr, nullptr, [] {},
       [&](RenderCommit commit) {
@@ -283,9 +311,11 @@ int main() {
   assert(results == 3 && deliveries == 1 && frames.empty());
   assert(deliveries == 1 && shell_renderer.creates == 3 && shell_renderer.layouts == 3);
   std::vector<std::string> urls;
-  for (const auto& op : shell_renderer.operations)
-    if (auto* property = std::get_if<SetProperty>(&op); property && property->name == "url")
+  for (const auto& op : shell_renderer.operations) {
+    if (auto* property = std::get_if<SetProperty>(&op); property && property->name == "url") {
       urls.push_back(std::get<std::string>(property->value->storage()));
+    }
+  }
   assert((urls == std::vector<std::string>{"one", "two", "three"}));
   shell.Close();
   ui->Drain();
@@ -294,16 +324,21 @@ int main() {
    public:
     int calls = 0;
     bool throws = false;
+
     Status Apply(const RenderBatch&) override {
       ++calls;
-      if (throws) throw std::runtime_error("platform throw");
+      if (throws) {
+        throw std::runtime_error("platform throw");
+      }
       return Status::Internal("platform rejected batch");
     }
   };
+
   for (bool throws : {false, true}) {
     auto failing = std::make_shared<FailingRenderer>();
     failing->throws = throws;
-    int reports = 0, delivered = 0;
+    int reports = 0;
+    int delivered = 0;
     UIOperationQueue rejected(
         ui, [&](RenderCommit) { ++delivered; }, {}, failing,
         [&](uint64_t, const std::string& error) {

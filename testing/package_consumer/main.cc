@@ -19,7 +19,9 @@ int main() {
   }
 #ifndef EXPRESSION_ONLY
   templatex::TemplateAssembler instance;
-  if (instance.UpdateTheme(R"({"color":{},"font":{}})") != "{}") return 8;
+  if (instance.UpdateTheme(R"({"color":{},"font":{}})") != "{}") {
+    return 8;
+  }
   if (instance.Load(R"({"template":{"root":{"id":"root","type":"View"}},"data":{}})") != "{}") {
     return 4;
   }
@@ -27,13 +29,20 @@ int main() {
   if (!TemplateXSetLogCallback(
           &errors,
           [](void* context, int level, const char*, size_t length) {
-            if (level == TemplateXLogError && length) ++*static_cast<int*>(context);
+            if (level == TemplateXLogError && length) {
+              ++*static_cast<int*>(context);
+            }
           },
-          nullptr))
+          nullptr)) {
     return 5;
+  }
   const bool rejected = instance.Load("{") != "{}";
-  if (!TemplateXSetLogCallback(nullptr, nullptr, nullptr)) return 6;
-  if (!rejected || errors != 1) return 7;
+  if (!TemplateXSetLogCallback(nullptr, nullptr, nullptr)) {
+    return 6;
+  }
+  if (!rejected || errors != 1) {
+    return 7;
+  }
 #endif
   return 0;
 }

@@ -1,4 +1,5 @@
-#pragma once
+#ifndef TEMPLATEX_CORE_COMPONENT_PROPERTY_CATALOG_H_
+#define TEMPLATEX_CORE_COMPONENT_PROPERTY_CATALOG_H_
 
 #include <cstddef>
 #include <cstdint>
@@ -117,12 +118,14 @@ enum class PropertyValueType : uint8_t {
   kBorderShorthand,
   kBoxShadow
 };
+
 struct BorderShorthand {
   double width = 0;
   std::string style;
   std::string color;
   bool operator==(const BorderShorthand&) const = default;
 };
+
 std::optional<BorderShorthand> ParseBorderShorthand(std::string_view input);
 enum class UpdateScope : uint8_t {
   kPaint = 1,
@@ -131,6 +134,7 @@ enum class UpdateScope : uint8_t {
   kStructure = 8,
   kEvent = 16
 };
+
 struct PropertyDefinition {
   PropertyId id;
   std::string_view name;
@@ -140,6 +144,7 @@ struct PropertyDefinition {
 };
 
 enum class ComponentSupport : uint8_t { kImplemented, kPlaceholder };
+
 struct ComponentDefinition {
   ComponentType type;
   std::string_view name;
@@ -147,10 +152,12 @@ struct ComponentDefinition {
   ComponentSupport support;
 };
 enum class EventPayloadType : uint8_t { kObject };
+
 struct EventDefinition {
   std::string_view name;
   EventPayloadType payload_type;
 };
+
 const ComponentDefinition* FindComponent(std::string_view name);
 const PropertyDefinition* PropertyById(uint16_t id);
 bool IsCatalogPlatformComponent(std::string_view name);
@@ -170,3 +177,5 @@ void ApplyDimensionProperty(PropertyId property, const Value& value, LayoutStyle
 bool AffectsLayout(UpdateScope scope);
 
 }  // namespace templatex
+
+#endif  // TEMPLATEX_CORE_COMPONENT_PROPERTY_CATALOG_H_

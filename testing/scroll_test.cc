@@ -1,10 +1,10 @@
-#include <rapidjson/document.h>
-
 #include <cassert>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <string>
+
+#include <rapidjson/document.h>
 
 #include "core/renderer/template_assembler.h"
 
@@ -15,6 +15,7 @@ void Measure(void*, const char*, float width, int, float, int, float* measured_w
   *measured_height = 20;
 }
 }  // namespace
+
 int main() {
   const auto path =
       std::filesystem::path(__FILE__).parent_path().parent_path() / "examples/shared/scroll.json";
@@ -30,12 +31,20 @@ int main() {
   const auto render = instance.Render(390, Measure);
   result.Parse(render.c_str());
   assert(!result.HasParseError() && !result.HasMember("error"));
-  double viewport = 0, content = 0, horizontal_content = 0;
+  double viewport = 0;
+  double content = 0;
+  double horizontal_content = 0;
   for (const auto& node : result["nodes"].GetArray()) {
     const std::string id = node["id"].GetString();
-    if (id == "vertical") viewport = node["height"].GetDouble();
-    if (id == "body") content = node["height"].GetDouble();
-    if (id == "strip") horizontal_content = node["width"].GetDouble();
+    if (id == "vertical") {
+      viewport = node["height"].GetDouble();
+    }
+    if (id == "body") {
+      content = node["height"].GetDouble();
+    }
+    if (id == "strip") {
+      horizontal_content = node["width"].GetDouble();
+    }
   }
   assert(viewport == 260 && content >= 30 * 72);
   assert(horizontal_content >= 10 * 150);

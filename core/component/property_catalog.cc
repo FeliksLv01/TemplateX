@@ -10,7 +10,7 @@ namespace templatex {
 namespace {
 #include "core/component/generated_components.inc"
 #include "core/component/generated_platform_components.inc"
-constexpr std::array properties = {
+constexpr std::array kProperties = {
     PropertyDefinition{PropertyId::kDisplay, "display", PropertyDomain::kStyle,
                        PropertyValueType::kDisplay, UpdateScope::kLayout},
     PropertyDefinition{PropertyId::kPosition, "position", PropertyDomain::kStyle,
@@ -164,8 +164,11 @@ constexpr std::array properties = {
                        PropertyValueType::kOverflow, UpdateScope::kPaint},
 };
 #include "core/component/generated_property_support.inc"
+
 bool Supports(ComponentType component, PropertyId property) {
-  if (auto generated = GeneratedSupports(component, property)) return *generated;
+  if (auto generated = GeneratedSupports(component, property)) {
+    return *generated;
+  }
   switch (property) {
     case PropertyId::kSrc:
     case PropertyId::kMode:
@@ -175,159 +178,242 @@ bool Supports(ComponentType component, PropertyId property) {
   }
 }
 }  // namespace
+
 std::optional<BorderShorthand> ParseBorderShorthand(std::string_view input) {
   std::istringstream stream{std::string(input)};
   std::string part;
   BorderShorthand result;
-  bool has_width = false, has_style = false, has_color = false;
+  bool has_width = false;
+  bool has_style = false;
+  bool has_color = false;
   while (stream >> part) {
     if (part[0] == '#') {
-      if (has_color || (part.size() != 7 && part.size() != 9)) return std::nullopt;
-      for (size_t i = 1; i < part.size(); ++i)
-        if (!std::isxdigit(static_cast<unsigned char>(part[i]))) return std::nullopt;
+      if (has_color || (part.size() != 7 && part.size() != 9)) {
+        return std::nullopt;
+      }
+      for (size_t i = 1; i < part.size(); ++i) {
+        if (!std::isxdigit(static_cast<unsigned char>(part[i]))) {
+          return std::nullopt;
+        }
+      }
       result.color = part;
       has_color = true;
     } else if (part == "solid" || part == "dashed" || part == "dotted" || part == "double" ||
                part == "groove" || part == "ridge" || part == "inset" || part == "outset" ||
                part == "hidden" || part == "none") {
-      if (has_style) return std::nullopt;
+      if (has_style) {
+        return std::nullopt;
+      }
       result.style = part;
       has_style = true;
     } else {
-      if (has_width) return std::nullopt;
-      if (part.ends_with("px")) part.resize(part.size() - 2);
+      if (has_width) {
+        return std::nullopt;
+      }
+      if (part.ends_with("px")) {
+        part.resize(part.size() - 2);
+      }
       char* end = nullptr;
       const double width = std::strtod(part.c_str(), &end);
-      if (end == part.c_str() || *end || !std::isfinite(width) || width < 0 || width > 10000)
+      if (end == part.c_str() || *end || !std::isfinite(width) || width < 0 || width > 10000) {
         return std::nullopt;
+      }
       result.width = width;
       has_width = true;
     }
   }
   return has_width && has_style && has_color ? std::optional(result) : std::nullopt;
 }
+
 const ComponentDefinition* FindComponent(std::string_view name) {
-  for (const auto& definition : components)
-    if (definition.name == name) return &definition;
+  for (const auto& definition : components) {
+    if (definition.name == name) {
+      return &definition;
+    }
+  }
   return nullptr;
 }
+
 bool IsCatalogPlatformComponent(std::string_view name) {
   return GeneratedIsPlatformComponent(name);
 }
+
 std::optional<std::string_view> CatalogPlatformPropType(std::string_view component,
                                                         std::string_view name) {
   return GeneratedPlatformPropType(component, name);
 }
+
 size_t CatalogPlatformPropCount(std::string_view component) {
   return GeneratedPlatformPropCount(component);
 }
+
 bool CatalogPlatformChildren(std::string_view component) {
   return GeneratedPlatformChildren(component);
 }
+
 bool CatalogSupportsNodeField(std::string_view component, std::string_view field) {
   return GeneratedSupportsNodeField(component, field);
 }
+
 const PropertyDefinition* PropertyById(uint16_t id) {
   static const auto by_id = [] {
     std::array<const PropertyDefinition*, 256> result{};
-    for (auto& property : properties) result[static_cast<uint8_t>(property.id)] = &property;
+    for (auto& property : kProperties) {
+      result[static_cast<uint8_t>(property.id)] = &property;
+    }
     return result;
   }();
   return id < by_id.size() ? by_id[id] : nullptr;
 }
+
 std::string_view ComponentName(ComponentType type) {
-  for (const auto& definition : components)
-    if (definition.type == type) return definition.name;
+  for (const auto& definition : components) {
+    if (definition.type == type) {
+      return definition.name;
+    }
+  }
   return {};
 }
+
 const EventDefinition* FindEvent(ComponentType component, std::string_view name) {
-  static constexpr EventDefinition press{"press", EventPayloadType::kObject};
-  static constexpr EventDefinition load{"load", EventPayloadType::kObject};
-  static constexpr EventDefinition error{"error", EventPayloadType::kObject};
-  static constexpr EventDefinition change{"change", EventPayloadType::kObject};
-  if (component == ComponentType::kCheckBox) return name == change.name ? &change : nullptr;
-  static constexpr EventDefinition input{"input", EventPayloadType::kObject};
-  if (component == ComponentType::kTextField && name == input.name) return &input;
-  if (component == ComponentType::kImage) {
-    if (name == load.name) return &load;
-    if (name == error.name) return &error;
+  static constexpr EventDefinition kPress{"press", EventPayloadType::kObject};
+  static constexpr EventDefinition kLoad{"load", EventPayloadType::kObject};
+  static constexpr EventDefinition kError{"error", EventPayloadType::kObject};
+  static constexpr EventDefinition kChange{"change", EventPayloadType::kObject};
+  if (component == ComponentType::kCheckBox) {
+    return name == kChange.name ? &kChange : nullptr;
   }
-  if (name != press.name) return nullptr;
-  for (const auto& definition : components)
-    if (definition.type == component && definition.support == ComponentSupport::kImplemented)
-      return &press;
+  static constexpr EventDefinition kInput{"input", EventPayloadType::kObject};
+  if (component == ComponentType::kTextField && name == kInput.name) {
+    return &kInput;
+  }
+  if (component == ComponentType::kImage) {
+    if (name == kLoad.name) {
+      return &kLoad;
+    }
+    if (name == kError.name) {
+      return &kError;
+    }
+  }
+  if (name != kPress.name) {
+    return nullptr;
+  }
+  for (const auto& definition : components) {
+    if (definition.type == component && definition.support == ComponentSupport::kImplemented) {
+      return &kPress;
+    }
+  }
   return nullptr;
 }
+
 const PropertyDefinition* FindProperty(ComponentType component, PropertyDomain domain,
                                        std::string_view name) {
-  for (const auto& definition : components)
-    if (definition.type == component && definition.support == ComponentSupport::kPlaceholder)
+  for (const auto& definition : components) {
+    if (definition.type == component && definition.support == ComponentSupport::kPlaceholder) {
       return nullptr;
-  for (const auto& property : properties)
-    if (property.domain == domain && property.name == name && Supports(component, property.id))
+    }
+  }
+  for (const auto& property : kProperties) {
+    if (property.domain == domain && property.name == name && Supports(component, property.id)) {
       return &property;
+    }
+  }
   return nullptr;
 }
+
 bool ValidateProperty(const PropertyDefinition& property, const Value& value, std::string* error) {
   auto reject = [&](std::string message) {
-    if (error) *error = std::move(message);
+    if (error) {
+      *error = std::move(message);
+    }
     return false;
   };
   auto radius_number = [](const Value& item) {
     auto n = std::get_if<double>(&item.storage());
-    if (n) return std::isfinite(*n) && *n >= 0 && *n <= 10000;
+    if (n) {
+      return std::isfinite(*n) && *n >= 0 && *n <= 10000;
+    }
     auto text = std::get_if<std::string>(&item.storage());
-    if (!text || text->size() < 2 || text->back() != '%') return false;
+    if (!text || text->size() < 2 || text->back() != '%') {
+      return false;
+    }
     const auto number = text->substr(0, text->size() - 1);
-    if (number[0] < '0' || number[0] > '9') return false;
+    if (number[0] < '0' || number[0] > '9') {
+      return false;
+    }
     char* end = nullptr;
     const double percent = std::strtod(number.c_str(), &end);
     return end != number.c_str() && !*end && std::isfinite(percent) && percent >= 0 &&
            percent <= 10000;
   };
   auto corner_radius = [&](const Value& item) {
-    if (radius_number(item)) return true;
+    if (radius_number(item)) {
+      return true;
+    }
     auto pair = std::get_if<Value::Array>(&item.storage());
     return pair && pair->size() == 2 && radius_number((*pair)[0]) && radius_number((*pair)[1]);
   };
   auto border_color = [](const Value& item) {
     auto color = std::get_if<std::string>(&item.storage());
-    if (!color || (color->size() != 7 && color->size() != 9) || (*color)[0] != '#') return false;
-    for (size_t i = 1; i < color->size(); ++i)
-      if (!std::isxdigit(static_cast<unsigned char>((*color)[i]))) return false;
+    if (!color || (color->size() != 7 && color->size() != 9) || (*color)[0] != '#') {
+      return false;
+    }
+    for (size_t i = 1; i < color->size(); ++i) {
+      if (!std::isxdigit(static_cast<unsigned char>((*color)[i]))) {
+        return false;
+      }
+    }
     return true;
   };
   auto border_style = [](const Value& item) {
     auto name = std::get_if<std::string>(&item.storage());
-    if (!name) return false;
+    if (!name) {
+      return false;
+    }
     for (auto style : {"solid", "dashed", "dotted", "double", "groove", "ridge", "inset", "outset",
-                       "hidden", "none"})
-      if (*name == style) return true;
+                       "hidden", "none"}) {
+      if (*name == style) {
+        return true;
+      }
+    }
     return false;
   };
   auto sides = [&](bool (*valid)(const Value&)) {
-    if (valid(value)) return true;
+    if (valid(value)) {
+      return true;
+    }
     auto parts = std::get_if<Value::Array>(&value.storage());
-    if (!parts || parts->empty() || parts->size() > 4) return false;
-    for (const auto& part : *parts)
-      if (!valid(part)) return false;
+    if (!parts || parts->empty() || parts->size() > 4) {
+      return false;
+    }
+    for (const auto& part : *parts) {
+      if (!valid(part)) {
+        return false;
+      }
+    }
     return true;
   };
   switch (property.type) {
     case PropertyValueType::kBoxShadow: {
       auto layers = std::get_if<Value::Array>(&value.storage());
-      if (!layers) return reject("must be an array of [x, y, blur, spread, inset, color]");
+      if (!layers) {
+        return reject("must be an array of [x, y, blur, spread, inset, color]");
+      }
       for (const auto& layer : *layers) {
         auto tuple = std::get_if<Value::Array>(&layer.storage());
-        if (!tuple || tuple->size() != 6) return reject("each shadow must have six values");
+        if (!tuple || tuple->size() != 6) {
+          return reject("each shadow must have six values");
+        }
         for (size_t i = 0; i < 4; ++i) {
           auto n = std::get_if<double>(&(*tuple)[i].storage());
-          if (!n || !std::isfinite(*n) || (i == 2 && *n < 0) || std::abs(*n) > 10000)
+          if (!n || !std::isfinite(*n) || (i == 2 && *n < 0) || std::abs(*n) > 10000) {
             return reject("invalid shadow length");
+          }
         }
         auto inset = std::get_if<double>(&(*tuple)[4].storage());
-        if (!inset || (*inset != 0 && *inset != 1) || !border_color((*tuple)[5]))
+        if (!inset || (*inset != 0 && *inset != 1) || !border_color((*tuple)[5])) {
           return reject("shadow requires inset 0/1 and #RRGGBB/#RRGGBBAA color");
+        }
       }
       return true;
     }
@@ -352,13 +438,18 @@ bool ValidateProperty(const PropertyDefinition& property, const Value& value, st
       return corner_radius(value) ||
              reject("must be a nonnegative number or [horizontal, vertical]");
     case PropertyValueType::kRadiusShorthand: {
-      if (radius_number(value)) return true;
+      if (radius_number(value)) {
+        return true;
+      }
       auto corners = std::get_if<Value::Array>(&value.storage());
-      if (!corners || corners->empty() || corners->size() > 4)
+      if (!corners || corners->empty() || corners->size() > 4) {
         return reject("must be a number or 1 to 4 corner radii");
-      for (const auto& corner : *corners)
-        if (!corner_radius(corner))
+      }
+      for (const auto& corner : *corners) {
+        if (!corner_radius(corner)) {
           return reject("each corner must be a number or [horizontal, vertical]");
+        }
+      }
       return true;
     }
     case PropertyValueType::kDisplay: {
@@ -389,8 +480,9 @@ bool ValidateProperty(const PropertyDefinition& property, const Value& value, st
       }
       if (property.id == PropertyId::kValue) {
         if (const auto* text = std::get_if<std::string>(&value.storage());
-            text && text->find_first_of("\r\n") != std::string::npos)
+            text && text->find_first_of("\r\n") != std::string::npos) {
           return reject("must be single-line text");
+        }
       }
       return std::get_if<std::string>(&value.storage()) != nullptr || reject("must be string");
     case PropertyValueType::kColor: {
@@ -423,8 +515,9 @@ bool ValidateProperty(const PropertyDefinition& property, const Value& value, st
              reject("must be hidden or visible");
     }
     case PropertyValueType::kDimension: {
-      if (auto keyword = std::get_if<std::string>(&value.storage()))
+      if (auto keyword = std::get_if<std::string>(&value.storage())) {
         return *keyword == "auto" || reject("must be number in [0,10000] or auto");
+      }
       break;
     }
     default:
@@ -433,24 +526,31 @@ bool ValidateProperty(const PropertyDefinition& property, const Value& value, st
   auto number = std::get_if<double>(&value.storage());
   if (!number || !std::isfinite(*number) ||
       (property.type == PropertyValueType::kLetterSpacing ? (*number < -20 || *number > 100)
-                                                          : (*number < 0 || *number > 10000)))
+                                                          : (*number < 0 || *number > 10000))) {
     return reject(property.type == PropertyValueType::kLetterSpacing
                       ? "must be number in [-20,100]"
                       : "must be number in [0,10000]");
-  if (property.type == PropertyValueType::kLineHeight && *number > 512)
+  }
+  if (property.type == PropertyValueType::kLineHeight && *number > 512) {
     return reject("must be number in [0,512]");
-  if (property.type == PropertyValueType::kAspectRatio && *number == 0)
+  }
+  if (property.type == PropertyValueType::kAspectRatio && *number == 0) {
     return reject("must be positive");
-  if (property.type == PropertyValueType::kFontSize && (*number < 1 || *number > 256))
+  }
+  if (property.type == PropertyValueType::kFontSize && (*number < 1 || *number > 256)) {
     return reject("must be number in [1,256]");
+  }
   if (property.type == PropertyValueType::kFontWeight &&
-      (*number < 100 || *number > 900 || std::fmod(*number, 100) != 0))
+      (*number < 100 || *number > 900 || std::fmod(*number, 100) != 0)) {
     return reject("must be 100, 200, ..., 900");
+  }
   if (property.type == PropertyValueType::kMaxLines &&
-      (*number != std::floor(*number) || *number > 100))
+      (*number != std::floor(*number) || *number > 100)) {
     return reject("must be integer in [0,100]");
+  }
   return true;
 }
+
 void ApplyLayoutProperty(PropertyId property, float value, LayoutStyle* style) {
   switch (property) {
     case PropertyId::kHeight:
@@ -490,14 +590,17 @@ void ApplyLayoutProperty(PropertyId property, float value, LayoutStyle* style) {
       break;
   }
 }
+
 void ApplyDimensionProperty(PropertyId property, const Value& value, LayoutStyle* style) {
   const auto* number = std::get_if<double>(&value.storage());
   const auto dimension = number ? std::optional<float>(static_cast<float>(*number)) : std::nullopt;
-  if (property == PropertyId::kWidth)
+  if (property == PropertyId::kWidth) {
     style->width = dimension;
-  else if (property == PropertyId::kHeight)
+  } else if (property == PropertyId::kHeight) {
     style->height = dimension;
+  }
 }
+
 bool AffectsLayout(UpdateScope scope) {
   return scope == UpdateScope::kLayout || scope == UpdateScope::kMeasure ||
          scope == UpdateScope::kStructure;

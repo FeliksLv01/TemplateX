@@ -15,8 +15,11 @@ namespace templatex {
 class StateStore final {
  public:
   StateStore() = default;
+
   explicit StateStore(size_t node_limit) : node_limit_(node_limit) {}
+
   Revision revision() const { return revision_; }
+
   const Value& root() const { return root_; }
 
   // Prepare never publishes. The caller evaluates/validates bindings before
@@ -28,10 +31,12 @@ class StateStore final {
                  const std::optional<std::string>& before,
                  const std::function<Status(size_t, const Value&)>& publish);
   Status IndexRows(const std::string& field);
+
   void CommitReplacement(StateStore validated) {
     validated.revision_ = revision_ + 1;
     *this = std::move(validated);
   }
+
   const Value* ReadTopLevel(std::string_view key) const;
 
  private:

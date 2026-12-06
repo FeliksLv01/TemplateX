@@ -1,4 +1,5 @@
-#pragma once
+#ifndef TEMPLATEX_CORE_RENDERER_UI_WRAPPER_LAYOUT_LAYOUT_CONTEXT_H_
+#define TEMPLATEX_CORE_RENDERER_UI_WRAPPER_LAYOUT_LAYOUT_CONTEXT_H_
 
 #include <memory>
 #include <string>
@@ -41,3 +42,5 @@ class LayoutContext final {
   std::unique_ptr<Impl> impl_;
 };
 }  // namespace templatex
+
+#endif  // TEMPLATEX_CORE_RENDERER_UI_WRAPPER_LAYOUT_LAYOUT_CONTEXT_H_

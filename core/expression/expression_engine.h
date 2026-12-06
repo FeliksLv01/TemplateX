@@ -31,12 +31,14 @@ struct ExpressionLimits {
   size_t value_nodes = 10000;
   size_t string_bytes = 65536;
 };
+
 struct ExpressionResult {
   Value value;
   // Conservative JSON Pointer subscriptions, including ancestors of accesses.
   std::set<std::string> reads;
   size_t steps = 0;
 };
+
 // Owned by one assembler. Counts from a successful scan can be charged again
 // when another binding evaluates against the same immutable data snapshot.
 class ExpressionInputCache final {

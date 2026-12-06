@@ -2,8 +2,8 @@
 #include <cmath>
 #include <string>
 
-#include "core/renderer/template_assembler.h"
 #include "core/layout/yoga/yoga_layout_engine.h"
+#include "core/renderer/template_assembler.h"
 
 using namespace templatex;
 
@@ -30,8 +30,11 @@ int main() {
   YogaLayoutEngine yoga;
   LayoutResult result;
   auto frame = [&](const char* id) {
-    for (const auto& item : result.frames)
-      if (item.component_id == id) return item.frame;
+    for (const auto& item : result.frames) {
+      if (item.component_id == id) {
+        return item.frame;
+      }
+    }
     assert(false);
     return result.frames.front().frame;
   };

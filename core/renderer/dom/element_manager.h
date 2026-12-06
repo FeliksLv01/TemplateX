@@ -1,4 +1,5 @@
-#pragma once
+#ifndef TEMPLATEX_CORE_RENDERER_DOM_ELEMENT_MANAGER_H_
+#define TEMPLATEX_CORE_RENDERER_DOM_ELEMENT_MANAGER_H_
 
 #include <map>
 #include <string_view>
@@ -15,6 +16,7 @@ class ElementManager final {
   ~ElementManager();
   ElementManager(const ElementManager&) = delete;
   ElementManager& operator=(const ElementManager&) = delete;
+
   struct Statistics {
     // Committed nodes only; candidate evaluation/transport copies are excluded.
     size_t created = 0;
@@ -22,11 +24,15 @@ class ElementManager final {
     size_t reused = 0;
     size_t mutations = 0;
   };
+
   const std::shared_ptr<Element>& root() const { return root_; }
+
   Element* Find(std::string_view id) const;
+
   Element* Find(NodeHandle handle) const {
     return handle < handles_.size() ? handles_[handle] : nullptr;
   }
+
   const Statistics& statistics() const { return statistics_; }
 
   // Candidate must be detached and fully evaluated. Validate and allocate the
@@ -58,3 +64,5 @@ class ElementManager final {
 };
 
 }  // namespace templatex
+
+#endif  // TEMPLATEX_CORE_RENDERER_DOM_ELEMENT_MANAGER_H_

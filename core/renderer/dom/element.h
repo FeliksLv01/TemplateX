@@ -1,4 +1,5 @@
-#pragma once
+#ifndef TEMPLATEX_CORE_RENDERER_DOM_ELEMENT_H_
+#define TEMPLATEX_CORE_RENDERER_DOM_ELEMENT_H_
 
 #include <array>
 #include <cstdint>
@@ -21,17 +22,21 @@ template <class T>
 class ColdPayload {
  public:
   bool HasValue() const { return bool(data_); }
+
   const T& Get() const {
     static const T defaults{};
     return data_ ? *data_ : defaults;
   }
+
   T& Write() {
-    if (!data_)
+    if (!data_) {
       data_ = std::make_shared<T>();
-    else if (data_.use_count() != 1)
+    } else if (data_.use_count() != 1) {
       data_ = std::make_shared<T>(*data_);
+    }
     return *data_;
   }
+
   bool operator==(const ColdPayload& other) const {
     return data_ == other.data_ || Get() == other.Get();
   }
@@ -44,30 +49,40 @@ class ColdPayload {
 class ComponentString {
  public:
   ComponentString() = default;
+
   template <const std::string& persistent>
   static ComponentString Default() {
     ComponentString result;
     result.text_ = std::shared_ptr<const std::string>(std::shared_ptr<void>{}, &persistent);
     return result;
   }
+
   ComponentString& operator=(std::string text) {
-    if (text.empty())
+    if (text.empty()) {
       text_.reset();
-    else
+    } else {
       text_ = std::make_shared<const std::string>(std::move(text));
+    }
     return *this;
   }
+
   operator const std::string&() const {
     static const std::string empty;
     return text_ ? *text_ : empty;
   }
+
   operator std::string_view() const { return std::string_view(data(), size()); }
+
   bool empty() const { return size() == 0; }
+
   size_t size() const { return text_ ? text_->size() : 0; }
+
   const char* data() const { return text_ ? text_->data() : ""; }
+
   bool operator==(const ComponentString& other) const {
     return text_ == other.text_ || std::string_view(*this) == std::string_view(other);
   }
+
   bool operator==(std::string_view other) const { return std::string_view(*this) == other; }
 
  private:
@@ -78,8 +93,12 @@ struct BorderData {
   std::optional<Value> border_radius;
   std::optional<Value> box_shadow;
   std::array<std::optional<Value>, 4> corner_radius;
-  std::optional<Value> border_width, border_color, border_style;
-  std::array<std::optional<Value>, 4> side_border_width, side_border_color, side_border_style;
+  std::optional<Value> border_width;
+  std::optional<Value> border_color;
+  std::optional<Value> border_style;
+  std::array<std::optional<Value>, 4> side_border_width;
+  std::array<std::optional<Value>, 4> side_border_color;
+  std::array<std::optional<Value>, 4> side_border_style;
   std::optional<BorderShorthand> border_shorthand;
   std::array<std::optional<BorderShorthand>, 4> side_border_shorthand;
   bool operator==(const BorderData&) const = default;
@@ -92,21 +111,32 @@ class ListItems {
     static const Value empty(Value::Array{});
     return items_.HasValue() ? items_.Get() : empty;
   }
+
   void Assign(const std::optional<Value>& array) {
-    if (array)
+    if (array) {
       items_.Write() = *array;
-    else
+    } else {
       items_ = {};
+    }
   }
+
   Value::Array& Write() {
-    if (!items_.HasValue()) items_.Write() = Value(Value::Array{});
+    if (!items_.HasValue()) {
+      items_.Write() = Value(Value::Array{});
+    }
     return items_.Write().MutableContainer<Value::Array>();
   }
+
   const Value::Array& Get() const { return std::get<Value::Array>(Snapshot().storage()); }
+
   bool HasValue() const { return items_.HasValue(); }
+
   bool operator==(const ListItems& other) const { return Snapshot() == other.Snapshot(); }
+
   size_t size() const { return Get().size(); }
+
   bool empty() const { return Get().empty(); }
+
   const Value& operator[](size_t i) const { return Get()[i]; }
 
  private:
@@ -115,7 +145,9 @@ class ListItems {
 
 struct CustomProps : ColdPayload<Value::Object> {
   const Value& at(const std::string& key) const { return Get().at(key); }
+
   bool contains(const std::string& key) const { return Get().contains(key); }
+
   void emplace(std::string key, Value value) { Write().emplace(std::move(key), std::move(value)); }
 };
 
@@ -130,20 +162,30 @@ struct ElementData {
   inline static const std::string kFit = "fill";
   ComponentType type = ComponentType::kView;
   LayoutStyle layout;
-  std::string text, action;
-  ComponentString load_action, error_action, url, description,
-      fit = ComponentString::Default<kFit>(), placeholder;
-  std::string background_color, color, text_align = "left";
+  std::string text;
+  std::string action;
+  ComponentString load_action;
+  ComponentString error_action;
+  ComponentString url;
+  ComponentString description;
+  ComponentString fit = ComponentString::Default<kFit>();
+  ComponentString placeholder;
+  std::string background_color;
+  std::string color;
+  std::string text_align = "left";
   std::string overflow = "hidden";
   double opacity = 1;
   ColdPayload<BorderData> border;
-  bool checked = false, indeterminate = false;
-  ComponentString shape = ComponentString::Default<kShape>(), change_action;
-  ComponentString checked_color = ComponentString::Default<kCheckedColor>(),
-                  unchecked_border_color = ComponentString::Default<kUncheckedColor>();
-  ComponentString checkmark_color = ComponentString::Default<kCheckmark>(),
-                  disabled_fill_color = ComponentString::Default<kDisabledFill>();
-  ComponentString value, input_action;
+  bool checked = false;
+  bool indeterminate = false;
+  ComponentString shape = ComponentString::Default<kShape>();
+  ComponentString change_action;
+  ComponentString checked_color = ComponentString::Default<kCheckedColor>();
+  ComponentString unchecked_border_color = ComponentString::Default<kUncheckedColor>();
+  ComponentString checkmark_color = ComponentString::Default<kCheckmark>();
+  ComponentString disabled_fill_color = ComponentString::Default<kDisabledFill>();
+  ComponentString value;
+  ComponentString input_action;
   bool read_only = false;
   bool disabled = false;
   bool virtual_list = false;
@@ -151,7 +193,8 @@ struct ElementData {
   bool scroll_bar_enable = true;
   ListItems list_items;
   float font_size = 15;
-  float line_height = 0, letter_spacing = 0;
+  float line_height = 0;
+  float letter_spacing = 0;
   int font_weight = 400;
   int max_lines = 0;
   ComponentString custom_type;
@@ -184,7 +227,9 @@ struct Element final : ElementData {
   void UpdateResolvedData(ElementData data);
   void MarkDirty(UpdateScope scope);
   bool IsDirty(UpdateScope scope) const;
+
   bool NeedsLayout() const { return subtree_needs_layout_; }
+
   void ClearDirty();
 
  private:
@@ -193,3 +238,5 @@ struct Element final : ElementData {
 };
 
 }  // namespace templatex
+
+#endif  // TEMPLATEX_CORE_RENDERER_DOM_ELEMENT_H_

@@ -26,8 +26,12 @@ bool HasNativePainter(ComponentType type) {
 }
 
 struct Bounds {
-  double left, top, right, bottom;
+  double left;
+  double top;
+  double right;
+  double bottom;
   bool casts_shadow;
+
   void Include(const Bounds& other) {
     left = std::min(left, other.left);
     top = std::min(top, other.top);
@@ -61,7 +65,9 @@ const Value::Object& CreationDefaults(ComponentType type, PropertyDomain domain)
   }();
   static const Value::Object empty;
   auto it = defaults.find(type);
-  if (it == defaults.end()) return empty;
+  if (it == defaults.end()) {
+    return empty;
+  }
   return domain == PropertyDomain::kStyle ? it->second.second : it->second.first;
 }
 
@@ -70,14 +76,20 @@ void DiffProperties(MutationBatch& batch, const std::string& id, PropertyDomain 
   for (const auto& [name, value] : next) {
     if (old) {
       auto it = old->find(name);
-      if (it != old->end() && it->second == value) continue;
+      if (it != old->end() && it->second == value) {
+        continue;
+      }
     }
     batch.emplace_back(SetProperty{id, domain, name, value});
   }
-  if (!old) return;
+  if (!old) {
+    return;
+  }
   const auto& defaults = CreationDefaults(type, domain);
   for (const auto& [name, value] : *old) {
-    if (next.contains(name)) continue;
+    if (next.contains(name)) {
+      continue;
+    }
     auto reset = defaults.find(name);
     batch.emplace_back(SetProperty{
         id, domain, name, reset == defaults.end() ? std::nullopt : std::optional(reset->second)});
@@ -93,18 +105,26 @@ void KeepOrderedEdges(size_t parent, const FlattenedNode& next_parent,
   tails.clear();
   for (auto index : next_parent.children) {
     auto old = old_indices[index];
-    if (old == kNoParent || previous.nodes[old].parent != parent) continue;
+    if (old == kNoParent || previous.nodes[old].parent != parent) {
+      continue;
+    }
     auto position = [&](size_t child) { return previous.nodes[old_indices[child]].sibling_index; };
     auto pos = std::lower_bound(tails.begin(), tails.end(), position(index),
                                 [&](size_t child, size_t rank) { return position(child) < rank; });
-    if (pos != tails.begin()) predecessor[index] = *(pos - 1);
-    if (pos == tails.end())
+    if (pos != tails.begin()) {
+      predecessor[index] = *(pos - 1);
+    }
+    if (pos == tails.end()) {
       tails.push_back(index);
-    else
+    } else {
       *pos = index;
+    }
   }
-  if (!tails.empty())
-    for (size_t i = tails.back(); i != kNoParent; i = predecessor[i]) kept[i] = true;
+  if (!tails.empty()) {
+    for (size_t i = tails.back(); i != kNoParent; i = predecessor[i]) {
+      kept[i] = true;
+    }
+  }
 }
 }  // namespace
 
@@ -115,24 +135,27 @@ void RecordPaintProperty(LayoutNode& node, const SetProperty& property) {
         "width",     "height",      "minWidth",      "maxWidth", "minHeight",
         "maxHeight", "aspectRatio", "flexDirection", "flexGrow", "flexShrink",
         "position",  "top",         "right",         "bottom",   "left"};
-    if (layout_only.contains(name) || (name == "gap" && node.data.type != ComponentType::kList))
+    if (layout_only.contains(name) || (name == "gap" && node.data.type != ComponentType::kList)) {
       return;
+    }
   }
   auto& values = property.domain == PropertyDomain::kStyle ? node.style : node.props;
   const auto& defaults = CreationDefaults(node.data.type, property.domain);
   auto baseline = defaults.find(name);
-  if (property.value && (baseline == defaults.end() || baseline->second != *property.value))
+  if (property.value && (baseline == defaults.end() || baseline->second != *property.value)) {
     values.insert_or_assign(name, *property.value);
-  else
+  } else {
     values.erase(name);
+  }
 }
 
 FlattenedTree FlattenViews(const LayoutNodes& nodes, const std::string& root,
                            const LayoutResult& layout) {
   std::unordered_map<std::string_view, size_t> frames;
   frames.reserve(layout.frames.size());
-  for (size_t i = 0; i < layout.frames.size(); ++i)
+  for (size_t i = 0; i < layout.frames.size(); ++i) {
     frames.emplace(layout.frames[i].component_id, i);
+  }
   std::vector<uint8_t> flatten(layout.frames.size());
   auto measure = [&](auto& self, const std::string& id, bool required) -> Bounds {
     const auto& node = *nodes.at(id);
@@ -146,14 +169,17 @@ FlattenedTree FlattenViews(const LayoutNodes& nodes, const std::string& root,
     // Scroll content size and virtual list row identity use direct child frames.
     bool keep_children = data.type == ComponentType::kScroll ||
                          (data.type == ComponentType::kList && data.virtual_list);
-    for (const auto& child : node.children) bounds.Include(self(self, child, keep_children));
-    constexpr double epsilon = 1e-3;
-    bool inside = bounds.left >= own.left - epsilon && bounds.top >= own.top - epsilon &&
-                  bounds.right <= own.right + epsilon && bounds.bottom <= own.bottom + epsilon;
+    for (const auto& child : node.children) {
+      bounds.Include(self(self, child, keep_children));
+    }
+    constexpr double kEpsilon = 1e-3;
+    bool inside = bounds.left >= own.left - kEpsilon && bounds.top >= own.top - kEpsilon &&
+                  bounds.right <= own.right + kEpsilon && bounds.bottom <= own.bottom + kEpsilon;
     // Native hit testing also consults ancestor bounds for visible overflow.
     if (!required && CanFlatten(data) && inside &&
-        (data.overflow == "visible" || !bounds.casts_shadow))
+        (data.overflow == "visible" || !bounds.casts_shadow)) {
       flatten[index] = true;
+    }
     return bounds;
   };
   measure(measure, root, true);
@@ -166,7 +192,8 @@ FlattenedTree FlattenViews(const LayoutNodes& nodes, const std::string& root,
     if (!flatten[frame_index]) {
       auto frame = layout.frames[frame_index].frame;
       auto relative = frame;
-      size_t index = tree.nodes.size(), sibling = 0;
+      size_t index = tree.nodes.size();
+      size_t sibling = 0;
       if (parent != kNoParent) {
         relative.x -= origin.x;
         relative.y -= origin.y;
@@ -179,7 +206,9 @@ FlattenedTree FlattenViews(const LayoutNodes& nodes, const std::string& root,
       parent = index;
       origin = frame;
     }
-    for (const auto& child : source->children) self(self, child, parent, origin);
+    for (const auto& child : source->children) {
+      self(self, child, parent, origin);
+    }
   };
   visit(visit, root, kNoParent, {});
   return tree;
@@ -199,52 +228,71 @@ MutationBatch FlattenedDiff(const FlattenedTree& previous, const FlattenedTree& 
       new_indices[old->second] = i;
     }
   }
-  std::vector<size_t> tails, predecessor(next.nodes.size(), kNoParent);
-  for (size_t i = 0; i < next.nodes.size(); ++i)
-    if (old_indices[i] != kNoParent && !next.nodes[i].children.empty())
+  std::vector<size_t> tails;
+  std::vector<size_t> predecessor(next.nodes.size(), kNoParent);
+  for (size_t i = 0; i < next.nodes.size(); ++i) {
+    if (old_indices[i] != kNoParent && !next.nodes[i].children.empty()) {
       KeepOrderedEdges(old_indices[i], next.nodes[i], previous, old_indices, kept, tails,
                        predecessor);
+    }
+  }
   for (size_t i = 0; i < previous.nodes.size(); ++i) {
     const auto& node = previous.nodes[i];
-    if (node.parent != kNoParent && (new_indices[i] == kNoParent || !kept[new_indices[i]]))
+    if (node.parent != kNoParent && (new_indices[i] == kNoParent || !kept[new_indices[i]])) {
       batch.emplace_back(RemoveChild{previous.nodes[node.parent].source->id, node.source->id});
+    }
   }
-  for (size_t i = previous.nodes.size(); i-- > 0;)
-    if (new_indices[i] == kNoParent) batch.emplace_back(DeleteNode{previous.nodes[i].source->id});
+  for (size_t i = previous.nodes.size(); i-- > 0;) {
+    if (new_indices[i] == kNoParent) {
+      batch.emplace_back(DeleteNode{previous.nodes[i].source->id});
+    }
+  }
   for (size_t i = 0; i < next.nodes.size(); ++i) {
     const auto& source = *next.nodes[i].source;
     const auto& id = source.id;
     const auto* old =
         old_indices[i] == kNoParent ? nullptr : previous.nodes[old_indices[i]].source.get();
-    if (old == &source) continue;
-    if (!old) batch.emplace_back(CreateNode{id, source.data.type, source.data.custom_type});
+    if (old == &source) {
+      continue;
+    }
+    if (!old) {
+      batch.emplace_back(CreateNode{id, source.data.type, source.data.custom_type});
+    }
     DiffProperties(batch, id, PropertyDomain::kProps, old ? &old->props : nullptr, source.props,
                    source.data.type);
     DiffProperties(batch, id, PropertyDomain::kStyle, old ? &old->style : nullptr, source.style,
                    source.data.type);
-    if (old ? old->data.action != source.data.action : !source.data.action.empty())
+    if (old ? old->data.action != source.data.action : !source.data.action.empty()) {
       batch.emplace_back(SetEvent{id, source.data.action});
+    }
   }
   const bool root_changed = old_indices.front() != 0;
-  if (root_changed) batch.emplace_back(SetRoot{next.nodes.front().source->id});
+  if (root_changed) {
+    batch.emplace_back(SetRoot{next.nodes.front().source->id});
+  }
   for (size_t index = 0; index < next.nodes.size(); ++index) {
     const auto& node = next.nodes[index];
     const auto& id = node.source->id;
-    for (auto child : node.children)
-      if (!kept[child])
+    for (auto child : node.children) {
+      if (!kept[child]) {
         batch.emplace_back(
             InsertChild{id, next.nodes[child].source->id, next.nodes[child].sibling_index});
+      }
+    }
     const auto& f = node.relative_frame;
     if (old_indices[index] != kNoParent) {
       const auto& old = previous.nodes[old_indices[index]].relative_frame;
-      if (old.x == f.x && old.y == f.y && old.width == f.width && old.height == f.height) continue;
+      if (old.x == f.x && old.y == f.y && old.width == f.width && old.height == f.height) {
+        continue;
+      }
     }
     batch.emplace_back(SetLayout{id, f.x, f.y, f.width, f.height});
   }
   const auto& size = next.nodes.front().relative_frame;
   if (root_changed || previous.nodes.front().relative_frame.width != size.width ||
-      previous.nodes.front().relative_frame.height != size.height)
+      previous.nodes.front().relative_frame.height != size.height) {
     batch.emplace_back(SetRootSize{size.width, size.height});
+  }
   return batch;
 }
 }  // namespace templatex::painting

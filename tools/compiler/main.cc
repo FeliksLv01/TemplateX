@@ -17,7 +17,8 @@ int main(int argc, char** argv) {
     std::cerr << "invalid input file or size\n";
     return 1;
   }
-  std::string json(size, '\0'), bytes;
+  std::string json(size, '\0');
+  std::string bytes;
   if (!input.seekg(0).read(json.data(), size)) {
     std::cerr << "input read failed\n";
     return 1;

@@ -5,8 +5,10 @@
 #include "core/expression/expression_engine.h"
 
 using namespace templatex;
+
 namespace {
 int checks = 0;
+
 void Check(bool condition, const std::string& message) {
   ++checks;
   if (!condition) {
@@ -14,6 +16,7 @@ void Check(bool condition, const std::string& message) {
     std::exit(1);
   }
 }
+
 Value Context() {
   return Value(Value::Object{
       {"form", Value(Value::Object{
@@ -23,6 +26,7 @@ Value Context() {
                                                                   Value(std::string("b"))})}})},
       {"item", Value(Value::Object{{"title", Value(std::string("标题"))}})}});
 }
+
 ExpressionResult Run(const std::string& source, const Value& context = Context()) {
   std::shared_ptr<const CompiledExpression> expression;
   auto status = CompiledExpression::Compile(source, &expression);
@@ -32,21 +36,25 @@ ExpressionResult Run(const std::string& source, const Value& context = Context()
   Check(status.ok(), source + " evaluate: " + status.message());
   return result;
 }
+
 void Number(const std::string& source, double expected) {
   auto r = Run(source);
   auto n = std::get_if<double>(&r.value.storage());
   Check(n && *n == expected, source);
 }
+
 void Bool(const std::string& source, bool expected) {
   auto r = Run(source);
   auto n = std::get_if<bool>(&r.value.storage());
   Check(n && *n == expected, source);
 }
+
 void String(const std::string& source, std::string expected) {
   auto r = Run(source);
   auto n = std::get_if<std::string>(&r.value.storage());
   Check(n && *n == expected, source);
 }
+
 void Error(const std::string& source, std::string code, bool compile_error = false) {
   std::shared_ptr<const CompiledExpression> e;
   auto s = CompiledExpression::Compile(source, &e);
@@ -57,6 +65,7 @@ void Error(const std::string& source, std::string code, bool compile_error = fal
   Check(!s.ok() && s.message().find(code) != std::string::npos,
         source + " expected " + code + " got " + s.message());
 }
+
 void CheckCachedInput() {
   ExpressionInputCache cache;
   const Value data(Value::Object{{"rows", Value(Value::Array{Value(std::string("one"))})}});
@@ -64,7 +73,8 @@ void CheckCachedInput() {
   auto compare = [&](const Value& input, ExpressionLimits limits, bool valid) {
     std::shared_ptr<const CompiledExpression> expr;
     Check(CompiledExpression::Compile("item", &expr, limits).ok(), "cache fixture compiles");
-    ExpressionResult cached, plain;
+    ExpressionResult cached;
+    ExpressionResult plain;
     auto expected = expr->Evaluate(input, &plain);
     auto actual = expr->Evaluate(input, &cached, cache);
     Check(actual.ok() == valid && actual.code() == expected.code() &&
@@ -90,6 +100,7 @@ void CheckCachedInput() {
   compare(context, {}, true);
 }
 }  // namespace
+
 int main() {
   CheckCachedInput();
   Bool("'1' == 1", false);
@@ -158,12 +169,13 @@ int main() {
   Error("1e999", "ArithmeticError", true);
   Error("9007199254740991 + 1", "ArithmeticError");
   for (auto source : {"", "1 +", "1 2", "form.x = 1", "foo()", "form.run()", "len()",
-                      "1 ?? true || false", "true && false ?? 2", "@1"})
+                      "1 ?? true || false", "true && false ?? 2", "@1"}) {
     Error(source,
           source == std::string("foo()")   ? "UnknownFunction"
           : source == std::string("len()") ? "ArityError"
                                            : "SyntaxError",
           true);
+  }
   Number(
       "\xef\xbb\xbf"
       "1",
@@ -175,8 +187,9 @@ int main() {
   Number("2e+1 - 12 / 3 * 2 % 5", 17);
   Bool("(null ?? true) && (false || true)", true);
   for (auto source : {"null ?? true && false", "true || null ?? true", "1.true", "01", "1e+", "1.",
-                      "'\\x20'", "{unquoted:1}", "[0,]", "len(1,)"})
+                      "'\\x20'", "{unquoted:1}", "[0,]", "len(1,)"}) {
     Error(source, "SyntaxError", true);
+  }
   auto diagnostic = [](std::string_view source, ExpressionLimits limits, std::string expected) {
     std::shared_ptr<const CompiledExpression> expr;
     Check(CompiledExpression::Compile(source, &expr, limits).message() == expected, expected);
@@ -220,7 +233,9 @@ int main() {
   Check(!CompiledExpression::Compile("(((((1)))))", &compiled, limits).ok(), "parse depth budget");
   Check(!CompiledExpression::Compile(std::string(9000, '1'), &compiled).ok(), "source budget");
   std::string chain = "1";
-  for (int i = 0; i < 70; ++i) chain += "+1";
+  for (int i = 0; i < 70; ++i) {
+    chain += "+1";
+  }
   Check(!CompiledExpression::Compile(chain, &compiled).ok(), "left associative AST depth budget");
   Check(CompiledExpression::Compile("1", &compiled).ok(), "compile constant");
   Check(
@@ -308,8 +323,9 @@ int main() {
   Error("false?.name", "TypeError", true);
   Error("null?.[1 + 'x']", "TypeError", true);
   for (auto source :
-       {"form?.", "form?.[]", "form?.()", "len?.(form)", "form?.user()", "form? .user"})
+       {"form?.", "form?.[]", "form?.()", "len?.(form)", "form?.user()", "form? .user"}) {
     Error(source, "SyntaxError", true);
+  }
   Check(
       CompiledExpression::Compile("server.items?.[form.selected]?.title ?? 'none'", &compiled).ok(),
       "compile optional dependency test");

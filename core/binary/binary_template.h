@@ -1,4 +1,5 @@
-#pragma once
+#ifndef TEMPLATEX_CORE_BINARY_BINARY_TEMPLATE_H_
+#define TEMPLATEX_CORE_BINARY_BINARY_TEMPLATE_H_
 
 #include <string>
 #include <string_view>
@@ -12,3 +13,5 @@ Status CompileTemplateToBinaryCached(std::string_view json, std::string_view cac
                                      std::string* bytes);
 Status ValidateBinaryTemplate(std::string_view bytes);
 }  // namespace templatex
+
+#endif  // TEMPLATEX_CORE_BINARY_BINARY_TEMPLATE_H_

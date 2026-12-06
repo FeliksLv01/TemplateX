@@ -1,13 +1,13 @@
 #include "core/renderer/ui_wrapper/layout/layout_context.h"
 
-#include <rapidjson/stringbuffer.h>
-#include <rapidjson/writer.h>
-
 #include <algorithm>
 #include <cmath>
 #include <map>
 #include <set>
 #include <type_traits>
+
+#include <rapidjson/stringbuffer.h>
+#include <rapidjson/writer.h>
 
 #include "core/base/logging.h"
 #include "core/layout/yoga/yoga_layout_engine.h"
@@ -17,18 +17,21 @@ namespace templatex {
 namespace {
 namespace json = templatex_rapidjson;
 using Writer = json::Writer<json::StringBuffer>;
+
 void WriteValue(Writer& w, const Value& value) {
-  if (value.is_null())
+  if (value.is_null()) {
     w.Null();
-  else if (auto v = std::get_if<bool>(&value.storage()))
+  } else if (auto v = std::get_if<bool>(&value.storage())) {
     w.Bool(*v);
-  else if (auto v = std::get_if<double>(&value.storage()))
+  } else if (auto v = std::get_if<double>(&value.storage())) {
     w.Double(*v);
-  else if (auto v = std::get_if<std::string>(&value.storage()))
+  } else if (auto v = std::get_if<std::string>(&value.storage())) {
     w.String(v->data(), v->size());
-  else if (auto v = std::get_if<Value::Array>(&value.storage())) {
+  } else if (auto v = std::get_if<Value::Array>(&value.storage())) {
     w.StartArray();
-    for (const auto& child : *v) WriteValue(w, child);
+    for (const auto& child : *v) {
+      WriteValue(w, child);
+    }
     w.EndArray();
   } else {
     w.StartObject();
@@ -39,6 +42,7 @@ void WriteValue(Writer& w, const Value& value) {
     w.EndObject();
   }
 }
+
 std::string Error(const std::string& message) {
   Log(LogLevel::kError, message);
   json::StringBuffer b;
@@ -49,11 +53,15 @@ std::string Error(const std::string& message) {
   w.EndObject();
   return {b.GetString(), b.GetSize()};
 }
+
 struct Failure {
   std::string message;
 };
+
 void Check(Status status) {
-  if (!status.ok()) throw Failure{status.message()};
+  if (!status.ok()) {
+    throw Failure{status.message()};
+  }
 }
 }  // namespace
 
@@ -77,6 +85,7 @@ LayoutContext::LayoutContext(bool collect_painting_operations)
     : engine(std::make_unique<YogaLayoutEngine>()), impl_(std::make_unique<Impl>()) {
   impl_->collect_painting = collect_painting_operations;
 }
+
 LayoutContext::~LayoutContext() = default;
 
 RenderBatch LayoutContext::TakeRenderBatch() {
@@ -91,31 +100,40 @@ RenderBatch LayoutContext::TakeRenderBatch() {
 }
 
 Status LayoutContext::Apply(const MutationBatch& mutations) {
-  if (mutations.empty()) return Status::Ok();
+  if (mutations.empty()) {
+    return Status::Ok();
+  }
   auto next = impl_->nodes;
   auto root = impl_->root;
   std::map<std::string, std::shared_ptr<Impl::Node>, std::less<>> edited;
   auto edit = [&](const std::string& id) -> Impl::Node* {
     auto found = next.find(id);
-    if (found == next.end()) return nullptr;
+    if (found == next.end()) {
+      return nullptr;
+    }
     auto existing = edited.find(id);
-    if (existing != edited.end()) return existing->second.get();
+    if (existing != edited.end()) {
+      return existing->second.get();
+    }
     auto copy = std::make_shared<Impl::Node>(*found->second);
     next[id] = copy;
     edited[id] = copy;
     return copy.get();
   };
-  bool needs_layout = false, structural = false;
+  bool needs_layout = false;
+  bool structural = false;
   auto dirty = impl_->dirty;
   for (const auto& mutation : mutations) {
     auto status = std::visit(
         [&](const auto& op) -> Status {
           using T = std::decay_t<decltype(op)>;
           if constexpr (std::is_same_v<T, CreateNode>) {
-            if (op.id.empty() || next.contains(op.id))
+            if (op.id.empty() || next.contains(op.id)) {
               return Status::InvalidArgument("duplicate or empty create id");
-            if (ComponentName(op.type).empty() && op.type != ComponentType::kCustom)
+            }
+            if (ComponentName(op.type).empty() && op.type != ComponentType::kCustom) {
               return Status::InvalidArgument("invalid node type");
+            }
             auto node = std::make_shared<Impl::Node>();
             node->id = op.id;
             node->generation = ++impl_->generation;
@@ -127,10 +145,16 @@ Status LayoutContext::Apply(const MutationBatch& mutations) {
             dirty.insert(op.id);
           } else if constexpr (std::is_same_v<T, SetProperty>) {
             auto* node = edit(op.id);
-            if (!node) return Status::InvalidArgument("property node missing");
+            if (!node) {
+              return Status::InvalidArgument("property node missing");
+            }
             auto status = node->data.ApplyProperty(op.domain, op.name, op.value);
-            if (!status.ok()) return status;
-            if (impl_->collect_painting) painting::RecordPaintProperty(*node, op);
+            if (!status.ok()) {
+              return status;
+            }
+            if (impl_->collect_painting) {
+              painting::RecordPaintProperty(*node, op);
+            }
             const auto* property = FindProperty(node->data.type, op.domain, op.name);
             if ((property && AffectsLayout(property->scope)) ||
                 (op.domain == PropertyDomain::kStyle && op.name == "flexDirection")) {
@@ -139,16 +163,20 @@ Status LayoutContext::Apply(const MutationBatch& mutations) {
             }
           } else if constexpr (std::is_same_v<T, SetEvent>) {
             auto* node = edit(op.id);
-            if (!node) return Status::InvalidArgument("event node missing");
+            if (!node) {
+              return Status::InvalidArgument("event node missing");
+            }
             node->data.action = op.handle;
           } else if constexpr (std::is_same_v<T, RemoveChild>) {
             auto* parent = edit(op.parent);
             auto* child = edit(op.child);
-            if (!parent || !child || child->parent != op.parent)
+            if (!parent || !child || child->parent != op.parent) {
               return Status::InvalidArgument("remove relationship missing");
+            }
             auto found = std::find(parent->children.begin(), parent->children.end(), op.child);
-            if (found == parent->children.end())
+            if (found == parent->children.end()) {
               return Status::InvalidArgument("remove child missing");
+            }
             parent->children.erase(found);
             child->parent.clear();
             structural = true;
@@ -156,24 +184,32 @@ Status LayoutContext::Apply(const MutationBatch& mutations) {
             auto* parent = edit(op.parent);
             auto* child = edit(op.child);
             if (!parent || !child || parent == child || !child->parent.empty() ||
-                op.index > parent->children.size())
+                op.index > parent->children.size()) {
               return Status::InvalidArgument("invalid insert relationship");
+            }
             parent->children.insert(parent->children.begin() + op.index, op.child);
             child->parent = op.parent;
             structural = true;
           } else if constexpr (std::is_same_v<T, DeleteNode>) {
             auto found = next.find(op.id);
             if (found == next.end() || !found->second->parent.empty() ||
-                !found->second->children.empty())
+                !found->second->children.empty()) {
               return Status::InvalidArgument("delete requires a detached leaf");
+            }
             next.erase(found);
             edited.erase(op.id);
             dirty.erase(op.id);
-            if (root == op.id) root.clear();
+            if (root == op.id) {
+              root.clear();
+            }
             structural = true;
           } else if constexpr (std::is_same_v<T, SetRoot>) {
-            if (!root.empty()) dirty.insert(root);
-            if (!op.id.empty()) dirty.insert(op.id);
+            if (!root.empty()) {
+              dirty.insert(root);
+            }
+            if (!op.id.empty()) {
+              dirty.insert(op.id);
+            }
             root = op.id;
             structural = true;
           } else {
@@ -182,32 +218,43 @@ Status LayoutContext::Apply(const MutationBatch& mutations) {
           return Status::Ok();
         },
         mutation);
-    if (!status.ok()) return status;
+    if (!status.ok()) {
+      return status;
+    }
   }
   if (structural) {
-    if (next.size() > 1000) return Status::InvalidArgument("layout node budget exceeded");
+    if (next.size() > 1000) {
+      return Status::InvalidArgument("layout node budget exceeded");
+    }
     std::set<std::string> visited;
     std::function<Status(const std::string&, const std::string&, size_t)> validate =
         [&](const std::string& id, const std::string& parent, size_t depth) {
           auto found = next.find(id);
           if (found == next.end() || depth > 32 || !visited.insert(id).second ||
-              found->second->parent != parent)
+              found->second->parent != parent) {
             return Status::InvalidArgument("invalid layout hierarchy");
+          }
           for (const auto& child : found->second->children) {
             auto status = validate(child, id, depth + 1);
-            if (!status.ok()) return status;
+            if (!status.ok()) {
+              return status;
+            }
           }
           return Status::Ok();
         };
     if (!root.empty()) {
       auto status = validate(root, {}, 0);
-      if (!status.ok()) return status;
+      if (!status.ok()) {
+        return status;
+      }
     }
-    if (visited.size() != next.size()) return Status::InvalidArgument("unattached layout node");
+    if (visited.size() != next.size()) {
+      return Status::InvalidArgument("unattached layout node");
+    }
   }
   // Apply validated relationships directly to the persistent Yoga tree. Style
   // and measurement inputs are prepared only for dirty nodes at layout time.
-  if (!impl_->rebuild_yoga)
+  if (!impl_->rebuild_yoga) {
     for (const auto& mutation : mutations) {
       auto status = std::visit(
           [&](const auto& op) -> Status {
@@ -218,12 +265,13 @@ Status LayoutContext::Apply(const MutationBatch& mutations) {
               node.type = op.type;
               node.custom_type = op.custom_type;
               return engine->UpdateNode(node);
-            } else if constexpr (std::is_same_v<T, RemoveChild>)
+            } else if constexpr (std::is_same_v<T, RemoveChild>) {
               return engine->RemoveChild(op.parent, op.child);
-            else if constexpr (std::is_same_v<T, InsertChild>)
+            } else if constexpr (std::is_same_v<T, InsertChild>) {
               return engine->InsertChild(op.parent, op.child, op.index);
-            else if constexpr (std::is_same_v<T, DeleteNode>)
+            } else if constexpr (std::is_same_v<T, DeleteNode>) {
               engine->DestroyNode(op.id);
+            }
             return Status::Ok();
           },
           mutation);
@@ -233,10 +281,13 @@ Status LayoutContext::Apply(const MutationBatch& mutations) {
         return status;
       }
     }
+  }
   impl_->nodes = std::move(next);
   impl_->root = std::move(root);
   impl_->dirty = std::move(dirty);
-  if (needs_layout || structural) layout_valid = false;
+  if (needs_layout || structural) {
+    layout_valid = false;
+  }
   if (impl_->collect_painting) {
     impl_->painting_ready = false;
     impl_->paint_dirty = true;
@@ -249,14 +300,18 @@ std::string LayoutContext::Render(float requested_width, TextMeasureCallback cal
                                   void* context, uint64_t data_revision, bool emit_snapshot) {
   return Render(requested_width, callback, context, data_revision, emit_snapshot, nullptr);
 }
+
 std::string LayoutContext::Render(float requested_width, TextMeasureCallback callback,
                                   void* context, uint64_t data_revision, bool emit_snapshot,
                                   TXTypedTextMeasurer typed) {
   impl_->painting_ready = false;
   try {
-    if (!std::isfinite(requested_width) || requested_width < 160 || requested_width > 4096)
+    if (!std::isfinite(requested_width) || requested_width < 160 || requested_width > 4096) {
       return Error("width must be in [160,4096]");
-    if (impl_->root.empty()) return Error("no template loaded");
+    }
+    if (impl_->root.empty()) {
+      return Error("no template loaded");
+    }
     if (impl_->typed_measure != typed || measure != callback || measure_context != context) {
       impl_->rebuild_yoga = true;
       impl_->typed_measure = typed;
@@ -277,12 +332,16 @@ std::string LayoutContext::Render(float requested_width, TextMeasureCallback cal
           Check(engine->UpdateNode(node));
           impl_->dirty.insert(id);
         }
-        for (const auto& [id, record] : impl_->nodes)
-          for (size_t i = 0; i < record->children.size(); ++i)
+        for (const auto& [id, record] : impl_->nodes) {
+          for (size_t i = 0; i < record->children.size(); ++i) {
             Check(engine->InsertChild(id, record->children[i], i));
+          }
+        }
         impl_->rebuild_yoga = false;
       }
-      if (width != requested_width) impl_->dirty.insert(impl_->root);
+      if (width != requested_width) {
+        impl_->dirty.insert(impl_->root);
+      }
       auto prepare = [&](const std::string& id) {
         ++prepared_layout_nodes;
         const auto& record = *impl_->nodes.at(id);
@@ -295,11 +354,13 @@ std::string LayoutContext::Render(float requested_width, TextMeasureCallback cal
         node.layout = data.layout;
         node.layout.scroll_container = data.type == ComponentType::kScroll;
         if (!record.parent.empty() &&
-            impl_->nodes.at(record.parent)->data.type == ComponentType::kScroll)
+            impl_->nodes.at(record.parent)->data.type == ComponentType::kScroll) {
           node.layout.flex_shrink = 0;
+        }
         if (data.type == ComponentType::kText || data.type == ComponentType::kTextField) {
-          if (!typed && !callback && !node.layout.height)
+          if (!typed && !callback && !node.layout.height) {
             throw Failure{"auto-height Text requires platform text measurer"};
+          }
           if (typed) {
             const bool field = data.type == ComponentType::kTextField;
             const uint8_t alignment = data.text_align == "center"  ? TXTextCenter
@@ -324,10 +385,11 @@ std::string LayoutContext::Render(float requested_width, TextMeasureCallback cal
             Writer w(b);
             w.StartObject();
             w.Key("text");
-            if (data.type == ComponentType::kTextField)
+            if (data.type == ComponentType::kTextField) {
               w.String(" ");
-            else
+            } else {
               w.String(data.text.data(), data.text.size());
+            }
             w.Key("fontSize");
             w.Double(data.font_size);
             w.Key("fontWeight");
@@ -353,14 +415,20 @@ std::string LayoutContext::Render(float requested_width, TextMeasureCallback cal
           }
         }
         if (id == impl_->root) {
-          if (!node.layout.width) node.layout.width = requested_width;
-          if (node.layout.aspect_ratio && !node.layout.height)
+          if (!node.layout.width) {
+            node.layout.width = requested_width;
+          }
+          if (node.layout.aspect_ratio && !node.layout.height) {
             node.layout.height = *node.layout.width / *node.layout.aspect_ratio;
+          }
         }
         return engine->UpdateNode(node, std::move(text_input));
       };
-      for (const auto& id : impl_->dirty)
-        if (impl_->nodes.contains(id)) Check(prepare(id));
+      for (const auto& id : impl_->dirty) {
+        if (impl_->nodes.contains(id)) {
+          Check(prepare(id));
+        }
+      }
       impl_->dirty.clear();
       LayoutResult result;
       ++layout_requests;

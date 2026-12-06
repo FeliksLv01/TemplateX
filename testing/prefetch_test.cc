@@ -11,10 +11,13 @@
 #include "platform/common/render_batch.h"
 
 using namespace templatex;
+
 namespace {
 const std::string input =
     R"({"template":{"root":{"id":"action","type":"Button","props":{"text":"${data.rows[0].title}"},"events":{"press":{"action":"set","params":{"rows":[{"key":"a","title":"Tapped"}]}}}}},"data":{"rows":[{"key":"a","title":"Initial"}]}})";
-std::binary_semaphore measuring(0), resume(0);
+std::binary_semaphore measuring(0);
+std::binary_semaphore resume(0);
+
 void PausedMeasure(void*, const TXTextMeasureSpec*, float, int, float, int, float* w, float* h) {
   static std::atomic_bool first{true};
   if (first.exchange(false)) {
@@ -24,13 +27,16 @@ void PausedMeasure(void*, const TXTextMeasureSpec*, float, int, float, int, floa
   *w = 80;
   *h = 20;
 }
+
 class Queue final : public TaskRunner {
  public:
   bool RunsTasksOnCurrentThread() const override { return true; }
+
   bool Post(Task task) override {
     tasks_.push_back(std::move(task));
     return true;
   }
+
   void Drain() {
     while (!tasks_.empty()) {
       auto next = std::move(tasks_.front());
@@ -43,6 +49,7 @@ class Queue final : public TaskRunner {
   std::deque<Task> tasks_;
 };
 }  // namespace
+
 int main() {
   PrefetchCache cache;
   auto prepare = [&](const std::string& key) {
@@ -65,25 +72,34 @@ int main() {
   resume.release();
   stale.join();
   assert(take("same"));
-  for (int i = 0; i <= 20; ++i) assert(prepare(std::to_string(i)));
+  for (int i = 0; i <= 20; ++i) {
+    assert(prepare(std::to_string(i)));
+  }
   assert(!take("0"));
-  for (int i = 1; i <= 20; ++i) assert(take(std::to_string(i)));
+  for (int i = 1; i <= 20; ++i) {
+    assert(take(std::to_string(i)));
+  }
 
   for (int i = 0; i < 40; ++i) {
     std::atomic<int> consumed{};
     std::thread worker([&] { assert(prepare("race")); });
     std::thread consumer([&] {
-      if (take("race")) ++consumed;
+      if (take("race")) {
+        ++consumed;
+      }
     });
     worker.join();
     consumer.join();
-    if (take("race")) ++consumed;
+    if (take("race")) {
+      ++consumed;
+    }
     assert(consumed == 1);
   }
 
   auto ui = std::make_shared<Queue>();
   auto runners = TaskRunners::Create(ThreadStrategy::kAllOnUI, ui);
-  std::string output, handle;
+  std::string output;
+  std::string handle;
   auto capture = [&](RenderCommit commit) {
     for (auto& mutation : commit.batch.mutations) {
       if (auto event = std::get_if<SetEvent>(&mutation)) {
@@ -130,7 +146,9 @@ int main() {
   ui->Drain();
   auto mount = [&](bool try_cache) {
     Shell shell(runners, nullptr, nullptr, {}, capture, check);
-    if (try_cache) assert(!shell.Consume(cache, "card", input, 280));
+    if (try_cache) {
+      assert(!shell.Consume(cache, "card", input, 280));
+    }
     output.clear();
     shell.Load(input, 280, 16);
     ui->Drain();

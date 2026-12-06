@@ -6,7 +6,9 @@ Element::~Element() {
   // A caller may retain a child after its owning tree is released. Clear only
   // links still pointing here; a child moved elsewhere belongs to its new parent.
   for (const auto& child : children) {
-    if (child && child->parent == this) child->parent = nullptr;
+    if (child && child->parent == this) {
+      child->parent = nullptr;
+    }
   }
 }
 
@@ -15,7 +17,9 @@ void Element::MarkDirty(UpdateScope scope) {
   if (AffectsLayout(scope)) {
     // Do not stop at an already-dirty node: it may have just moved below a new
     // parent whose ancestry has not seen this invalidation yet.
-    for (auto* node = this; node; node = node->parent) node->subtree_needs_layout_ = true;
+    for (auto* node = this; node; node = node->parent) {
+      node->subtree_needs_layout_ = true;
+    }
   }
 }
 
@@ -29,16 +33,24 @@ void Element::ClearDirty() {
 }
 
 void Element::UpdateResolvedData(ElementData data) {
-  if (static_cast<const ElementData&>(*this) == data) return;
+  if (static_cast<const ElementData&>(*this) == data) {
+    return;
+  }
   if (type != data.type || custom_type != data.custom_type) {
     MarkDirty(UpdateScope::kStructure);
     MarkDirty(UpdateScope::kPaint);
   }
-  if (layout != data.layout) MarkDirty(UpdateScope::kLayout);
+  if (layout != data.layout) {
+    MarkDirty(UpdateScope::kLayout);
+  }
   auto property_changed = [&](bool changed, PropertyDomain domain, std::string_view name) {
-    if (!changed) return;
+    if (!changed) {
+      return;
+    }
     MarkDirty(UpdateScope::kPaint);
-    if (const auto* property = FindProperty(data.type, domain, name)) MarkDirty(property->scope);
+    if (const auto* property = FindProperty(data.type, domain, name)) {
+      MarkDirty(property->scope);
+    }
   };
   property_changed(scroll_bar_enable != data.scroll_bar_enable, PropertyDomain::kProps,
                    "scrollBarEnable");
@@ -72,14 +84,16 @@ void Element::UpdateResolvedData(ElementData data) {
   property_changed(max_lines != data.max_lines, PropertyDomain::kStyle, "maxLines");
   if (action != data.action || load_action != data.load_action ||
       error_action != data.error_action || input_action != data.input_action ||
-      change_action != data.change_action)
+      change_action != data.change_action) {
     MarkDirty(UpdateScope::kEvent);
+  }
   if (overflow != data.overflow || border.Get().border_radius != data.border.Get().border_radius ||
       border.Get().corner_radius != data.border.Get().corner_radius ||
       border.Get().box_shadow != data.border.Get().box_shadow ||
       (border != data.border && BorderStyles() != data.BorderStyles()) ||
-      custom_props != data.custom_props)
+      custom_props != data.custom_props) {
     MarkDirty(UpdateScope::kPaint);
+  }
   // Custom props are paint-only today: custom components have explicit sizing
   // and no custom measurement contract. Their layout style is checked above.
   static_cast<ElementData&>(*this) = std::move(data);

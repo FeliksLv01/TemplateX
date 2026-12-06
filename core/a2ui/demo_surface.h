@@ -1,4 +1,5 @@
-#pragma once
+#ifndef TEMPLATEX_CORE_A2UI_DEMO_SURFACE_H_
+#define TEMPLATEX_CORE_A2UI_DEMO_SURFACE_H_
 
 #include <memory>
 #include <string>
@@ -19,4 +20,6 @@ class A2UIDemoSurface final {
   struct Impl;
   std::unique_ptr<Impl> impl_;
 };
-}
+}  // namespace templatex
+
+#endif  // TEMPLATEX_CORE_A2UI_DEMO_SURFACE_H_

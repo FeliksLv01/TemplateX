@@ -21,17 +21,21 @@ int main() {
           engine.get(),
           R"({"template":{"root":{"id":"text","type":"Text","props":{"text":"${data.text}"}}},"data":{"text":"before"}})")) ==
       "{}");
+
   struct Measurement {
     bool fail = false;
     int calls = 0;
   } state;
+
   auto measure = [](void* context, const char*, float, int, float, int, float* w, float* h) {
     auto& state = *static_cast<Measurement*>(context);
     ++state.calls;
     *w = 90;
     *h = 30;
     // Even partially written outputs must be rejected if the callback throws.
-    if (state.fail) throw std::runtime_error("host measurement failed");
+    if (state.fail) {
+      throw std::runtime_error("host measurement failed");
+    }
   };
   auto render = [&] {
     return std::string(TemplateXRenderWithTextMeasurer(engine.get(), 320, measure, &state));
@@ -58,6 +62,7 @@ int main() {
     TemplateXEngine* engine;
     int calls = 0;
   } reentry{engine.get()};
+
   auto reentrant_measure = [](void* context, const char*, float, int, float, int, float* w,
                               float* h) {
     auto& state = *static_cast<Reentry*>(context);

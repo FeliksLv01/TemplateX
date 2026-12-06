@@ -107,7 +107,9 @@ int main() {
   templatex::TemplateAssembler large;
   std::string rows;
   for (int i = 0; i < 1000; ++i) {
-    if (i) rows += ',';
+    if (i) {
+      rows += ',';
+    }
     rows += "{\"key\":\"" + std::to_string(i) + "\",\"type\":\"title\",\"title\":\"Row " +
             std::to_string(i) + "\",\"details\":{\"tags\":[0,1,2,3,4,5],\"summary\":\"" +
             std::string(96, 'x') + "\"}}";
@@ -197,14 +199,18 @@ int main() {
   templatex::TemplateAssembler rich;
   assert(rich.Load(load_fixture("rich-list.json")) == "{}");
   const auto rich_result = rich.SetListWindow("feed", 0, 16);
-  if (rich_result != "{}") std::cerr << rich_result << '\n';
+  if (rich_result != "{}") {
+    std::cerr << rich_result << '\n';
+  }
   assert(rich_result == "{}");
   assert(rich.FindElement("feed/0/photo/cell/title"));
   assert(rich.FindElement("feed/0/photo/cell/image"));
   auto* tap = rich.FindElement("feed/0/photo/cell/tap");
   assert(tap && !tap->action.empty());
   const auto dispatch_result = rich.Dispatch(tap->action);
-  if (dispatch_result != "{}") std::cerr << dispatch_result << '\n';
+  if (dispatch_result != "{}") {
+    std::cerr << dispatch_result << '\n';
+  }
   assert(dispatch_result == "{}");
   assert(rich.RenderTree().find("已选行：0") != std::string::npos);
   assert(rich.SetListWindow("feed", 16, 8) == "{}");
@@ -241,7 +247,9 @@ int main() {
   assert(horizontal_list && horizontal_list->list_orientation == "horizontal");
   assert(horizontal_list->layout.flex_direction == templatex::FlexDirection::kRow);
   const auto horizontal_window = horizontal.SetListWindow("feed", 0, 16);
-  if (horizontal_window != "{}") std::cerr << horizontal_window << '\n';
+  if (horizontal_window != "{}") {
+    std::cerr << horizontal_window << '\n';
+  }
   assert(horizontal_window == "{}");
   horizontal.TakeMutations();
   const auto* selected_image = horizontal.FindElement("feed/0/photo/cell/image");
@@ -262,10 +270,12 @@ int main() {
   assert(horizontal.FindElement("feed/23/photo/cell/image"));
   const auto overlap_mutations = horizontal.TakeMutations();
   for (const auto& mutation : overlap_mutations) {
-    if (const auto* removed = std::get_if<templatex::RemoveChild>(&mutation))
+    if (const auto* removed = std::get_if<templatex::RemoveChild>(&mutation)) {
       assert(removed->child.find("feed/8/photo/cell/") != 0);
-    if (const auto* deleted = std::get_if<templatex::DeleteNode>(&mutation))
+    }
+    if (const auto* deleted = std::get_if<templatex::DeleteNode>(&mutation)) {
       assert(deleted->id.find("feed/8/photo/cell/") != 0);
+    }
   }
   assert(horizontal.SetListWindow("feed", 0, 0) == "{}");
   assert(!horizontal.FindElement("feed/1/photo/cell/tap"));

@@ -1,7 +1,7 @@
-#include <rapidjson/document.h>
-
 #include <cassert>
 #include <string>
+
+#include <rapidjson/document.h>
 
 #include "core/renderer/template_assembler.h"
 

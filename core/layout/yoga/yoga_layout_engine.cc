@@ -6,8 +6,9 @@
 #include <unordered_set>
 #include <utility>
 
-#include "core/layout/yoga/yoga_logging.h"
 #include "third_party/yoga/templatex_yoga.h"
+
+#include "core/layout/yoga/yoga_logging.h"
 
 namespace templatex {
 namespace {
@@ -21,17 +22,20 @@ void ApplyStyle(TemplateXYGNodeRef node, const LayoutStyle& style) {
       node, style.absolute ? TemplateXYGPositionTypeAbsolute : TemplateXYGPositionTypeRelative);
   const TemplateXYGEdge edges[] = {TemplateXYGEdgeTop, TemplateXYGEdgeRight, TemplateXYGEdgeBottom,
                                    TemplateXYGEdgeLeft};
-  for (size_t i = 0; i < 4; ++i)
+  for (size_t i = 0; i < 4; ++i) {
     TemplateXYGNodeStyleSetPosition(node, edges[i], style.inset[i].value_or(NAN));
+  }
   // Omitted and explicit auto both use Yoga's default auto dimension.
-  if (style.width)
+  if (style.width) {
     TemplateXYGNodeStyleSetWidth(node, *style.width);
-  else
+  } else {
     TemplateXYGNodeStyleSetWidthAuto(node);
-  if (style.height)
+  }
+  if (style.height) {
     TemplateXYGNodeStyleSetHeight(node, *style.height);
-  else
+  } else {
     TemplateXYGNodeStyleSetHeightAuto(node);
+  }
   TemplateXYGNodeStyleSetMinWidth(node, style.min_width.value_or(NAN));
   TemplateXYGNodeStyleSetMinHeight(node, style.min_height.value_or(NAN));
   TemplateXYGNodeStyleSetMaxWidth(node, style.max_width.value_or(NAN));
@@ -52,16 +56,21 @@ void ApplyStyle(TemplateXYGNodeRef node, const LayoutStyle& style) {
 
 Status ValidateTree(const ComponentNode& component, std::unordered_set<std::string>& ids,
                     std::vector<const ComponentNode*>& order, size_t depth = 0) {
-  if (depth > 32 || ids.size() >= 1000)
+  if (depth > 32 || ids.size() >= 1000) {
     return Status::InvalidArgument("layout tree budget exceeded");
-  if (component.measure && !component.children.empty())
+  }
+  if (component.measure && !component.children.empty()) {
     return Status::InvalidArgument("measured node must be a leaf");
-  if (component.id.empty() || !ids.insert(component.id).second)
+  }
+  if (component.id.empty() || !ids.insert(component.id).second) {
     return Status::InvalidArgument("empty or duplicate component id: " + component.id);
+  }
   order.push_back(&component);
   for (const auto& child : component.children) {
     auto status = ValidateTree(child, ids, order, depth + 1);
-    if (!status.ok()) return status;
+    if (!status.ok()) {
+      return status;
+    }
   }
   return Status::Ok();
 }
@@ -83,6 +92,7 @@ struct YogaLayoutEngine::Impl {
     std::optional<std::string> measure_input;
     std::shared_ptr<const TextMeasureInput> text_input;
     Impl* owner;
+
     Node(TemplateXYGConfigRef config, const ComponentNode& source, Impl* engine)
         : yoga(TemplateXYGNodeNewWithConfig(config)),
           id(source.id),
@@ -92,8 +102,10 @@ struct YogaLayoutEngine::Impl {
       TemplateXYGNodeSetContext(yoga, this);
       ApplyStyle(yoga, style);
     }
+
     ~Node() { TemplateXYGNodeFree(yoga); }
   };
+
   TemplateXYGConfigRef config = TemplateXYGConfigNew();
   std::map<std::string, std::unique_ptr<Node>, std::less<>> nodes;
   Statistics statistics;
@@ -106,10 +118,13 @@ struct YogaLayoutEngine::Impl {
     ConfigureYogaLogging(config);
     TemplateXYGConfigSetUseWebDefaults(config, false);
   }
+
   ~Impl() {
     // Nodes are independently owned, not recursively freed by Yoga. Disconnect
     // all links while every target is still alive, then release nodes/config.
-    for (auto& [id, node] : nodes) TemplateXYGNodeRemoveAllChildren(node->yoga);
+    for (auto& [id, node] : nodes) {
+      TemplateXYGNodeRemoveAllChildren(node->yoga);
+    }
     nodes.clear();
     TemplateXYGConfigFree(config);
   }
@@ -158,25 +173,28 @@ struct YogaLayoutEngine::Impl {
     // Detach changed lists before any insertion: reparenting and reversed
     // ancestry cannot temporarily give a Yoga node two owners or a cycle.
     for (auto& [id, node] : nodes) {
-      if (auto parent = TemplateXYGNodeGetParent(node->yoga))
+      if (auto parent = TemplateXYGNodeGetParent(node->yoga)) {
         TemplateXYGNodeRemoveChild(parent, node->yoga);
+      }
       TemplateXYGNodeRemoveAllChildren(node->yoga);
     }
     std::map<TemplateXYGNodeRef, TemplateXYGNodeRef> desired_parent;
     for (const auto* source : order) {
       auto parent = next.at(source->id)->yoga;
-      for (const auto& child : source->children)
+      for (const auto& child : source->children) {
         desired_parent.emplace(next.at(child.id)->yoga, parent);
+      }
     }
     for (const auto* source : order) {
       auto parent = next.at(source->id)->yoga;
       for (size_t i = 0; i < TemplateXYGNodeGetChildCount(parent);) {
         auto child = TemplateXYGNodeGetChild(parent, i);
         auto wanted = desired_parent.find(child);
-        if (wanted == desired_parent.end() || wanted->second != parent)
+        if (wanted == desired_parent.end() || wanted->second != parent) {
           TemplateXYGNodeRemoveChild(parent, child);
-        else
+        } else {
           ++i;
+        }
       }
     }
     statistics.removed += nodes.size();
@@ -195,20 +213,28 @@ struct YogaLayoutEngine::Impl {
       node.measure_input = source->measure_input;
       node.text_input.reset();
       if (had_measure != has_measure) {
-        if (had_measure) TemplateXYGNodeMarkDirty(node.yoga);
+        if (had_measure) {
+          TemplateXYGNodeMarkDirty(node.yoga);
+        }
         TemplateXYGNodeSetMeasureFunc(node.yoga, has_measure ? Measure : nullptr);
       }
-      if (measure_changed) TemplateXYGNodeMarkDirty(node.yoga);
+      if (measure_changed) {
+        TemplateXYGNodeMarkDirty(node.yoga);
+      }
     }
     for (const auto* source : order) {
       auto parent = nodes.at(source->id)->yoga;
       for (size_t i = 0; i < source->children.size(); ++i) {
         auto child = nodes.at(source->children[i].id)->yoga;
-        if (i < TemplateXYGNodeGetChildCount(parent) && TemplateXYGNodeGetChild(parent, i) == child)
+        if (i < TemplateXYGNodeGetChildCount(parent) &&
+            TemplateXYGNodeGetChild(parent, i) == child) {
           continue;
+        }
         // Within-parent reorder moves only the affected child. Clearing the
         // whole list would throw away unrelated siblings' measurement caches.
-        if (TemplateXYGNodeGetParent(child) == parent) TemplateXYGNodeRemoveChild(parent, child);
+        if (TemplateXYGNodeGetParent(child) == parent) {
+          TemplateXYGNodeRemoveChild(parent, child);
+        }
         TemplateXYGNodeInsertChild(parent, child, i);
       }
     }
@@ -222,26 +248,32 @@ struct YogaLayoutEngine::Impl {
     result.frames.push_back(
         {source.id,
          {x, y, TemplateXYGNodeLayoutGetWidth(yoga), TemplateXYGNodeLayoutGetHeight(yoga)}});
-    for (size_t i = 0; i < TemplateXYGNodeGetChildCount(yoga); ++i)
+    for (size_t i = 0; i < TemplateXYGNodeGetChildCount(yoga); ++i) {
       Collect(TemplateXYGNodeGetChild(yoga, i), x, y, result);
+    }
   }
 };
 
 YogaLayoutEngine::YogaLayoutEngine() : impl_(std::make_unique<Impl>()) {}
+
 YogaLayoutEngine::~YogaLayoutEngine() = default;
+
 YogaLayoutEngine::Statistics YogaLayoutEngine::statistics() const { return impl_->statistics; }
 
 Status YogaLayoutEngine::UpdateNode(const ComponentNode& source) {
   return UpdateNode(source, nullptr);
 }
+
 Status YogaLayoutEngine::UpdateNode(const ComponentNode& source,
                                     std::shared_ptr<const TextMeasureInput> text_input) {
-  if (source.id.empty() || !source.children.empty())
+  if (source.id.empty() || !source.children.empty()) {
     return Status::InvalidArgument("sparse layout update requires one node");
+  }
   auto found = impl_->nodes.find(source.id);
   if (found != impl_->nodes.end() &&
-      (found->second->type != source.type || found->second->custom_type != source.custom_type))
+      (found->second->type != source.type || found->second->custom_type != source.custom_type)) {
     return Status::InvalidArgument("layout type replacement requires delete/create");
+  }
   if (found == impl_->nodes.end()) {
     found =
         impl_->nodes
@@ -250,14 +282,15 @@ Status YogaLayoutEngine::UpdateNode(const ComponentNode& source,
     ++impl_->statistics.created;
   }
   auto& node = *found->second;
-  if (source.measure && TemplateXYGNodeGetChildCount(node.yoga))
+  if (source.measure && TemplateXYGNodeGetChildCount(node.yoga)) {
     return Status::InvalidArgument("measured node must be a leaf");
+  }
   if (node.style != source.layout) {
     ApplyStyle(node.yoga, source.layout);
     node.style = source.layout;
   }
-  const bool had_measure = static_cast<bool>(node.measure),
-             has_measure = static_cast<bool>(source.measure);
+  const bool had_measure = static_cast<bool>(node.measure);
+  const bool has_measure = static_cast<bool>(source.measure);
   const bool same_input = text_input
                               ? node.text_input && *node.text_input == *text_input
                               : source.measure_input && source.measure_input == node.measure_input;
@@ -266,41 +299,56 @@ Status YogaLayoutEngine::UpdateNode(const ComponentNode& source,
   node.measure = source.measure;
   node.measure_input = source.measure_input;
   if (had_measure != has_measure) {
-    if (had_measure) TemplateXYGNodeMarkDirty(node.yoga);
+    if (had_measure) {
+      TemplateXYGNodeMarkDirty(node.yoga);
+    }
     TemplateXYGNodeSetMeasureFunc(node.yoga, has_measure ? Impl::Measure : nullptr);
   }
-  if (changed) TemplateXYGNodeMarkDirty(node.yoga);
+  if (changed) {
+    TemplateXYGNodeMarkDirty(node.yoga);
+  }
   return Status::Ok();
 }
 
 Status YogaLayoutEngine::InsertChild(std::string_view parent_id, std::string_view child_id,
                                      size_t index) {
-  auto parent = impl_->nodes.find(parent_id), child = impl_->nodes.find(child_id);
+  auto parent = impl_->nodes.find(parent_id);
+  auto child = impl_->nodes.find(child_id);
   if (parent == impl_->nodes.end() || child == impl_->nodes.end() || parent->second->measure ||
       TemplateXYGNodeGetParent(child->second->yoga) ||
-      index > TemplateXYGNodeGetChildCount(parent->second->yoga))
+      index > TemplateXYGNodeGetChildCount(parent->second->yoga)) {
     return Status::InvalidArgument("invalid Yoga insertion");
+  }
   for (auto ancestor = parent->second->yoga; ancestor;
-       ancestor = TemplateXYGNodeGetParent(ancestor))
-    if (ancestor == child->second->yoga) return Status::InvalidArgument("Yoga hierarchy cycle");
+       ancestor = TemplateXYGNodeGetParent(ancestor)) {
+    if (ancestor == child->second->yoga) {
+      return Status::InvalidArgument("Yoga hierarchy cycle");
+    }
+  }
   TemplateXYGNodeInsertChild(parent->second->yoga, child->second->yoga, index);
   return Status::Ok();
 }
 
 Status YogaLayoutEngine::RemoveChild(std::string_view parent_id, std::string_view child_id) {
-  auto parent = impl_->nodes.find(parent_id), child = impl_->nodes.find(child_id);
+  auto parent = impl_->nodes.find(parent_id);
+  auto child = impl_->nodes.find(child_id);
   if (parent == impl_->nodes.end() || child == impl_->nodes.end() ||
-      TemplateXYGNodeGetParent(child->second->yoga) != parent->second->yoga)
+      TemplateXYGNodeGetParent(child->second->yoga) != parent->second->yoga) {
     return Status::InvalidArgument("invalid Yoga removal");
+  }
   TemplateXYGNodeRemoveChild(parent->second->yoga, child->second->yoga);
   return Status::Ok();
 }
 
 void YogaLayoutEngine::DestroyNode(std::string_view id) {
   auto found = impl_->nodes.find(id);
-  if (found == impl_->nodes.end()) return;
+  if (found == impl_->nodes.end()) {
+    return;
+  }
   auto yoga = found->second->yoga;
-  if (auto parent = TemplateXYGNodeGetParent(yoga)) TemplateXYGNodeRemoveChild(parent, yoga);
+  if (auto parent = TemplateXYGNodeGetParent(yoga)) {
+    TemplateXYGNodeRemoveChild(parent, yoga);
+  }
   TemplateXYGNodeRemoveAllChildren(yoga);
   impl_->nodes.erase(found);
   ++impl_->statistics.removed;
@@ -308,25 +356,32 @@ void YogaLayoutEngine::DestroyNode(std::string_view id) {
 }
 
 Status YogaLayoutEngine::Layout(const ComponentNode& root, Size constraint, LayoutResult* result) {
-  if (!result) return Status::InvalidArgument("layout result must not be null");
+  if (!result) {
+    return Status::InvalidArgument("layout result must not be null");
+  }
   if (!std::isfinite(constraint.width) || std::isinf(constraint.height) || constraint.width < 0 ||
-      constraint.height < 0)
+      constraint.height < 0) {
     return Status::InvalidArgument("layout constraint must be finite and non-negative");
+  }
   std::unordered_set<std::string> ids;
   std::vector<const ComponentNode*> order;
   auto validation = ValidateTree(root, ids, order);
-  if (!validation.ok()) return validation;
+  if (!validation.ok()) {
+    return validation;
+  }
   impl_->Synchronize(order);
   return Layout(root.id, constraint, result);
 }
 
 Status YogaLayoutEngine::Layout(std::string_view root, Size constraint, LayoutResult* result) {
   auto found = impl_->nodes.find(root);
-  if (!result || found == impl_->nodes.end() || TemplateXYGNodeGetParent(found->second->yoga))
+  if (!result || found == impl_->nodes.end() || TemplateXYGNodeGetParent(found->second->yoga)) {
     return Status::InvalidArgument("invalid layout root/result");
+  }
   if (!std::isfinite(constraint.width) || std::isinf(constraint.height) || constraint.width < 0 ||
-      constraint.height < 0)
+      constraint.height < 0) {
     return Status::InvalidArgument("layout constraint must be finite and non-negative");
+  }
   auto yoga = found->second->yoga;
   impl_->invalid_measure = false;
   if (!impl_->has_layout || impl_->root_id != root || TemplateXYGNodeIsDirty(yoga) ||
@@ -338,8 +393,11 @@ Status YogaLayoutEngine::Layout(std::string_view root, Size constraint, LayoutRe
   }
   if (impl_->invalid_measure) {
     // Failed native results must not become valid Yoga measurement cache entries.
-    for (auto& [id, node] : impl_->nodes)
-      if (node->measure) TemplateXYGNodeMarkDirty(node->yoga);
+    for (auto& [id, node] : impl_->nodes) {
+      if (node->measure) {
+        TemplateXYGNodeMarkDirty(node->yoga);
+      }
+    }
     impl_->has_layout = false;
     return Status::InvalidArgument("native text measurement failed");
   }
