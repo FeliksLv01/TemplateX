@@ -2,81 +2,111 @@
   <img src="docs/assets/templatex-logo.png" alt="TemplateX" width="360" />
 </p>
 
-# TemplateX
+<h3 align="center">High-performance cross-platform C++20 dynamic UI engine for iOS, Android, and Web</h3>
 
-TemplateX is a cross-platform JSON UI DSL engine. Cards and A2UI surfaces are application scenarios, not core types. It borrows Lynx's modular C++ layering and platform renderer boundary while keeping a narrower scope: structured JSON, constrained expressions, typed component properties, dependency-aware updates, Yoga layout, frame-batched node deltas, and platform bridges.
+<p align="center">
+  Structured JSON &amp; <code>.txb</code> binary templates · C++ View Flattening · O(1) Virtual Lists · Action Chains · Async Prefetch
+</p>
 
-For repository ownership, component extension, generated-code rules, and the verification gate, read [CONTRIBUTING.md](CONTRIBUTING.md).
-For a single-page overview of all V2 capabilities, components, `.txb` binaries, action chains, prefetching, and benchmarks, read [docs/capabilities.md](docs/capabilities.md) (and [skills/templatex/SKILL.md](skills/templatex/SKILL.md) for AI agents).
+---
 
-## Repository layout
+**TemplateX** is a lightweight, cross-platform dynamic UI rendering engine built on a shared **C++20 core** with native renderers for **iOS (UIKit)**, **Android (Views/Kotlin)**, and **Web / Electron (TypeScript/DOM)**. Cards, feeds, dynamic pages, and A2UI surfaces are application scenarios built on top of one general-purpose runtime.
+
+- **Full V2 capabilities & component reference**: [docs/capabilities.md](docs/capabilities.md)
+- **V2 pipeline & `.txb` architecture**: [docs/v2-pipeline-architecture.md](docs/v2-pipeline-architecture.md)
+- **Public API reference**: [docs/public-api.md](docs/public-api.md)
+- **AI Agent Skill**: [skills/templatex/SKILL.md](skills/templatex/SKILL.md)
+- **Development contract & gates**: [CONTRIBUTING.md](CONTRIBUTING.md)
+
+## Highlights
+
+- **Dual-entry templates, single C++ core**: Deliver human-readable **JSON** from servers (or AI streams) or precompile offline to the compact **`TXB1` (`.txb`)** binary format with hash-keyed disk caching and automatic `catalog_hash` fallback.
+- **Zero-dependency C++ expression engine**: Handwritten recursive-descent parser ([TemplateXExpression.g4](core/expression/TemplateXExpression.g4)) with short-circuiting, optional chaining, compile/eval budgets, and path-level dependency tracking—no ANTLR4 or Java runtime required.
+- **Fine-grained partial refresh & O(1) virtual lists**: `DependencyIndex` recomputes only affected bindings, `FlattenedDiff` preserves live native views in place (no image flicker), and `applyListEdit` updates keyed rows in O(1) while preserving scroll anchors and cell identity.
+- **C++ View Flattening**: Automatically flattens pure layout containers (`View` / `Row` / `Column`) after Yoga layout with clip-overflow, shadow, scroll-root, and virtual-row guards—cutting 23%–47% of native views and 77%–87% of initial render operations.
+- **Zero-copy platform boundaries**:
+  - **iOS**: Direct consumption of borrowed C++ `TXAppleOp[]`/`TXAppleValue[]` batches, typed `TXTextMeasureSpec` + zero-copy 512-entry LRU cache, per-component `UIView` recycle pool, and 2 shared `.userInitiated` serial GCD queues with per-work-item autorelease pools.
+  - **Android**: Little-endian `DirectByteBuffer` (`TXRenderParcel`) with cached JNI `jclass`/`jmethodID`, `StaticLayout` LRU cache + custom-drawn text/rich-text views, `View` recycle pool, and a shared display-priority `HandlerThread`.
+- **Headless async prefetch**: `TXTemplatePrefetcher` precomputes parsing, binding, layout, flattening, and initial batches off the main thread (bounded 20-item LRU) for synchronous zero-wait mount on screen.
+- **Action chains & host action bus**: Trigger-time expression evaluation for `press`, `longPress` (lazy-mounted), `input`, `change`, `changeEnd`, `load`, and `error`, with ordered `actions` chains (`when` guards, built-in `setState`/`editList`, and main-thread `TXActionEvent` callbacks to host handlers).
+- **15 built-in components + custom registration**: `View`, `Row`, `Column`, `Card`, `Scroll`, `List`, `Text`, `RichText` (structured `spans`; iOS backed by [RichTextView](https://github.com/FeliksLv01/RichTextView), Android by `SpannableStringBuilder`/`StaticLayout`), `Image`, `Button`, `CheckBox`, `TextField`, `Divider`, `Switch`, `Slider`, plus dynamic host `registerComponent`.
+
+## Performance Snapshot
+
+Measured on **iPhone 18 Pro Simulator (iOS 27.0, Release)** with a multi-field feed card template (median P50 / Max, ms):
+
+| Workload | Mount | Jump Scroll | Expand Row | Prepend Row (Anchor `0→0 pt`) |
+|---|---|---|---|---|
+| **240 rows (JSON + keyed)** | 2.54 / 2.83 | 0.37 / 2.11 | 2.11 / 2.19 | 1.67 / 1.84 |
+| **240 rows (`.txb` + prefetch)** | **1.78 / 2.43** | 0.38 / 2.42 | 2.09 / 2.16 | **1.57 / 2.15** |
+| **1,000 rows (`.txb` + prefetch)** | **2.53 / 2.80** | — | **2.09 / 2.09** | **2.79 / 2.86** |
+| **4s 1,200 pt/s continuous scroll** | 241 ticks, 0 incomplete / 0 empty, frame interval **P95 16.68 ms / Max 16.74 ms** | — | — | — |
+
+## Repository Layout
 
 ```text
 TemplateX/
+├── catalog/                Shared TypeScript component & property type contracts
 ├── cmake/                  CMake compiler options and package configuration
 ├── core/
-│   ├── base/               Status, logging, and threading primitives
-│   ├── value/              JSON value model
-│   ├── catalog/            Component, function, and action capabilities
-│   ├── component/          Typed components, property catalog, and stable IDs
-│   ├── state/              Instance state and revisions
-│   ├── expression/         recursive-descent parser, AST, type inference, budgeted evaluation
-│   ├── shell/              Actors, UI/engine/layout scheduling, frame commits
-│   ├── binding/            Dependency index
-│   ├── surface/            Surface lifecycle
-│   ├── layout/             Layout contract and Yoga implementation
-│   ├── diff/               Platform mutation batches
+│   ├── base/               Status, logging, binary I/O, and threading primitives
+│   ├── binary/             TXB1 (.txb) binary template compiler, loader, and disk cache
+│   ├── binding/            Path-level dependency index
+│   ├── catalog/            Component, function, and action capability registry
+│   ├── component/          Typed components, property catalog, and generated tables
+│   ├── diff/               Ordered platform mutation batches
+│   ├── expression/         Zero-dependency C++ recursive-descent parser & budgeted evaluator
+│   ├── layout/             Layout contract, typed text measurement, and Yoga engine
+│   ├── public/             Host-facing C++ API
+│   ├── renderer/           TemplateAssembler, slim Element DOM, LayoutContext, ViewFlattener
 │   ├── runtime/            Update transaction orchestration
-│   └── public/             Host-facing C++ API
+│   ├── shell/              Actors, host-injected queues, frame commits, headless PrefetchCache
+│   ├── state/              Instance state, revisions, and O(1) keyed list edits
+│   └── value/              JSON value model
 ├── platform/
-│   ├── common/             Stable C ABI
-│   ├── apple/              Swift/C++ interop module and small facade
-│   ├── android/            Kotlin library, JNI, and main-thread Handler
-│   └── web/                TypeScript template runtime and DOM renderer
-├── third_party/yoga/       Pinned Yoga build configuration
-├── testing/                C++ smoke tests
-├── examples/               Minimal layout examples and platform demos
-└── tools/                  Dependency sync and build entry points
+│   ├── common/             Stable C ABI (TemplateX*)
+│   ├── apple/              Swift/C++ interop facade, zero-copy batching, UIKit renderer & prefetcher
+│   ├── android/            Kotlin library, binary JNI parcel, HandlerThread runner & prefetcher
+│   └── web/                TypeScript template runtime and React/DOM renderer
+├── skills/templatex/       AI Agent skill (SKILL.md)
+├── third_party/yoga/       Pinned Yoga build configuration (private symbol prefixing)
+├── testing/                Host, ASan/UBSan, TSan, and package-consumer tests
+├── examples/               Shared fixtures and iOS / Android / Web / Electron demos
+└── tools/                  Dependency sync, codegen, symbol gates, and templatex_compiler CLI
 ```
 
-## Setup and build
+## Setup and Build
+
+### Core C++ & Tests
 
 ```bash
 python3 tools/sync_deps.py
 cmake --preset host
 cmake --build --preset host --parallel
-ctest --preset host
+ctest --preset host --output-on-failure
 python3 tools/check_exported_symbols.py out/cmake/host/lib/libTemplateX.dylib
 python3 tools/check_yoga_symbols.py out/cmake/host/lib/libTemplateX.a
 ```
 
-Native dependency sync pins Yoga commit `403c3632a198eac10694c6ec6ba6676fb43dcb76` and RapidJSON commit `24b5e7a8b27f42fa16b96fc70aade9106cf7102f`. The C++ expression parser uses the standard library.
+Native dependency sync pins **Yoga** (`403c3632a198eac10694c6ec6ba6676fb43dcb76`, private `templatex_yoga` / `YG*` symbol prefixing so hosts with their own Yoga copy coexist cleanly) and **RapidJSON** (`24b5e7a8b27f42fa16b96fc70aade9106cf7102f`).
 
-The expression library supports compiled, repeatable evaluation, short-circuiting, and dependency-read tracking. `TemplateAssembler` uses it for `props`/`style` bindings and event parameters evaluated on click. See the [expression guide](core/expression/README.md).
-
-Component and property definitions are typed in [`core/component/property_catalog.h`](core/component/property_catalog.h). The component allowlist, ordinary platform component manifests, and covered property applicability are generated from the [TS type declarations](catalog/README.md) and implementation policy in `tools/codegen/runtime_policy.py` into Core and all three platform projections. Platform components such as `CatalogBadge` and `CatalogContainer` use generated typed props and register their native/Web implementation by name; the public template input remains JSON. Core value validation, layout projection, and special component/event semantics remain handwritten. Evaluated layout properties are projected onto Yoga-facing `LayoutStyle`. This follows Lynx's separation of attributes, styles, and layout consumption without importing its full CSS system. See [CONTRIBUTING.md](CONTRIBUTING.md) for the generation and format gates.
-
-Build all default targets:
+### Offline `.txb` Binary Compiler
 
 ```bash
-cmake --build --preset host --parallel
+cmake --build --preset host --target templatex_compiler
+./out/cmake/host/tools/compiler/templatex_compiler examples/shared/card.json /tmp/card.txb
 ```
 
-For build, launch, and acceptance instructions for the four platform demos, see the [demo guide](examples/README.md). Web/Electron use the TypeScript runtime, React, Vite, and CSS Flexbox. The former WASM target remains available for size and performance comparisons; building it requires Emscripten:
+### Platform Demos & Verification
 
-```bash
-python3 tools/build_demo.py web
-```
+For iOS, Android, Web, and Electron build/test instructions, see [examples/README.md](examples/README.md) and the verification gates in [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Established boundaries
+## Documentation
 
-- The input model is structured JSON; raw CSS is not accepted.
-- iOS and Android use the pinned Yoga layout engine. The default Web/Electron demo evaluates JSON and expressions in TypeScript, emits typed node mutations, and lets browser CSS Flexbox measure and lay out nodes.
-- Web/Electron CSS Flexbox is the chosen layout implementation. Shared JSON style semantics are verified with common fixtures; platform measurement and frame differences are recorded rather than treated as a pending Yoga WASM migration.
-- Private Yoga `YG*` identifiers and its C++ namespace are prefixed during dependency sync. The dynamic library exports only the `TemplateX*` C ABI, allowing coexistence with a host's Yoga copy.
-- Mobile Yoga and browser Flexbox consume the same resolved, typed style subset, but browser default sizing, text measurement, and pixel output may differ; cross-platform parity needs explicit tests.
-- The mobile demos include RapidJSON decoding and dependency-aware updates. Web/Electron use TypeScript JSON parsing, expression binding, DOM text measurement and CSS Flexbox. Web data patches evaluate affected bindings and emit changed properties; structural changes rebuild the affected subtrees before diffing. Shell sends typed mobile batches through PaintingContext/Renderer::Apply, while Web accumulates mutations into a microtask and updates per-node stores/DOM hosts. Native layout inputs are prepared only for dirty nodes. Full snapshots are diagnostic exports. Physical-device performance baselines and network actions are outside this migration.
-
-See [global theme configuration](docs/theme-design.md) for host providers, Hi Demo resources, update semantics and font scaling.
-
-For the template/input/instance terminology and runtime boundaries, see [template runtime](docs/template-runtime.md).
+- [V2 Capabilities Manual](docs/capabilities.md)
+- [V2 Pipeline & `.txb` Architecture](docs/v2-pipeline-architecture.md)
+- [Public API Reference](docs/public-api.md)
+- [Template Runtime & Boundaries](docs/template-runtime.md)
+- [Theme Configuration](docs/theme-design.md)
+- [List Preload & Anchor Design](docs/list-preload-design.md)
+- [AI Agent Skill (`SKILL.md`)](skills/templatex/SKILL.md)
