@@ -175,6 +175,34 @@ public final class TXTemplateEngine {
         json.withCString { TemplateXAppleAsyncUpdateTheme(runtime, $0) }
     }
 
+    public nonisolated static func compileTemplateToBinary(_ json: String, cacheDirectory: URL? = nil) throws -> Data {
+        guard let compiler = TemplateXEngineCreate() else { throw NSError(domain: "TemplateX", code: 1) }
+        defer { TemplateXEngineDestroy(compiler) }
+        var bytes: UnsafeRawPointer?
+        var size = 0
+        let result = TemplateXCompileTemplateToBinaryCached(compiler, json, cacheDirectory?.path, &bytes, &size)
+        guard let bytes else {
+            throw NSError(
+                domain: "TemplateX", code: 1,
+                userInfo: [NSLocalizedDescriptionKey: result.map { String(cString: $0) } ?? "Compilation failed"])
+        }
+        return Data(bytes: bytes, count: size)
+    }
+
+    public func loadBinaryTemplate(_ template: Data, data: String, width: CGFloat, prefetchKey: String? = nil) {
+        loadBinary(template, data: data, width: width, prefetchKey: prefetchKey, allowPrefetch: true)
+    }
+
+    func loadBinary(_ template: Data, data: String, width: CGFloat, prefetchKey: String?, allowPrefetch: Bool) {
+        guard let runtime else {
+            callbacks.onError?("Engine is closed or unavailable")
+            return
+        }
+        template.withUnsafeBytes { bytes in
+            TXAppleLoadBinary(runtime, prefetchKey, bytes.baseAddress, bytes.count, data, Float(width), allowPrefetch)
+        }
+    }
+
     public func load(_ json: String, width: CGFloat) {
         load(json, width: width, prefetchKey: nil, allowPrefetch: false)
     }

@@ -1,6 +1,7 @@
 #include "core/expression/expression_engine.h"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstdint>
 #include <limits>
@@ -9,8 +10,11 @@
 #include <stdexcept>
 #include <vector>
 
+#include "core/base/binary_io.h"
+
 namespace templatex {
 namespace {
+thread_local size_t parse_count = 0;
 struct Failure {
   std::string message;
 };
@@ -774,11 +778,158 @@ Type Infer(const Node& n) {
   }
   return Type::Unknown;
 }
+std::vector<std::string> MemberPath(const Node& root) {
+  const Node* member = &root;
+  std::vector<std::string> path;
+  while (member->kind == Node::Access && !member->optional) {
+    const auto& key = *member->children[1];
+    const auto* text = std::get_if<std::string>(&key.literal.storage());
+    if (key.kind != Node::Literal || !text) break;
+    path.push_back(*text);
+    member = member->children[0].get();
+  }
+  if (member->kind == Node::Identifier) {
+    path.push_back(member->name);
+    std::reverse(path.begin(), path.end());
+    return path;
+  }
+  return {};
+}
+
+void WriteNode(wire::Writer& w, const Node& n) {
+  w.Put(n.kind | (n.optional ? 128 : 0), 1);
+  w.Var(n.line);
+  w.Var(n.column);
+  switch (n.kind) {
+    case Node::Literal: {
+      auto& v = n.literal.storage();
+      w.Put(v.index(), 1);
+      if (auto b = std::get_if<bool>(&v)) w.Put(*b, 1);
+      if (auto d = std::get_if<double>(&v)) w.Put(std::bit_cast<uint64_t>(*d), 8);
+      if (auto s = std::get_if<std::string>(&v)) w.Text(*s);
+      break;
+    }
+    case Node::Unary:
+    case Node::Binary:
+    case Node::Identifier:
+    case Node::Call:
+      w.Text(n.name);
+      break;
+    default:
+      break;
+  }
+  w.Var(n.children.size());
+  for (auto& key : n.keys) w.Text(key);
+  for (auto& child : n.children) WriteNode(w, *child);
+}
+
+N ReadNode(wire::Reader& r, size_t& remaining, size_t depth) {
+  wire::Require(remaining && depth <= 64, "binary AST budget exceeded");
+  --remaining;
+  auto tag = r.Get(1);
+  wire::Require((tag & 127) <= Node::Conditional && (tag < 128 || tag == (128 | Node::Access)),
+                "invalid AST opcode");
+  auto n = std::make_unique<Node>();
+  n->kind = static_cast<Node::Kind>(tag & 127);
+  n->optional = tag >= 128;
+  n->line = r.Var();
+  n->column = r.Var();
+  auto text = [&] {
+    auto s = r.Text();
+    Scalars(s);
+    return std::string(s);
+  };
+  if (n->kind == Node::Literal) {
+    switch (r.Get(1)) {
+      case 0:
+        break;
+      case 1: {
+        auto b = r.Get(1);
+        wire::Require(b <= 1, "invalid boolean");
+        n->literal = Value(bool(b));
+        break;
+      }
+      case 2: {
+        auto d = std::bit_cast<double>(r.Get(8));
+        NumberPolicy(d);
+        n->literal = Value(d);
+        break;
+      }
+      case 3:
+        n->literal = Value(text());
+        break;
+      default:
+        Fail("invalid binary literal");
+    }
+  }
+  if (n->kind == Node::Identifier || n->kind == Node::Call || n->kind == Node::Binary ||
+      n->kind == Node::Unary)
+    n->name = text();
+  auto count = r.Var();
+  wire::Require(count <= remaining, "invalid AST child count");
+  auto named = [&](std::initializer_list<std::string_view> names) {
+    return std::find(names.begin(), names.end(), n->name) != names.end();
+  };
+  bool valid = false;
+  switch (n->kind) {
+    case Node::Literal:
+    case Node::Identifier:
+      valid = count == 0;
+      break;
+    case Node::Access:
+      valid = count == 2;
+      break;
+    case Node::Binary:
+      valid = count == 2 &&
+              named({"??", "||", "&&", "==", "!=", "<", "<=", ">", ">=", "+", "-", "*", "/", "%"});
+      break;
+    case Node::Unary:
+      valid = count == 1 && named({"!", "-", "+"});
+      break;
+    case Node::Chain:
+      valid = count == 1;
+      break;
+    case Node::Conditional:
+      valid = count == 3;
+      break;
+    case Node::Call:
+      valid = (count == 1 && named({"len", "abs"})) || (count && named({"concat", "max", "min"}));
+      break;
+    case Node::Array:
+      valid = true;
+      break;
+    case Node::Object: {
+      std::set<std::string> keys;
+      for (size_t i = 0; i < count; ++i) {
+        auto key = text();
+        wire::Require(keys.insert(key).second, "duplicate AST object key");
+        n->keys.push_back(std::move(key));
+      }
+      valid = true;
+      break;
+    }
+  }
+  wire::Require(valid, "invalid AST operands");
+  for (size_t i = 0; i < count; ++i) n->children.push_back(ReadNode(r, remaining, depth + 1));
+  return n;
+}
+// Computed access subscribes to its base. Both conditional branches are included.
+void Dependencies(const Node& n, std::set<std::string>& paths) {
+  auto keys = MemberPath(n);
+  if (!keys.empty()) {
+    std::string path;
+    for (auto& key : keys) path += "/" + Pointer(key);
+    paths.insert(std::move(path));
+  } else {
+    for (auto& child : n.children) Dependencies(*child, paths);
+  }
+}
 }  // namespace
 
 struct CompiledExpression::Impl {
   N root;
   std::vector<std::string> static_member_path;
+  std::optional<std::set<std::string>> dependencies;
   ExpressionLimits limits;
 };
 CompiledExpression::CompiledExpression(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
@@ -788,6 +939,44 @@ const std::vector<std::string>& CompiledExpression::StaticMemberPath() const {
   return impl_->static_member_path;
 }
 
+size_t CompiledExpression::ParseCountForCurrentThread() { return parse_count; }
+std::set<std::string> CompiledExpression::StaticDependencies() const {
+  if (impl_->dependencies) return *impl_->dependencies;
+  std::set<std::string> paths;
+  Dependencies(*impl_->root, paths);
+  return paths;
+}
+std::string CompiledExpression::Serialize() const {
+  wire::Writer w;
+  WriteNode(w, *impl_->root);
+  auto paths = StaticDependencies();
+  w.Var(paths.size());
+  for (auto& path : paths) w.Text(path);
+  return std::move(w.bytes);
+}
+Status CompiledExpression::Restore(std::string_view bytes,
+                                   std::shared_ptr<const CompiledExpression>* output) {
+  try {
+    wire::Require(output && bytes.size() <= 65536, "invalid binary expression");
+    wire::Reader r{bytes};
+    auto impl = std::make_unique<Impl>();
+    auto remaining = impl->limits.ast_nodes;
+    impl->root = ReadNode(r, remaining, 0);
+    Infer(*impl->root);
+    impl->static_member_path = MemberPath(*impl->root);
+    auto& paths = impl->dependencies.emplace();
+    Dependencies(*impl->root, paths);
+    wire::Require(r.Var() == paths.size(), "invalid expression dependency count");
+    for (auto& path : paths) wire::Require(r.Text() == path, "invalid expression dependency");
+    r.End();
+    *output = std::shared_ptr<const CompiledExpression>(new CompiledExpression(std::move(impl)));
+    return Status::Ok();
+  } catch (const Failure& f) {
+    return Status::InvalidArgument(f.message);
+  } catch (const std::exception& e) {
+    return Status::InvalidArgument(e.what());
+  }
+}
 Status CompiledExpression::Compile(std::string_view source,
                                    std::shared_ptr<const CompiledExpression>* output,
                                    ExpressionLimits limits) {
@@ -799,25 +988,13 @@ Status CompiledExpression::Compile(std::string_view source,
       Fail("BudgetError: compile limits exceed hard ceiling");
     if (source.size() > limits.source_bytes) Fail("BudgetError: source bytes");
     Scalars(source);
+    ++parse_count;
     auto root = Parser(source, limits).Parse();
     CheckDepth(*root, limits.depth);
     Infer(*root);
     auto impl = std::make_unique<Impl>();
     // Reuse the validated AST instead of reparsing source text in instance consumers.
-    const Node* member = root.get();
-    std::vector<std::string> path;
-    while (member->kind == Node::Access && !member->optional) {
-      const auto& key = *member->children[1];
-      const auto* text = std::get_if<std::string>(&key.literal.storage());
-      if (key.kind != Node::Literal || !text) break;
-      path.push_back(*text);
-      member = member->children[0].get();
-    }
-    if (member->kind == Node::Identifier) {
-      path.push_back(member->name);
-      std::reverse(path.begin(), path.end());
-      impl->static_member_path = std::move(path);
-    }
+    impl->static_member_path = MemberPath(*root);
     impl->root = std::move(root);
     impl->limits = limits;
     *output = std::shared_ptr<const CompiledExpression>(new CompiledExpression(std::move(impl)));

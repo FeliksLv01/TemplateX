@@ -157,10 +157,20 @@ Shell::Shell(TaskRunners runners, TextMeasureCallback measure, void* context,
 Shell::~Shell() { Close(); }
 void Shell::Load(std::string json, float width) { Load(std::move(json), width, 0); }
 void Shell::Load(std::string json, float width, size_t initial_root_list_count) {
-  impl_->Submit([json = std::move(json), width, initial_root_list_count](EngineActor& actor) {
+  LoadInput(std::move(json), std::nullopt, width, initial_root_list_count);
+}
+void Shell::LoadBinary(std::string bytes, std::string data, float width,
+                       size_t initial_root_list_count) {
+  LoadInput(std::move(bytes), std::move(data), width, initial_root_list_count);
+}
+void Shell::LoadInput(std::string input, std::optional<std::string> data, float width,
+                      size_t initial_root_list_count) {
+  impl_->Submit([input = std::move(input), data = std::move(data), width,
+                 initial_root_list_count](EngineActor& actor) {
     if (!std::isfinite(width) || width < 160 || width > 4096)
       return std::string("{\"error\":\"invalid width\"}");
-    auto result = actor.assembler->Load(json, initial_root_list_count);
+    auto result = data ? actor.assembler->LoadBinary(input, *data, initial_root_list_count)
+                       : actor.assembler->Load(input, initial_root_list_count);
     if (result == "{}") {
       actor.width = width;
       actor.loaded = true;

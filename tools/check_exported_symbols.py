@@ -8,6 +8,10 @@ from pathlib import Path
 EXPECTED_SYMBOLS = {
     "TemplateXSetLogCallback",
     "TemplateXLoad",
+    "TemplateXLoadBinary",
+    "TemplateXCompileTemplateToBinary",
+    "TemplateXValidateBinary",
+    "TemplateXCompileTemplateToBinaryCached",
     "TemplateXRegisterComponent",
     "TemplateXDispatch",
     "TemplateXDispatchEvent",

@@ -14,11 +14,13 @@
 #include <vector>
 
 #include "core/base/logging.h"
+#include "core/binary/decoded_template.h"
 #include "core/binding/dependency_index.h"
 #include "core/component/property_catalog.h"
 #include "core/expression/expression_engine.h"
 #include "core/renderer/dom/element_manager.h"
 #include "core/state/state_store.h"
+#include "core/value/json_value.h"
 
 namespace templatex {
 namespace {
@@ -100,21 +102,6 @@ json::Document Parse(std::string_view input, bool business_data = false) {
   Validate(d, count, 0, business_data ? kMaxDataNodes + 10000 : 10000);
   return d;
 }
-Value Convert(const J& v) {
-  if (v.IsNull()) return {};
-  if (v.IsBool()) return Value(v.GetBool());
-  if (v.IsNumber()) return Value(v.GetDouble());
-  if (v.IsString()) return Value(String(v));
-  if (v.IsArray()) {
-    Value::Array a;
-    for (auto& x : v.GetArray()) a.push_back(Convert(x));
-    return Value(std::move(a));
-  }
-  Value::Object o;
-  for (auto i = v.MemberBegin(); i != v.MemberEnd(); ++i)
-    o.emplace(String(i->name), Convert(i->value));
-  return Value(std::move(o));
-}
 J ToJson(const Value& v, Allocator& a) {
   if (v.is_null()) return J();
   if (auto p = std::get_if<bool>(&v.storage())) return J(*p);
@@ -193,7 +180,7 @@ Value Evaluate(const J& v, const Value& context, const Cache& cache, size_t dept
       o.emplace(String(i->name), Evaluate(i->value, context, cache, depth + 1, reads));
     return Value(std::move(o));
   }
-  return Convert(v);
+  return ValueFromJson(v);
 }
 Value EvaluateProperty(const J& value, const PropertyDefinition* property, const Value& context,
                        const Cache& cache, std::vector<std::string>* reads) {
@@ -348,6 +335,58 @@ struct Snapshot {
 std::atomic<uint64_t> next_instance{0};
 }  // namespace
 struct TemplateAssembler::Impl {
+  std::string Install(TemplateAssembler& owner, json::Document& next, Cache cache,
+                      const Value& state, size_t initial_root_list_count,
+                      std::shared_ptr<const std::string> owner_bytes) {
+    StateStore candidate_state(kMaxDataNodes);
+    auto state_status = candidate_state.Replace(state);
+    if (!state_status.ok()) Fail(state_status.message());
+    auto old_windows = std::move(list_windows);
+    list_windows.clear();
+    Snapshot snapshot;
+    try {
+      snapshot = BuildTree(next, state, cache, false);
+      for (const auto& [id, model] : snapshot.lists) {
+        if (model->field) {
+          state_status = candidate_state.IndexRows(*model->field);
+          if (!state_status.ok()) Fail(state_status.message());
+        }
+      }
+      Publish(std::move(snapshot), true);
+    } catch (...) {
+      list_windows = std::move(old_windows);
+      throw;
+    }
+    this->state.CommitReplacement(std::move(candidate_state));
+    definition.Swap(next);
+    this->cache = std::move(cache);
+    binary_owner = std::move(owner_bytes);
+    const bool first_load = !loaded;
+    loaded = true;
+    const auto& root = elements.root();
+    if (first_load && initial_root_list_count && root->virtual_list && !root->list_items.empty()) {
+      // Speculative work. A failing cell remains lazy: the normal viewport
+      // request reports its error without turning a valid list load into a failure.
+      const bool horizontal = root->list_orientation == "horizontal";
+      const auto extent = horizontal ? root->layout.width : root->layout.height;
+      if (extent && *extent > 0) {
+        const auto limit = std::min(initial_root_list_count, root->list_items.size());
+        double covered = 0;
+        size_t visible = 0;
+        while (visible < limit && covered < *extent) {
+          const auto& item = std::get<Value::Object>(root->list_items[visible].storage());
+          covered += std::get<double>(
+              item.at(horizontal ? "estimatedWidth" : "estimatedHeight").storage());
+          ++visible;
+        }
+        // Keep one adjacent cell ready until UIKit supplies the measured viewport.
+        initial_root_list_count = std::min(limit, visible + 1);
+      }
+      owner.SetListWindow(root->id, 0, initial_root_list_count);
+    }
+    return "{}";
+  }
+  std::shared_ptr<const std::string> binary_owner;
   json::Document definition;
   StateStore state;
   Value theme =
@@ -492,7 +531,7 @@ struct TemplateAssembler::Impl {
       }
     if (supplied)
       for (auto p = supplied->MemberBegin(); p != supplied->MemberEnd(); ++p)
-        if (!parameters || !Field(*parameters, p->name.GetString()))
+        if (!parameters || !parameters->HasMember(p->name))
           Fail("unknown component prop: " + component_name + "." + String(p->name));
     auto next_stack = stack;
     next_stack.push_back(component_name);
@@ -548,7 +587,7 @@ struct TemplateAssembler::Impl {
         }
       if (supplied)
         for (auto i = supplied->MemberBegin(); i != supplied->MemberEnd(); ++i)
-          if (!parameters || !Field(*parameters, i->name.GetString()))
+          if (!parameters || !parameters->HasMember(i->name))
             Fail("unknown component prop: " + name + "." + String(i->name));
       Value scope(std::move(values));
       auto node =
@@ -1023,7 +1062,7 @@ struct TemplateAssembler::Impl {
   }
   void Patch(const J& patch) {
     if (!loaded || !patch.IsObject()) Fail("data patch must be object on loaded instance");
-    auto values = Convert(patch);
+    auto values = ValueFromJson(patch);
     PatchValues(values);
   }
   void PatchValues(const Value& values) {
@@ -1156,7 +1195,8 @@ std::string TemplateAssembler::UpdateTheme(std::string_view input) {
         if (std::string_view(group) == "color") {
           auto property = FindProperty(ComponentType::kText, PropertyDomain::kStyle, "color");
           std::string error;
-          if (!ValidateProperty(*property, Convert(i->value), &error)) Fail("theme.color " + error);
+          if (!ValidateProperty(*property, ValueFromJson(i->value), &error))
+            Fail("theme.color " + error);
         } else {
           Keys(i->value, {"fontSize", "fontWeight", "lineHeight"});
           if (!Field(i->value, "fontSize") || !Field(i->value, "fontWeight"))
@@ -1165,13 +1205,13 @@ std::string TemplateAssembler::UpdateTheme(std::string_view input) {
             auto property =
                 FindProperty(ComponentType::kText, PropertyDomain::kStyle, String(f->name));
             std::string error;
-            if (!property || !ValidateProperty(*property, Convert(f->value), &error))
+            if (!property || !ValidateProperty(*property, ValueFromJson(f->value), &error))
               Fail("theme.font " + error);
           }
         }
       }
     }
-    auto next = Convert(snapshot);
+    auto next = ValueFromJson(snapshot);
     if (next == impl_->theme) return "{}";
     std::set<std::string> changed;
     const auto& old_groups = std::get<Value::Object>(impl_->theme.storage());
@@ -1263,57 +1303,35 @@ std::string TemplateAssembler::Load(std::string_view input, size_t initial_root_
     next.CopyFrom(*def, next.GetAllocator());
     Cache cache;
     CompileValues(next, cache);
-    auto state = Convert(*data);
-    StateStore candidate_state(kMaxDataNodes);
-    auto state_status = candidate_state.Replace(state);
-    if (!state_status.ok()) Fail(state_status.message());
-    auto old_windows = std::move(impl_->list_windows);
-    impl_->list_windows.clear();
-    Snapshot snapshot;
-    try {
-      snapshot = impl_->BuildTree(next, state, cache, false);
-      for (const auto& [id, model] : snapshot.lists) {
-        if (model->field) {
-          state_status = candidate_state.IndexRows(*model->field);
-          if (!state_status.ok()) Fail(state_status.message());
-        }
-      }
-      impl_->Publish(std::move(snapshot), true);
-    } catch (...) {
-      impl_->list_windows = std::move(old_windows);
-      throw;
-    }
-    impl_->state.CommitReplacement(std::move(candidate_state));
-    impl_->definition.Swap(next);
-    impl_->cache = std::move(cache);
-    const bool first_load = !impl_->loaded;
-    impl_->loaded = true;
-    const auto& root = impl_->elements.root();
-    if (first_load && initial_root_list_count && root->virtual_list && !root->list_items.empty()) {
-      // Speculative work. A failing cell remains lazy: the normal viewport
-      // request reports its error without turning a valid list load into a failure.
-      const bool horizontal = root->list_orientation == "horizontal";
-      const auto extent = horizontal ? root->layout.width : root->layout.height;
-      if (extent && *extent > 0) {
-        const auto limit = std::min(initial_root_list_count, root->list_items.size());
-        double covered = 0;
-        size_t visible = 0;
-        while (visible < limit && covered < *extent) {
-          const auto& item = std::get<Value::Object>(root->list_items[visible].storage());
-          covered += std::get<double>(
-              item.at(horizontal ? "estimatedWidth" : "estimatedHeight").storage());
-          ++visible;
-        }
-        // Keep one adjacent cell ready until UIKit supplies the measured viewport.
-        initial_root_list_count = std::min(limit, visible + 1);
-      }
-      SetListWindow(root->id, 0, initial_root_list_count);
-    }
-    return "{}";
+    auto state = ValueFromJson(*data);
+    return impl_->Install(*this, next, std::move(cache), state, initial_root_list_count, {});
   } catch (const Failure& f) {
     return Error(f.message);
   } catch (...) {
     return Error("internal load failure");
+  }
+}
+std::string TemplateAssembler::LoadBinary(std::string_view bytes, std::string_view data,
+                                          size_t count) {
+  try {
+    if (bytes.size() > 4 * kMaxJsonBytes) Fail("TXB exceeds byte limit");
+    auto owner = std::make_shared<const std::string>(bytes);
+    DecodedTemplate decoded;
+    auto status = DecodeTemplate(*owner, &decoded);
+    if (!status.ok()) Fail(status.message());
+    Cache cache;
+    cache.expressions = std::move(decoded.expressions);
+    for (auto& [key, expr] : cache.expressions) {
+      auto reference = ThemeReferenceFromPath(expr->StaticMemberPath());
+      if (!reference.keys.empty()) cache.theme_references.emplace(key, std::move(reference));
+    }
+    auto state = ValueFromJson(Parse(data, true));
+    return impl_->Install(*this, decoded.definition, std::move(cache), state, count,
+                          std::move(owner));
+  } catch (const Failure& f) {
+    return Error(f.message);
+  } catch (...) {
+    return Error("internal binary load failure");
   }
 }
 std::string TemplateAssembler::SetListWindow(std::string_view list_id, size_t first, size_t count) {
@@ -1414,7 +1432,7 @@ std::string TemplateAssembler::ApplyListEdit(std::string_view input) {
     const auto key = Text(row, "key");
     if (key.empty()) Fail("list edit requires a nonempty key");
     auto status =
-        impl_->state.EditRow(field, key, Convert(row), insert != nullptr,
+        impl_->state.EditRow(field, key, ValueFromJson(row), insert != nullptr,
                              before ? std::optional(String(*before)) : std::nullopt,
                              [&](size_t position, const Value& old) {
                                try {
@@ -1478,7 +1496,7 @@ std::string TemplateAssembler::Dispatch(std::string_view handle, std::string_vie
       path.push_back(node);
     }
     Value::Object merged;
-    const auto payload_value = Convert(event_payload);
+    const auto payload_value = ValueFromJson(event_payload);
     auto invoke = [&](const Element* node, bool capture, std::string_view phase) {
       auto found = impl_->current.event_templates.find(node->action);
       if (found == impl_->current.event_templates.end() || node->disabled) return false;

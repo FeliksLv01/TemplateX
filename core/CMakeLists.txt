@@ -1,3 +1,4 @@
+add_subdirectory(binary)
 add_subdirectory(base)
 add_subdirectory(value)
 add_subdirectory(catalog)

@@ -104,6 +104,12 @@ void* TemplateXAppleAsyncCreate(void* context, templatex::TextMeasureCallback me
                                 TemplateXAppleCommit commit, TemplateXAppleOperation operation,
                                 TemplateXAppleRelease release, TemplateXAppleScheduleFrame frame,
                                 bool debug_snapshots, TemplateXAppleApply apply);
+uint64_t TXAppleReserveBinary(const char* key, const void* bytes, size_t size, const char* data);
+bool TXApplePrepareBinary(const char* key, uint64_t ticket, const void* bytes, size_t size,
+                          const char* data, float width, size_t count, const char* theme,
+                          TXTypedTextMeasurer measure);
+void TXAppleLoadBinary(void* handle, const char* key, const void* bytes, size_t size,
+                       const char* data, float width, bool prefetch);
 uint64_t TXAppleReservePrefetch(const char* key, const char* json);
 bool TXApplePrepare(const char* key, uint64_t ticket, const char* json, float width, size_t count,
                     const char* theme, TXTypedTextMeasurer measure);

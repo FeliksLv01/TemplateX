@@ -2,6 +2,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -31,6 +32,8 @@ class Shell final {
   Shell& operator=(const Shell&) = delete;
   void Load(std::string json, float width);
   void Load(std::string json, float width, size_t initial_root_list_count);
+  void LoadBinary(std::string bytes, std::string data, float width,
+                  size_t initial_root_list_count = 0);
   // Prefetched measurement must use the same, context-independent sizing policy.
   bool Consume(PrefetchCache& cache, const std::string& key, std::string_view json, float width);
   void RegisterComponent(std::string manifest);
@@ -43,6 +46,8 @@ class Shell final {
   void Close();
 
  private:
+  void LoadInput(std::string input, std::optional<std::string> data, float width,
+                 size_t initial_root_list_count);
   struct Impl;
   std::unique_ptr<Impl> impl_;
 };

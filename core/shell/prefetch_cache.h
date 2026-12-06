@@ -24,6 +24,10 @@ class PrefetchCache final {
   uint64_t Reserve(std::string key);
   bool Prepare(const std::string& key, uint64_t ticket, std::string json, float width,
                size_t initial_count, std::string theme, TXTypedTextMeasurer measurer);
+  bool PrepareBinary(const std::string& key, uint64_t ticket, std::string bytes, std::string data,
+                     float width, size_t initial_count, std::string theme,
+                     TXTypedTextMeasurer measurer);
+  static std::string BinaryIdentity(std::string_view bytes, std::string_view data);
   std::unique_ptr<PrefetchedTemplate> Consume(const std::string& key, std::string_view json,
                                               float width, std::string_view theme,
                                               TXTypedTextMeasurer measurer);
@@ -32,6 +36,9 @@ class PrefetchCache final {
   static std::string Key(std::string_view explicit_key, std::string_view json);
 
  private:
+  bool PrepareInput(const std::string& key, uint64_t ticket, std::string input, float width,
+                    size_t count, std::string theme, TXTypedTextMeasurer measurer,
+                    size_t binary_size);
   // Requires mutex_. Caller releases the returned product outside the lock.
   std::unique_ptr<PrefetchedTemplate> RemoveReady(const std::string& key);
   std::mutex mutex_;

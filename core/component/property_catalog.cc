@@ -227,6 +227,14 @@ bool CatalogPlatformChildren(std::string_view component) {
 bool CatalogSupportsNodeField(std::string_view component, std::string_view field) {
   return GeneratedSupportsNodeField(component, field);
 }
+const PropertyDefinition* PropertyById(uint16_t id) {
+  static const auto by_id = [] {
+    std::array<const PropertyDefinition*, 256> result{};
+    for (auto& property : properties) result[static_cast<uint8_t>(property.id)] = &property;
+    return result;
+  }();
+  return id < by_id.size() ? by_id[id] : nullptr;
+}
 std::string_view ComponentName(ComponentType type) {
   for (const auto& definition : components)
     if (definition.type == type) return definition.name;

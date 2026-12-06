@@ -260,6 +260,44 @@ extern "C" void* TemplateXAppleAsyncCreateTyped(void* context, TXTypedTextMeasur
     return nullptr;
   }
 }
+extern "C" uint64_t TXAppleReserveBinary(const char* key, const void* bytes, size_t size,
+                                         const char* data) {
+  try {
+    if (!bytes || !data) return 0;
+    auto id =
+        templatex::PrefetchCache::BinaryIdentity({static_cast<const char*>(bytes), size}, data);
+    return Prefetches().Reserve(templatex::PrefetchCache::Key(key ? key : "", id));
+  } catch (...) {
+    return 0;
+  }
+}
+extern "C" bool TXApplePrepareBinary(const char* key, uint64_t ticket, const void* bytes,
+                                     size_t size, const char* data, float width, size_t count,
+                                     const char* theme, TXTypedTextMeasurer measure) {
+  try {
+    if (!ticket || !bytes || !data) return false;
+    std::string input(static_cast<const char*>(bytes), size);
+    auto id = templatex::PrefetchCache::BinaryIdentity(input, data);
+    return Prefetches().PrepareBinary(templatex::PrefetchCache::Key(key ? key : "", id), ticket,
+                                      std::move(input), data, width, count, theme ? theme : "",
+                                      measure);
+  } catch (...) {
+    return false;
+  }
+}
+extern "C" void TXAppleLoadBinary(void* handle, const char* key, const void* bytes, size_t size,
+                                  const char* data, float width, bool prefetch) {
+  Invoke(handle, [&](auto& shell) {
+    std::string input(bytes ? static_cast<const char*>(bytes) : "", bytes ? size : 0);
+    std::string business = data ? data : "";
+    if (prefetch && input.size() >= 16) {
+      auto id = templatex::PrefetchCache::BinaryIdentity(input, business);
+      if (shell.Consume(Prefetches(), templatex::PrefetchCache::Key(key ? key : "", id), id, width))
+        return;
+    }
+    shell.LoadBinary(std::move(input), std::move(business), width, 16);
+  });
+}
 extern "C" uint64_t TXAppleReservePrefetch(const char* key, const char* json) {
   try {
     return Prefetches().Reserve(templatex::PrefetchCache::Key(key ? key : "", json ? json : ""));

@@ -152,6 +152,7 @@ struct EventDefinition {
   EventPayloadType payload_type;
 };
 const ComponentDefinition* FindComponent(std::string_view name);
+const PropertyDefinition* PropertyById(uint16_t id);
 bool IsCatalogPlatformComponent(std::string_view name);
 std::optional<std::string_view> CatalogPlatformPropType(std::string_view component,
                                                         std::string_view name);

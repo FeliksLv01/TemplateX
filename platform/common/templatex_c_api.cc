@@ -1,12 +1,17 @@
 #include "platform/common/templatex_c_api.h"
 
+#include <rapidjson/stringbuffer.h>
+#include <rapidjson/writer.h>
+
 #include <memory>
 
 #include "core/a2ui/demo_surface.h"
+#include "core/binary/binary_template.h"
 #include "core/renderer/template_assembler.h"
 
 struct TemplateXEngine {
   templatex::TemplateAssembler assembler;
+  std::string binary;
   std::string response;
   bool active = false;
 };
@@ -76,6 +81,48 @@ void TemplateXEngineDestroy(TemplateXEngine* engine) {
 const char* TemplateXLoad(TemplateXEngine* engine, const char* json) {
   if (!engine || !json) return "{\"error\":\"null argument\"}";
   return Call(engine, [&] { return engine->assembler.Load(json); });
+}
+const char* TemplateXLoadBinary(TemplateXEngine* engine, const void* bytes, size_t size,
+                                const char* data) {
+  if (!engine || !bytes || !data) return "{\"error\":\"null argument\"}";
+  return Call(engine, [&] {
+    return engine->assembler.LoadBinary({static_cast<const char*>(bytes), size}, data);
+  });
+}
+int TemplateXValidateBinary(const void* bytes, size_t size) {
+  try {
+    return bytes && templatex::ValidateBinaryTemplate({static_cast<const char*>(bytes), size}).ok();
+  } catch (...) {
+    return 0;
+  }
+}
+const char* TemplateXCompileTemplateToBinary(TemplateXEngine* engine, const char* json,
+                                             const void** bytes, size_t* size) {
+  return TemplateXCompileTemplateToBinaryCached(engine, json, nullptr, bytes, size);
+}
+const char* TemplateXCompileTemplateToBinaryCached(TemplateXEngine* engine, const char* json,
+                                                   const char* directory, const void** bytes,
+                                                   size_t* size) {
+  if (!engine || !bytes || !size || !json)
+    return "{\"error\":\"invalid binary compiler argument\"}";
+  *bytes = nullptr;
+  *size = 0;
+  return Call(engine, [&]() -> std::string {
+    auto status =
+        templatex::CompileTemplateToBinaryCached(json, directory ? directory : "", &engine->binary);
+    if (!status.ok()) {
+      templatex_rapidjson::StringBuffer buffer;
+      templatex_rapidjson::Writer<templatex_rapidjson::StringBuffer> writer(buffer);
+      writer.StartObject();
+      writer.Key("error");
+      writer.String(status.message().data(), status.message().size());
+      writer.EndObject();
+      return {buffer.GetString(), buffer.GetSize()};
+    }
+    *bytes = engine->binary.data();
+    *size = engine->binary.size();
+    return "{}";
+  });
 }
 const char* TemplateXRegisterComponent(TemplateXEngine* engine, const char* manifest_json) {
   if (!engine || !manifest_json) return "{\"error\":\"null argument\"}";

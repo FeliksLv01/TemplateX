@@ -54,6 +54,44 @@ final class TXViewTests: XCTestCase {
     }
 
     @MainActor
+    func testBinaryLoadRenderAndUpdateData() async throws {
+        let template = try TXTemplateEngine.compileTemplateToBinary(source)
+        XCTAssertEqual(String(decoding: template.prefix(4), as: UTF8.self), "TXB1")
+        let view = TXView(frame: CGRect(x: 0, y: 0, width: 320, height: 120), imageLoader: ViewImageLoader())
+        defer { view.close() }
+        view.onError = { XCTFail($0) }
+        await committed(view) { view.loadBinaryTemplate(template, data: #"{"title":"Binary"}"#) }
+        let title = try XCTUnwrap(view.view(for: "title"))
+        XCTAssertEqual(title.accessibilityLabel, "Binary")
+        await committed(view) { view.updateData(#"{"title":"Updated"}"#) }
+        XCTAssertEqual(title.accessibilityLabel, "Updated")
+    }
+
+    @MainActor
+    func testBinaryPrefetchedListEdit() async throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "typed-list", withExtension: "json"))
+        let raw = try Data(contentsOf: url)
+        let template = try TXTemplateEngine.compileTemplateToBinary(String(decoding: raw, as: UTF8.self))
+        let envelope = try XCTUnwrap(JSONSerialization.jsonObject(with: raw) as? [String: Any])
+        let data = String(
+            decoding: try JSONSerialization.data(withJSONObject: XCTUnwrap(envelope["data"])), as: UTF8.self)
+        let ready = await withCheckedContinuation { continuation in
+            TXTemplatePrefetcher.prefetch(key: "txb-list", template: template, data: data, width: 320) {
+                continuation.resume(returning: $0)
+            }
+        }
+        XCTAssertTrue(ready)
+        let view = TXView(frame: CGRect(x: 0, y: 0, width: 320, height: 120), imageLoader: ViewImageLoader())
+        defer { view.close() }
+        view.loadBinaryTemplate(template, data: data, prefetchKey: "txb-list")
+        let row = try XCTUnwrap(view.view(for: "feed/a/title/cell/root"))
+        XCTAssertEqual(row.accessibilityLabel, "First title")
+        await committed(view, when: { row.accessibilityLabel == "Edited" }) {
+            view.applyListEdit(#"{"field":"rows","replace":{"key":"a","type":"title","title":"Edited"}}"#)
+        }
+    }
+
+    @MainActor
     func testPrefetchedCardMountsInlineAndRemainsInteractive() async throws {
         let ready = await prepare(source, key: "card")
         XCTAssertTrue(ready)

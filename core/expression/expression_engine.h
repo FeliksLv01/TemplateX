@@ -53,6 +53,10 @@ class CompiledExpression final {
   struct Impl;
   static Status Compile(std::string_view source, std::shared_ptr<const CompiledExpression>* output,
                         ExpressionLimits limits = {});
+  static size_t ParseCountForCurrentThread();
+  std::set<std::string> StaticDependencies() const;
+  std::string Serialize() const;
+  static Status Restore(std::string_view bytes, std::shared_ptr<const CompiledExpression>* output);
   Status Evaluate(const Value& context, ExpressionResult* output) const;
   Status Evaluate(const Value& context, ExpressionResult* output,
                   ExpressionInputCache& cache) const;

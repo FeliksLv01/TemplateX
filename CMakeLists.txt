@@ -106,3 +106,8 @@ endif()
 if(TEMPLATEX_BUILD_EXAMPLES AND TEMPLATEX_ENABLE_YOGA)
   add_subdirectory(examples)
 endif()
+
+if(NOT CMAKE_CROSSCOMPILING)
+  add_executable(templatex_compiler tools/compiler/main.cc)
+  target_link_libraries(templatex_compiler PRIVATE TemplateX::Core)
+endif()

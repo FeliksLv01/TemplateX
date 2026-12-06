@@ -50,6 +50,9 @@ public final class TXView: UIView {
     public func loadTemplate(_ input: String, prefetchKey: String? = nil) {
         templateRender.loadTemplate(input, width: bounds.width, prefetchKey: prefetchKey)
     }
+    public func loadBinaryTemplate(_ template: Data, data: String, prefetchKey: String? = nil) {
+        templateRender.loadBinaryTemplate(template, data: data, width: bounds.width, prefetchKey: prefetchKey)
+    }
     public func applyListEdit(_ edit: String) { templateRender.applyListEdit(edit) }
     public func updateData(_ patch: String) { templateRender.updateData(patch) }
 

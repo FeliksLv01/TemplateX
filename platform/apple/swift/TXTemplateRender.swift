@@ -5,7 +5,7 @@ final class TXTemplateRender {
     private let engine: TXTemplateEngine
     private let renderer: TXNativeRenderer
     private let components: TXNativeComponentRegistry
-    private var pendingTemplate: (input: String, key: String?)?
+    private var pendingTemplate: ((CGFloat, Bool) -> Void)?
     private enum Update {
         case patch(String)
         case listEdit(String)
@@ -45,7 +45,18 @@ final class TXTemplateRender {
 
     func loadTemplate(_ input: String, width: CGFloat, prefetchKey: String? = nil) {
         guard !isClosed else { return }
-        pendingTemplate = (input, prefetchKey)
+        pendingTemplate = { [engine] width, allow in
+            engine.load(input, width: width, prefetchKey: prefetchKey, allowPrefetch: allow)
+        }
+        pendingUpdates.removeAll()
+        resize(width)
+    }
+
+    func loadBinaryTemplate(_ template: Data, data: String, width: CGFloat, prefetchKey: String?) {
+        guard !isClosed else { return }
+        pendingTemplate = { [engine] width, allow in
+            engine.loadBinary(template, data: data, width: width, prefetchKey: prefetchKey, allowPrefetch: allow)
+        }
         pendingUpdates.removeAll()
         resize(width)
     }
@@ -72,7 +83,7 @@ final class TXTemplateRender {
             hasTemplate = true
             let patches = pendingUpdates
             pendingUpdates.removeAll()
-            engine.load(input.input, width: width, prefetchKey: input.key, allowPrefetch: patches.isEmpty)
+            input(width, patches.isEmpty)
             for update in patches { update.apply(to: engine) }
         } else if hasTemplate, self.width != width {
             self.width = width

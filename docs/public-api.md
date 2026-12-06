@@ -70,3 +70,7 @@ The batch overload accepts an array of `TXTemplatePrefetcher.Request` and return
 input order. It schedules the first 20 requests. Remaining entries report false. Each completed
 entry can be consumed once. The process-wide cache holds the 20 most recently prepared entries.
 Use `cancel(key:)` for an explicit key or `clear()` for all entries and outstanding reservations.
+
+## Native binary templates
+
+The host compiler and native runtime support TXB1. C++ callers can use `CompileTemplateToBinary`, `CompileTemplateToBinaryCached`, `TemplateAssembler::LoadBinary` and `Shell::LoadBinary`. At the C boundary pass a pointer and byte count to `TemplateXLoadBinary`; compiler output is borrowed from the engine. Swift exposes compilation through `TXTemplateEngine.compileTemplateToBinary(_:cacheDirectory:)` and loading through `TXView.loadBinaryTemplate(_:data:prefetchKey:)`. Binary prefetch accepts the same bytes, data, width and key as the eventual mount. See the [wire and cache details](../core/binary/README.md).

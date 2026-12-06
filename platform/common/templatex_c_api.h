@@ -27,6 +27,17 @@ TEMPLATEX_API void TemplateXEngineDestroy(TemplateXEngine* engine);
 // Reentry on the same handle (including from a logger/measurer) returns an error
 // without modifying the outer operation. This is not cross-thread synchronization.
 TEMPLATEX_API const char* TemplateXLoad(TemplateXEngine* engine, const char* json);
+TEMPLATEX_API const char* TemplateXLoadBinary(TemplateXEngine* engine, const void* bytes,
+                                              size_t size, const char* data_json);
+// On success the binary buffer is borrowed until the next compilation or engine destruction.
+TEMPLATEX_API const char* TemplateXCompileTemplateToBinary(TemplateXEngine* engine,
+                                                           const char* json, const void** bytes,
+                                                           size_t* size);
+TEMPLATEX_API const char* TemplateXCompileTemplateToBinaryCached(TemplateXEngine* engine,
+                                                                 const char* json,
+                                                                 const char* directory,
+                                                                 const void** bytes, size_t* size);
+TEMPLATEX_API int TemplateXValidateBinary(const void* bytes, size_t size);
 TEMPLATEX_API const char* TemplateXRegisterComponent(TemplateXEngine* engine,
                                                      const char* manifest_json);
 TEMPLATEX_API const char* TemplateXDispatch(TemplateXEngine* engine, const char* id);

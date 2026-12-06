@@ -25,6 +25,8 @@ class TemplateAssembler final {
   std::string RegisterComponent(std::string_view manifest);
   std::string Load(std::string_view json);
   std::string Load(std::string_view json, size_t initial_root_list_count);
+  std::string LoadBinary(std::string_view bytes, std::string_view data_json,
+                         size_t initial_root_list_count = 0);
   std::string UpdateData(std::string_view patch);
   std::string ApplyListEdit(std::string_view patch);
   // Host-resolved, read-only color/font environment, independent of business data.
