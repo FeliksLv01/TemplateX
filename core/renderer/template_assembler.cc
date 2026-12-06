@@ -905,6 +905,14 @@ struct TemplateAssembler::Impl {
         if (!ValidateProperty(*property, value, &error)) {
           Fail(node.id + ".props." + name + " " + error);
         }
+        if (node.type == ComponentType::kDivider || node.type == ComponentType::kSwitch ||
+            node.type == ComponentType::kSlider) {
+          auto status = entry.ApplyProperty(PropertyDomain::kProps, name, value);
+          if (!status.ok()) {
+            Fail(node.id + ".props." + name + " " + status.message());
+          }
+          continue;
+        }
         switch (property->id) {
           case PropertyId::kChecked:
             entry.checked = std::get<bool>(value.storage());
@@ -987,6 +995,17 @@ struct TemplateAssembler::Impl {
                                              entry.list_orientation == "horizontal")
             ? FlexDirection::kRow
             : FlexDirection::kColumn;
+    if (node.type == ComponentType::kDivider) {
+      if (props && Field(*props, "orientation") && Field(*props, "axis")) {
+        Fail("duplicate divider axis");
+      }
+      node.ResolveDividerSize();
+    } else if (node.type == ComponentType::kSwitch) {
+      node.layout.width = 51;
+      node.layout.height = 32;
+    } else if (node.type == ComponentType::kSlider) {
+      node.layout.height = 32;
+    }
     if (node.type == ComponentType::kCheckBox) {
       node.layout.width = 20;
       node.layout.height = 20;
@@ -1027,7 +1046,7 @@ struct TemplateAssembler::Impl {
     }
 
     if (auto events = Field(def, "events")) {
-      Keys(*events, {"press", "longPress", "load", "error", "input", "change"});
+      Keys(*events, {"press", "longPress", "load", "error", "input", "change", "changeEnd"});
       for (const auto& member : events->GetObject()) {
         auto name = String(member.name);
         bool gesture = IsGestureEvent(name);
@@ -1048,6 +1067,8 @@ struct TemplateAssembler::Impl {
           entry.long_press_action = handle;
         } else if (name == "change") {
           entry.change_action = handle;
+        } else if (name == "changeEnd") {
+          entry.MutableControls().change_end_action = handle;
         } else if (name == "input") {
           entry.input_action = handle;
         } else if (name == "load") {
@@ -1969,7 +1990,16 @@ std::string TemplateAssembler::Dispatch(std::string_view handle, std::string_vie
     if (gesture && target->disabled) {
       Fail("event target is disabled");
     }
-    if (target_binding.name == "change") {
+    if (target->type == ComponentType::kSlider &&
+        (target_binding.name == "change" || target_binding.name == "changeEnd")) {
+      if (target->disabled) {
+        Fail("slider is disabled");
+      }
+      auto value = Field(event_payload, "value");
+      if (!value || !value->IsNumber() || !std::isfinite(value->GetDouble())) {
+        Fail("slider payload.value must be a number");
+      }
+    } else if (target_binding.name == "change") {
       if (target->disabled) {
         Fail("change target is disabled");
       }
@@ -1993,7 +2023,8 @@ std::string TemplateAssembler::Dispatch(std::string_view handle, std::string_vie
     }
     std::vector<std::string> path;
     for (auto* node = target; node; node = node->parent) {
-      if ((gesture || target_binding.name == "input" || target_binding.name == "change") &&
+      if ((gesture || target_binding.name == "input" || target_binding.name == "change" ||
+           target_binding.name == "changeEnd") &&
           node->layout.display_none) {
         Fail("event target is hidden");
       }
@@ -2145,7 +2176,8 @@ std::string TemplateAssembler::RenderTree() const {
         writer.Key("props");
         props.Accept(writer);
       }
-      if (entry.type == ComponentType::kRichText ||
+      if (entry.type == ComponentType::kSlider || entry.type == ComponentType::kSwitch ||
+          entry.type == ComponentType::kDivider || entry.type == ComponentType::kRichText ||
           (entry.type == ComponentType::kList && entry.virtual_list)) {
         json::Document props_json;
         auto props = ToJson(Value(entry.Props()), props_json.GetAllocator());

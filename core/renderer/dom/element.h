@@ -6,6 +6,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <variant>
 #include <vector>
 
 #include "core/base/status.h"
@@ -143,7 +144,40 @@ class ListItems {
   ColdPayload<Value> items_;
 };
 
-struct CustomProps : ColdPayload<Value::Object> {
+struct ControlData {
+  double thickness = 1;
+  std::string axis = "horizontal";
+  std::string divider_color = "#E5E5E5";
+  std::optional<float> width, height;
+  double value = 0, min = 0, max = 100;
+  std::optional<double> step;
+  std::string on_color, off_color, thumb_color, active_track_color, inactive_track_color;
+  std::string change_end_action;
+  bool operator==(const ControlData&) const = default;
+};
+
+// Custom properties and built-in control state are mutually exclusive.
+struct CustomProps {
+  ColdPayload<std::variant<Value::Object, ControlData>> storage;
+  template <class T>
+  const T& ReadAs() const {
+    static const T defaults{};
+    const auto* value = std::get_if<T>(&storage.Get());
+    return value ? *value : defaults;
+  }
+  template <class T>
+  T& WriteAs() {
+    auto& data = storage.Write();
+    if (!std::holds_alternative<T>(data)) {
+      data.emplace<T>();
+    }
+    return std::get<T>(data);
+  }
+  bool HasValue() const { return storage.HasValue(); }
+  const Value::Object& Get() const { return ReadAs<Value::Object>(); }
+  Value::Object& Write() { return WriteAs<Value::Object>(); }
+  bool operator==(const CustomProps&) const = default;
+
   const Value& at(const std::string& key) const { return Get().at(key); }
 
   bool contains(const std::string& key) const { return Get().contains(key); }
@@ -203,6 +237,9 @@ struct ElementData {
   int max_lines = 0;
   ComponentString custom_type;
   CustomProps custom_props;
+  const ControlData& Controls() const { return custom_props.ReadAs<ControlData>(); }
+  ControlData& MutableControls() { return custom_props.WriteAs<ControlData>(); }
+  void ResolveDividerSize();
   bool operator==(const ElementData&) const = default;
   using PropertyVisitor = std::function<void(std::string_view, std::optional<Value>)>;
   void VisitPropertyChanges(PropertyDomain domain, const ElementData* old,

@@ -40,3 +40,37 @@ button.node.tx-checkbox {
   cursor: pointer;
 }
 button.node.tx-checkbox:disabled { cursor: default; }
+
+input.node[role="switch"] {
+  border-radius: 999px;
+  background-color: var(--tx-off);
+  position: relative;
+}
+input.node[role="switch"]:checked { background-color: var(--tx-on); }
+input.node[role="switch"]::before {
+  content: "";
+  position: absolute;
+  top: 10%;
+  left: 6%;
+  height: 80%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--tx-thumb);
+}
+input.node[role="switch"]:checked::before { right: 6%; left: auto; }
+input.node[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  background: linear-gradient(to right, var(--tx-active) var(--tx-fill), var(--tx-inactive) var(--tx-fill));
+}
+input.node[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -7px;
+  border-radius: 50%;
+  background: var(--tx-thumb);
+  box-shadow: 0 0 2px currentColor;
+}
+input.node[type="range"]::-moz-range-track { height: 4px; background: var(--tx-inactive); }
+input.node[type="range"]::-moz-range-progress { height: 4px; background: var(--tx-active); }
+input.node[type="range"]::-moz-range-thumb { background: var(--tx-thumb); }

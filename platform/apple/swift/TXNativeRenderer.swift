@@ -100,6 +100,16 @@ public final class TXNativeRenderer: NSObject {
             }
         }
         interaction.attach(view, to: ui.node)
+        if let control = ui as? TXControlUI {
+            let id = ui.node.id
+            control.onControlEvent = { [weak self, weak control] handle, value in
+                guard let self, !self.closed, let control, self.uis[id] === control, !handle.isEmpty,
+                    let data = try? JSONSerialization.data(withJSONObject: value),
+                    let payload = String(data: data, encoding: .utf8)
+                else { return }
+                self.dispatch(id, handle, payload)
+            }
+        }
         if let checkbox = ui as? TXCheckBoxUI {
             let id = ui.node.id
             checkbox.onChange = { [weak self, weak checkbox] checked in
@@ -242,7 +252,7 @@ public final class TXNativeRenderer: NSObject {
                 mark(target, .event)
             } else if node.type != "View" && node.type != "Row" && node.type != "Column"
                 && node.type != "List" && node.type != "Card" && node.type != "Text" && node.type != "RichText"
-                && node.type != "Image" && node.type != "Button"
+                && node.type != "Image" && node.type != "Button" && !(target is TXControlUI) && !(target is TXDividerUI)
             {
                 mark(target, [.content, .appearance])
             } else if update == .component {

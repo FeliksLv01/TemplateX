@@ -42,6 +42,8 @@ targets:
       - path: ../shared/example-theme.json
         buildPhase: resources
       - path: TXSDWebImageLoader.swift
+      - path: ../shared/controls.json
+        buildPhase: resources
       - path: ../shared/check-box.json
         buildPhase: resources
       - path: ../shared/text-field.json

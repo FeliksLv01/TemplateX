@@ -23,7 +23,7 @@ TemplateX 是一个基于 **C++20 核心** 的跨平台动态 UI 引擎（覆盖
 
 ## 2. 组件清单
 
-### 2.1 已完整实现的内建组件（11 个）
+### 2.1 已完整实现的内建组件（15 个）
 
 | 类别 | 组件 | 关键能力 |
 |---|---|---|
@@ -33,20 +33,29 @@ TemplateX 是一个基于 **C++20 核心** 的跨平台动态 UI 引擎（覆盖
 | **展示组件** | `Text`、`Image` | `Text` 支持字号/字重/颜色/对齐/行数/行高/字距与测量缓存；`Image` 支持 `url`/`fit`/`placeholder` 与加载/错误事件 |
 | **Structured inline content** | `RichText` | `props.spans` contains ordered text and image runs. Each field accepts a binding. A string `action` on a run identifies the host action. |
 | **交互与表单** | `Button`、`CheckBox`、`TextField` | `Button` 点击与禁用态；`CheckBox` 支持 `checked`/`indeterminate`/样式定制；`TextField` 支持 `value`/`placeholder`/`readOnly`/`input` 事件 |
+| **Separator** | `Divider` | `props.axis` or `props.orientation` selects horizontal (default) or vertical. Thickness defaults to 1 and color to `#E5E5E5`. Explicit layout dimensions override thickness. |
+| **Native controls** | `Switch`, `Slider` | Switch emits `change {checked}`. Slider emits `change {value}` during adjustment and `changeEnd {value}` on completion. Both support disabled state, accessible descriptions, color overrides and action chains. |
+
+The [shared controls example](../examples/shared/controls.json) binds both controls to data.
+A Switch uses `onColor`, `offColor` and `thumbColor`. A Slider uses
+`activeTrackColor`, `inactiveTrackColor` and `thumbColor`. The slider defaults to
+0 in the range 0–100. A positive `step` snaps to increments from `min`.
+Without a step, precision follows the platform widget. Disabled controls reject
+change events, including a slider's completion event.
 
 ### 2.2 自定义平台组件扩展
 
 通过 `registerComponent`（及 `catalog/` codegen）可注册任意业务自定义组件（仓库内置示范 `CatalogBadge`、`CatalogContainer`），共享 Core 布局、通用样式、事件与增量刷新能力。
 
-### 2.3 目录已声明但为占位的组件（9 个）
+### 2.3 目录已声明但为占位的组件（7 个）
 
-`Divider`、`Icon`、`Slider`、`Tabs`、`Modal`、`ChoicePicker`、`DateTimeInput`、`Video`、`AudioPlayer`（当前为 `kPlaceholder`，尚未实现原生绘制）。
+`Icon`、`Tabs`、`Modal`、`ChoicePicker`、`DateTimeInput`、`Video`、`AudioPlayer`（当前为 `kPlaceholder`，尚未实现原生绘制）。
 
 ---
 
 ## 3. 事件、事件链与宿主 Action 总线
 
-- **支持事件**：`press`（单击）、`longPress`（长按，按需懒挂载）、`input`、`change`、`load`、`error`。`press` 与 `longPress` 均支持 **capture → target → bubble** 冒泡与 `stopPropagation`。
+- **支持事件**：`press`（单击）、`longPress`（长按，按需懒挂载）、`input`、`change`、`changeEnd`、`load`、`error`。`press` 与 `longPress` 均支持 **capture → target → bubble** 冒泡与 `stopPropagation`。
 - **触发时实时求值**：事件参数在触发瞬间使用最新 `state`、列表行 `item` / `index` 及 `event`（`type`/`payload`/`target`/`currentTarget`/`phase`）求值。
 - **事件链（`actions`）**：
   ```json

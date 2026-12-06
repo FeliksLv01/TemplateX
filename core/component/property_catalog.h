@@ -87,7 +87,20 @@ enum class PropertyId : uint8_t {
   kBorderBottom,
   kBorderLeft,
   kBoxShadow,
-  kSpans
+  kSpans,
+  kSliderValue,
+  kDividerOrientation,
+  kAxis,
+  kDividerColor,
+  kThickness,
+  kMin,
+  kMax,
+  kStep,
+  kOnColor,
+  kOffColor,
+  kThumbColor,
+  kActiveTrackColor,
+  kInactiveTrackColor,
 };
 enum class PropertyValueType : uint8_t {
   kDisplay,
@@ -117,7 +130,8 @@ enum class PropertyValueType : uint8_t {
   kBorderStyles,
   kBorderStyle,
   kBorderShorthand,
-  kBoxShadow
+  kBoxShadow,
+  kNumber
 };
 
 struct BorderShorthand {

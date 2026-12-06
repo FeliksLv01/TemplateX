@@ -18,6 +18,9 @@ bool HasNativePainter(ComponentType type) {
     case ComponentType::kRichText:
     case ComponentType::kText:
     case ComponentType::kButton:
+    case ComponentType::kDivider:
+    case ComponentType::kSwitch:
+    case ComponentType::kSlider:
     case ComponentType::kCheckBox:
     case ComponentType::kTextField:
       return true;
@@ -58,6 +61,7 @@ const Value::Object& CreationDefaults(ComponentType type, PropertyDomain domain)
     for (auto t : {ComponentType::kView, ComponentType::kRow, ComponentType::kColumn,
                    ComponentType::kList, ComponentType::kScroll, ComponentType::kCard,
                    ComponentType::kImage, ComponentType::kText, ComponentType::kRichText,
+                   ComponentType::kSlider, ComponentType::kSwitch, ComponentType::kDivider,
                    ComponentType::kButton, ComponentType::kCheckBox, ComponentType::kTextField}) {
       ElementData data;
       data.type = t;

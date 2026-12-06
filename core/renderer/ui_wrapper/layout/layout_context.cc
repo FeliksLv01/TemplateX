@@ -511,7 +511,8 @@ std::string LayoutContext::Render(float requested_width, TextMeasureCallback cal
         w.Key("color");
         w.String(e.color.data(), e.color.size());
       }
-      if (e.type == ComponentType::kRichText) {
+      if (e.type == ComponentType::kSlider || e.type == ComponentType::kSwitch ||
+          e.type == ComponentType::kDivider || e.type == ComponentType::kRichText) {
         w.Key("props");
         WriteValue(w, Value(e.Props()));
       }

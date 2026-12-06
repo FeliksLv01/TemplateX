@@ -20,6 +20,45 @@ private final class RendererImageLoader: TXImageLoader {
 
 final class NativeRendererTests: XCTestCase {
     @MainActor
+    func testNativeControlsChangeAndFinish() async throws {
+        let engine = TXTemplateEngine()
+        let host = UIView(frame: CGRect(x: 0, y: 0, width: 390, height: 240))
+        let renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: RendererImageLoader())
+        defer {
+            renderer.close()
+            engine.close()
+        }
+        var ready: XCTestExpectation? = expectation(description: "load controls")
+        engine.onError = { XCTFail($0) }
+        engine.onBatch = { ops in
+            try renderer.apply(ops)
+            ready?.fulfill()
+            ready = nil
+        }
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "controls", withExtension: "json"))
+        engine.load(try String(contentsOf: url, encoding: .utf8), width: 390)
+        await fulfillment(of: [try XCTUnwrap(ready)], timeout: 5)
+        let slider = try XCTUnwrap(renderer.view(for: "level") as? UISlider)
+        let toggle = try XCTUnwrap(renderer.view(for: "toggle") as? UISwitch)
+        XCTAssertEqual(renderer.view(for: "rule")?.frame.height, 2)
+        XCTAssertFalse(slider.isEnabled)
+        ready = expectation(description: "enable")
+        toggle.setOn(true, animated: false)
+        toggle.sendActions(for: .valueChanged)
+        await fulfillment(of: [try XCTUnwrap(ready)], timeout: 5)
+        XCTAssertTrue(slider.isEnabled)
+        ready = expectation(description: "change")
+        slider.value = 0.61
+        slider.sendActions(for: .valueChanged)
+        await fulfillment(of: [try XCTUnwrap(ready)], timeout: 5)
+        XCTAssertEqual(slider.value, 0.5)
+        ready = expectation(description: "finish")
+        slider.sendActions(for: .touchUpOutside)
+        await fulfillment(of: [try XCTUnwrap(ready)], timeout: 5)
+        XCTAssertEqual(renderer.resolvedNode("result")?.text, "Finished: 0.5")
+    }
+
+    @MainActor
     func testCheckBoxControlledChangeAndShapes() async throws {
         let engine = TXTemplateEngine()
         let host = UIView(frame: CGRect(x: 0, y: 0, width: 390, height: 1000))

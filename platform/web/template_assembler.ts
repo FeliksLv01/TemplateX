@@ -1,3 +1,4 @@
+import { controlColors, validateControlProperty } from './web_controls';
 import { checkBoxColors, validateCheckBoxProperty } from './check_box_spec';
 import { validateThemeTokens, type ThemeTokens } from './configuration';
 import { compileExpression, type JSONValue } from './expression';
@@ -8,6 +9,8 @@ import type { Mutation } from './node_store';
 import { validateWebOverlayStyle, webOverlayStyleNames } from './overlay_style';
 
 type ObjectValue = Record<string, JSONValue>;
+const jsonObject = (v: JSONValue | undefined): v is ObjectValue =>
+  v !== null && typeof v === 'object' && !Array.isArray(v);
 type Definition = Record<string, any>;
 type TreeNode = {
   id: string;
@@ -17,7 +20,10 @@ type TreeNode = {
   event: string;
   children: TreeNode[];
 };
+export type HostAction = { type: string; params: ObjectValue; targetID: string; eventType: string };
+type ActionStep = { type: string; params?: JSONValue; when?: JSONValue };
 type EventBinding = {
+  actions?: ActionStep[];
   id: string;
   name: string;
   params?: JSONValue;
@@ -47,6 +53,7 @@ const compatibilityProps: Record<string, Set<string>> = { Image: new Set(['src',
 const styleNames = new Set([
   ...webOverlayStyleNames,
   ...checkBoxColors,
+  ...controlColors,
   'width',
   'height',
   'minWidth',
@@ -99,13 +106,15 @@ const allowed = (v: Definition, names: string[]) => {
   for (const key of Object.keys(v)) if (!names.includes(key)) throw Error(`unsupported field: ${key}`);
 };
 const matches = (value: unknown, type: string) =>
-  type === 'richSpans'
-    ? parseRichSpans(value) !== null
-    : type === 'array'
-      ? Array.isArray(value)
-      : type === 'object'
-        ? object(value)
-        : typeof value === type;
+  type === 'optionalNumber'
+    ? typeof value === 'number' && Number.isFinite(value)
+    : type === 'richSpans'
+      ? parseRichSpans(value) !== null
+      : type === 'array'
+        ? Array.isArray(value)
+        : type === 'object'
+          ? object(value)
+          : typeof value === type;
 const validName = (s: string) => /^[A-Za-z_][A-Za-z_0-9]{0,63}$/.test(s);
 const sourceOf = (v: JSONValue) => {
   if (typeof v !== 'string' || !v.startsWith('${')) return '';
@@ -114,6 +123,7 @@ const sourceOf = (v: JSONValue) => {
 };
 const themeColorFields = new Set([
   ...checkBoxColors,
+  ...controlColors,
   'color',
   'backgroundColor',
   'borderColor',
@@ -500,6 +510,7 @@ export class TemplateAssembler {
           binding.domain === 'style'
             ? this.evaluateProperty(binding.name, binding.source, context, reads)
             : this.evaluate(binding.source, context, 0, reads);
+        validateControlProperty(this.nodes.get(binding.id)?.type ?? '', binding.domain, binding.name, value);
         validateCheckBoxProperty(this.nodes.get(binding.id)?.type ?? '', binding.domain, binding.name, value);
         if (binding.expected && !matches(value, binding.expected))
           throw Error(`${binding.id}.${binding.domain}.${binding.name} must be ${binding.expected}`);
@@ -543,7 +554,7 @@ export class TemplateAssembler {
       throw error;
     }
   }
-  dispatch(handle: string, payload: unknown = {}): Mutation[] {
+  dispatch(handle: string, payload: unknown = {}, hostAction?: (action: HostAction) => void): Mutation[] {
     if (!this.root) throw Error('no template loaded');
     const binding = this.events.get(handle);
     if (!binding) throw Error('stale, disabled or unknown event handle');
@@ -562,7 +573,10 @@ export class TemplateAssembler {
       return false;
     };
     if (!find(this.root)) throw Error('event target missing');
-    if (binding.name === 'change') {
+    if (path[0].type === 'Slider' && ['change', 'changeEnd'].includes(binding.name)) {
+      if (path[0].props.disabled || typeof payload.value !== 'number' || !Number.isFinite(payload.value))
+        throw Error('invalid slider event');
+    } else if (binding.name === 'change') {
       if (path[0].props.disabled) throw Error('change target is disabled');
       if (typeof payload.checked !== 'boolean') throw Error('change payload.checked must be boolean');
       if (payload.indeterminate !== undefined && typeof payload.indeterminate !== 'boolean')
@@ -572,7 +586,10 @@ export class TemplateAssembler {
       if (path[0].props.disabled || path[0].props.readOnly) throw Error('input target is disabled or read-only');
       if (typeof payload.value !== 'string') throw Error('input payload.value must be string');
     }
-    if (['press', 'input', 'change'].includes(binding.name) && path.some((node) => node.style.display === 'none'))
+    if (
+      ['press', 'input', 'change', 'changeEnd'].includes(binding.name) &&
+      path.some((node) => node.style.display === 'none')
+    )
       throw Error('event target is hidden');
     const merged: ObjectValue = {};
     let stopped = false;
@@ -610,6 +627,51 @@ export class TemplateAssembler {
         currentTarget: binding.id,
         phase: 'target',
       };
+      if (binding.actions) {
+        const host: HostAction[] = [];
+        for (const step of binding.actions) {
+          const context = this.context(binding.item, binding.index, binding.props, event);
+          context.data = { ...this.state, ...merged };
+          if (step.when !== undefined) {
+            const run = this.evaluate(step.when, context);
+            if (typeof run !== 'boolean') throw Error('when must evaluate to boolean');
+            if (!run) continue;
+          }
+          const params = this.evaluate(step.params ?? {}, context);
+          if (!jsonObject(params)) throw Error('action params must evaluate to object');
+          if (step.type === 'setState') Object.assign(merged, params);
+          else if (step.type === 'editList') {
+            if (typeof params.field !== 'string') throw Error('list edit requires a field');
+            const rows = context.data[params.field];
+            const row = params.replace ?? params.insert;
+            if (
+              !Array.isArray(rows) ||
+              !jsonObject(row) ||
+              typeof row.key !== 'string' ||
+              !row.key ||
+              (params.replace !== undefined) === (params.insert !== undefined)
+            )
+              throw Error('invalid list edit');
+            const result = rows.slice();
+            const index = rows.findIndex((entry) => jsonObject(entry) && entry.key === row.key);
+            if (params.replace !== undefined) {
+              if (index < 0 || params.before !== undefined) throw Error('invalid row replacement');
+              result[index] = row;
+            } else {
+              const before =
+                params.before === undefined
+                  ? result.length
+                  : result.findIndex((entry) => jsonObject(entry) && entry.key === params.before);
+              if (index >= 0 || before < 0) throw Error('invalid row insertion');
+              result.splice(before, 0, row);
+            }
+            merged[params.field] = result;
+          } else host.push({ type: step.type, params, targetID: binding.id, eventType: binding.name });
+        }
+        const delta = Object.keys(merged).length ? this.update(merged) : [];
+        for (const record of host) hostAction?.(record);
+        return delta;
+      }
       const value = this.evaluate(
         binding.params!,
         this.context(binding.item, binding.index, binding.props, event as JSONValue),
@@ -794,6 +856,7 @@ export class TemplateAssembler {
             key === 'errorAction' ||
             key === 'inputAction' ||
             key === 'changeAction' ||
+            key === 'changeEndAction' ||
             (!generated && !compatibilityProps[type]?.has(key))
           )
             throw Error(`${id}.props.${key} is unsupported`);
@@ -817,6 +880,7 @@ export class TemplateAssembler {
                     ...(key === 'mode' ? { alias: 'mode' as const } : {}),
                   },
             );
+          validateControlProperty(type, 'props', key, value);
           validateCheckBoxProperty(type, 'props', key, value);
           if (expected && !matches(value, expected)) throw Error(`${id}.props.${key} must be ${expected}`);
           if (key === 'items') items = value;
@@ -840,6 +904,13 @@ export class TemplateAssembler {
       style.position = 'relative';
       style.flexShrink = 0;
       style.flexDirection = type === 'Row' ? 'row' : 'column';
+      if (type === 'Divider' && props.axis !== undefined && props.orientation !== undefined)
+        throw Error('duplicate divider axis');
+      if (type === 'Switch') {
+        style.width = 51;
+        style.height = 32;
+      }
+      if (type === 'Slider') style.height = 32;
       if (type === 'CheckBox') {
         style.width = 20;
         style.height = 20;
@@ -858,6 +929,7 @@ export class TemplateAssembler {
             throw Error(`${id}.style.${key} is unsupported`);
           const reads = new Set<string>();
           const value = this.evaluateProperty(key, raw as JSONValue, context, reads);
+          validateControlProperty(type, 'style', key, value);
           validateCheckBoxProperty(type, 'style', key, value);
           if (dataReads(reads).size)
             this.bindings.push({
@@ -885,21 +957,37 @@ export class TemplateAssembler {
       let event = '';
       if (def.events !== undefined) {
         if (!object(def.events)) throw Error('expected object');
-        allowed(def.events, ['press', 'load', 'error', 'input', 'change']);
-        for (const name of ['press', 'load', 'error', 'input', 'change']) {
+        allowed(def.events, ['press', 'load', 'error', 'input', 'change', 'changeEnd']);
+        for (const name of ['press', 'load', 'error', 'input', 'change', 'changeEnd']) {
           const action = def.events[name];
           if (!action) continue;
-          if ((type === 'CheckBox' && name !== 'change') || (name === 'change' && type !== 'CheckBox'))
+          if (
+            (['CheckBox', 'Switch', 'Slider'].includes(type) && !['change', 'changeEnd'].includes(name)) ||
+            (name === 'change' && !['CheckBox', 'Switch', 'Slider'].includes(type)) ||
+            (name === 'changeEnd' && type !== 'Slider')
+          )
             throw Error(`${id}.events.${name} is unsupported`);
           if ((name === 'input' && type !== 'TextField') || (['load', 'error'].includes(name) && type !== 'Image'))
             throw Error(`${id}.events.${name} is unsupported`);
           if (this.customs.has(type) && !this.customs.get(type)?.catalog)
             throw Error(`${id}.events.${name} is unsupported`);
           if (!object(action)) throw Error('expected object');
-          allowed(action, name === 'press' ? ['action', 'params', 'capture', 'stopPropagation'] : ['action', 'params']);
+          allowed(
+            action,
+            name === 'press' ? ['action', 'params', 'capture', 'stopPropagation'] : ['action', 'params', 'actions'],
+          );
           if (action.action !== undefined && action.action !== 'set')
             throw Error(`${name} requires set action and params`);
-          if (!action.params && !action.capture) throw Error(`${name} requires set action and params`);
+          if (action.actions !== undefined) {
+            if (!Array.isArray(action.actions) || action.params !== undefined || action.action !== undefined)
+              throw Error('invalid action chain');
+            for (const step of action.actions) {
+              if (!object(step) || typeof step.type !== 'string' || !step.type) throw Error('invalid action step');
+              allowed(step, ['type', 'params', 'when']);
+            }
+          }
+          if (!action.actions && !action.params && !action.capture)
+            throw Error(`${name} requires set action and params`);
           const key = id + (name === 'press' ? '' : '#' + name),
             handle = previous.get(key) ?? `${this.instance}:${++this.sequence}`;
           this.handles.set(key, handle);
@@ -907,6 +995,7 @@ export class TemplateAssembler {
             id,
             name,
             params: action.params,
+            actions: action.actions,
             capture: action.capture?.params,
             stop: !!action.stopPropagation,
             captureStop: !!action.capture?.stopPropagation,
@@ -918,13 +1007,15 @@ export class TemplateAssembler {
           if (name === 'press') event = handle;
           else
             props[
-              name === 'change'
-                ? 'changeAction'
-                : name === 'input'
-                  ? 'inputAction'
-                  : name === 'load'
-                    ? 'loadAction'
-                    : 'errorAction'
+              name === 'changeEnd'
+                ? 'changeEndAction'
+                : name === 'change'
+                  ? 'changeAction'
+                  : name === 'input'
+                    ? 'inputAction'
+                    : name === 'load'
+                      ? 'loadAction'
+                      : 'errorAction'
             ] = handle;
         }
       }

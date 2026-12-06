@@ -25,6 +25,7 @@ internal class TXViewStyler(private val density: Float) {
         }
         val background = node.typed.backgroundColor
         val color = if (background.isNotEmpty()) txColor(background)
+                    else if (node.type == "Divider") txColor(node.typed.dividerColor)
                     else if (view is Button) 0xff245d4c.toInt() else Color.TRANSPARENT
         view.background = GradientDrawable().apply {
             setColor(color)

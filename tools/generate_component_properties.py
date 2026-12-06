@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PRETTIER = ROOT / "examples/web/node_modules/.bin/prettier"
 SOURCE = ROOT / "catalog/generated-type-model.json"
 sys.path.insert(0, str(ROOT / "tools/codegen"))
-from runtime_policy import COMPONENTS, GROUPS, FIELDS
+from runtime_policy import COMPONENTS, GROUPS, FIELDS, SCOPED_FIELDS
 OUTPUTS = {
     "core": ROOT / "core/component/generated_property_support.inc",
     "core_components": ROOT / "core/component/generated_components.inc",
@@ -36,6 +36,16 @@ SPECIAL_TYPES = {
 }
 KINDS = {"string", "boolean", "number", "integer", "array", *SPECIAL_TYPES}
 UPDATES = {"none", "component", "appearance", "interaction", "componentAndAppearance"}
+
+
+WIRE_NAMES = {slot: name for (_, name), slot in SCOPED_FIELDS.items()}
+
+def scoped_slots(properties):
+    for prop in properties:
+        slot = prop["name"]
+        if slot in WIRE_NAMES:
+            for component in prop["components"]:
+                yield component, prop["domain"], WIRE_NAMES[slot], slot
 
 
 def catalog():
@@ -66,9 +76,10 @@ def catalog():
     for name, group in model["groups"].items():
         data["groups"][name] = dict(GROUPS.get(name, {}))
         for domain, fields in group.items():
+            slots = {SCOPED_FIELDS.get((name, field), field): definition for field, definition in fields.items()}
             data["groups"][name][domain] = {
-                field: {**fields[field], **FIELDS[f"{domain}:{field}"]}
-                for field in sorted(fields, key=lambda field: list(FIELDS).index(f"{domain}:{field}"))
+                slot: {**slots[slot], **FIELDS[f"{domain}:{slot}"]}
+                for slot in sorted(slots, key=lambda slot: list(FIELDS).index(f"{domain}:{slot}"))
             }
     if (data.get("version") != 1 or set(data) != {"version", "components", "groups"}
         or not isinstance(data.get("components"), dict) or not isinstance(data.get("groups"), dict)):
@@ -265,7 +276,7 @@ def component_fields(properties):
     for component in dict.fromkeys(component for prop in rendered for component in prop["components"]):
         order = {name: index for index, name in enumerate(orders[component])}
         result[component] = sorted((prop for prop in rendered if component in prop["components"]),
-                                   key=lambda prop: order[prop["name"]])
+                                   key=lambda prop: order[WIRE_NAMES.get(prop["name"], prop["name"])])
     return result
 
 
@@ -314,6 +325,11 @@ def swift(properties, catalog_components):
     lines = ["import CoreGraphics", "", "enum TXGeneratedUpdate {", "    case none, component, appearance, interaction, componentAndAppearance", "}", ""]
     types = {"string": "String", "boolean": "Bool", "number": "CGFloat", "integer": "Int"}
     types.update({kind: values[0] for kind, values in SPECIAL_TYPES.items()})
+    lines += ["private func txPropertySlot(_ component: String, _ domain: TXRenderOperation.Domain, _ name: String) -> String {",
+              "    switch (component, domain, name) {"]
+    for component, domain, wire, slot in scoped_slots(properties):
+        lines.append(f'    case ("{component}", .{domain}, "{wire}"): return "{slot}"')
+    lines += ["    default: return name", "    }", "}", ""]
     lines.append("struct TXGeneratedNodeProperties {")
     for prop in properties:
         lines.append(f'    private(set) var {prop["name"]}: {types[prop["type"]]} = {default_literal(prop, "swift")}')
@@ -321,9 +337,9 @@ def swift(properties, catalog_components):
         lines += ["", f"    var {component[0].lower() + component[1:]}Properties: TXGenerated{component}Properties {{", f"        TXGenerated{component}Properties("]
         for index, prop in enumerate(fields):
             suffix = "," if index < len(fields) - 1 else ""
-            lines.append(f'            {prop["name"]}: {prop["name"]}{suffix}')
+            lines.append(f'            {WIRE_NAMES.get(prop["name"], prop["name"])}: {prop["name"]}{suffix}')
         lines += ["        )", "    }"]
-    lines += ["", "    mutating func apply(_ component: String, domain: TXRenderOperation.Domain, name: String, value: TXPropertyInput)", "        -> TXGeneratedUpdate?", "    {", "        switch (domain, name) {"]
+    lines += ["", "    mutating func apply(_ component: String, domain: TXRenderOperation.Domain, name: String, value: TXPropertyInput)", "        -> TXGeneratedUpdate?", "    {", "        let slot = txPropertySlot(component, domain, name)", "        switch (domain, slot) {"]
     for prop in properties:
         name, kind = prop["name"], prop["type"]
         lines.append(f'        case (.{prop["domain"]}, "{name}"):')
@@ -388,6 +404,10 @@ def kotlin(properties, catalog_components):
     lines = ["package com.templatex.android", "", "enum class TXGeneratedUpdate { NONE, COMPONENT, APPEARANCE, INTERACTION, COMPONENT_AND_APPEARANCE }", ""]
     types = {"string": "String", "boolean": "Boolean", "number": "Double", "integer": "Int"}
     types.update({kind: values[1] for kind, values in SPECIAL_TYPES.items()})
+    lines += ['private fun propertySlot(component: String, domain: String, name: String) = when ("$component:$domain:$name") {']
+    for component, domain, wire, slot in scoped_slots(properties):
+        lines.append(f'    "{component}:{domain}:{wire}" -> "{domain}:{slot}"')
+    lines += ['    else -> "$domain:$name"', "}", ""]
     lines.append("class TXGeneratedNodeProperties {")
     for prop in properties:
         lines += [f'    var {prop["name"]}: {types[prop["type"]]} = {default_literal(prop, "kotlin")}', "        private set"]
@@ -396,9 +416,9 @@ def kotlin(properties, catalog_components):
         lines += ["", f"    val {name}Properties: TXGenerated{component}Properties", f"        get() = TXGenerated{component}Properties("]
         for index, prop in enumerate(fields):
             suffix = "," if index < len(fields) - 1 else ""
-            lines.append(f'            {prop["name"]} = {prop["name"]}{suffix}')
+            lines.append(f'            {WIRE_NAMES.get(prop["name"], prop["name"])} = {prop["name"]}{suffix}')
         lines.append("        )")
-    lines += ["", "    fun apply(component: String, domain: String, name: String, value: Any?): TXGeneratedUpdate? = when (\"$domain:$name\") {"]
+    lines += ["", "    fun apply(component: String, domain: String, name: String, value: Any?): TXGeneratedUpdate? = when (propertySlot(component, domain, name)) {"]
     for prop in properties:
         name, kind = prop["name"], prop["type"]
         conversion = {
@@ -431,6 +451,12 @@ def typescript(properties):
     lines = ["import {parseRichSpans,type RichSpans} from './rich_spans';", "import {parseCornerRadius,parseCornerRadii,parseEdgeNumbers,parseEdgeStrings,parseOptionalNumber,parseOptionalString,parseShadowLayers,type CornerRadius,type ShadowLayer} from './appearance_values';", "", "export type GeneratedUpdate = 'none'|'component'|'appearance'|'interaction'|'componentAndAppearance';"]
     types = {"string": "string", "boolean": "boolean", "number": "number", "integer": "number"}
     types.update({kind: values[2] for kind, values in SPECIAL_TYPES.items()})
+    lines += ["function propertySlot(component:string, domain:string, name:string) {", "switch (component+':'+domain+':'+name) {"]
+    for component, domain, wire, slot in scoped_slots(properties):
+        lines.append(f'case "{component}:{domain}:{wire}": return "{domain}:{slot}";')
+    for component, domain, _, slot in scoped_slots(properties):
+        lines.append(f'case "{component}:{domain}:{slot}": return "";')
+    lines += ["default: return domain+':'+name;", "}", "}"]
     names = list(component_fields(properties))
     for component in names:
         file = component[0].lower() + component[1:]
@@ -446,21 +472,21 @@ def typescript(properties):
         lines.append(f"export function select{component}Properties(current: GeneratedNodeProperties): Generated{component}Properties {{")
         lines.append("  return {")
         for prop in fields:
-            lines.append(f'    {prop["name"]}: current.{prop["name"]},')
+            lines.append(f'    {WIRE_NAMES.get(prop["name"], prop["name"])}: current.{prop["name"]},')
         lines += ["  };", "}"]
     lines += ["export function createGeneratedNodeProperties(): GeneratedNodeProperties {", "  return {"]
     for prop in properties:
         if prop.get("projection") == "input":
             continue
         lines.append(f'    {prop["name"]}: {default_literal(prop, "typescript")},')
-    lines += ["  };", "}", "export function supportsGeneratedNodeProperty(component: string, domain: 'props'|'style', name: string): boolean {", "  switch (`${domain}:${name}`) {"]
+    lines += ["  };", "}", "export function supportsGeneratedNodeProperty(component: string, domain: 'props'|'style', name: string): boolean {", "  switch (propertySlot(component, domain, name)) {"]
     for prop in properties:
         components = ", ".join(literal(value, "typescript") for value in prop["components"])
         lines.append(f'    case "{prop["domain"]}:{prop["name"]}": return [{components}].includes(component);')
-    lines += ["    default: return false;", "  }", "}", "export function generatedNodePropertyType(component: string, domain: 'props'|'style', name: string): string|null {", "  if (!supportsGeneratedNodeProperty(component, domain, name)) return null;", "  switch (`${domain}:${name}`) {"]
+    lines += ["    default: return false;", "  }", "}", "export function generatedNodePropertyType(component: string, domain: 'props'|'style', name: string): string|null {", "  if (!supportsGeneratedNodeProperty(component, domain, name)) return null;", "  switch (propertySlot(component, domain, name)) {"]
     for prop in properties:
         lines.append(f'    case "{prop["domain"]}:{prop["name"]}": return "{prop["type"]}";')
-    lines += ["    default: return null;", "  }", "}", "export function applyGeneratedNodeProperty(", "  current: GeneratedNodeProperties, component: string, domain: 'props'|'style', name: string, value: unknown", "): {properties: GeneratedNodeProperties; update: GeneratedUpdate}|null {", "  switch (`${domain}:${name}`) {"]
+    lines += ["    default: return null;", "  }", "}", "export function applyGeneratedNodeProperty(", "  current: GeneratedNodeProperties, component: string, domain: 'props'|'style', name: string, value: unknown", "): {properties: GeneratedNodeProperties; update: GeneratedUpdate}|null {", "  switch (propertySlot(component, domain, name)) {"]
     for prop in properties:
         if prop.get("projection") == "input":
             continue

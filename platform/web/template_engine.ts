@@ -2,7 +2,7 @@ import { currentTheme, observeTheme } from './configuration';
 export { Configuration } from './configuration';
 export type { ThemeTokenProvider, ThemeTokens, ThemeFont } from './configuration';
 import { A2UIAdapter } from './a2ui_adapter';
-import { TemplateAssembler } from './template_assembler';
+import { TemplateAssembler, type HostAction } from './template_assembler';
 import { NodeStore, type Mutation } from './node_store';
 import type { GeneratedNodeProperties } from './generated_node_properties';
 
@@ -65,6 +65,7 @@ export function textStyle(spec: Pick<RenderNode, 'fontSize' | 'fontWeight' | 'ma
   } as const;
 }
 export class TemplateEngine {
+  onHostAction?: (action: HostAction) => void;
   private readonly runtime = new TemplateAssembler();
   private readonly surface = new A2UIAdapter();
   readonly store = new NodeStore();
@@ -171,7 +172,9 @@ export class TemplateEngine {
     this.operate(() => this.runtime.load(template));
   }
   dispatch(eventHandle: string, payload: unknown = {}) {
-    this.operate(() => this.runtime.dispatch(eventHandle, payload));
+    const records: HostAction[] = [];
+    this.operate(() => this.runtime.dispatch(eventHandle, payload, (record) => records.push(record)));
+    for (const record of records) this.onHostAction?.(record);
   }
   updateData(patch: unknown) {
     this.operate(() => this.runtime.update(patch));

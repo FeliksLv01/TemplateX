@@ -1,3 +1,4 @@
+import { configureSlider, configureSwitch, controlColors, observeControl } from './web_controls';
 import { WebCheckBox } from './web_check_box';
 import { checkBoxColors } from './check_box_spec';
 import { RichText } from './rich_text';
@@ -22,6 +23,8 @@ import {
   selectButtonProperties,
   selectTextFieldProperties,
   selectCheckBoxProperties,
+  selectSwitchProperties,
+  selectSliderProperties,
   selectImageProperties,
   selectTextProperties,
   selectScrollProperties,
@@ -167,6 +170,13 @@ const Paint = memo(function Paint({
         ? ' tx-hide-scrollbar'
         : '');
     const style: Record<string, unknown> = {
+      ...(data.type === 'Divider'
+        ? {
+            [data.typed.axis === 'vertical' || data.typed.dividerOrientation === 'vertical' ? 'width' : 'height']:
+              data.typed.thickness,
+            backgroundColor: data.typed.dividerColor,
+          }
+        : {}),
       ...data.style,
       boxSizing: 'border-box',
       minWidth: data.style.minWidth ?? 0,
@@ -215,6 +225,7 @@ const Paint = memo(function Paint({
         value === null ||
         isBorderStyleKey(key) ||
         checkBoxColors.has(key) ||
+        controlColors.has(key) ||
         (['width', 'height', 'minWidth', 'minHeight', 'maxWidth', 'maxHeight'].includes(key) && value === 'auto')
       )
         continue;
@@ -276,7 +287,7 @@ const Paint = memo(function Paint({
   }, [list, data.props, data.children, data.typed, childHost]);
 
   useLayoutEffect(() => {
-    if (data.type === 'CheckBox') return;
+    if (['CheckBox', 'Switch', 'Slider'].includes(data.type)) return;
     if (host instanceof HTMLButtonElement) {
       host.type = 'button';
       host.disabled = spec.disabled || (!data.event && !a2ui);
@@ -320,6 +331,27 @@ const Paint = memo(function Paint({
       cancel();
     };
   }, [host, spec.url, store, node, data.id]);
+  useLayoutEffect(() => {
+    if (data.type === 'Divider') {
+      host.setAttribute('role', 'separator');
+      host.setAttribute(
+        'aria-orientation',
+        data.typed.axis === 'vertical' || data.typed.dividerOrientation === 'vertical' ? 'vertical' : 'horizontal',
+      );
+    }
+    if (!(host instanceof HTMLInputElement)) return;
+    if (data.type === 'Switch') configureSwitch(host, selectSwitchProperties(data.typed));
+    if (data.type === 'Slider') configureSlider(host, selectSliderProperties(data.typed));
+  }, [host, data.type, data.typed]);
+  useLayoutEffect(() => {
+    if (!(host instanceof HTMLInputElement) || !['Switch', 'Slider'].includes(data.type)) return;
+    const slider = data.type === 'Slider';
+    return observeControl(host, slider, (finished) => {
+      if (host.disabled || store.get(node.value.id) !== node) return;
+      const handle = finished ? node.value.typed.changeEndAction : node.value.typed.changeAction;
+      if (handle) action.current(handle, slider ? { value: host.valueAsNumber } : { checked: host.checked });
+    });
+  }, [host, store, node, data.type]);
   const checkbox = useRef<WebCheckBox | null>(null);
   useLayoutEffect(() => {
     if (data.type !== 'CheckBox' || !(host instanceof HTMLButtonElement)) return;
@@ -338,7 +370,7 @@ const Paint = memo(function Paint({
   }, [data.typed, data.type]);
   const textField = useRef<WebTextField | null>(null);
   useLayoutEffect(() => {
-    if (!(host instanceof HTMLInputElement)) return;
+    if (data.type !== 'TextField' || !(host instanceof HTMLInputElement)) return;
     const field = new WebTextField(host, (payload) => {
       const handle = selectTextFieldProperties(node.value.typed).inputAction;
       if (store.get(node.value.id) !== node || !handle) return false;
@@ -350,11 +382,16 @@ const Paint = memo(function Paint({
       field.dispose();
       textField.current = null;
     };
-  }, [host, store, node]);
+  }, [host, store, node, data.type]);
   useLayoutEffect(() => {
     if (data.type === 'TextField') textField.current?.configure(selectTextFieldProperties(data.typed));
   }, [data.typed]);
-  if (data.type === 'CheckBox' || data.type === 'Image' || data.type === 'TextField') return null;
+  if (
+    ['CheckBox', 'Switch', 'Slider', 'Divider'].includes(data.type) ||
+    data.type === 'Image' ||
+    data.type === 'TextField'
+  )
+    return null;
   if (data.type === 'RichText')
     return createPortal(<RichText spans={data.typed.spans ?? []} onAction={onAction} />, host);
   return createPortal(
@@ -383,7 +420,9 @@ function NodeRenderer({ store, registry, onAction, onListWindow, a2ui = false }:
       const type = node.value.type;
       if (
         !isContainer(type) &&
-        !['RichText', 'Text', 'Button', 'Image', 'TextField', 'CheckBox'].includes(type) &&
+        !['RichText', 'Text', 'Button', 'Image', 'TextField', 'CheckBox', 'Divider', 'Switch', 'Slider'].includes(
+          type,
+        ) &&
         !registry.get(type)
       )
         throw new Error(`Missing web component: ${type}`);
@@ -392,7 +431,7 @@ function NodeRenderer({ store, registry, onAction, onListWindow, a2ui = false }:
           ? 'button'
           : type === 'Image'
             ? 'img'
-            : type === 'TextField'
+            : ['TextField', 'Switch', 'Slider'].includes(type)
               ? 'input'
               : 'div',
       );

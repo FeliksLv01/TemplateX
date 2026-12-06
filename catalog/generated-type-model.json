@@ -56,6 +56,15 @@
         "shadow"
       ]
     },
+    "Divider": {
+      "groups": [
+        "dividerInput",
+        "box",
+        "containerAppearance",
+        "border",
+        "shadow"
+      ]
+    },
     "Image": {
       "groups": [
         "imageInput",
@@ -96,6 +105,26 @@
     "Scroll": {
       "groups": [
         "scrollInput",
+        "box",
+        "containerAppearance",
+        "border",
+        "shadow"
+      ]
+    },
+    "Slider": {
+      "groups": [
+        "sliderInput",
+        "sliderAppearance",
+        "box",
+        "containerAppearance",
+        "border",
+        "shadow"
+      ]
+    },
+    "Switch": {
+      "groups": [
+        "switchInput",
+        "switchAppearance",
         "box",
         "containerAppearance",
         "border",
@@ -290,6 +319,22 @@
         }
       }
     },
+    "dividerInput": {
+      "props": {
+        "axis": {
+          "type": "string"
+        },
+        "orientation": {
+          "type": "string"
+        },
+        "thickness": {
+          "type": "number"
+        },
+        "color": {
+          "type": "string"
+        }
+      }
+    },
     "imageInput": {
       "props": {
         "url": {
@@ -375,6 +420,76 @@
       "style": {
         "boxShadow": {
           "type": "shadowLayers"
+        }
+      }
+    },
+    "sliderAppearance": {
+      "style": {
+        "activeTrackColor": {
+          "type": "string"
+        },
+        "inactiveTrackColor": {
+          "type": "string"
+        },
+        "thumbColor": {
+          "type": "string"
+        }
+      }
+    },
+    "sliderInput": {
+      "props": {
+        "value": {
+          "type": "number"
+        },
+        "min": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        },
+        "step": {
+          "type": "optionalNumber"
+        },
+        "disabled": {
+          "type": "boolean"
+        },
+        "description": {
+          "type": "string"
+        },
+        "changeAction": {
+          "type": "string"
+        },
+        "changeEndAction": {
+          "type": "string"
+        }
+      }
+    },
+    "switchAppearance": {
+      "style": {
+        "onColor": {
+          "type": "string"
+        },
+        "offColor": {
+          "type": "string"
+        },
+        "thumbColor": {
+          "type": "string"
+        }
+      }
+    },
+    "switchInput": {
+      "props": {
+        "checked": {
+          "type": "boolean"
+        },
+        "disabled": {
+          "type": "boolean"
+        },
+        "description": {
+          "type": "string"
+        },
+        "changeAction": {
+          "type": "string"
         }
       }
     },
@@ -663,6 +778,44 @@
       "borderLeftStyle",
       "boxShadow"
     ],
+    "Divider": [
+      "axis",
+      "orientation",
+      "thickness",
+      "color",
+      "padding",
+      "gap",
+      "overflow",
+      "position",
+      "top",
+      "right",
+      "bottom",
+      "left",
+      "opacity",
+      "display",
+      "backgroundColor",
+      "borderRadius",
+      "borderTopLeftRadius",
+      "borderTopRightRadius",
+      "borderBottomRightRadius",
+      "borderBottomLeftRadius",
+      "borderWidth",
+      "borderTopWidth",
+      "borderRightWidth",
+      "borderBottomWidth",
+      "borderLeftWidth",
+      "borderColor",
+      "borderTopColor",
+      "borderRightColor",
+      "borderBottomColor",
+      "borderLeftColor",
+      "borderStyle",
+      "borderTopStyle",
+      "borderRightStyle",
+      "borderBottomStyle",
+      "borderLeftStyle",
+      "boxShadow"
+    ],
     "Image": [
       "url",
       "placeholder",
@@ -851,6 +1004,92 @@
       "borderLeftStyle",
       "boxShadow"
     ],
+    "Slider": [
+      "value",
+      "min",
+      "max",
+      "step",
+      "disabled",
+      "description",
+      "changeAction",
+      "changeEndAction",
+      "activeTrackColor",
+      "inactiveTrackColor",
+      "thumbColor",
+      "padding",
+      "gap",
+      "overflow",
+      "position",
+      "top",
+      "right",
+      "bottom",
+      "left",
+      "opacity",
+      "display",
+      "backgroundColor",
+      "borderRadius",
+      "borderTopLeftRadius",
+      "borderTopRightRadius",
+      "borderBottomRightRadius",
+      "borderBottomLeftRadius",
+      "borderWidth",
+      "borderTopWidth",
+      "borderRightWidth",
+      "borderBottomWidth",
+      "borderLeftWidth",
+      "borderColor",
+      "borderTopColor",
+      "borderRightColor",
+      "borderBottomColor",
+      "borderLeftColor",
+      "borderStyle",
+      "borderTopStyle",
+      "borderRightStyle",
+      "borderBottomStyle",
+      "borderLeftStyle",
+      "boxShadow"
+    ],
+    "Switch": [
+      "checked",
+      "disabled",
+      "description",
+      "changeAction",
+      "onColor",
+      "offColor",
+      "thumbColor",
+      "padding",
+      "gap",
+      "overflow",
+      "position",
+      "top",
+      "right",
+      "bottom",
+      "left",
+      "opacity",
+      "display",
+      "backgroundColor",
+      "borderRadius",
+      "borderTopLeftRadius",
+      "borderTopRightRadius",
+      "borderBottomRightRadius",
+      "borderBottomLeftRadius",
+      "borderWidth",
+      "borderTopWidth",
+      "borderRightWidth",
+      "borderBottomWidth",
+      "borderLeftWidth",
+      "borderColor",
+      "borderTopColor",
+      "borderRightColor",
+      "borderBottomColor",
+      "borderLeftColor",
+      "borderStyle",
+      "borderTopStyle",
+      "borderRightStyle",
+      "borderBottomStyle",
+      "borderLeftStyle",
+      "boxShadow"
+    ],
     "Text": [
       "text",
       "fontSize",
@@ -982,7 +1221,7 @@
     "catalog/components/choicePicker.ts": "febf832fba937d3404715eaa6c71afeef4c1a5655bb45c86da48bd969239c433",
     "catalog/components/column.ts": "0f8b6458d73ef62232a2ff4e8244895e24adc3de533c47325fa0a97af75f5228",
     "catalog/components/dateTimeInput.ts": "83c1058cdf6361c9b3a63e1cef142dd78d1834468cebd4ebe932a41b40bea5f3",
-    "catalog/components/divider.ts": "b94a6cdaca07b1c4a566fc0423710efd4186f1386c2b22b6f67c05adb9af9d1f",
+    "catalog/components/divider.ts": "02ff99790c6458017556e72f671d298e4e1227590eb5541ad498b9b6a47e5e94",
     "catalog/components/icon.ts": "bb314baf524df9c22e7dda40e0db1ef42036c5d0a0c31213f787d7b776eb5d64",
     "catalog/components/image.ts": "0b99f6a1e3736f8c5ff3e2941e68019d34d0a495f97aa9af58d85494e68f39ac",
     "catalog/components/list.ts": "a0c629ebe7bc1233732f6d4474e283b98337d11754fd8cf416be5315c84b41c3",
@@ -990,7 +1229,8 @@
     "catalog/components/richText.ts": "0f7b860775b84681a2de203e06611c9ea8dddb424e90756e63205c38bb6867fc",
     "catalog/components/row.ts": "69907f7e139921f194f26b1141468404c790dc4d6162e7c7bb5d63c7b1ee4424",
     "catalog/components/scroll.ts": "5c41dbb58f37c6066057f5eb6db533d9f85616c1d70137e0ccda29563702e33d",
-    "catalog/components/slider.ts": "cff1f0efa78b4c69b14a815fbcd3472f0314520a6121476bda9362dfcb82b043",
+    "catalog/components/slider.ts": "8271a199f37e782f85f04866b689edea6f45b3b8d72d344b969c2eec153e6907",
+    "catalog/components/switch.ts": "7759f588cfa565fe5344446833b5c768d3501c555ff82738711adf3a7a976eb2",
     "catalog/components/tabs.ts": "dec48f9373cbe08f0d4e40746aae2692e34fd3a4645815d5abc559b6c690d138",
     "catalog/components/text.ts": "13e7e6162ed030a756f0764fcfa3ab3cd7d4836bdd16908377fed3f287ca5686",
     "catalog/components/textField.ts": "4c10b517b4f268f7b4656fdc5a34f5042af6aa57aa0559e7d1831ffd6e99834f",
@@ -1003,6 +1243,7 @@
     "catalog/shared/checkBoxAppearance.ts": "f8a19797a3bbfc3dac82ca60a6e10af7a232a4908d26f17f2f0fec97ee79d2b2",
     "catalog/shared/checkBoxInput.ts": "3b1e972ecb15b79389e0e11abb2d07ff0aa66b458c3ff923cd1fd9bec4c40098",
     "catalog/shared/containerAppearance.ts": "8083a6d8a2588d8fad3347ffbdbd6a79ad5b15509b3d9685afc34b70e04b58e7",
+    "catalog/shared/dividerInput.ts": "fee97bc0ea9c7447a6e1da9e094abef2012c58486696107b85fe1a1084d41660",
     "catalog/shared/imageInput.ts": "f1f3b877027bb64961e1c670e011a27ea7c0a1ad831ce68baf39b20ed26ba73f",
     "catalog/shared/inputText.ts": "88b1a22fc5811aa87373686bc198757b282e7818eba645aa6451b983c8f9f383",
     "catalog/shared/listInput.ts": "ac77f041f460a0f7b9d92f380cb69249ad9c4550113ce33b1cf7a4d5bcaa5983",
@@ -1010,6 +1251,10 @@
     "catalog/shared/richTextContent.ts": "c2cd3baa7a65449cb2882a01f9bbc9e82f68c0325798f88525f270c3b5cb0c7c",
     "catalog/shared/scrollInput.ts": "44dc794031b82f55b2f0730e8a138b827a3d633aaaf6644dde23a44f09d2310b",
     "catalog/shared/shadow.ts": "440f73608e08213988b80eb1fb8854808b4e1550fc2f0f25cca6af751ae29ac6",
+    "catalog/shared/sliderAppearance.ts": "2e954dea212324d0ba70cff3011ce5edc850c97c0e40641902f4bdb4a0f6e38a",
+    "catalog/shared/sliderInput.ts": "ad83e3dbadaf2ef973dcba68cbd6f9f1e887477abd0fb611966d0ba9755f64b4",
+    "catalog/shared/switchAppearance.ts": "be6f500eef03102a40904eae5eb7858474e37a9b43b3cda136528048ef551ba5",
+    "catalog/shared/switchInput.ts": "e378912f3b138d598de1c488b3f612c42e10d7e20c6b173d661abf6797c6d32d",
     "catalog/shared/textBase.ts": "f3fadf927fa58751f68a9b10bfb1895e6d701851debdc020be3c8c20c985616e",
     "catalog/shared/textColor.ts": "6338d0cde5eeb60a4337fef16e90b59d54b4026c40dcbd9e1cf00e8f4d311f14",
     "catalog/shared/textContent.ts": "9440adccad6cec9513bb723c80777d39dbdb2ef8613ed97d3d095f002b5b458e",
@@ -1024,7 +1269,7 @@
     "tools/codegen/swift.mustache": "c94675fe6fbbdbf6cb7710be61e97fb152a06f83bb472f822fa1d8acce3241e3"
   },
   "nativeOutputs": {
-    "platform/apple/swift/TXGeneratedComponentTypes.swift": "54bbb8cf5266c539b6ab1ca955b8cc51553aa94af99282d55eb7d002cbe59d35",
-    "platform/android/library/src/main/java/com/templatex/android/TXGeneratedComponentTypes.kt": "3a1510781f14e5e96816fb351820d7b396c71f455a74883dd00ccb85e9633672"
+    "platform/apple/swift/TXGeneratedComponentTypes.swift": "e72eb36d6a85bb6221b654c79fad92672af4dc272cb45340301a9f9ac6d026c6",
+    "platform/android/library/src/main/java/com/templatex/android/TXGeneratedComponentTypes.kt": "8aaa9fe8e58bc9704455842e7c19f402c985557d4863d9dea9a02080615c5c67"
   }
 }

@@ -48,6 +48,13 @@ class TXNativeRenderer(private val host: FrameLayout, private val runtime: TXTem
                 if (!closed && !runtime.isClosed) runtime.setListWindow(id, first, count)
             }
         }
+        if (ui is TXControlUI) {
+            ui.onControlEvent = { handle, payload ->
+                if (!closed && !runtime.isClosed && uis[ui.node.id] === ui && handle.isNotEmpty()) runCatching {
+                    runtime.dispatch(handle, payload.toString())
+                }.onFailure { runtime.onError?.invoke(it.toString()) }
+            }
+        }
         if (ui is TXCheckBoxUI) {
             val id = ui.node.id
             ui.onChange = { checked ->

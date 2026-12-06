@@ -234,6 +234,45 @@ struct TXGeneratedColumnProperties {
     let boxShadow: [TXShadowLayer]?
 }
 
+struct TXGeneratedDividerProperties {
+    let axis: String
+    let orientation: String
+    let thickness: CGFloat
+    let color: String
+    let padding: CGFloat
+    let gap: CGFloat
+    let overflow: String
+    let position: String
+    let top: CGFloat?
+    let right: CGFloat?
+    let bottom: CGFloat?
+    let left: CGFloat?
+    let opacity: CGFloat
+    let display: String
+    let backgroundColor: String
+    let borderRadius: [TXCornerRadius]?
+    let borderTopLeftRadius: TXCornerRadius?
+    let borderTopRightRadius: TXCornerRadius?
+    let borderBottomRightRadius: TXCornerRadius?
+    let borderBottomLeftRadius: TXCornerRadius?
+    let borderWidth: [CGFloat]?
+    let borderTopWidth: CGFloat?
+    let borderRightWidth: CGFloat?
+    let borderBottomWidth: CGFloat?
+    let borderLeftWidth: CGFloat?
+    let borderColor: [String]?
+    let borderTopColor: String?
+    let borderRightColor: String?
+    let borderBottomColor: String?
+    let borderLeftColor: String?
+    let borderStyle: [String]?
+    let borderTopStyle: String?
+    let borderRightStyle: String?
+    let borderBottomStyle: String?
+    let borderLeftStyle: String?
+    let boxShadow: [TXShadowLayer]?
+}
+
 struct TXGeneratedImageProperties {
     let url: String
     let placeholder: String
@@ -393,6 +432,94 @@ struct TXGeneratedRowProperties {
 struct TXGeneratedScrollProperties {
     let orientation: String
     let scrollBarEnable: Bool
+    let padding: CGFloat
+    let gap: CGFloat
+    let overflow: String
+    let position: String
+    let top: CGFloat?
+    let right: CGFloat?
+    let bottom: CGFloat?
+    let left: CGFloat?
+    let opacity: CGFloat
+    let display: String
+    let backgroundColor: String
+    let borderRadius: [TXCornerRadius]?
+    let borderTopLeftRadius: TXCornerRadius?
+    let borderTopRightRadius: TXCornerRadius?
+    let borderBottomRightRadius: TXCornerRadius?
+    let borderBottomLeftRadius: TXCornerRadius?
+    let borderWidth: [CGFloat]?
+    let borderTopWidth: CGFloat?
+    let borderRightWidth: CGFloat?
+    let borderBottomWidth: CGFloat?
+    let borderLeftWidth: CGFloat?
+    let borderColor: [String]?
+    let borderTopColor: String?
+    let borderRightColor: String?
+    let borderBottomColor: String?
+    let borderLeftColor: String?
+    let borderStyle: [String]?
+    let borderTopStyle: String?
+    let borderRightStyle: String?
+    let borderBottomStyle: String?
+    let borderLeftStyle: String?
+    let boxShadow: [TXShadowLayer]?
+}
+
+struct TXGeneratedSliderProperties {
+    let value: CGFloat
+    let min: CGFloat
+    let max: CGFloat
+    let step: CGFloat?
+    let disabled: Bool
+    let description: String
+    let changeAction: String
+    let changeEndAction: String
+    let activeTrackColor: String
+    let inactiveTrackColor: String
+    let thumbColor: String
+    let padding: CGFloat
+    let gap: CGFloat
+    let overflow: String
+    let position: String
+    let top: CGFloat?
+    let right: CGFloat?
+    let bottom: CGFloat?
+    let left: CGFloat?
+    let opacity: CGFloat
+    let display: String
+    let backgroundColor: String
+    let borderRadius: [TXCornerRadius]?
+    let borderTopLeftRadius: TXCornerRadius?
+    let borderTopRightRadius: TXCornerRadius?
+    let borderBottomRightRadius: TXCornerRadius?
+    let borderBottomLeftRadius: TXCornerRadius?
+    let borderWidth: [CGFloat]?
+    let borderTopWidth: CGFloat?
+    let borderRightWidth: CGFloat?
+    let borderBottomWidth: CGFloat?
+    let borderLeftWidth: CGFloat?
+    let borderColor: [String]?
+    let borderTopColor: String?
+    let borderRightColor: String?
+    let borderBottomColor: String?
+    let borderLeftColor: String?
+    let borderStyle: [String]?
+    let borderTopStyle: String?
+    let borderRightStyle: String?
+    let borderBottomStyle: String?
+    let borderLeftStyle: String?
+    let boxShadow: [TXShadowLayer]?
+}
+
+struct TXGeneratedSwitchProperties {
+    let checked: Bool
+    let disabled: Bool
+    let description: String
+    let changeAction: String
+    let onColor: String
+    let offColor: String
+    let thumbColor: String
     let padding: CGFloat
     let gap: CGFloat
     let overflow: String

@@ -61,11 +61,12 @@ A TemplateX document has `template` (immutable structure + bindings) and `data` 
 }
 ```
 
-### Implemented Built-in Components (Use ONLY These Unless Registered via `registerComponent`)
+### 15 Implemented Built-in Components (Use ONLY These Unless Registered via `registerComponent`)
 - **Containers**: `View`, `Row`, `Column`, `Card`, `Scroll`, `List`
 - Use `RichText.props.spans` for mixed inline text and images. Each run uses `type: "text"` with `text`, or `type: "image"` with `url`, `width`, and `height`. A run can carry a string `action`. See `examples/shared/rich-text.json`.
-- **Leaves / Controls**: `Text`, `RichText`, `Image`, `Button`, `CheckBox`, `TextField`
-- **Do NOT use placeholder types** (`Divider`, `Icon`, `Slider`, `Tabs`, `Modal`, `ChoicePicker`, `DateTimeInput`, `Video`, `AudioPlayer`) unless the host explicitly registers a custom component for them.
+- **Leaves / Controls**: `Text`, `RichText`, `Image`, `Button`, `CheckBox`, `TextField`, `Divider`, `Switch`, `Slider`
+- Bind `Switch.change` to `event.payload.checked`. Bind `Slider.change` and `Slider.changeEnd` to `event.payload.value` for live and finished values. See `examples/shared/controls.json`.
+- **Do NOT use placeholder types** (`Icon`, `Tabs`, `Modal`, `ChoicePicker`, `DateTimeInput`, `Video`, `AudioPlayer`) unless the host explicitly registers a custom component for them.
 
 ### Key Rules for Templates
 1. **Virtual Lists (`List` + `cells`)**:

@@ -17,16 +17,17 @@ constexpr std::array components = {
                         ComponentSupport::kPlaceholder},
     ComponentDefinition{ComponentType::kDateTimeInput, "DateTimeInput", false,
                         ComponentSupport::kPlaceholder},
-    ComponentDefinition{ComponentType::kDivider, "Divider", false, ComponentSupport::kPlaceholder},
+    ComponentDefinition{ComponentType::kDivider, "Divider", false, ComponentSupport::kImplemented},
     ComponentDefinition{ComponentType::kIcon, "Icon", false, ComponentSupport::kPlaceholder},
     ComponentDefinition{ComponentType::kModal, "Modal", false, ComponentSupport::kPlaceholder},
-    ComponentDefinition{ComponentType::kSlider, "Slider", false, ComponentSupport::kPlaceholder},
+    ComponentDefinition{ComponentType::kSlider, "Slider", false, ComponentSupport::kImplemented},
     ComponentDefinition{ComponentType::kTabs, "Tabs", false, ComponentSupport::kPlaceholder},
     ComponentDefinition{ComponentType::kTextField, "TextField", false,
                         ComponentSupport::kImplemented},
     ComponentDefinition{ComponentType::kVideo, "Video", false, ComponentSupport::kPlaceholder},
     ComponentDefinition{ComponentType::kRichText, "RichText", false,
                         ComponentSupport::kImplemented},
+    ComponentDefinition{ComponentType::kSwitch, "Switch", false, ComponentSupport::kImplemented},
 };
 
 bool GeneratedSupportsNodeField(std::string_view component, std::string_view field) {

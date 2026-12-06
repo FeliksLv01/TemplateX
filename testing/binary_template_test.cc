@@ -109,6 +109,33 @@ void RoundTrip(const std::string& source) {
     Ok(b.SetListWindow("feed", 1, 2));
     Compare(a, b);
   }
+  if (a.FindElement("toggle")) {
+    for (auto* instance : {&a, &b}) {
+      const auto* toggle = instance->FindElement("toggle");
+      const auto* slider = instance->FindElement("level");
+      const auto* rule = instance->FindElement("rule");
+      assert(rule->layout.height == 2 && !rule->layout.width);
+      assert(toggle->type == ComponentType::kSwitch && slider->Controls().step == 0.25);
+      assert(slider->Controls().active_track_color == "#008866");
+      assert(instance->Dispatch(slider->Controls().change_end_action, R"({"value":0})") != "{}");
+      assert(instance->Dispatch(toggle->change_action, R"({"checked":1})").find("error") !=
+             std::string::npos);
+      std::string host;
+      Ok(instance->Dispatch(toggle->change_action, R"({"checked":true})", &host));
+      assert(host.find("soundChanged") != std::string::npos && toggle->checked &&
+             !slider->disabled);
+      assert(instance->Dispatch(slider->change_action, R"({"value":"0.5"})").find("error") !=
+             std::string::npos);
+      Ok(instance->Dispatch(slider->change_action, R"({"value":0.5})"));
+      Ok(instance->Dispatch(slider->Controls().change_end_action, R"({"value":0.5})"));
+      assert(slider->Controls().value == 0.5 &&
+             instance->FindElement("result")->text == "Finished: 0.5");
+      Ok(instance->UpdateData(R"({"axis":"vertical"})"));
+      assert(rule->layout.width == 2 && !rule->layout.height);
+      assert(instance->UpdateData(R"({"axis":"invalid"})").find("error") != std::string::npos);
+    }
+    Compare(a, b);
+  }
   if (auto* press = a.FindElement("inner-button")) {
     Ok(a.Dispatch(press->action));
     Ok(b.Dispatch(b.FindElement("inner-button")->action));
@@ -249,9 +276,9 @@ void Cache(const std::string& source, const std::string& bytes) {
 
 int main() {
   RegisteredComponentAndRollback();
-  for (auto file :
-       {"rich-text.json", "card.json", "nested-events.json", "theme.json", "typed-list.json",
-        "virtual-list.json", "rounded-card.json", "shadow-layers.json", "border-radius.json"}) {
+  for (auto file : {"controls.json", "rich-text.json", "card.json", "nested-events.json",
+                    "theme.json", "typed-list.json", "virtual-list.json", "rounded-card.json",
+                    "shadow-layers.json", "border-radius.json"}) {
     RoundTrip(Fixture(file));
   }
   RoundTrip(

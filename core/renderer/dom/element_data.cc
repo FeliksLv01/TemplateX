@@ -22,6 +22,16 @@ Value SideValue(const std::optional<Value>& shorthand, const std::optional<Value
 }
 }  // namespace
 
+void ElementData::ResolveDividerSize() {
+  const auto& p = Controls();
+  layout.width = p.width;
+  layout.height = p.height;
+  auto& dimension = p.axis == "vertical" ? layout.width : layout.height;
+  if (!dimension) {
+    dimension = p.thickness;
+  }
+}
+
 void ElementData::RecalculateBorder() {
   const auto& appearance = border.Get();
   for (size_t i = 0; i < 4; ++i) {
@@ -179,7 +189,34 @@ void ElementData::VisitPropertyChanges(PropertyDomain domain, const ElementData*
     if (type == ComponentType::kButton || type == ComponentType::kText) {
       field("text", &ElementData::text);
     }
-    if (type == ComponentType::kButton || type == ComponentType::kCheckBox ||
+    auto control_field = [&](std::string_view name, auto member) {
+      changed(name, Controls().*member, true, old,
+              old && Controls().*member == old->Controls().*member);
+    };
+    if (type == ComponentType::kDivider) {
+      control_field("axis", &ControlData::axis);
+      control_field("thickness", &ControlData::thickness);
+      control_field("color", &ControlData::divider_color);
+    }
+    if (type == ComponentType::kSlider || type == ComponentType::kSwitch) {
+      optional_text("changeAction", &ElementData::change_action);
+      field("description", &ElementData::description);
+      if (type == ComponentType::kSwitch) {
+        field("checked", &ElementData::checked);
+      } else {
+        control_field("value", &ControlData::value);
+        control_field("min", &ControlData::min);
+        control_field("max", &ControlData::max);
+        const auto& p = Controls();
+        changed("step", p.step.value_or(0), p.step.has_value(),
+                old && old->Controls().step.has_value(), old && old->Controls().step == p.step);
+        changed("changeEndAction", p.change_end_action, !p.change_end_action.empty(),
+                old && !old->Controls().change_end_action.empty(),
+                old && p.change_end_action == old->Controls().change_end_action);
+      }
+    }
+    if (type == ComponentType::kSlider || type == ComponentType::kSwitch ||
+        type == ComponentType::kButton || type == ComponentType::kCheckBox ||
         type == ComponentType::kTextField) {
       field("disabled", &ElementData::disabled);
     }
@@ -254,6 +291,21 @@ void ElementData::VisitPropertyChanges(PropertyDomain domain, const ElementData*
   }
   field("overflow", &ElementData::overflow);
   field("opacity", &ElementData::opacity);
+  if (type == ComponentType::kSlider || type == ComponentType::kSwitch) {
+    auto tint = [&](std::string_view name, auto member) {
+      const auto& current = Controls().*member;
+      changed(name, current, !current.empty(), old && !(old->Controls().*member).empty(),
+              old && current == old->Controls().*member);
+    };
+    tint("thumbColor", &ControlData::thumb_color);
+    if (type == ComponentType::kSwitch) {
+      tint("onColor", &ControlData::on_color);
+      tint("offColor", &ControlData::off_color);
+    } else {
+      tint("activeTrackColor", &ControlData::active_track_color);
+      tint("inactiveTrackColor", &ControlData::inactive_track_color);
+    }
+  }
   optional_text("backgroundColor", &ElementData::background_color);
   optional_text("color", &ElementData::color);
   if (type == ComponentType::kCheckBox) {
@@ -339,12 +391,18 @@ Status ElementData::ApplyProperty(PropertyDomain domain, std::string_view name,
     input_action = value ? std::get<std::string>(value->storage()) : "";
     return Status::Ok();
   }
-  if (domain == PropertyDomain::kProps && type == ComponentType::kCheckBox &&
-      name == "changeAction") {
+  if (domain == PropertyDomain::kProps &&
+      (type == ComponentType::kCheckBox || type == ComponentType::kSlider ||
+       type == ComponentType::kSwitch) &&
+      (name == "changeAction" || (type == ComponentType::kSlider && name == "changeEndAction"))) {
     if (value && !std::get_if<std::string>(&value->storage())) {
       return Status::InvalidArgument("invalid change event handle");
     }
-    change_action = value ? std::get<std::string>(value->storage()) : "";
+    if (name == "changeEndAction") {
+      MutableControls().change_end_action = value ? std::get<std::string>(value->storage()) : "";
+    } else {
+      change_action = value ? std::get<std::string>(value->storage()) : "";
+    }
     return Status::Ok();
   }
   // Opaque event handles are emitted by the instance runtime, never accepted
@@ -391,6 +449,50 @@ Status ElementData::ApplyProperty(PropertyDomain domain, std::string_view name,
   }
   const ElementData defaults;
   const auto id = property->id;
+  switch (id) {
+    case PropertyId::kAxis:
+    case PropertyId::kDividerOrientation:
+      MutableControls().axis = value ? std::get<std::string>(value->storage()) : "horizontal";
+      ResolveDividerSize();
+      return Status::Ok();
+    case PropertyId::kThickness:
+      MutableControls().thickness = value ? std::get<double>(value->storage()) : 1;
+      ResolveDividerSize();
+      return Status::Ok();
+    case PropertyId::kStep:
+      MutableControls().step =
+          value ? std::optional(std::get<double>(value->storage())) : std::nullopt;
+      return Status::Ok();
+    case PropertyId::kSliderValue:
+      MutableControls().value = value ? std::get<double>(value->storage()) : 0;
+      return Status::Ok();
+    case PropertyId::kMin:
+      MutableControls().min = value ? std::get<double>(value->storage()) : 0;
+      return Status::Ok();
+    case PropertyId::kMax:
+      MutableControls().max = value ? std::get<double>(value->storage()) : 100;
+      return Status::Ok();
+    case PropertyId::kDividerColor:
+      MutableControls().divider_color = value ? std::get<std::string>(value->storage()) : "#E5E5E5";
+      return Status::Ok();
+    case PropertyId::kOnColor:
+      MutableControls().on_color = value ? std::get<std::string>(value->storage()) : "";
+      return Status::Ok();
+    case PropertyId::kOffColor:
+      MutableControls().off_color = value ? std::get<std::string>(value->storage()) : "";
+      return Status::Ok();
+    case PropertyId::kThumbColor:
+      MutableControls().thumb_color = value ? std::get<std::string>(value->storage()) : "";
+      return Status::Ok();
+    case PropertyId::kActiveTrackColor:
+      MutableControls().active_track_color = value ? std::get<std::string>(value->storage()) : "";
+      return Status::Ok();
+    case PropertyId::kInactiveTrackColor:
+      MutableControls().inactive_track_color = value ? std::get<std::string>(value->storage()) : "";
+      return Status::Ok();
+    default:
+      break;
+  }
   if (id == PropertyId::kScrollBarEnable) {
     scroll_bar_enable = value ? std::get<bool>(value->storage()) : defaults.scroll_bar_enable;
   } else if (id == PropertyId::kSpans) {
@@ -515,6 +617,19 @@ Status ElementData::ApplyProperty(PropertyDomain domain, std::string_view name,
   } else if (id == PropertyId::kDisabled) {
     disabled = value ? std::get<bool>(value->storage()) : defaults.disabled;
   } else if (property->type == PropertyValueType::kDimension) {
+    if (type == ComponentType::kDivider) {
+      LayoutStyle explicit_style;
+      if (value) {
+        ApplyDimensionProperty(id, *value, &explicit_style);
+      }
+      if (id == PropertyId::kWidth) {
+        MutableControls().width = explicit_style.width;
+      } else {
+        MutableControls().height = explicit_style.height;
+      }
+      ResolveDividerSize();
+      return Status::Ok();
+    }
     if (value) {
       ApplyDimensionProperty(id, *value, &layout);
     } else if (id == PropertyId::kWidth) {

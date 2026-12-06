@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ComponentType } from 're
 import { createRoot } from 'react-dom/client';
 import { TemplateView, ComponentRegistry, type TemplateViewHandle, type RenderNode } from './templatex';
 import template from '../../shared/card.json';
+import controlsTemplate from '../../shared/controls.json';
 import checkBoxTemplate from '../../shared/check-box.json';
 import textFieldTemplate from '../../shared/text-field.json';
 import imageTemplate from '../../shared/view-text-image.json';
@@ -60,35 +61,37 @@ function App() {
   const [liveBusy, setLiveBusy] = useState(false);
   const actualWidth = Math.max(160, Math.min(width, viewport - 32));
   const query = new URLSearchParams(location.search);
-  const initialTemplate = query.has('check-box')
-    ? checkBoxTemplate
-    : query.has('text-field')
-      ? textFieldTemplate
-      : query.has('theme')
-        ? themeTemplate
-        : query.has('list-stress')
-          ? listStressTemplate
-          : query.has('scroll')
-            ? scrollTemplate
-            : query.has('rich-list')
-              ? richListTemplate
-              : query.has('horizontal-list')
-                ? horizontalListTemplate
-                : query.has('virtual-list')
-                  ? virtualListTemplate
-                  : query.has('typed-list')
-                    ? typedListTemplate
-                    : query.has('events')
-                      ? nestedEventsTemplate
-                      : query.has('images')
-                        ? imageTemplate
-                        : borderDemo
-                          ? borderRadiusTemplate
-                          : shadowDemo
-                            ? shadowLayersTemplate
-                            : roundedDemo
-                              ? roundedCardTemplate
-                              : template;
+  const initialTemplate = query.has('controls')
+    ? controlsTemplate
+    : query.has('check-box')
+      ? checkBoxTemplate
+      : query.has('text-field')
+        ? textFieldTemplate
+        : query.has('theme')
+          ? themeTemplate
+          : query.has('list-stress')
+            ? listStressTemplate
+            : query.has('scroll')
+              ? scrollTemplate
+              : query.has('rich-list')
+                ? richListTemplate
+                : query.has('horizontal-list')
+                  ? horizontalListTemplate
+                  : query.has('virtual-list')
+                    ? virtualListTemplate
+                    : query.has('typed-list')
+                      ? typedListTemplate
+                      : query.has('events')
+                        ? nestedEventsTemplate
+                        : query.has('images')
+                          ? imageTemplate
+                          : borderDemo
+                            ? borderRadiusTemplate
+                            : shadowDemo
+                              ? shadowLayersTemplate
+                              : roundedDemo
+                                ? roundedCardTemplate
+                                : template;
   useEffect(() => {
     const resize = () => setViewport(window.innerWidth);
     window.addEventListener('resize', resize);

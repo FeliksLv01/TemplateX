@@ -26,6 +26,32 @@ constexpr std::array kProperties = {
     PropertyDefinition{PropertyId::kOpacity, "opacity", PropertyDomain::kStyle,
                        PropertyValueType::kOpacity, UpdateScope::kPaint},
 
+    PropertyDefinition{PropertyId::kSliderValue, "value", PropertyDomain::kProps,
+                       PropertyValueType::kNumber, UpdateScope::kPaint},
+    PropertyDefinition{PropertyId::kMin, "min", PropertyDomain::kProps, PropertyValueType::kNumber,
+                       UpdateScope::kPaint},
+    PropertyDefinition{PropertyId::kMax, "max", PropertyDomain::kProps, PropertyValueType::kNumber,
+                       UpdateScope::kPaint},
+    PropertyDefinition{PropertyId::kStep, "step", PropertyDomain::kProps,
+                       PropertyValueType::kNumber, UpdateScope::kPaint},
+    PropertyDefinition{PropertyId::kAxis, "axis", PropertyDomain::kProps,
+                       PropertyValueType::kString, UpdateScope::kLayout},
+    PropertyDefinition{PropertyId::kDividerOrientation, "orientation", PropertyDomain::kProps,
+                       PropertyValueType::kString, UpdateScope::kLayout},
+    PropertyDefinition{PropertyId::kThickness, "thickness", PropertyDomain::kProps,
+                       PropertyValueType::kLength, UpdateScope::kLayout},
+    PropertyDefinition{PropertyId::kDividerColor, "color", PropertyDomain::kProps,
+                       PropertyValueType::kColor, UpdateScope::kPaint},
+    PropertyDefinition{PropertyId::kOnColor, "onColor", PropertyDomain::kStyle,
+                       PropertyValueType::kColor, UpdateScope::kPaint},
+    PropertyDefinition{PropertyId::kOffColor, "offColor", PropertyDomain::kStyle,
+                       PropertyValueType::kColor, UpdateScope::kPaint},
+    PropertyDefinition{PropertyId::kThumbColor, "thumbColor", PropertyDomain::kStyle,
+                       PropertyValueType::kColor, UpdateScope::kPaint},
+    PropertyDefinition{PropertyId::kActiveTrackColor, "activeTrackColor", PropertyDomain::kStyle,
+                       PropertyValueType::kColor, UpdateScope::kPaint},
+    PropertyDefinition{PropertyId::kInactiveTrackColor, "inactiveTrackColor",
+                       PropertyDomain::kStyle, PropertyValueType::kColor, UpdateScope::kPaint},
     PropertyDefinition{PropertyId::kChecked, "checked", PropertyDomain::kProps,
                        PropertyValueType::kBoolean, UpdateScope::kPaint},
     PropertyDefinition{PropertyId::kIndeterminate, "indeterminate", PropertyDomain::kProps,
@@ -284,7 +310,12 @@ const EventDefinition* FindEvent(ComponentType component, std::string_view name)
   static constexpr EventDefinition kLoad{"load", EventPayloadType::kObject};
   static constexpr EventDefinition kError{"error", EventPayloadType::kObject};
   static constexpr EventDefinition kChange{"change", EventPayloadType::kObject};
-  if (component == ComponentType::kCheckBox) {
+  static constexpr EventDefinition kChangeEnd{"changeEnd", EventPayloadType::kObject};
+  if (component == ComponentType::kSlider && name == kChangeEnd.name) {
+    return &kChangeEnd;
+  }
+  if (component == ComponentType::kCheckBox || component == ComponentType::kSwitch ||
+      component == ComponentType::kSlider) {
     return name == kChange.name ? &kChange : nullptr;
   }
   static constexpr EventDefinition kInput{"input", EventPayloadType::kObject};
@@ -477,7 +508,17 @@ bool ValidateProperty(const PropertyDefinition& property, const Value& value, st
       return (number && std::isfinite(*number) && *number >= 0 && *number <= 1) ||
              reject("must be number in [0,1]");
     }
+    case PropertyValueType::kNumber: {
+      const auto* n = std::get_if<double>(&value.storage());
+      return (n && std::isfinite(*n) && (property.id != PropertyId::kStep || *n > 0)) ||
+             reject("must be a finite number (step must be positive)");
+    }
     case PropertyValueType::kString:
+      if (property.id == PropertyId::kAxis || property.id == PropertyId::kDividerOrientation) {
+        const auto* axis = std::get_if<std::string>(&value.storage());
+        return (axis && (*axis == "vertical" || *axis == "horizontal")) ||
+               reject("invalid divider axis");
+      }
       if (property.id == PropertyId::kShape) {
         const auto* shape = std::get_if<std::string>(&value.storage());
         return (shape && (*shape == "circle" || *shape == "square")) ||

@@ -9,6 +9,8 @@ final class TXViewStyler {
         let backgroundView = (view as? TXNativeCardView)?.contentView ?? view
         if let color = UIColor(templateXHex: node.typed.backgroundColor) {
             backgroundView.backgroundColor = color
+        } else if node.type == "Divider" {
+            backgroundView.backgroundColor = UIColor(templateXHex: node.typed.dividerColor)
         } else if node.type == "Card" {
             backgroundView.backgroundColor = .white
         } else if node.type == "Button" {

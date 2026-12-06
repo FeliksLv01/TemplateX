@@ -26,16 +26,28 @@ export interface TemplateViewProps extends Omit<HTMLAttributes<HTMLDivElement>, 
   onRendered?: (result: { nodeCount: number }) => void;
   onError?: (message: string) => void;
   onAction?: (handle: string, payload?: unknown) => void;
+  onHostAction?: TemplateEngine['onHostAction'];
   a2ui?: boolean;
   visible?: boolean;
 }
 export const TemplateView = forwardRef<TemplateViewHandle, TemplateViewProps>(function TemplateView(
-  { template, registry, onReady, onRendered, onError, onAction, a2ui = false, visible = true, ...attributes },
+  {
+    template,
+    registry,
+    onReady,
+    onRendered,
+    onError,
+    onAction,
+    onHostAction,
+    a2ui = false,
+    visible = true,
+    ...attributes
+  },
   ref,
 ) {
   const current = useRef<TemplateRender | null>(null);
-  const callbacks = useRef({ onReady, onRendered, onError, onAction });
-  callbacks.current = { onReady, onRendered, onError, onAction };
+  const callbacks = useRef({ onReady, onRendered, onError, onAction, onHostAction });
+  callbacks.current = { onReady, onRendered, onError, onAction, onHostAction };
   const [render, setRender] = useState<TemplateRender | null>(null);
   const active = () => {
     if (!current.current) throw new Error('TemplateView is not mounted');
@@ -79,6 +91,7 @@ export const TemplateView = forwardRef<TemplateViewHandle, TemplateViewProps>(fu
       callbacks.current.onError?.(String(failure));
       return;
     }
+    session.engine.onHostAction = (event) => callbacks.current.onHostAction?.(event);
     current.current = session;
     setRender(session);
     try {

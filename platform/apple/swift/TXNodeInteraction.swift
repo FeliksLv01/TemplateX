@@ -99,7 +99,7 @@ final class TXNodeInteraction: NSObject, UIGestureRecognizerDelegate {
             if let childID = owners[ObjectIdentifier(view)], let child = lookup(childID),
                 hold
                     ? !child.longPressEvent.isEmpty
-                    : (!child.event.isEmpty || child.type == "CheckBox"
+                    : (!child.event.isEmpty || ["CheckBox", "Switch", "Slider"].contains(child.type)
                         || (child.type == "Button" && !requiresEventHandle))
             {
                 return false

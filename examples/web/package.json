@@ -11,7 +11,7 @@
     "build": "tsc --noEmit && vite build",
     "electron": "npm run build && electron electron.cjs",
     "electron:dev": "concurrently -k \"npm run web\" \"wait-on http://127.0.0.1:4173 && electron electron.cjs --dev\"",
-    "test": "node test.mjs && node text-field-test.mjs && node check-box-test.mjs"
+    "test": "node test.mjs && node text-field-test.mjs && node check-box-test.mjs && node controls-test.mjs"
   },
   "dependencies": {
     "react": "19.1.1",

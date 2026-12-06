@@ -342,3 +342,15 @@ iOS publishes measured text layout to `ui/text/LynxUIText.m`. TemplateX stores i
 runs in one leaf because its JSON contract binds an ordered span array. Yoga measures
 the resolved runs through the platform callback, and painting consumes the same runs
 in a batched property mutation. Browser layout uses native inline DOM formatting.
+
+### Divider, Switch and Slider
+
+The reference path runs from `core/renderer/dom/fiber/fiber_element.cc` through
+`core/renderer/ui_wrapper/layout/layout_node.cc` and
+`core/renderer/ui_wrapper/painting/painting_context.cc` to the platform UI owners
+(`platform/android/lynx_android/src/main/java/com/lynx/tasm/behavior/LynxUIOwner.java`
+and `platform/darwin/ios/lynx/ui/LynxUIOwner.m`). TemplateX resolves divider dimensions in
+Yoga and sends component property changes in the existing painting batch.
+UIKit and Android controls own tracking and accessibility. Web uses HTML form controls
+and CSS sizing because the browser runtime performs its own layout. A completed
+slider gesture dispatches the template's target-only `changeEnd` listener.

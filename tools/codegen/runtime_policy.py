@@ -16,15 +16,21 @@ COMPONENTS = {
     'CheckBox': {},
     'ChoicePicker': {'support': 'placeholder'},
     'DateTimeInput': {'support': 'placeholder'},
-    'Divider': {'support': 'placeholder'},
+    'Divider': {},
     'Icon': {'support': 'placeholder'},
     'Modal': {'support': 'placeholder'},
-    'Slider': {'support': 'placeholder'},
+    'Slider': {},
     'Tabs': {'support': 'placeholder'},
     'TextField': {},
     'Video': {'support': 'placeholder'},
     'RichText': {},
+    'Switch': {},
 }
+
+# Distinct typed slots for wire names shared by components with different types or defaults.
+SCOPED_FIELDS = {("sliderInput", "value"): "sliderValue",
+                 ("dividerInput", "color"): "dividerColor",
+                 ("dividerInput", "orientation"): "dividerOrientation"}
 
 GROUPS = {
     'box': {'coreCustom': True},
@@ -49,6 +55,20 @@ GROUPS = {
 }
 
 FIELDS = {
+    'style:inactiveTrackColor': {'update': 'component', 'default': ''},
+    'style:activeTrackColor': {'update': 'component', 'default': ''},
+    'style:thumbColor': {'update': 'component', 'default': ''},
+    'style:offColor': {'update': 'component', 'default': ''},
+    'style:onColor': {'update': 'component', 'default': ''},
+    'props:changeEndAction': {'update': 'component', 'default': '', 'core': False},
+    'props:step': {'update': 'component'},
+    'props:max': {'update': 'component', 'default': 100},
+    'props:min': {'update': 'component', 'default': 0},
+    'props:thickness': {'update': 'component', 'default': 1},
+    'props:dividerColor': {'update': 'componentAndAppearance', 'default': '#E5E5E5'},
+    'props:axis': {'update': 'component', 'default': 'horizontal'},
+    'props:dividerOrientation': {'update': 'component', 'default': 'horizontal'},
+    'props:sliderValue': {'update': 'component', 'default': 0},
     'style:padding': {'default': 0, 'update': 'component'},
     'style:gap': {'default': 0, 'update': 'component'},
     'style:position': {'default': 'relative', 'update': 'none'},

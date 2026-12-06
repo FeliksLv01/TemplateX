@@ -1,0 +1,109 @@
+{
+  "template": {
+    "root": {
+      "id": "controls",
+      "type": "Column",
+      "style": {
+        "padding": 12,
+        "gap": 8
+      },
+      "children": [
+        {
+          "id": "rule",
+          "type": "Divider",
+          "props": {
+            "axis": "${data.axis}",
+            "thickness": 2,
+            "color": "#334455"
+          }
+        },
+        {
+          "id": "toggle",
+          "type": "Switch",
+          "props": {
+            "checked": "${data.enabled}",
+            "description": "Enable sound"
+          },
+          "style": {
+            "onColor": "#008866",
+            "offColor": "#555555",
+            "thumbColor": "#FFFFFF"
+          },
+          "events": {
+            "change": {
+              "actions": [
+                {
+                  "type": "setState",
+                  "params": {
+                    "enabled": "${event.payload.checked}"
+                  }
+                },
+                {
+                  "type": "soundChanged",
+                  "params": {
+                    "enabled": "${data.enabled}"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "level",
+          "type": "Slider",
+          "props": {
+            "value": "${data.level}",
+            "min": -1,
+            "max": 1,
+            "step": 0.25,
+            "disabled": "${!data.enabled}",
+            "description": "Sound level"
+          },
+          "style": {
+            "activeTrackColor": "#008866",
+            "inactiveTrackColor": "#555555",
+            "thumbColor": "#FFFFFF"
+          },
+          "events": {
+            "change": {
+              "action": "set",
+              "params": {
+                "level": "${event.payload.value}"
+              }
+            },
+            "changeEnd": {
+              "action": "set",
+              "params": {
+                "finished": "${event.payload.value}"
+              }
+            }
+          }
+        },
+        {
+          "id": "result",
+          "type": "Text",
+          "props": {
+            "text": "${data.finished == null ? 'Ready' : concat('Finished: ', data.labels[(data.finished + 1) * 4])}"
+          }
+        }
+      ]
+    }
+  },
+  "data": {
+    "axis": "horizontal",
+    "enabled": false,
+    "level": 0,
+    "finished": null,
+    "labels": [
+      "-1",
+      "-0.75",
+      "-0.5",
+      "-0.25",
+      "0",
+      "0.25",
+      "0.5",
+      "0.75",
+      "1"
+    ]
+  }
+}

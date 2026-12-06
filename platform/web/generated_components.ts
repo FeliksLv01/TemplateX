@@ -15,14 +15,15 @@ export const generatedComponents = {
   CheckBox: { children: false, support: 'implemented', nodeFields: [] },
   ChoicePicker: { children: false, support: 'placeholder', nodeFields: [] },
   DateTimeInput: { children: false, support: 'placeholder', nodeFields: [] },
-  Divider: { children: false, support: 'placeholder', nodeFields: [] },
+  Divider: { children: false, support: 'implemented', nodeFields: [] },
   Icon: { children: false, support: 'placeholder', nodeFields: [] },
   Modal: { children: false, support: 'placeholder', nodeFields: [] },
-  Slider: { children: false, support: 'placeholder', nodeFields: [] },
+  Slider: { children: false, support: 'implemented', nodeFields: [] },
   Tabs: { children: false, support: 'placeholder', nodeFields: [] },
   TextField: { children: false, support: 'implemented', nodeFields: [] },
   Video: { children: false, support: 'placeholder', nodeFields: [] },
   RichText: { children: false, support: 'implemented', nodeFields: [] },
+  Switch: { children: false, support: 'implemented', nodeFields: [] },
 } as const;
 
 export const generatedPlatformManifests = {

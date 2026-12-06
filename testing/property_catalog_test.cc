@@ -58,8 +58,7 @@ int main() {
   assert(FindEvent(view->type, "press")->payload_type == EventPayloadType::kObject);
   assert(!FindEvent(view->type, "invented"));
   constexpr std::array kPlaceholders = {
-      "AudioPlayer", "ChoicePicker", "DateTimeInput", "Divider", "Icon",
-      "Modal",       "Slider",       "Tabs",          "Video",
+      "AudioPlayer", "ChoicePicker", "DateTimeInput", "Icon", "Modal", "Tabs", "Video",
   };
   for (auto name : kPlaceholders) {
     auto* component = FindComponent(name);
