@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/templatex-logo.png" alt="TemplateX" width="360" />
+</p>
+
 # TemplateX
 
 TemplateX is a cross-platform JSON UI DSL engine. Cards and A2UI surfaces are application scenarios, not core types. It borrows Lynx's modular C++ layering and platform renderer boundary while keeping a narrower scope: structured JSON, constrained expressions, typed component properties, dependency-aware updates, Yoga layout, frame-batched node deltas, and platform bridges.
