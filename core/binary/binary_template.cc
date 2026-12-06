@@ -278,14 +278,21 @@ struct Encoder {
   }
 
   void Event(std::string_view name, const J& obj, bool capture) {
-    Fields(obj, {"action", "params", "capture", "stopPropagation"});
-    Require(obj.HasMember("action") || (!capture && obj.HasMember("capture")),
+    Fields(obj, {"action", "params", "actions", "capture", "stopPropagation"});
+    bool chain = obj.HasMember("actions");
+    Require(!chain ||
+                (obj["actions"].IsArray() && !obj.HasMember("params") && !obj.HasMember("action")),
+            "invalid action chain");
+    Require(chain || obj.HasMember("action") || (!capture && obj.HasMember("capture")),
             "event requires target or capture action");
     auto& w = sections[Events];
     w.Put(Intern(name), 4);
     w.Put(obj.HasMember("action") ? Intern(Text(obj["action"])) : kNone, 4);
-    w.Put(obj.HasMember("params") ? Constant(obj["params"]) : kNone, 4);
-    w.Put(obj.HasMember("params"), 2);
+    w.Put(chain                     ? Constant(obj["actions"])
+          : obj.HasMember("params") ? Constant(obj["params"])
+                                    : kNone,
+          4);
+    w.Put(chain ? 2 : obj.HasMember("params"), 2);
     unsigned flags = capture;
     if (obj.HasMember("stopPropagation")) {
       Require(obj["stopPropagation"].IsBool(), "invalid stopPropagation");
@@ -643,14 +650,17 @@ struct Decoder {
         auto offset = r.Get(4);
         auto params = r.Get(2);
         auto mode = r.Get(1);
-        Require(params == (offset != kNone) && mode <= 7 && (mode & 6) != 4,
+        Require(params <= 2 && (params != 0) == (offset != kNone) &&
+                    (params != 2 || action == kNone) && mode <= 7 && (mode & 6) != 4,
                 "invalid event record");
         J event(json::kObjectType);
         if (action != kNone) {
           event.AddMember("action", Str(Lookup(action)), Alloc());
         }
         if (params) {
-          event.AddMember("params", Constant(offset), Alloc());
+          auto value = Constant(offset);
+          Require(params != 2 || value.IsArray(), "invalid actions constant");
+          event.AddMember(params == 2 ? Str("actions") : Str("params"), std::move(value), Alloc());
         }
         if (mode & 2) {
           event.AddMember("stopPropagation", bool(mode & 4), Alloc());

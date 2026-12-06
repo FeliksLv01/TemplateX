@@ -10,6 +10,7 @@ internal class TXRenderNode(val id: String, val type: String) {
     val props = JSONObject()
     val style = JSONObject()
     var event = ""
+    var longPressEvent = ""
     var parent: String? = null
     val children = mutableListOf<String>()
     var x = 0.0

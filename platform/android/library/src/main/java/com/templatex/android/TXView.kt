@@ -10,6 +10,11 @@ import org.json.JSONObject
 class TXView(context: Context, imageLoader: TXImageLoader) : FrameLayout(context), AutoCloseable {
     private val contentView = FrameLayout(context)
     private val templateRender: TXTemplateRender
+    var onAction: ((TXActionEvent) -> Unit)?
+        get() = templateRender.engine.onAction
+        set(value) { ui(); templateRender.engine.onAction = value }
+    fun registerActionHandler(type: String, handler: (TXActionEvent) -> Unit) =
+        templateRender.engine.registerActionHandler(type, handler)
     var onRendered: ((SizeF) -> Unit)? = null
     var onError: ((String) -> Unit)? = null
     val renderedSize: SizeF get() { ui(); return templateRender.renderedSize }

@@ -6,7 +6,7 @@ import android.widget.FrameLayout
 import org.json.JSONObject
 
 internal class TXTemplateRender(host: FrameLayout, imageLoader: TXImageLoader) : AutoCloseable {
-    private val engine = TXTemplateEngine(host.context)
+    val engine = TXTemplateEngine(host.context)
     private val renderer = TXNativeRenderer(host, engine, imageLoader)
     private data class Input(val bytes: ByteArray, val data: String?, val key: String?)
     private var pendingTemplate: Input? = null

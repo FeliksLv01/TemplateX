@@ -2,7 +2,7 @@ import UIKit
 
 @MainActor
 final class TXTemplateRender {
-    private let engine: TXTemplateEngine
+    let engine: TXTemplateEngine
     private let renderer: TXNativeRenderer
     private let components: TXNativeComponentRegistry
     private var pendingTemplate: ((CGFloat, Bool) -> Void)?

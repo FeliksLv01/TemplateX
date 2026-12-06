@@ -67,6 +67,26 @@ class TXTemplateEngine(context: Context, private val debugSnapshots: Boolean = f
     val components = TXNativeComponentRegistry(this)
     var onSnapshot: ((JSONObject) -> Unit)? = null
     internal var onParcel: ((java.nio.ByteBuffer) -> Unit)? = null
+    var onAction: ((TXActionEvent) -> Unit)? = null
+    private val actionHandlers = mutableMapOf<String, (TXActionEvent) -> Unit>()
+    fun registerActionHandler(type: String, handler: (TXActionEvent) -> Unit) {
+        ui()
+        actionHandlers[type] = handler
+    }
+    private fun actions(bytes: ByteArray) {
+        ui()
+        runCatching {
+            val batch = JSONObject(bytes.toString(Charsets.UTF_8)).getJSONArray("actions")
+            for (index in 0 until batch.length()) {
+                if (isClosed) return
+                val record = batch.getJSONObject(index)
+                val event = TXActionEvent(record.getString("type"), record.getString("params_json"),
+                    record.getString("target_id"), record.getString("event_type"))
+                onAction?.invoke(event)
+                if (!isClosed) actionHandlers[event.type]?.invoke(event)
+            }
+        }.onFailure { onError?.invoke(it.toString()) }
+    }
     var onBatch: ((JSONArray) -> Unit)? = null
     var onError: ((String) -> Unit)? = null
     private var handle = 0L
@@ -178,6 +198,8 @@ class TXTemplateEngine(context: Context, private val debugSnapshots: Boolean = f
         ui()
         themeObserver?.close(); themeObserver = null
         val old = handle
+        onAction = null
+        actionHandlers.clear()
         handle = 0L; onSnapshot = null; onBatch = null; onParcel = null; onError = null
         if (old != 0L) destroy(old)
     }

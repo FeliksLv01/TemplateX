@@ -9,6 +9,14 @@ public final class TXView: UIView {
         return view
     }()
 
+    public var onAction: ((TXActionEvent) -> Void)? {
+        get { templateRender.engine.onAction }
+        set { templateRender.engine.onAction = newValue }
+    }
+    public func registerActionHandler(_ type: String, handler: @escaping (TXActionEvent) -> Void) {
+        templateRender.engine.registerActionHandler(type, handler: handler)
+    }
+
     public var onRendered: ((CGSize) -> Void)?
     public var onError: ((String) -> Void)?
     public var renderedSize: CGSize { templateRender?.size ?? .zero }

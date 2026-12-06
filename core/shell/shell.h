@@ -28,7 +28,8 @@ class Shell final {
         std::function<void()> release_measure, std::function<void(RenderCommit)> apply,
         std::function<void(uint64_t, const std::string&)> operation_result,
         std::function<void(Task)> schedule_frame, bool emit_snapshots,
-        std::shared_ptr<Renderer> renderer, TXTypedTextMeasurer typed);
+        std::shared_ptr<Renderer> renderer, TXTypedTextMeasurer typed,
+        std::function<void(const std::string&)> actions = {});
   ~Shell();
   Shell(const Shell&) = delete;
   Shell& operator=(const Shell&) = delete;

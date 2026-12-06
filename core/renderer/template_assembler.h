@@ -34,7 +34,10 @@ class TemplateAssembler final {
   std::string UpdateTheme(std::string_view snapshot);
   // Materialize a bounded visible window plus a small adjacent preload range.
   std::string SetListWindow(std::string_view list_id, size_t first, size_t count);
-  std::string Dispatch(std::string_view handle, std::string_view payload = "{}");
+  // Success returns an actions envelope, or "{}" if empty. Shell supplies host_actions
+  // to receive the envelope separately from the normal operation status.
+  std::string Dispatch(std::string_view handle, std::string_view payload = "{}",
+                       std::string* host_actions = nullptr);
   // Resolved, typed component tree for a host layout engine (e.g. browser Flexbox).
   std::string RenderTree() const;
   // Engine-thread diagnostics only. Pointers expire when the node is removed.

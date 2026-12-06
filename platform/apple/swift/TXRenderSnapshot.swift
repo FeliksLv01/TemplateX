@@ -5,6 +5,7 @@ public struct TXRenderSnapshot: Decodable {
         public let id: String
         public let type: String
         public let text: String
+        public let longPressAction: String?
         public let action: String
         public let disabled: Bool
         public let fontSize: CGFloat

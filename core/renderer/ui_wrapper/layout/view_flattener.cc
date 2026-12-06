@@ -46,7 +46,8 @@ bool CanFlatten(const ElementData& data) {
           data.type == ComponentType::kColumn) &&
          data.background_color.empty() &&
          (!data.border.HasValue() || data.border.Get() == BorderData{}) && data.action.empty() &&
-         !data.layout.display_none && !data.disabled && data.opacity == 1;
+         data.long_press_action.empty() && !data.layout.display_none && !data.disabled &&
+         data.opacity == 1;
 }
 
 const Value::Object& CreationDefaults(ComponentType type, PropertyDomain domain) {

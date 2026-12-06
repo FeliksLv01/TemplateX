@@ -472,6 +472,10 @@ std::string LayoutContext::Render(float requested_width, TextMeasureCallback cal
       w.String(e.text.data(), e.text.size());
       w.Key("action");
       w.String(e.action.data(), e.action.size());
+      if (!e.long_press_action.empty()) {
+        w.Key("longPressAction");
+        w.String(e.long_press_action.data(), e.long_press_action.size());
+      }
       w.Key("disabled");
       w.Bool(e.disabled);
       if (e.type == ComponentType::kImage) {

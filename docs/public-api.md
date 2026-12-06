@@ -92,3 +92,28 @@ synchronously once the width is known. Differences in content, business data,
 width, theme, or measurement policy fall back to ordinary loading. Preparation
 uses the system display density. Hosts with a different context density measure
 on their own layout runner. Both formats support subsequent data updates.
+
+## Native template events and host actions
+
+On Apple and Android, an event listener accepts either the existing `action: "set"` with `params`, or an ordered `actions` array. Both JSON and TXB1 templates support the same listeners. A node that supports `press` also supports `longPress`, including capture, target, bubble and `stopPropagation`. Image, input and change events keep their target-only behavior.
+
+```json
+{
+  "events": {
+    "longPress": {
+      "actions": [
+        { "type": "setState", "params": { "selected": "${item.key}" } },
+        { "type": "track", "params": { "id": "${data.selected}", "position": "${index}" } },
+        { "type": "openMenu", "when": "${data.menuEnabled}", "params": { "source": "${event.target}" } }
+      ],
+      "stopPropagation": true
+    }
+  }
+}
+```
+
+Each step requires a nonempty string `type`. An omitted `when` defaults to true. A false condition skips parameter evaluation. Omitted parameters default to an empty object. Expressions read the current data, row, index and event. A successful `setState` merges its object before the next step. `editList` uses the same keyed edit as the standalone API, for example `{"field":"rows","insert":{"key":"b","type":"note"},"before":"a"}`. Indexed replacement reuses the row edit path. Inserting before a key also shifts later positions.
+
+Adjacent legacy listeners retain snapshot evaluation and a single merged patch. A chain first commits pending legacy writes. A failed step stops dispatch. Earlier successful writes persist, and host actions are delivered only for a successful dispatch. Host actions carry the original target ID and input event name through bubbling. The Shell delivers one ordered batch per dispatch on the UI runner independently of render-frame coalescing. Each record invokes the general callback followed by the handler registered for its type.
+
+The gesture routing follows Lynx's `core/renderer/events/touch_event_handler.cc`, `platform/darwin/ios/lynx/event/LynxEventEmitter.mm` and Android `behavior/TouchEventDispatcher.java`. TemplateX resolves JSON listener expressions in Core and sends host actions through Shell because mobile templates run without a JavaScript actor.

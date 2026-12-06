@@ -1,5 +1,6 @@
 import TemplateX
 import UIKit
+import UIKit.UIGestureRecognizerSubclass
 import XCTest
 
 @MainActor
@@ -51,6 +52,46 @@ final class TXViewTests: XCTestCase {
                 continuation.resume(returning: $0)
             }
         }
+    }
+
+    @MainActor
+    func testRowActionsUseCurrentItemAndDeliverBothGestures() async throws {
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 160))
+        let view = TXView(frame: window.bounds, imageLoader: ViewImageLoader())
+        window.addSubview(view)
+        window.isHidden = false
+        defer {
+            view.close()
+            window.isHidden = true
+        }
+        let input = #"""
+            {"template":{"root":{"id":"rows","type":"List","props":{"items":"${data.rows}"},
+            "template":{"id":"button","type":"Button","props":{"text":"${item.title}"},"events":{
+              "press":{"actions":[{"type":"setState","params":{"selected":"${item.title}"}},{"type":"track","params":{"title":"${data.selected}","index":"${index}"}}]},
+              "longPress":{"actions":[{"type":"menu","params":{"title":"${item.title}","index":"${index}"}}]}}}}},
+            "data":{"rows":[{"id":"a","title":"Old"}]}}
+            """#
+        let id = "rows/a/button"
+        view.onError = { XCTFail($0) }
+        await committed(view) { view.loadTemplate(input) }
+        await committed(view) { view.updateData(#"{"rows":[{"id":"b","title":"First"},{"id":"a","title":"New"}]}"#) }
+        let button = try XCTUnwrap(view.view(for: id) as? UIButton)
+        let hold = try XCTUnwrap(button.gestureRecognizers?.compactMap { $0 as? UILongPressGestureRecognizer }.first)
+        let delivered = expectation(description: "Ordered action callbacks")
+        var calls: [String] = []
+        view.onAction = { event in
+            XCTAssertTrue(Thread.isMainThread)
+            XCTAssertEqual(event.targetID, id)
+            let params = try? JSONSerialization.jsonObject(with: Data(event.paramsJSON.utf8)) as? [String: Any]
+            XCTAssertEqual(params?["index"] as? Int, 1)
+            XCTAssertEqual(params?["title"] as? String, "New")
+            calls.append(event.eventType + "." + event.type)
+        }
+        view.registerActionHandler("menu") { _ in delivered.fulfill() }
+        button.sendActions(for: .touchUpInside)
+        hold.state = .began
+        await fulfillment(of: [delivered], timeout: 5)
+        XCTAssertEqual(calls, ["press.track", "longPress.menu"])
     }
 
     @MainActor

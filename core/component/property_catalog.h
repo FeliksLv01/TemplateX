@@ -169,6 +169,7 @@ bool CatalogSupportsNodeField(std::string_view component, std::string_view field
 std::string_view ComponentName(ComponentType type);
 const PropertyDefinition* FindProperty(ComponentType component, PropertyDomain domain,
                                        std::string_view name);
+bool IsGestureEvent(std::string_view name);
 // Events are declared by the component catalog, not inferred from JSON listeners.
 const EventDefinition* FindEvent(ComponentType component, std::string_view name);
 bool ValidateProperty(const PropertyDefinition& property, const Value& value, std::string* error);

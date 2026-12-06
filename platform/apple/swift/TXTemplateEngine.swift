@@ -5,6 +5,8 @@ import UIKit
 @_implementationOnly import TemplateXCore
 
 private final class Callbacks: NSObject {
+    var onAction: ((TXActionEvent) -> Void)?
+    var handlers: [String: (TXActionEvent) -> Void] = [:]
     var onSnapshot: ((TXRenderSnapshot) -> Void)?
     var onBatch: (([TXRenderOperation]) throws -> Void)?
     var onNativeBatch: ((UnsafeBufferPointer<TXAppleOp>, UnsafeBufferPointer<TXAppleValue>) throws -> Void)?
@@ -94,6 +96,18 @@ private final class Callbacks: NSObject {
         }
     }
 
+    func actions(_ json: String) {
+        precondition(Thread.isMainThread)
+        struct Batch: Decodable { let actions: [TXActionEvent] }
+        do {
+            for action in try JSONDecoder().decode(Batch.self, from: Data(json.utf8)).actions {
+                guard !closed else { return }
+                onAction?(action)
+                if !closed { handlers[action.type]?(action) }
+            }
+        } catch { onError?(error.localizedDescription) }
+    }
+
     func operation(_ error: String, terminal: Bool = false) {
         precondition(Thread.isMainThread)
         if !closed && !error.isEmpty {
@@ -117,6 +131,14 @@ public final class TXTemplateEngine {
     private var themeObserver: UUID?
     public var isClosed: Bool { runtime == nil }
 
+    public var onAction: ((TXActionEvent) -> Void)? {
+        get { callbacks.onAction }
+        set { callbacks.onAction = newValue }
+    }
+    public func registerActionHandler(_ type: String, handler: @escaping (TXActionEvent) -> Void) {
+        callbacks.handlers[type] = handler
+    }
+
     public var onSnapshot: ((TXRenderSnapshot) -> Void)? {
         get { callbacks.onSnapshot }
         set { callbacks.onSnapshot = newValue }
@@ -139,7 +161,7 @@ public final class TXTemplateEngine {
 
     public init(debugSnapshots: Bool = false) {
         let retained = Unmanaged.passRetained(callbacks).toOpaque()
-        runtime = TemplateXAppleAsyncCreateTyped(
+        runtime = TemplateXAppleAsyncCreateTypedWithActions(
             retained,
             txMeasureText,
             { context, snapshot, error in
@@ -164,6 +186,10 @@ public final class TXTemplateEngine {
                 return Unmanaged<Callbacks>.fromOpaque(context).takeUnretainedValue().applyBatch(
                     UnsafeBufferPointer(start: operations, count: count),
                     values: UnsafeBufferPointer(start: values, count: valueCount))
+            },
+            { context, json in
+                guard let context, let json else { return }
+                Unmanaged<Callbacks>.fromOpaque(context).takeUnretainedValue().actions(String(cString: json))
             })
         callbacks.onFailure = { [weak self] in self?.close() }
         applyTheme(TXConfiguration.themeJSON)
@@ -268,6 +294,8 @@ public final class TXTemplateEngine {
         callbacks.closed = true
         callbacks.onSnapshot = nil
         callbacks.onNativeBatch = nil
+        callbacks.onAction = nil
+        callbacks.handlers.removeAll()
         callbacks.onBatch = nil
         callbacks.onFailure = nil
         callbacks.onError = nil

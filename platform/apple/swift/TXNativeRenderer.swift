@@ -225,7 +225,12 @@ public final class TXNativeRenderer: NSObject {
             let update = node.applyProperty(
                 domain, name: name, input: input, retainRaw: retainsSnapshotProperties || components.supports(node.type)
             )
-            if node.type != "View" && node.type != "Row" && node.type != "Column"
+            if domain == .props && name == "longPressAction"
+                && (!components.supports(node.type) || TXGeneratedCatalogManifest.value(for: node.type) != nil)
+            {
+                node.longPressEvent = input.text ?? ""
+                mark(target, .event)
+            } else if node.type != "View" && node.type != "Row" && node.type != "Column"
                 && node.type != "List" && node.type != "Card" && node.type != "Text"
                 && node.type != "Image" && node.type != "Button"
             {

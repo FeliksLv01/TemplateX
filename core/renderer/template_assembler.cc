@@ -332,13 +332,59 @@ struct CustomDefinition {
   bool catalog_component = false;
 };
 
+struct Listener {
+  const J* params = nullptr;
+  const J* actions = nullptr;
+  bool stop = false;
+};
+
+Listener ReadListener(const J& source, bool gesture, bool target) {
+  if (gesture && target) {
+    Keys(source, {"action", "params", "actions", "capture", "stopPropagation"});
+  } else if (gesture) {
+    Keys(source, {"action", "params", "actions", "stopPropagation"});
+  } else {
+    Keys(source, {"action", "params", "actions"});
+  }
+  Listener listener{Field(source, "params"), Field(source, "actions")};
+  if (listener.actions) {
+    if (!listener.actions->IsArray() || listener.params || Field(source, "action")) {
+      Fail("actions requires a separate array of steps");
+    }
+    for (const auto& step : listener.actions->GetArray()) {
+      Keys(step, {"type", "when", "params"});
+      if (Text(step, "type").empty()) {
+        Fail("action step requires nonempty type");
+      }
+      if (auto when = Field(step, "when"); when && !when->IsBool() && Source(*when).empty()) {
+        Fail("when requires a boolean expression");
+      }
+      if (auto params = Field(step, "params");
+          params && !params->IsObject() && Source(*params).empty()) {
+        Fail("params requires an object expression");
+      }
+    }
+  } else if (listener.params || Field(source, "action")) {
+    if (!listener.params || Text(source, "action") != "set") {
+      Fail("event requires set action and params");
+    }
+  } else if (!Field(source, "capture")) {
+    Fail("event requires a listener");
+  }
+  if (auto stop = Field(source, "stopPropagation")) {
+    if (!stop->IsBool()) {
+      Fail("stopPropagation must be boolean");
+    }
+    listener.stop = stop->GetBool();
+  }
+  return listener;
+}
+
 struct EventBinding {
   std::string name;
   std::string target_id;
-  const J* params;
-  const J* capture_params;
-  bool stop_propagation;
-  bool capture_stops_propagation;
+  Listener listener;
+  Listener capture;
   Value item;
   size_t index;
   bool has_item;
@@ -415,7 +461,6 @@ struct Snapshot {
   std::map<std::string, std::shared_ptr<const ListModel>> lists;
   std::shared_ptr<Element> root;
   std::map<std::string, EventBinding> events;
-  std::map<std::string, EventBinding> event_templates;
   std::map<std::string, std::string> handles;
   std::set<std::string> ids;
   std::vector<Binding> bindings;
@@ -424,8 +469,6 @@ struct Snapshot {
 
   void Keep(const std::function<bool(const std::string&)>& keep) {
     std::erase_if(events, [&](const auto& entry) { return !keep(entry.second.target_id); });
-    std::erase_if(event_templates,
-                  [&](const auto& entry) { return !keep(entry.second.target_id); });
     std::erase_if(handles, [&](const auto& entry) { return !keep(entry.first); });
     std::erase_if(lists, [&](const auto& entry) { return !keep(entry.first); });
     auto previous = std::move(bindings);
@@ -525,12 +568,13 @@ struct TemplateAssembler::Impl {
   bool loaded = false;
 
   Value Context(const Value& state, const Value* item, size_t index, const Value* event = nullptr,
-                const Value* component_props = nullptr) {
+                const Value* component_props = nullptr, bool include_data = false) {
     Value::Object context;
     context.emplace("theme", theme);
     if (component_props) {
       context.emplace("props", *component_props);
-    } else {
+    }
+    if (!component_props || include_data) {
       context.emplace("data", state);
     }
     if (item) {
@@ -977,93 +1021,44 @@ struct TemplateAssembler::Impl {
     }
 
     if (auto events = Field(def, "events")) {
-      Keys(*events, {"press", "load", "error", "input", "change"});
-      if (auto press = Field(*events, "press")) {
-        if (!FindEvent(node.type, "press") && !(is_custom && custom->second.catalog_component)) {
-          Fail(node.id + ".events.press is unsupported");
-        }
-        Keys(*press, {"action", "params", "capture", "stopPropagation"});
-        auto params = Field(*press, "params");
-        auto capture = Field(*press, "capture");
-        if ((params == nullptr) != (Field(*press, "action") == nullptr) ||
-            (params && Text(*press, "action") != "set")) {
-          Fail("press requires set action and params");
-        }
-        const J* capture_params = nullptr;
-        bool capture_stop = false;
-        if (capture) {
-          Keys(*capture, {"action", "params", "stopPropagation"});
-          capture_params = Field(*capture, "params");
-          if (Text(*capture, "action") != "set" || !capture_params) {
-            Fail("press.capture requires set action and params");
-          }
-          auto stop = Field(*capture, "stopPropagation");
-          if (stop && !stop->IsBool()) {
-            Fail("press.capture.stopPropagation must be boolean");
-          }
-          capture_stop = stop && stop->GetBool();
-        }
-        if (!params && !capture_params) {
-          Fail("press requires target or capture action");
-        }
-        auto stop = Field(*press, "stopPropagation");
-        if (stop && !stop->IsBool()) {
-          Fail("press.stopPropagation must be boolean");
-        }
-        auto old = previous.find(node.id);
-        entry.action = old == previous.end()
-                           ? std::to_string(instance) + ":" + std::to_string(++sequence)
-                           : old->second;
-        out.handles.emplace(node.id, entry.action);
-        auto event = EventBinding{"press",
-                                  node.id,
-                                  params,
-                                  capture_params,
-                                  stop && stop->GetBool(),
-                                  capture_stop,
-                                  item ? *item : Value(),
-                                  index,
-                                  item != nullptr,
-                                  component_props ? *component_props : Value()};
-        out.event_templates.emplace(entry.action, event);
-        if (!entry.disabled) {
-          out.events.emplace(entry.action, event);
-        }
-      }
-      for (const char* name : {"load", "error", "input", "change"}) {
-        auto source = Field(*events, name);
-        if (!source) {
-          continue;
-        }
-        if (!FindEvent(node.type, name) || is_custom) {
+      Keys(*events, {"press", "longPress", "load", "error", "input", "change"});
+      for (const auto& member : events->GetObject()) {
+        auto name = String(member.name);
+        bool gesture = IsGestureEvent(name);
+        if (!FindEvent(node.type, name) &&
+            !(gesture && is_custom && custom->second.catalog_component)) {
           Fail(node.id + ".events." + name + " is unsupported");
         }
-        Keys(*source, {"action", "params"});
-        auto params = Field(*source, "params");
-        if (Text(*source, "action") != "set" || !params) {
-          Fail(std::string(name) + " requires set action and params");
-        }
-        const auto key = node.id + "#" + name;
+        auto listener = ReadListener(member.value, gesture, true);
+        auto capture = Field(member.value, "capture");
+        const auto key = name == "press" ? node.id : node.id + "/" + name + "/";
         auto old = previous.find(key);
-        auto& handle = std::string_view(name) == "change"  ? entry.change_action
-                       : std::string_view(name) == "input" ? entry.input_action
-                       : std::string_view(name) == "load"  ? entry.load_action
-                                                           : entry.error_action;
-        handle = old == previous.end() ? std::to_string(instance) + ":" + std::to_string(++sequence)
-                                       : old->second;
+        auto handle = old == previous.end()
+                          ? std::to_string(instance) + ":" + std::to_string(++sequence)
+                          : old->second;
+        if (name == "press") {
+          entry.action = handle;
+        } else if (name == "longPress") {
+          entry.long_press_action = handle;
+        } else if (name == "change") {
+          entry.change_action = handle;
+        } else if (name == "input") {
+          entry.input_action = handle;
+        } else if (name == "load") {
+          entry.load_action = handle;
+        } else {
+          entry.error_action = handle;
+        }
         out.handles.emplace(key, handle);
-        auto event = EventBinding{name,
-                                  node.id,
-                                  params,
-                                  nullptr,
-                                  false,
-                                  false,
-                                  item ? *item : Value(),
-                                  index,
-                                  item != nullptr,
-                                  component_props ? *component_props : Value()};
-        out.event_templates.emplace(handle, event);
-        out.events.emplace(handle, event);
+        EventBinding event{name,
+                           node.id,
+                           listener,
+                           capture ? ReadListener(*capture, true, false) : Listener{},
+                           item ? *item : Value(),
+                           index,
+                           item != nullptr,
+                           component_props ? *component_props : Value()};
+        out.events.emplace(handle, std::move(event));
       }
     }
 
@@ -1344,6 +1339,92 @@ struct TemplateAssembler::Impl {
     elements.EditListMetadata(*list, position, insert, std::move(metadata));
   }
 
+  void ExecuteActions(const J& steps, const std::string& key, const Value& event,
+                      const EventBinding& target, Value::Array& actions) {
+    for (const auto& step : steps.GetArray()) {
+      auto found = current.events.find(key);
+      // A preceding step may remove its own row. Remaining steps still see data and event.
+      const auto* binding = found == current.events.end() ? nullptr : &found->second;
+      auto scope = Context(
+          state.root(), binding && binding->has_item ? &binding->item : nullptr,
+          binding ? binding->index : 0, &event,
+          binding && !binding->component_props.is_null() ? &binding->component_props : nullptr,
+          true);
+      if (auto when = Field(step, "when")) {
+        auto value = Evaluate(*when, scope, cache);
+        auto flag = std::get_if<bool>(&value.storage());
+        if (!flag) {
+          Fail("when must evaluate to boolean");
+        }
+        if (!*flag) {
+          continue;
+        }
+      }
+      auto params = Field(step, "params");
+      auto value = params ? Evaluate(*params, scope, cache) : Value(Value::Object{});
+      scope = Value();  // Release the state snapshot before an indexed in-place edit.
+      if (!std::holds_alternative<Value::Object>(value.storage())) {
+        Fail("params must evaluate to object");
+      }
+      auto type = Text(step, "type");
+      if (type == "setState") {
+        PatchValues(value);
+      } else {
+        json::Document doc;
+        auto json = ToJson(value, doc.GetAllocator());
+        if (type == "editList") {
+          EditList(json);
+        } else {
+          actions.emplace_back(Value::Object{{"type", Value(type)},
+                                             {"params_json", Value(Encode(json))},
+                                             {"target_id", Value(target.target_id)},
+                                             {"event_type", Value(target.name)}});
+        }
+      }
+    }
+  }
+
+  void EditList(const J& edit) {
+    if (!loaded) {
+      Fail("load a template before editing a list");
+    }
+    Keys(edit, {"field", "replace", "insert", "before"});
+    const auto field = Text(edit, "field");
+    if (field.empty()) {
+      Fail("list edit requires a nonempty field");
+    }
+    const auto* insert = Field(edit, "insert");
+    const auto* replace = Field(edit, "replace");
+    const auto* before = Field(edit, "before");
+    if ((insert == nullptr) == (replace == nullptr) ||
+        (before && (!insert || !before->IsString()))) {
+      Fail("expected one replacement or insertion with optional before key");
+    }
+    const auto& row = insert ? *insert : *replace;
+    if (!row.IsObject()) {
+      Fail("list edit requires a row object");
+    }
+    const auto key = Text(row, "key");
+    if (key.empty()) {
+      Fail("list edit requires a nonempty key");
+    }
+    auto status = state.EditRow(field, key, ValueFromJson(row), insert != nullptr,
+                                before ? std::optional(String(*before)) : std::nullopt,
+                                [&](size_t position, const Value& old) {
+                                  try {
+                                    RefreshRow(field, key, position, insert != nullptr, old);
+                                    return Status::Ok();
+                                  } catch (const Failure& failure) {
+                                    return Status::InvalidArgument(failure.message);
+                                  } catch (...) {
+                                    return Status::Internal("internal list edit failure");
+                                  }
+                                });
+    if (!status.ok()) {
+      Fail(status.message());
+    }
+  }
+
   void Patch(const J& patch) {
     if (!loaded || !patch.IsObject()) {
       Fail("data patch must be object on loaded instance");
@@ -1454,14 +1535,6 @@ struct TemplateAssembler::Impl {
       }
     }
     for (auto& [id, data] : node_updates) {
-      auto* node = elements.Find(id);
-      if (node->disabled != data.disabled && !data.action.empty()) {
-        if (data.disabled) {
-          current.events.erase(data.action);
-        } else {
-          current.events[data.action] = current.event_templates.at(data.action);
-        }
-      }
       auto update_status = elements.UpdateResolvedData(id, std::move(data));
       if (!update_status.ok()) {
         Fail(update_status.message());
@@ -1803,46 +1876,7 @@ std::string TemplateAssembler::SetListWindow(std::string_view list_id, size_t fi
 
 std::string TemplateAssembler::ApplyListEdit(std::string_view input) {
   try {
-    if (!impl_->loaded) {
-      Fail("load a template before editing a list");
-    }
-    auto edit = Parse(input);
-    Keys(edit, {"field", "replace", "insert", "before"});
-    const auto field = Text(edit, "field");
-    if (field.empty()) {
-      Fail("list edit requires a nonempty field");
-    }
-    const auto* insert = Field(edit, "insert");
-    const auto* replace = Field(edit, "replace");
-    const auto* before = Field(edit, "before");
-    if ((insert == nullptr) == (replace == nullptr) ||
-        (before && (!insert || !before->IsString()))) {
-      Fail("expected one replacement or insertion with optional before key");
-    }
-    const auto& row = insert ? *insert : *replace;
-    if (!row.IsObject()) {
-      Fail("list edit requires a row object");
-    }
-    const auto key = Text(row, "key");
-    if (key.empty()) {
-      Fail("list edit requires a nonempty key");
-    }
-    auto status =
-        impl_->state.EditRow(field, key, ValueFromJson(row), insert != nullptr,
-                             before ? std::optional(String(*before)) : std::nullopt,
-                             [&](size_t position, const Value& old) {
-                               try {
-                                 impl_->RefreshRow(field, key, position, insert != nullptr, old);
-                                 return Status::Ok();
-                               } catch (const Failure& failure) {
-                                 return Status::InvalidArgument(failure.message);
-                               } catch (...) {
-                                 return Status::Internal("internal list edit failure");
-                               }
-                             });
-    if (!status.ok()) {
-      Fail(status.message());
-    }
+    impl_->EditList(Parse(input));
     return "{}";
   } catch (const Failure& f) {
     return Error(f.message);
@@ -1863,7 +1897,11 @@ std::string TemplateAssembler::UpdateData(std::string_view input) {
   }
 }
 
-std::string TemplateAssembler::Dispatch(std::string_view handle, std::string_view payload) {
+std::string TemplateAssembler::Dispatch(std::string_view handle, std::string_view payload,
+                                        std::string* host_actions) {
+  if (host_actions) {
+    host_actions->clear();
+  }
   try {
     if (!impl_->loaded) {
       Fail("no template loaded");
@@ -1876,10 +1914,14 @@ std::string TemplateAssembler::Dispatch(std::string_view handle, std::string_vie
     if (!event_payload.IsObject()) {
       Fail("event payload must be object");
     }
-    const auto& target_binding = i->second;
+    const auto target_binding = i->second;
+    const bool gesture = IsGestureEvent(target_binding.name);
     auto* target = impl_->elements.Find(target_binding.target_id);
     if (!target) {
       Fail("event target missing");
+    }
+    if (gesture && target->disabled) {
+      Fail("event target is disabled");
     }
     if (target_binding.name == "change") {
       if (target->disabled) {
@@ -1903,85 +1945,83 @@ std::string TemplateAssembler::Dispatch(std::string_view handle, std::string_vie
         Fail("input payload.value must be string");
       }
     }
-    std::vector<const Element*> path;
+    std::vector<std::string> path;
     for (auto* node = target; node; node = node->parent) {
-      if ((target_binding.name == "press" || target_binding.name == "input" ||
-           target_binding.name == "change") &&
+      if ((gesture || target_binding.name == "input" || target_binding.name == "change") &&
           node->layout.display_none) {
         Fail("event target is hidden");
       }
-      path.push_back(node);
+      if (gesture && !node->disabled) {
+        path.emplace_back(target_binding.name == "press" ? node->action
+                                                         : std::string(node->long_press_action));
+      } else {
+        path.emplace_back();
+      }
     }
     Value::Object merged;
     const auto payload_value = ValueFromJson(event_payload);
-    auto invoke = [&](const Element* node, bool capture, std::string_view phase) {
-      auto found = impl_->current.event_templates.find(node->action);
-      if (found == impl_->current.event_templates.end() || node->disabled) {
+    Value::Array actions;
+    auto flush = [&] {
+      if (!merged.empty()) {
+        impl_->PatchValues(Value(std::move(merged)));
+        merged.clear();
+      }
+    };
+    auto invoke = [&](const std::string& key, bool capture, std::string_view phase) {
+      auto found = impl_->current.events.find(key);
+      if (found == impl_->current.events.end()) {
         return false;
       }
-      const auto& binding = found->second;
-      const J* params = capture ? binding.capture_params : binding.params;
-      if (params) {
-        Value event(Value::Object{{"type", Value(binding.name)},
-                                  {"payload", payload_value},
-                                  {"target", Value(target->id)},
-                                  {"currentTarget", Value(node->id)},
-                                  {"phase", Value(std::string(phase))}});
+      const auto binding = found->second;
+      auto listener = capture ? binding.capture : binding.listener;
+      Value event(Value::Object{{"type", Value(binding.name)},
+                                {"payload", payload_value},
+                                {"target", Value(target_binding.target_id)},
+                                {"currentTarget", Value(binding.target_id)},
+                                {"phase", Value(std::string(phase))}});
+      if (listener.params) {
         auto context = impl_->Context(
             impl_->state.root(), binding.has_item ? &binding.item : nullptr, binding.index, &event,
             binding.component_props.is_null() ? nullptr : &binding.component_props);
-        auto value = Evaluate(*params, context, impl_->cache);
+        auto value = Evaluate(*listener.params, context, impl_->cache);
         auto object = std::get_if<Value::Object>(&value.storage());
         if (!object) {
           Fail("event params must evaluate to object");
         }
-        for (const auto& [key, entry] : *object) {
-          merged[key] = entry;
+        for (const auto& [name, entry] : *object) {
+          merged[name] = entry;
         }
       }
-      return capture ? binding.capture_stops_propagation : binding.stop_propagation;
+      if (listener.actions) {
+        flush();
+        impl_->ExecuteActions(*listener.actions, key, event, target_binding, actions);
+      }
+      return listener.stop;
     };
-    // Evaluate every listener against one pre-action state. Any failure leaves state untouched.
     bool stopped = false;
-    if (target_binding.name == "press") {
-      for (auto it = path.rbegin(); it != path.rend() && !stopped; ++it) {
-        if (*it != target) {
-          stopped = invoke(*it, true, "capture");
-        }
+    if (gesture) {
+      for (size_t n = path.size(); n > 1 && !stopped; --n) {
+        stopped = invoke(path[n - 1], true, "capture");
       }
       if (!stopped) {
-        bool target_capture_stopped = invoke(target, true, "target");
-        stopped = invoke(target, false, "target") || target_capture_stopped;
+        auto captured = invoke(path.front(), true, "target");
+        stopped = invoke(path.front(), false, "target") || captured;
       }
-      for (size_t index = 1; index < path.size() && !stopped; ++index) {
-        stopped = invoke(path[index], false, "bubble");
+      for (size_t n = 1; n < path.size() && !stopped; ++n) {
+        stopped = invoke(path[n], false, "bubble");
       }
     } else {
-      Value event(Value::Object{{"type", Value(target_binding.name)},
-                                {"payload", payload_value},
-                                {"target", Value(target->id)},
-                                {"currentTarget", Value(target->id)},
-                                {"phase", Value(std::string("target"))}});
-      auto context = impl_->Context(
-          impl_->state.root(), target_binding.has_item ? &target_binding.item : nullptr,
-          target_binding.index, &event,
-          target_binding.component_props.is_null() ? nullptr : &target_binding.component_props);
-      auto value = Evaluate(*target_binding.params, context, impl_->cache);
-      auto object = std::get_if<Value::Object>(&value.storage());
-      if (!object) {
-        Fail("event params must evaluate to object");
-      }
-      merged = *object;
+      invoke(std::string(handle), false, "target");
     }
-    if (!merged.empty()) {
-      json::Document patch;
-      patch.SetObject();
-      for (const auto& [key, value] : merged) {
-        patch.AddMember(
-            J(key.data(), static_cast<json::SizeType>(key.size()), patch.GetAllocator()),
-            ToJson(value, patch.GetAllocator()), patch.GetAllocator());
+    flush();
+    if (!actions.empty()) {
+      json::Document doc;
+      auto batch = Encode(
+          ToJson(Value(Value::Object{{"actions", Value(std::move(actions))}}), doc.GetAllocator()));
+      if (!host_actions) {
+        return batch;
       }
-      impl_->Patch(patch);
+      *host_actions = std::move(batch);
     }
     return "{}";
   } catch (const Failure& f) {
@@ -2017,6 +2057,10 @@ std::string TemplateAssembler::RenderTree() const {
       writer.String(entry.text.data(), entry.text.size());
       writer.Key("action");
       writer.String(entry.action.data(), entry.action.size());
+      if (!entry.long_press_action.empty()) {
+        writer.Key("longPressAction");
+        writer.String(entry.long_press_action.data(), entry.long_press_action.size());
+      }
       writer.Key("disabled");
       writer.Bool(entry.disabled);
       writer.Key("fontSize");

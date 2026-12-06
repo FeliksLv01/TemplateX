@@ -137,7 +137,11 @@ class TXNativeRenderer(private val host: FrameLayout, private val runtime: TXTem
             val node = platformUI(id).node
             val remove = value == null
             val update = node.applyProperty(domain, name, remove, value)
-            if (runtime.components.supports(node.type)) {
+            if (domain == "props" && name == "longPressAction" &&
+                (!runtime.components.supports(node.type) || TXGeneratedCatalogManifest.value(node.type) != null)) {
+                node.longPressEvent = value as? String ?: ""
+                eventChanged.add(id)
+            } else if (runtime.components.supports(node.type)) {
                 contentChanged.add(id); appearanceChanged.add(id)
             } else if (update == TXGeneratedUpdate.COMPONENT) {
                 contentChanged.add(id)
@@ -254,6 +258,7 @@ class TXNativeRenderer(private val host: FrameLayout, private val runtime: TXTem
 
     private fun recycle(ui: TXPlatformUI) {
         val view = ui.view
+        if (view != null) interaction.detach(view)
         ui.release()
         if (view == null || ui.node.type !in pooledTypes) return
         view.contentDescription = null
@@ -280,7 +285,7 @@ class TXNativeRenderer(private val host: FrameLayout, private val runtime: TXTem
     override fun close() {
         ui(); if (closed) return
         closed = true
-        uis.values.forEach { it.release() }
+        uis.values.forEach { ui -> ui.view?.let(interaction::detach); ui.release() }
         pool.clear(); host.removeAllViews(); uis.clear(); root = null
         renderedSize = android.util.SizeF(0f, 0f)
         host.layoutParams?.let { it.height = 0; host.layoutParams = it }

@@ -245,3 +245,15 @@ The layout and painting boundaries correspond to Lynx
 `core/renderer/ui_wrapper/layout/layout_context.cc` and
 `core/renderer/ui_wrapper/painting/ios/painting_context_darwin.mm`.
 TemplateX keeps the first JSON render batch in memory until a UIKit host consumes it.
+
+## Host actions
+
+`TXView` and `TXTemplateEngine` expose `onAction` and `registerActionHandler(_:handler:)` on the main thread. Each `TXActionEvent` contains `type`, `paramsJSON`, `targetID` and `eventType`. Registration replaces the previous handler for that name. Closing the engine releases all handlers. UIKit attaches a long-press recognizer to a bound view and dispatches once at `.began`.
+
+```swift
+view.registerActionHandler("track") { event in
+    analytics.record(event.type, parametersJSON: event.paramsJSON)
+}
+```
+
+See the [event syntax and dispatch order](../../docs/public-api.md#native-template-events-and-host-actions).

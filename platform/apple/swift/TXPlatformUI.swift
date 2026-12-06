@@ -33,7 +33,9 @@ class TXPlatformUI {
         guard let view else { return }
         interaction.update(view, node: node)
         if let button = view as? UIButton {
-            button.isEnabled = !node.typed.buttonProperties.disabled && (!requiresEventHandle || !node.event.isEmpty)
+            button.isEnabled =
+                !node.typed.buttonProperties.disabled
+                && (!requiresEventHandle || !node.event.isEmpty || !node.longPressEvent.isEmpty)
         }
     }
 

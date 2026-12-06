@@ -8,6 +8,7 @@ final class TXNodeInteraction: NSObject, UIGestureRecognizerDelegate {
     private let active: () -> Bool
     private let requiresEventHandle: Bool
     private var owners: [ObjectIdentifier: String] = [:]
+    private var holds: [ObjectIdentifier: UILongPressGestureRecognizer] = [:]
     private var taps: [ObjectIdentifier: UITapGestureRecognizer] = [:]
 
     init(
@@ -40,6 +41,15 @@ final class TXNodeInteraction: NSObject, UIGestureRecognizerDelegate {
 
     func update(_ view: UIView, node: TXRenderNode) {
         let key = ObjectIdentifier(view)
+        if node.longPressEvent.isEmpty {
+            if let hold = holds.removeValue(forKey: key) { view.removeGestureRecognizer(hold) }
+        } else if holds[key] == nil {
+            let hold = UILongPressGestureRecognizer(target: self, action: #selector(handleLongPress(_:)))
+            hold.delegate = self
+            view.addGestureRecognizer(hold)
+            holds[key] = hold
+            taps[key]?.require(toFail: hold)
+        }
         if let tap = taps[key] {
             tap.isEnabled = !node.event.isEmpty
         } else if !node.event.isEmpty, node.type != "CheckBox", !(view is UIButton) {
@@ -47,18 +57,28 @@ final class TXNodeInteraction: NSObject, UIGestureRecognizerDelegate {
             tap.cancelsTouchesInView = false
             tap.delegate = self
             view.addGestureRecognizer(tap)
+            if let hold = holds[key] { tap.require(toFail: hold) }
             taps[key] = tap
         }
     }
 
     func detach(_ view: UIView) {
         let key = ObjectIdentifier(view)
+        if let hold = holds.removeValue(forKey: key) { view.removeGestureRecognizer(hold) }
         owners.removeValue(forKey: key)
         if let tap = taps.removeValue(forKey: key) { view.removeGestureRecognizer(tap) }
     }
     func clear() {
         owners.removeAll()
         taps.removeAll()
+        holds.removeAll()
+    }
+
+    @objc private func handleLongPress(_ recognizer: UILongPressGestureRecognizer) {
+        guard recognizer.state == .began, active(), let view = recognizer.view,
+            let id = owners[ObjectIdentifier(view)], let node = lookup(id), !node.longPressEvent.isEmpty
+        else { return }
+        dispatch(id, node.longPressEvent)
     }
 
     @objc private func handleTap(_ recognizer: UITapGestureRecognizer) {
@@ -69,13 +89,18 @@ final class TXNodeInteraction: NSObject, UIGestureRecognizerDelegate {
     }
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        let hold = gestureRecognizer is UILongPressGestureRecognizer
         guard let hostView = gestureRecognizer.view,
-            let id = owners[ObjectIdentifier(hostView)], let owner = lookup(id), !owner.event.isEmpty
+            let id = owners[ObjectIdentifier(hostView)], let owner = lookup(id),
+            hold ? !owner.longPressEvent.isEmpty : !owner.event.isEmpty
         else { return false }
         var touched = touch.view
         while let view = touched, view !== hostView {
             if let childID = owners[ObjectIdentifier(view)], let child = lookup(childID),
-                !child.event.isEmpty || child.type == "CheckBox" || (child.type == "Button" && !requiresEventHandle)
+                hold
+                    ? !child.longPressEvent.isEmpty
+                    : (!child.event.isEmpty || child.type == "CheckBox"
+                        || (child.type == "Button" && !requiresEventHandle))
             {
                 return false
             }

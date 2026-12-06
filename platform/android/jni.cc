@@ -55,6 +55,7 @@ struct Methods {
   jmethodID measure{};
   jmethodID commit{};
   jmethodID operation{};
+  jmethodID actions{};
   jmethodID apply_batch{};
   jmethodID on_log{};
 };
@@ -274,6 +275,7 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void*) {
       !(methods.measure = env->GetStaticMethodID(
             methods.engine, "measure", "(Lcom/templatex/android/TXTemplateEngine;[BFIIIFFFI)[F")) ||
       !(methods.commit = method("commit", "(J[B[B)V")) ||
+      !(methods.actions = method("actions", "([B)V")) ||
       !(methods.operation = method("operation", "(J[B)V")) ||
       !(methods.apply_batch = method("applyBatch", "(Ljava/nio/ByteBuffer;)Z")) ||
       !(methods.on_log = env->GetMethodID(methods.log, "onLog", "(I[B)V"))) {
@@ -396,7 +398,21 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_templatex_android_TXTemplateEngine_c
         }
       },
       debug_snapshots, debug_snapshots ? nullptr : renderer,
-      standard_density ? Measure : MeasureDisplay));
+      standard_density ? Measure : MeasureDisplay,
+      [bridge](const std::string& batch) {
+        auto env = CurrentEnv(bridge->vm);
+        if (!env) {
+          return;
+        }
+        auto bytes = Bytes(env, batch);
+        if (bytes) {
+          env->CallVoidMethod(bridge->runtime, methods.actions, bytes);
+          env->DeleteLocalRef(bytes);
+        }
+        if (env->ExceptionCheck()) {
+          env->ExceptionClear();
+        }
+      }));
 } catch (...) {
   ReportFailure(env);
   return 0;

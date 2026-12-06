@@ -157,6 +157,7 @@ void ElementData::VisitPropertyChanges(PropertyDomain domain, const ElementData*
     }
   };
   if (domain == PropertyDomain::kProps) {
+    optional_text("longPressAction", &ElementData::long_press_action);
     if (type == ComponentType::kCustom) {
       if (!old || old->custom_props != custom_props) {
         diff_object(custom_props.Get(), old ? &old->custom_props.Get() : nullptr);
@@ -292,6 +293,14 @@ Value::Object ElementData::Style() const { return Snapshot(*this, PropertyDomain
 
 Status ElementData::ApplyProperty(PropertyDomain domain, std::string_view name,
                                   const std::optional<Value>& value) {
+  if (domain == PropertyDomain::kProps && name == "longPressAction" &&
+      (type != ComponentType::kCustom || IsCatalogPlatformComponent(custom_type))) {
+    if (value && !std::get_if<std::string>(&value->storage())) {
+      return Status::InvalidArgument("invalid long press handle");
+    }
+    long_press_action = value ? std::get<std::string>(value->storage()) : "";
+    return Status::Ok();
+  }
   if (domain == PropertyDomain::kProps && type == ComponentType::kList && name == "listItems") {
     if (value && !std::get_if<Value::Array>(&value->storage())) {
       return Status::InvalidArgument("invalid virtual list items");

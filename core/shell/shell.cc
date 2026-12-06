@@ -63,6 +63,7 @@ struct Shell::Impl {
   TXTypedTextMeasurer typed_measure = nullptr;
   bool emit_snapshots = false;
 
+  std::function<void(const std::string&)> actions;
   bool prefetch_eligible = true;
   std::string theme;
   bool legacy_measure = false;
@@ -141,11 +142,13 @@ Shell::Shell(TaskRunners runners, TextMeasureCallback measure, void* context,
              std::function<void()> release, std::function<void(RenderCommit)> apply,
              std::function<void(uint64_t, const std::string&)> operation_result,
              std::function<void(Task)> schedule_frame, bool emit_snapshots,
-             std::shared_ptr<Renderer> renderer, TXTypedTextMeasurer typed)
+             std::shared_ptr<Renderer> renderer, TXTypedTextMeasurer typed,
+             std::function<void(const std::string&)> actions)
     : impl_(std::make_unique<Impl>()) {
   assert(runners.valid() && runners.ui->RunsTasksOnCurrentThread());
   impl_->legacy_measure = measure != nullptr;
   impl_->typed_measure = typed;
+  impl_->actions = std::move(actions);
   impl_->runners = runners;
   impl_->emit_snapshots = emit_snapshots;
   auto alive = impl_->alive;
@@ -297,8 +300,18 @@ void Shell::SetListWindow(std::string list_id, size_t first, size_t count) {
 }
 
 void Shell::Dispatch(std::string handle, std::string payload) {
-  impl_->Submit([handle = std::move(handle), payload = std::move(payload)](EngineActor& actor) {
-    return actor.assembler->Dispatch(handle, payload);
+  impl_->Submit([handle = std::move(handle), payload = std::move(payload), native = impl_->native,
+                 report = impl_->actions, alive = impl_->alive](EngineActor& actor) {
+    std::string batch;
+    auto result = actor.assembler->Dispatch(handle, payload, &batch);
+    if (!batch.empty() && report) {
+      native->Act([report, batch = std::move(batch), alive](NativeFacade&) {
+        if (alive->load()) {
+          report(batch);
+        }
+      });
+    }
+    return result;
   });
 }
 

@@ -14,6 +14,7 @@ final class TXRenderNode {
     var props: [String: TXJSONValue] = [:]
     var style: [String: TXJSONValue] = [:]
     var event = ""
+    var longPressEvent = ""
     var parent: String?
     var children: [String] = []
     var frame = CGRect.zero
@@ -84,7 +85,8 @@ final class TXRenderNode {
 
     func debugSnapshot() -> TXRenderSnapshot.Node {
         TXRenderSnapshot.Node(
-            id: id, type: type, text: string("text", in: props) ?? "", action: event,
+            id: id, type: type, text: string("text", in: props) ?? "",
+            longPressAction: longPressEvent.isEmpty ? nil : longPressEvent, action: event,
             disabled: typed.disabled, fontSize: number("fontSize", default: 15),
             fontWeight: Int(number("fontWeight", default: 400)), maxLines: Int(number("maxLines", default: 0)),
             textAlign: string("textAlign", in: style), lineHeight: number("lineHeight", default: 0),

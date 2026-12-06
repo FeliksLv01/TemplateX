@@ -34,7 +34,7 @@ internal open class TXPlatformUI(val node: TXRenderNode, val border: TXBorderDra
     open fun updateEvent(interaction: TXNodeInteraction, onAction: ((String) -> Unit)?) {
         val view = view ?: return
         interaction.update(node, view)
-        if (view is Button) view.isEnabled = !node.typed.buttonProperties.disabled && (onAction != null || node.event.isNotEmpty())
+        if (view is Button) view.isEnabled = !node.typed.buttonProperties.disabled && (onAction != null || node.event.isNotEmpty() || node.longPressEvent.isNotEmpty())
     }
 
     open fun resetReusableView() {

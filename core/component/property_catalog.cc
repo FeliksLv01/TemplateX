@@ -275,6 +275,8 @@ std::string_view ComponentName(ComponentType type) {
   return {};
 }
 
+bool IsGestureEvent(std::string_view name) { return name == "press" || name == "longPress"; }
+
 const EventDefinition* FindEvent(ComponentType component, std::string_view name) {
   static constexpr EventDefinition kPress{"press", EventPayloadType::kObject};
   static constexpr EventDefinition kLoad{"load", EventPayloadType::kObject};
@@ -295,12 +297,13 @@ const EventDefinition* FindEvent(ComponentType component, std::string_view name)
       return &kError;
     }
   }
-  if (name != kPress.name) {
+  static constexpr EventDefinition kLongPress{"longPress", EventPayloadType::kObject};
+  if (!IsGestureEvent(name)) {
     return nullptr;
   }
   for (const auto& definition : components) {
     if (definition.type == component && definition.support == ComponentSupport::kImplemented) {
-      return &kPress;
+      return name == kPress.name ? &kPress : &kLongPress;
     }
   }
   return nullptr;

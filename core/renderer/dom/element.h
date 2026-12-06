@@ -164,6 +164,7 @@ struct ElementData {
   LayoutStyle layout;
   std::string text;
   std::string action;
+  ComponentString long_press_action;
   ComponentString load_action;
   ComponentString error_action;
   ComponentString url;

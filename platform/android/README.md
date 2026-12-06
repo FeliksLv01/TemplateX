@@ -137,3 +137,15 @@ The Lynx reference path is `core/renderer/dom/element.cc` (style updates),
 (UI operations). Its `shadow/TextLayout.java` and `ui/text/UIText.java` separate
 layout from drawing. TemplateX encodes its closed JSON mutation vocabulary and
 uses Yoga frames, with intrinsic measurement on the layout runner.
+
+## Host actions
+
+`TXView` and `TXTemplateEngine` expose `onAction` and `registerActionHandler(type, handler)` on the main thread. Each `TXActionEvent` contains `type`, `paramsJSON`, `targetID` and `eventType`. Registration replaces the previous handler for that name. Closing the engine releases all handlers. A bound view consumes its long click and dispatches once.
+
+```kotlin
+view.registerActionHandler("track") { event ->
+    analytics.record(event.type, event.paramsJSON)
+}
+```
+
+See the [event syntax and dispatch order](../../docs/public-api.md#native-template-events-and-host-actions).

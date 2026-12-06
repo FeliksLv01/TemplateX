@@ -50,6 +50,7 @@ class A2UIProcessor final {
 extern "C" {
 typedef void (*TemplateXAppleCommit)(void*, const char*, const char*);
 typedef bool (*TemplateXAppleApply)(void*, const char*);
+typedef void (*TXAppleActions)(void*, const char*);
 typedef void (*TemplateXAppleOperation)(void*, uint64_t, const char*);
 typedef void (*TemplateXAppleRelease)(void*);
 typedef void (*TemplateXAppleScheduleFrame)(void*, void (*)(void*), void*);
@@ -114,6 +115,13 @@ void* TemplateXAppleAsyncCreateTyped(void* context, TXTypedTextMeasurer measure,
                                      TemplateXAppleRelease release,
                                      TemplateXAppleScheduleFrame frame, bool debug_snapshots,
                                      TXAppleApplyBatch apply);
+void* TemplateXAppleAsyncCreateTypedWithActions(void* context, TXTypedTextMeasurer measure,
+                                                TemplateXAppleCommit commit,
+                                                TemplateXAppleOperation operation,
+                                                TemplateXAppleRelease release,
+                                                TemplateXAppleScheduleFrame frame,
+                                                bool debug_snapshots, TXAppleApplyBatch apply,
+                                                TXAppleActions actions);
 void* TemplateXAppleAsyncCreate(void* context, templatex::TextMeasureCallback measure,
                                 TemplateXAppleCommit commit, TemplateXAppleOperation operation,
                                 TemplateXAppleRelease release, TemplateXAppleScheduleFrame frame,

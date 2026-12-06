@@ -82,9 +82,9 @@ void Element::UpdateResolvedData(ElementData data) {
   property_changed(font_size != data.font_size, PropertyDomain::kStyle, "fontSize");
   property_changed(font_weight != data.font_weight, PropertyDomain::kStyle, "fontWeight");
   property_changed(max_lines != data.max_lines, PropertyDomain::kStyle, "maxLines");
-  if (action != data.action || load_action != data.load_action ||
-      error_action != data.error_action || input_action != data.input_action ||
-      change_action != data.change_action) {
+  if (action != data.action || long_press_action != data.long_press_action ||
+      load_action != data.load_action || error_action != data.error_action ||
+      input_action != data.input_action || change_action != data.change_action) {
     MarkDirty(UpdateScope::kEvent);
   }
   if (overflow != data.overflow || border.Get().border_radius != data.border.Get().border_radius ||
