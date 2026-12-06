@@ -6,11 +6,12 @@
 
 #include "core/base/threading/actor.h"
 #include "core/renderer/template_assembler.h"
+#include "core/shell/prefetch_cache.h"
 
 namespace templatex {
 namespace {
 struct EngineActor {
-  TemplateAssembler assembler;
+  std::unique_ptr<TemplateAssembler> assembler = std::make_unique<TemplateAssembler>();
   float width = 390;
   bool loaded = false;
 };
@@ -52,9 +53,14 @@ struct Shell::Impl {
   TXTypedTextMeasurer typed_measure = nullptr;
   bool emit_snapshots = false;
 
+  bool prefetch_eligible = true;
+  std::string theme;
+  bool legacy_measure = false;
+
   void Submit(std::function<std::string(EngineActor&)> operation, bool render_after = true) {
     assert(runners.ui->RunsTasksOnCurrentThread());
     if (!alive->load()) return;
+    prefetch_eligible = false;
     auto seq = ++sequence;
     engine->Act([operation = std::move(operation), render_after, seq, layout = layout,
                  native = native, alive = alive, typed_measure = typed_measure,
@@ -67,7 +73,7 @@ struct Shell::Impl {
       });
       if (!render_after || !actor.loaded) return;
       // Transfer ordered, owning node operations; never share Engine Elements.
-      auto task = actor.assembler.PrepareRender(actor.width, emit_snapshots, typed_measure);
+      auto task = actor.assembler->PrepareRender(actor.width, emit_snapshots, typed_measure);
       layout->Act([task = std::move(task), error = std::move(error), seq, native, alive,
                    emit_snapshots](LayoutActor& actor) {
         if (!alive->load()) return;
@@ -107,23 +113,22 @@ Shell::Shell(TaskRunners runners, TextMeasureCallback measure, void* context,
              std::shared_ptr<Renderer> renderer, TXTypedTextMeasurer typed)
     : impl_(std::make_unique<Impl>()) {
   assert(runners.valid() && runners.ui->RunsTasksOnCurrentThread());
+  impl_->legacy_measure = measure != nullptr;
   impl_->typed_measure = typed;
   impl_->runners = runners;
   impl_->emit_snapshots = emit_snapshots;
   auto alive = impl_->alive;
   impl_->native = std::make_shared<Actor<NativeFacade>>(
-      runners.ui, [ui = runners.ui, apply = std::move(apply), report = std::move(operation_result),
-                   frame = std::move(schedule_frame), alive, renderer = std::move(renderer)] {
-        return std::make_unique<NativeFacade>(
-            ui,
-            [apply, alive](RenderCommit commit) {
-              if (alive->load() && apply) apply(std::move(commit));
-            },
-            [report, alive](uint64_t seq, const std::string& error) {
-              if (alive->load() && report) report(seq, error);
-            },
-            frame, renderer, alive);
-      });
+      runners.ui,
+      std::make_unique<NativeFacade>(
+          runners.ui,
+          [apply, alive](RenderCommit commit) {
+            if (alive->load() && apply) apply(std::move(commit));
+          },
+          [report = std::move(operation_result), alive](uint64_t seq, const std::string& error) {
+            if (alive->load() && report) report(seq, error);
+          },
+          std::move(schedule_frame), std::move(renderer), alive));
   auto failed = [native = impl_->native, alive] {
     native->Act([alive](NativeFacade& facade) {
       if (!alive->load()) return;
@@ -155,7 +160,7 @@ void Shell::Load(std::string json, float width, size_t initial_root_list_count) 
   impl_->Submit([json = std::move(json), width, initial_root_list_count](EngineActor& actor) {
     if (!std::isfinite(width) || width < 160 || width > 4096)
       return std::string("{\"error\":\"invalid width\"}");
-    auto result = actor.assembler.Load(json, initial_root_list_count);
+    auto result = actor.assembler->Load(json, initial_root_list_count);
     if (result == "{}") {
       actor.width = width;
       actor.loaded = true;
@@ -163,32 +168,68 @@ void Shell::Load(std::string json, float width, size_t initial_root_list_count) 
     return result;
   });
 }
+bool Shell::Consume(PrefetchCache& cache, const std::string& key, std::string_view json,
+                    float width) {
+  assert(impl_->runners.ui->RunsTasksOnCurrentThread());
+  if (!impl_->alive->load() || !impl_->prefetch_eligible || impl_->emit_snapshots ||
+      impl_->legacy_measure)
+    return false;
+  std::shared_ptr<PrefetchedTemplate> product =
+      cache.Consume(key, json, width, impl_->theme, impl_->typed_measure);
+  if (!product) return false;
+  impl_->prefetch_eligible = false;
+  auto seq = ++impl_->sequence;
+  auto batch = std::move(product->batch);
+  // Install on each owning mailbox before the synchronous renderer can reenter Shell.
+  auto native = impl_->native;
+  impl_->engine->Act([product, width, native, seq, alive = impl_->alive](EngineActor& actor) {
+    actor.assembler = std::move(product->assembler);
+    actor.width = width;
+    actor.loaded = true;
+    native->Act([seq, alive](NativeFacade& facade) {
+      if (alive->load() && facade.operation_result) facade.operation_result(seq, {});
+    });
+  });
+  impl_->layout->Act([product](LayoutActor& actor) {
+    actor.cache = std::move(product->layout);
+    // Keep the same context-free measurer identity for incremental Yoga layout.
+    actor.context = nullptr;
+  });
+  native->ActNow(
+      [&](NativeFacade& facade) { facade.queue.Submit({seq, {}, {}, std::move(batch)}, true); });
+  return true;
+}
 void Shell::RegisterComponent(std::string manifest) {
   impl_->Submit([manifest = std::move(manifest)](
-                    EngineActor& actor) { return actor.assembler.RegisterComponent(manifest); },
+                    EngineActor& actor) { return actor.assembler->RegisterComponent(manifest); },
                 false);
 }
 void Shell::UpdateData(std::string patch) {
-  impl_->Submit(
-      [patch = std::move(patch)](EngineActor& actor) { return actor.assembler.UpdateData(patch); });
+  impl_->Submit([patch = std::move(patch)](EngineActor& actor) {
+    return actor.assembler->UpdateData(patch);
+  });
 }
 void Shell::ApplyListEdit(std::string edit) {
-  impl_->Submit(
-      [edit = std::move(edit)](EngineActor& actor) { return actor.assembler.ApplyListEdit(edit); });
+  impl_->Submit([edit = std::move(edit)](EngineActor& actor) {
+    return actor.assembler->ApplyListEdit(edit);
+  });
 }
 void Shell::UpdateTheme(std::string snapshot) {
+  impl_->theme = snapshot;
+  bool eligible = impl_->prefetch_eligible;
   impl_->Submit([snapshot = std::move(snapshot)](
-                    EngineActor& actor) { return actor.assembler.UpdateTheme(snapshot); },
+                    EngineActor& actor) { return actor.assembler->UpdateTheme(snapshot); },
                 true);
+  impl_->prefetch_eligible = eligible;
 }
 void Shell::SetListWindow(std::string list_id, size_t first, size_t count) {
   impl_->Submit([list_id = std::move(list_id), first, count](EngineActor& actor) {
-    return actor.assembler.SetListWindow(list_id, first, count);
+    return actor.assembler->SetListWindow(list_id, first, count);
   });
 }
 void Shell::Dispatch(std::string handle, std::string payload) {
   impl_->Submit([handle = std::move(handle), payload = std::move(payload)](EngineActor& actor) {
-    return actor.assembler.Dispatch(handle, payload);
+    return actor.assembler->Dispatch(handle, payload);
   });
 }
 void Shell::Resize(float width) {

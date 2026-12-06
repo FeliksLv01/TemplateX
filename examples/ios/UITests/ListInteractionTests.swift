@@ -58,8 +58,13 @@ final class ListInteractionTests: XCTestCase {
         horizontal.swipeLeft()
         XCTAssertFalse(firstRow.isHittable)
         XCTAssertFalse(firstTile.isHittable)
-        XCTAssertEqual(vertical.frame, verticalFrame)
-        XCTAssertEqual(horizontal.frame, horizontalFrame)
+        // Accessibility frame conversion can introduce subpixel floating-point roundoff after a swipe.
+        for (actual, expected) in [(vertical.frame, verticalFrame), (horizontal.frame, horizontalFrame)] {
+            XCTAssertEqual(actual.origin.x, expected.origin.x, accuracy: 1e-9)
+            XCTAssertEqual(actual.origin.y, expected.origin.y, accuracy: 1e-9)
+            XCTAssertEqual(actual.width, expected.width, accuracy: 1e-9)
+            XCTAssertEqual(actual.height, expected.height, accuracy: 1e-9)
+        }
         capture("ios-scroll-both-axes")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         app.tables.cells.containing(.staticText, identifier: "类型化 List").firstMatch.tap()

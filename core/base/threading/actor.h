@@ -31,6 +31,16 @@ class Actor final {
     assert(accepted);
     (void)accepted;
   }
+  // A host facade already constructed on its owning loop is ready immediately.
+  Actor(std::shared_ptr<TaskRunner> runner, std::unique_ptr<T> ready)
+      : runner_(std::move(runner)), state_(std::make_shared<State>()) {
+    assert(runner_->RunsTasksOnCurrentThread());
+    state_->impl = std::move(ready);
+  }
+  void ActNow(std::function<void(T&)> operation) {
+    assert(runner_->RunsTasksOnCurrentThread());
+    if (!state_->closed.load() && state_->impl) operation(*state_->impl);
+  }
   ~Actor() { Close(); }
   Actor(const Actor&) = delete;
   Actor& operator=(const Actor&) = delete;

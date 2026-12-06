@@ -176,11 +176,19 @@ public final class TXTemplateEngine {
     }
 
     public func load(_ json: String, width: CGFloat) {
+        load(json, width: width, prefetchKey: nil, allowPrefetch: false)
+    }
+
+    func load(_ json: String, width: CGFloat, prefetchKey: String?, allowPrefetch: Bool) {
         guard let runtime else {
             callbacks.onError?("Engine is closed or unavailable")
             return
         }
-        json.withCString { TemplateXAppleAsyncLoad(runtime, $0, Float(width)) }
+        if allowPrefetch {
+            TXAppleLoadPrefetched(runtime, prefetchKey, json, Float(width))
+        } else {
+            TemplateXAppleAsyncLoad(runtime, json, Float(width))
+        }
     }
     public func registerComponent(_ manifest: String) {
         guard let runtime else {

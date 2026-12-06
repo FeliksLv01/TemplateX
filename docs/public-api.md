@@ -55,3 +55,18 @@ view.applyListEdit(#"{"field":"rows","before":"a","insert":{"key":"b","type":"ar
 ```
 
 Edits are ordered with data patches, including while a view is waiting for its first nonzero width. Missing targets, duplicate insertions and invalid bindings report an error through the existing callback. The engine validates the candidate before publishing it. Only the edit crosses the input boundary; validation and structural bindings can still inspect the full array. UIKit applies a contiguous insertion to the collection view when the retained metadata matches, then restores the reading anchor.
+
+### Apple headless prefetch
+
+Call `TXTemplatePrefetcher.prefetch(key:json:width:initialListCount:completion:)` before creating a
+view. Completion runs on the main thread and reports whether the result entered the cache. Omitting
+the key enables content-based lookup. Load the same JSON with `view.loadTemplate(json, prefetchKey: key)`.
+A matching first load applies the prepared native batch before returning, including the rendered size.
+Different widths, theme snapshots, JSON, previous loads, buffered data updates or custom registrations use the ordinary
+asynchronous load path. The prepared initial list window defaults to 16 rows and the mounted list
+continues to adjust its window normally.
+
+The batch overload accepts an array of `TXTemplatePrefetcher.Request` and returns success flags in
+input order. It schedules the first 20 requests. Remaining entries report false. Each completed
+entry can be consumed once. The process-wide cache holds the 20 most recently prepared entries.
+Use `cancel(key:)` for an explicit key or `clear()` for all entries and outstanding reservations.

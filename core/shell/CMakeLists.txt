@@ -1,3 +1,3 @@
-templatex_module(templatex_shell shell.cc)
+templatex_module(templatex_shell shell.cc prefetch_cache.cc)
 target_compile_options(templatex_shell PRIVATE -fexceptions)
 target_link_libraries(templatex_shell PRIVATE templatex_threading templatex_template_assembler templatex_renderer templatex_painting)

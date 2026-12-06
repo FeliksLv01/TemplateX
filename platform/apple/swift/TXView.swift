@@ -46,7 +46,10 @@ public final class TXView: UIView {
         templateRender?.resize(bounds.width)
     }
 
-    public func loadTemplate(_ input: String) { templateRender.loadTemplate(input, width: bounds.width) }
+    public func loadTemplate(_ input: String) { loadTemplate(input, prefetchKey: nil) }
+    public func loadTemplate(_ input: String, prefetchKey: String? = nil) {
+        templateRender.loadTemplate(input, width: bounds.width, prefetchKey: prefetchKey)
+    }
     public func applyListEdit(_ edit: String) { templateRender.applyListEdit(edit) }
     public func updateData(_ patch: String) { templateRender.updateData(patch) }
 

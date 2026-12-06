@@ -4,12 +4,17 @@
 #include <memory>
 #include <utility>
 
+#include "core/shell/prefetch_cache.h"
 #include "core/shell/shell.h"
 #include "platform/apple/templatex_swift.h"
 #include "platform/common/callback_renderer.h"
 #include "platform/common/render_batch.h"
 
 namespace {
+templatex::PrefetchCache& Prefetches() {
+  static templatex::PrefetchCache cache;
+  return cache;
+}
 TXAppleString Bytes(std::string_view text) {
   return {reinterpret_cast<const uint8_t*>(text.data()), text.size()};
 }
@@ -254,6 +259,44 @@ extern "C" void* TemplateXAppleAsyncCreateTyped(void* context, TXTypedTextMeasur
   } catch (...) {
     return nullptr;
   }
+}
+extern "C" uint64_t TXAppleReservePrefetch(const char* key, const char* json) {
+  try {
+    return Prefetches().Reserve(templatex::PrefetchCache::Key(key ? key : "", json ? json : ""));
+  } catch (...) {
+    return 0;
+  }
+}
+extern "C" bool TXApplePrepare(const char* key, uint64_t ticket, const char* json, float width,
+                               size_t count, const char* theme, TXTypedTextMeasurer measure) {
+  try {
+    if (!ticket || !json) return false;
+    return Prefetches().Prepare(templatex::PrefetchCache::Key(key ? key : "", json), ticket, json,
+                                width, count, theme ? theme : "", measure);
+  } catch (...) {
+    return false;
+  }
+}
+extern "C" void TXAppleCancelPrefetch(const char* key) {
+  try {
+    if (key) Prefetches().Cancel(templatex::PrefetchCache::Key(key, ""));
+  } catch (...) {
+  }
+}
+extern "C" void TXAppleClearPrefetch() {
+  try {
+    Prefetches().Clear();
+  } catch (...) {
+  }
+}
+extern "C" void TXAppleLoadPrefetched(void* handle, const char* key, const char* json,
+                                      float width) {
+  Invoke(handle, [&](auto& shell) {
+    std::string_view input = json ? json : "";
+    if (!shell.Consume(Prefetches(), templatex::PrefetchCache::Key(key ? key : "", input), input,
+                       width))
+      shell.Load(std::string(input), width, 16);
+  });
 }
 extern "C" void TemplateXAppleAsyncLoad(void* handle, const char* json, float width) {
   // Cap speculative root cells. The assembler narrows this using known list dimensions.

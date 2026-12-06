@@ -221,3 +221,25 @@ On the iPhone 18 Pro simulator (iOS 27.0), 25 fresh mounts of the synthetic
 offset at row 8 to observing its view attached to the destination cell. Each
 mount began with seven rows in the Core window. This measures UIKit attachment
 in the simulator. Physical display presentation latency remains unmeasured.
+
+### Headless list and template prefetch
+
+```swift
+TXTemplatePrefetcher.prefetch(key: rowID, json: json, width: width) { ready in
+    // Optionally record whether preparation succeeded.
+}
+
+// When the row becomes visible:
+view.loadTemplate(json, prefetchKey: rowID)
+```
+
+For synchronous mounting, load after successful completion, with the same JSON, width and
+theme on a fresh view. Loading earlier starts the normal async path immediately. A serial
+user-initiated queue prepares the assembler, Yoga layout and flattened batch independently of
+mounted views. Memory warnings clear all entries and invalidate pending work.
+
+The layout and painting boundaries correspond to Lynx
+`core/shell/lynx_shell.cc`, `core/renderer/dom/element_manager.cc`,
+`core/renderer/ui_wrapper/layout/layout_context.cc` and
+`core/renderer/ui_wrapper/painting/ios/painting_context_darwin.mm`.
+TemplateX keeps the first JSON render batch in memory until a UIKit host consumes it.

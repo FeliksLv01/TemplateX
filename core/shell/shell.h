@@ -3,12 +3,14 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <string_view>
 
 #include "core/base/threading/task_runner.h"
 #include "core/layout/text_measure.h"
 #include "core/shell/ui_operation_queue.h"
 
 namespace templatex {
+class PrefetchCache;
 // UI-thread entry point. No JS runner. Host loops must outlive queued teardown.
 // Text measurer/context must remain valid until the layout actor is destroyed;
 // release_measure runs on that actor's runner after its final in-flight task.
@@ -29,6 +31,8 @@ class Shell final {
   Shell& operator=(const Shell&) = delete;
   void Load(std::string json, float width);
   void Load(std::string json, float width, size_t initial_root_list_count);
+  // Prefetched measurement must use the same, context-independent sizing policy.
+  bool Consume(PrefetchCache& cache, const std::string& key, std::string_view json, float width);
   void RegisterComponent(std::string manifest);
   void UpdateData(std::string patch);
   void ApplyListEdit(std::string patch);

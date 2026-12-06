@@ -104,6 +104,12 @@ void* TemplateXAppleAsyncCreate(void* context, templatex::TextMeasureCallback me
                                 TemplateXAppleCommit commit, TemplateXAppleOperation operation,
                                 TemplateXAppleRelease release, TemplateXAppleScheduleFrame frame,
                                 bool debug_snapshots, TemplateXAppleApply apply);
+uint64_t TXAppleReservePrefetch(const char* key, const char* json);
+bool TXApplePrepare(const char* key, uint64_t ticket, const char* json, float width, size_t count,
+                    const char* theme, TXTypedTextMeasurer measure);
+void TXAppleCancelPrefetch(const char* key);
+void TXAppleClearPrefetch();
+void TXAppleLoadPrefetched(void* handle, const char* key, const char* json, float width);
 void TemplateXAppleAsyncLoad(void* handle, const char* json, float width);
 void TemplateXAppleAsyncRegisterComponent(void* handle, const char* manifest);
 void TemplateXAppleAsyncListEdit(void* handle, const char* edit);

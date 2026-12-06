@@ -46,7 +46,7 @@ class UIOperationQueue final {
     if (renderer) state_->painting = std::make_shared<PaintingContext>(std::move(renderer));
   }
   ~UIOperationQueue() { Close(); }
-  void Submit(RenderCommit commit) {
+  void Submit(RenderCommit commit, bool immediate = false) {
     assert(ui_->RunsTasksOnCurrentThread());
     if (state_->closed || commit.request_id <= state_->committed ||
         (state_->pending && commit.request_id <= state_->pending->request_id))
@@ -93,7 +93,9 @@ class UIOperationQueue final {
     // another vsync adds latency without coalescing an already visible tree.
     // Later commits retain frame batching; initial commits still coalesce FIFO
     // until this task runs, and Close cancels it through shared state.
-    if (schedule_frame_ && state_->committed != 0)
+    if (immediate)
+      flush();
+    else if (schedule_frame_ && state_->committed != 0)
       schedule_frame_(std::move(flush));
     else
       ui_->Post(std::move(flush));

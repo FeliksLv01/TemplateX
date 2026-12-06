@@ -45,6 +45,86 @@ final class TXViewTests: XCTestCase {
     }
 
     @MainActor
+    private func prepare(_ json: String, key: String?) async -> Bool {
+        await withCheckedContinuation { continuation in
+            TXTemplatePrefetcher.prefetch(key: key, json: json, width: 320) {
+                continuation.resume(returning: $0)
+            }
+        }
+    }
+
+    @MainActor
+    func testPrefetchedCardMountsInlineAndRemainsInteractive() async throws {
+        let ready = await prepare(source, key: "card")
+        XCTAssertTrue(ready)
+        let view = TXView(frame: CGRect(x: 0, y: 0, width: 320, height: 300), imageLoader: ViewImageLoader())
+        defer { view.close() }
+        view.loadTemplate(source, prefetchKey: "card")
+        let title = try XCTUnwrap(view.view(for: "title"))
+        XCTAssertEqual(title.accessibilityLabel, "Initial")
+        XCTAssertGreaterThan(view.intrinsicContentSize.height, 0)
+        await committed(view) { view.updateData(#"{"title":"Updated"}"#) }
+        XCTAssertEqual(title.accessibilityLabel, "Updated")
+        let button = try XCTUnwrap(view.view(for: "action") as? UIControl)
+        await committed(view) { button.sendActions(for: .touchUpInside) }
+        XCTAssertEqual(title.accessibilityLabel, "Tapped")
+    }
+
+    @MainActor
+    func testPrefetchedListUsesContentKeyAndAcceptsEdits() async throws {
+        let list = try String(
+            contentsOf: XCTUnwrap(Bundle.main.url(forResource: "typed-list", withExtension: "json")), encoding: .utf8)
+        let ready = await prepare(list, key: nil)
+        XCTAssertTrue(ready)
+        let view = TXView(frame: CGRect(x: 0, y: 0, width: 320, height: 120), imageLoader: ViewImageLoader())
+        defer { view.close() }
+        view.loadTemplate(list)
+        XCTAssertEqual(view.renderedSize.height, 120)
+        let row = try XCTUnwrap(view.view(for: "feed/a/title/cell/root"))
+        XCTAssertEqual(row.accessibilityLabel, "First title")
+        await committed(view, when: { row.accessibilityLabel == "Edited" }) {
+            view.applyListEdit(#"{"field":"rows","replace":{"key":"a","type":"title","title":"Edited"}}"#)
+        }
+    }
+
+    @MainActor
+    func testBatchPrefetchLimitAndConflictingContent() async {
+        let requests = (0..<21).map { TXTemplatePrefetcher.Request(key: "batch-\($0)", json: source, width: 320) }
+        let results = await withCheckedContinuation { continuation in
+            TXTemplatePrefetcher.prefetch(requests) { continuation.resume(returning: $0) }
+        }
+        XCTAssertEqual(results, Array(repeating: true, count: 20) + [false])
+        defer { TXTemplatePrefetcher.clear() }
+        let view = TXView(frame: CGRect(x: 0, y: 0, width: 320, height: 120), imageLoader: ViewImageLoader())
+        defer { view.close() }
+        await committed(view) {
+            view.loadTemplate(source.replacingOccurrences(of: "Initial", with: "New"), prefetchKey: "batch-0")
+            XCTAssertNil(view.view(for: "title"))
+        }
+        XCTAssertEqual(view.view(for: "title")?.accessibilityLabel, "New")
+    }
+
+    @MainActor
+    func testPrefetchInvalidationFallsBackToAsyncMount() async {
+        for invalidate in [
+            { TXTemplatePrefetcher.cancel(key: "card") },
+            { TXTemplatePrefetcher.clear() },
+            { NotificationCenter.default.post(name: UIApplication.didReceiveMemoryWarningNotification, object: nil) },
+        ] {
+            let ready = await prepare(source, key: "card")
+            XCTAssertTrue(ready)
+            invalidate()
+            let view = TXView(frame: CGRect(x: 0, y: 0, width: 320, height: 120), imageLoader: ViewImageLoader())
+            await committed(view) {
+                view.loadTemplate(source, prefetchKey: "card")
+                XCTAssertNil(view.view(for: "title"))
+            }
+            XCTAssertEqual(view.view(for: "title")?.accessibilityLabel, "Initial")
+            view.close()
+        }
+    }
+
+    @MainActor
     func testLoadsUpdatesEventsAndAutomaticWidth() async throws {
         let view = TXView(frame: CGRect(x: 0, y: 0, width: 320, height: 300), imageLoader: ViewImageLoader())
         defer { view.close() }
