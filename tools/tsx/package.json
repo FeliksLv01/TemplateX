@@ -1,0 +1,13 @@
+{
+  "name": "@templatex/tsx",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "generate-types": "node generate-types.mjs",
+    "test": "node test.mjs"
+  },
+  "dependencies": {
+    "typescript": "7.0.2",
+    "oxc-parser": "0.162.0"
+  }
+}
