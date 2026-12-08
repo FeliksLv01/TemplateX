@@ -20,7 +20,7 @@ COMPONENTS = {
     'Icon': {'support': 'placeholder'},
     'Modal': {'support': 'placeholder'},
     'Slider': {},
-    'Tabs': {'support': 'placeholder'},
+    'Tabs': {'children': True},
     'TextField': {},
     'Video': {'support': 'placeholder'},
     'RichText': {},
@@ -52,6 +52,8 @@ GROUPS = {
     'textColor': {'coreCustom': False},
     'textDetail': {'coreCustom': False},
     'listRender': {'coreCustom': False},
+    'tabsInput': {'coreCustom': False},
+    'tabsAppearance': {'coreCustom': False},
 }
 
 FIELDS = {
@@ -118,6 +120,13 @@ FIELDS = {
     'props:disabled': {'default': False, 'update': 'interaction'},
     'props:scrollBarEnable': {'default': True, 'update': 'component'},
     'props:orientation': {'default': 'vertical', 'update': 'component'},
+    'props:spanCount': {'default': 1, 'update': 'component'},
+    'props:selectedIndex': {'default': 0, 'update': 'component'},
+    'props:titles': {'default': '', 'update': 'component'},
+    'props:tabBarHeight': {'default': 44, 'update': 'component'},
+    'style:indicatorColor': {'default': '#FF2442', 'update': 'component'},
+    'style:activeTextColor': {'default': '#1F2329', 'update': 'component'},
+    'style:inactiveTextColor': {'default': '#8F959E', 'update': 'component'},
     'props:items': {'projection': 'input', 'update': 'none'},
     'props:url': {'default': '', 'update': 'component'},
     'props:placeholder': {'default': '', 'update': 'component'},

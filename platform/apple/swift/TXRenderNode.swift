@@ -6,6 +6,7 @@ struct TXListItem: Equatable {
     let type: String
     let estimatedHeight: CGFloat
     let estimatedWidth: CGFloat
+    let fullSpan: Bool
 }
 
 final class TXRenderNode {
@@ -39,7 +40,7 @@ final class TXRenderNode {
                 virtualList = input.boolean ?? false
             } else if name == "listItems" {
                 if case .array(let rows)? = input.json {
-                    listItems = rows.compactMap { row in
+                    listItems = rows.compactMap { row -> TXListItem? in
                         guard case .object(let fields) = row,
                             case .string(let id)? = fields["id"],
                             case .string(let key)? = fields["key"],
@@ -57,7 +58,15 @@ final class TXRenderNode {
                         } else {
                             width = 44
                         }
-                        return TXListItem(id: id, key: key, type: type, estimatedHeight: height, estimatedWidth: width)
+                        let fullSpan: Bool
+                        if case .boolean(let value)? = fields["fullSpan"] {
+                            fullSpan = value
+                        } else {
+                            fullSpan = false
+                        }
+                        return TXListItem(
+                            id: id, key: key, type: type, estimatedHeight: height, estimatedWidth: width,
+                            fullSpan: fullSpan)
                     }
                 } else {
                     listItems = []

@@ -382,4 +382,20 @@ extension TXViewTests {
         XCTAssertTrue(host === view.view(for: "caption"))
         XCTAssertLessThan(host.bounds.height, height)
     }
+
+    @MainActor
+    func testNestedTabsAndWaterfallList() async throws {
+        let loader = ViewImageLoader()
+        let view = TXView(imageLoader: loader)
+        view.frame = CGRect(x: 0, y: 0, width: 390, height: 640)
+        defer { view.close() }
+        let input = #"""
+            {"template":{"components":{"Header":{"props":{"label":"string"},"root":{"id":"h","type":"View","style":{"height":60,"backgroundColor":"#ffffff"},"children":[{"id":"ht","type":"Text","props":{"text":"${props.label}"}}]}},"Item":{"props":{"title":"string","h":"number"},"root":{"id":"c","type":"Column","style":{"backgroundColor":"#ffffff","padding":8},"children":[{"id":"b","type":"View","style":{"height":"${props.h}","backgroundColor":"#cccccc"}},{"id":"t","type":"Text","props":{"text":"${props.title}"}}]}}},"root":{"id":"root","type":"Scroll","props":{"orientation":"vertical"},"style":{"height":640},"children":[{"id":"wrap","type":"Column","children":[{"id":"banner","type":"View","style":{"height":48,"backgroundColor":"#eeeeee"}},{"id":"tabs","type":"Tabs","props":{"titles":"First,Second","selectedIndex":"${data.tab}","tabBarHeight":40},"style":{"height":640},"events":{"change":{"actions":[{"type":"setState","params":{"tab":"${event.payload.index}"}}]}},"children":[{"id":"list0","type":"List","props":{"orientation":"vertical","spanCount":2,"items":"${data.rows}"},"style":{"padding":8,"gap":8},"cells":{"header":{"component":"Header","props":{"label":"${item.label}"}},"item":{"component":"Item","props":{"title":"${item.title}","h":"${item.h}"}}}},{"id":"list1","type":"List","props":{"orientation":"vertical","spanCount":2,"items":"${data.altRows}"},"style":{"padding":8,"gap":8},"cells":{"item":{"component":"Item","props":{"title":"${item.title}","h":"${item.h}"}}}}]}]}]}},"data":{"tab":0,"rows":[{"key":"hdr","type":"header","fullSpan":true,"label":"Section"},{"key":"a","type":"item","title":"Alpha","h":120},{"key":"b","type":"item","title":"Beta","h":80},{"key":"c","type":"item","title":"Gamma","h":100}],"altRows":[{"key":"d","type":"item","title":"Delta","h":90}]}}
+            """#
+        view.onError = { XCTFail("nested tabs/waterfall error: \($0)") }
+        await committed(view) { view.loadTemplate(input) }
+        XCTAssertGreaterThan(view.renderedSize.height, 600)
+        XCTAssertNotNil(view.view(for: "tabs"))
+        XCTAssertNotNil(view.view(for: "list0"))
+    }
 }

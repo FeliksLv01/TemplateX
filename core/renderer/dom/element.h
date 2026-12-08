@@ -153,6 +153,12 @@ struct ControlData {
   std::optional<double> step;
   std::string on_color, off_color, thumb_color, active_track_color, inactive_track_color;
   std::string change_end_action;
+  int selected_index = 0;
+  double tab_bar_height = 44;
+  std::string titles;
+  std::string indicator_color = "#FF2442";
+  std::string active_text_color = "#1F2329";
+  std::string inactive_text_color = "#8F959E";
   bool operator==(const ControlData&) const = default;
 };
 
@@ -226,6 +232,7 @@ struct ElementData {
   bool virtual_list = false;
   ComponentString list_orientation = ComponentString::Default<kOrientation>();
   bool scroll_bar_enable = true;
+  int span_count = 1;
   ListItems list_items;
   // List metadata and RichText runs are mutually exclusive and share one cold slot.
   const ListItems& RichSpans() const { return list_items; }

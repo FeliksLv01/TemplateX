@@ -108,6 +108,8 @@ class TXGeneratedNodeProperties {
         private set
     var orientation: String = "vertical"
         private set
+    var spanCount: Int = 1
+        private set
     var label: String = ""
         private set
     var checked: Boolean = false
@@ -149,6 +151,18 @@ class TXGeneratedNodeProperties {
     var activeTrackColor: String = ""
         private set
     var thumbColor: String = ""
+        private set
+    var selectedIndex: Int = 0
+        private set
+    var titles: String = ""
+        private set
+    var tabBarHeight: Double = 44.0
+        private set
+    var indicatorColor: String = "#FF2442"
+        private set
+    var activeTextColor: String = "#1F2329"
+        private set
+    var inactiveTextColor: String = "#8F959E"
         private set
     var value: String = ""
         private set
@@ -439,6 +453,7 @@ class TXGeneratedNodeProperties {
         get() = TXGeneratedListProperties(
             orientation = orientation,
             scrollBarEnable = scrollBarEnable,
+            spanCount = spanCount,
             padding = padding,
             gap = gap,
             overflow = overflow,
@@ -717,6 +732,49 @@ class TXGeneratedNodeProperties {
             boxShadow = boxShadow
         )
 
+    val tabsProperties: TXGeneratedTabsProperties
+        get() = TXGeneratedTabsProperties(
+            selectedIndex = selectedIndex,
+            titles = titles,
+            tabBarHeight = tabBarHeight,
+            changeAction = changeAction,
+            indicatorColor = indicatorColor,
+            activeTextColor = activeTextColor,
+            inactiveTextColor = inactiveTextColor,
+            padding = padding,
+            gap = gap,
+            overflow = overflow,
+            position = position,
+            top = top,
+            right = right,
+            bottom = bottom,
+            left = left,
+            opacity = opacity,
+            display = display,
+            backgroundColor = backgroundColor,
+            borderRadius = borderRadius,
+            borderTopLeftRadius = borderTopLeftRadius,
+            borderTopRightRadius = borderTopRightRadius,
+            borderBottomRightRadius = borderBottomRightRadius,
+            borderBottomLeftRadius = borderBottomLeftRadius,
+            borderWidth = borderWidth,
+            borderTopWidth = borderTopWidth,
+            borderRightWidth = borderRightWidth,
+            borderBottomWidth = borderBottomWidth,
+            borderLeftWidth = borderLeftWidth,
+            borderColor = borderColor,
+            borderTopColor = borderTopColor,
+            borderRightColor = borderRightColor,
+            borderBottomColor = borderBottomColor,
+            borderLeftColor = borderLeftColor,
+            borderStyle = borderStyle,
+            borderTopStyle = borderTopStyle,
+            borderRightStyle = borderRightStyle,
+            borderBottomStyle = borderBottomStyle,
+            borderLeftStyle = borderLeftStyle,
+            boxShadow = boxShadow
+        )
+
     val textFieldProperties: TXGeneratedTextFieldProperties
         get() = TXGeneratedTextFieldProperties(
             value = value,
@@ -851,38 +909,38 @@ class TXGeneratedNodeProperties {
         )
 
     fun apply(component: String, domain: String, name: String, value: Any?): TXGeneratedUpdate? = when (propertySlot(component, domain, name)) {
-        "style:padding" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "TextField", "RichText", "Switch")) { padding = (value as? Number)?.toDouble() ?: 0.0; TXGeneratedUpdate.COMPONENT } else null
-        "style:gap" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "TextField", "RichText", "Switch")) { gap = (value as? Number)?.toDouble() ?: 0.0; TXGeneratedUpdate.COMPONENT } else null
-        "style:position" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "TextField", "RichText", "Switch")) { position = (value as? String) ?: "relative"; TXGeneratedUpdate.NONE } else null
-        "style:top" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "TextField", "RichText", "Switch")) { top = parseOptionalNumber(value); TXGeneratedUpdate.NONE } else null
-        "style:right" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "TextField", "RichText", "Switch")) { right = parseOptionalNumber(value); TXGeneratedUpdate.NONE } else null
-        "style:bottom" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "TextField", "RichText", "Switch")) { bottom = parseOptionalNumber(value); TXGeneratedUpdate.NONE } else null
-        "style:left" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "TextField", "RichText", "Switch")) { left = parseOptionalNumber(value); TXGeneratedUpdate.NONE } else null
-        "style:display" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "TextField", "RichText", "Switch")) { display = (value as? String) ?: "flex"; TXGeneratedUpdate.APPEARANCE } else null
-        "style:opacity" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "TextField", "RichText", "Switch")) { opacity = (value as? Number)?.toDouble() ?: 1.0; TXGeneratedUpdate.APPEARANCE } else null
-        "style:overflow" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "TextField", "RichText", "Switch")) { overflow = (value as? String) ?: "hidden"; TXGeneratedUpdate.APPEARANCE } else null
-        "style:backgroundColor" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "TextField", "RichText", "Switch")) { backgroundColor = (value as? String) ?: ""; TXGeneratedUpdate.APPEARANCE } else null
-        "style:borderRadius" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "TextField", "RichText", "Switch")) { borderRadius = parseCornerRadii(value); TXGeneratedUpdate.APPEARANCE } else null
-        "style:borderTopLeftRadius" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "TextField", "RichText", "Switch")) { borderTopLeftRadius = parseCornerRadius(value); TXGeneratedUpdate.APPEARANCE } else null
-        "style:borderTopRightRadius" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "TextField", "RichText", "Switch")) { borderTopRightRadius = parseCornerRadius(value); TXGeneratedUpdate.APPEARANCE } else null
-        "style:borderBottomRightRadius" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "TextField", "RichText", "Switch")) { borderBottomRightRadius = parseCornerRadius(value); TXGeneratedUpdate.APPEARANCE } else null
-        "style:borderBottomLeftRadius" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "TextField", "RichText", "Switch")) { borderBottomLeftRadius = parseCornerRadius(value); TXGeneratedUpdate.APPEARANCE } else null
-        "style:borderWidth" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "TextField", "RichText", "Switch")) { borderWidth = parseEdgeNumbers(value); TXGeneratedUpdate.COMPONENT_AND_APPEARANCE } else null
-        "style:borderTopWidth" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "TextField", "RichText", "Switch")) { borderTopWidth = parseOptionalNumber(value); TXGeneratedUpdate.COMPONENT_AND_APPEARANCE } else null
-        "style:borderRightWidth" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "TextField", "RichText", "Switch")) { borderRightWidth = parseOptionalNumber(value); TXGeneratedUpdate.COMPONENT_AND_APPEARANCE } else null
-        "style:borderBottomWidth" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "TextField", "RichText", "Switch")) { borderBottomWidth = parseOptionalNumber(value); TXGeneratedUpdate.COMPONENT_AND_APPEARANCE } else null
-        "style:borderLeftWidth" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "TextField", "RichText", "Switch")) { borderLeftWidth = parseOptionalNumber(value); TXGeneratedUpdate.COMPONENT_AND_APPEARANCE } else null
-        "style:borderColor" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "TextField", "RichText", "Switch")) { borderColor = parseEdgeStrings(value); TXGeneratedUpdate.APPEARANCE } else null
-        "style:borderTopColor" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "TextField", "RichText", "Switch")) { borderTopColor = parseOptionalString(value); TXGeneratedUpdate.APPEARANCE } else null
-        "style:borderRightColor" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "TextField", "RichText", "Switch")) { borderRightColor = parseOptionalString(value); TXGeneratedUpdate.APPEARANCE } else null
-        "style:borderBottomColor" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "TextField", "RichText", "Switch")) { borderBottomColor = parseOptionalString(value); TXGeneratedUpdate.APPEARANCE } else null
-        "style:borderLeftColor" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "TextField", "RichText", "Switch")) { borderLeftColor = parseOptionalString(value); TXGeneratedUpdate.APPEARANCE } else null
-        "style:borderStyle" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "TextField", "RichText", "Switch")) { borderStyle = parseEdgeStrings(value); TXGeneratedUpdate.COMPONENT_AND_APPEARANCE } else null
-        "style:borderTopStyle" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "TextField", "RichText", "Switch")) { borderTopStyle = parseOptionalString(value); TXGeneratedUpdate.COMPONENT_AND_APPEARANCE } else null
-        "style:borderRightStyle" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "TextField", "RichText", "Switch")) { borderRightStyle = parseOptionalString(value); TXGeneratedUpdate.COMPONENT_AND_APPEARANCE } else null
-        "style:borderBottomStyle" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "TextField", "RichText", "Switch")) { borderBottomStyle = parseOptionalString(value); TXGeneratedUpdate.COMPONENT_AND_APPEARANCE } else null
-        "style:borderLeftStyle" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "TextField", "RichText", "Switch")) { borderLeftStyle = parseOptionalString(value); TXGeneratedUpdate.COMPONENT_AND_APPEARANCE } else null
-        "style:boxShadow" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "TextField", "RichText", "Switch")) { boxShadow = parseShadowLayers(value); TXGeneratedUpdate.APPEARANCE } else null
+        "style:padding" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "Tabs", "TextField", "RichText", "Switch")) { padding = (value as? Number)?.toDouble() ?: 0.0; TXGeneratedUpdate.COMPONENT } else null
+        "style:gap" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "Tabs", "TextField", "RichText", "Switch")) { gap = (value as? Number)?.toDouble() ?: 0.0; TXGeneratedUpdate.COMPONENT } else null
+        "style:position" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "Tabs", "TextField", "RichText", "Switch")) { position = (value as? String) ?: "relative"; TXGeneratedUpdate.NONE } else null
+        "style:top" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "Tabs", "TextField", "RichText", "Switch")) { top = parseOptionalNumber(value); TXGeneratedUpdate.NONE } else null
+        "style:right" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "Tabs", "TextField", "RichText", "Switch")) { right = parseOptionalNumber(value); TXGeneratedUpdate.NONE } else null
+        "style:bottom" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "Tabs", "TextField", "RichText", "Switch")) { bottom = parseOptionalNumber(value); TXGeneratedUpdate.NONE } else null
+        "style:left" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "Tabs", "TextField", "RichText", "Switch")) { left = parseOptionalNumber(value); TXGeneratedUpdate.NONE } else null
+        "style:display" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "Tabs", "TextField", "RichText", "Switch")) { display = (value as? String) ?: "flex"; TXGeneratedUpdate.APPEARANCE } else null
+        "style:opacity" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "Tabs", "TextField", "RichText", "Switch")) { opacity = (value as? Number)?.toDouble() ?: 1.0; TXGeneratedUpdate.APPEARANCE } else null
+        "style:overflow" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "Tabs", "TextField", "RichText", "Switch")) { overflow = (value as? String) ?: "hidden"; TXGeneratedUpdate.APPEARANCE } else null
+        "style:backgroundColor" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "Tabs", "TextField", "RichText", "Switch")) { backgroundColor = (value as? String) ?: ""; TXGeneratedUpdate.APPEARANCE } else null
+        "style:borderRadius" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "Tabs", "TextField", "RichText", "Switch")) { borderRadius = parseCornerRadii(value); TXGeneratedUpdate.APPEARANCE } else null
+        "style:borderTopLeftRadius" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "Tabs", "TextField", "RichText", "Switch")) { borderTopLeftRadius = parseCornerRadius(value); TXGeneratedUpdate.APPEARANCE } else null
+        "style:borderTopRightRadius" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "Tabs", "TextField", "RichText", "Switch")) { borderTopRightRadius = parseCornerRadius(value); TXGeneratedUpdate.APPEARANCE } else null
+        "style:borderBottomRightRadius" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "Tabs", "TextField", "RichText", "Switch")) { borderBottomRightRadius = parseCornerRadius(value); TXGeneratedUpdate.APPEARANCE } else null
+        "style:borderBottomLeftRadius" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "Tabs", "TextField", "RichText", "Switch")) { borderBottomLeftRadius = parseCornerRadius(value); TXGeneratedUpdate.APPEARANCE } else null
+        "style:borderWidth" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "Tabs", "TextField", "RichText", "Switch")) { borderWidth = parseEdgeNumbers(value); TXGeneratedUpdate.COMPONENT_AND_APPEARANCE } else null
+        "style:borderTopWidth" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "Tabs", "TextField", "RichText", "Switch")) { borderTopWidth = parseOptionalNumber(value); TXGeneratedUpdate.COMPONENT_AND_APPEARANCE } else null
+        "style:borderRightWidth" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "Tabs", "TextField", "RichText", "Switch")) { borderRightWidth = parseOptionalNumber(value); TXGeneratedUpdate.COMPONENT_AND_APPEARANCE } else null
+        "style:borderBottomWidth" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "Tabs", "TextField", "RichText", "Switch")) { borderBottomWidth = parseOptionalNumber(value); TXGeneratedUpdate.COMPONENT_AND_APPEARANCE } else null
+        "style:borderLeftWidth" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "Tabs", "TextField", "RichText", "Switch")) { borderLeftWidth = parseOptionalNumber(value); TXGeneratedUpdate.COMPONENT_AND_APPEARANCE } else null
+        "style:borderColor" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "Tabs", "TextField", "RichText", "Switch")) { borderColor = parseEdgeStrings(value); TXGeneratedUpdate.APPEARANCE } else null
+        "style:borderTopColor" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "Tabs", "TextField", "RichText", "Switch")) { borderTopColor = parseOptionalString(value); TXGeneratedUpdate.APPEARANCE } else null
+        "style:borderRightColor" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "Tabs", "TextField", "RichText", "Switch")) { borderRightColor = parseOptionalString(value); TXGeneratedUpdate.APPEARANCE } else null
+        "style:borderBottomColor" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "Tabs", "TextField", "RichText", "Switch")) { borderBottomColor = parseOptionalString(value); TXGeneratedUpdate.APPEARANCE } else null
+        "style:borderLeftColor" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "Tabs", "TextField", "RichText", "Switch")) { borderLeftColor = parseOptionalString(value); TXGeneratedUpdate.APPEARANCE } else null
+        "style:borderStyle" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "Tabs", "TextField", "RichText", "Switch")) { borderStyle = parseEdgeStrings(value); TXGeneratedUpdate.COMPONENT_AND_APPEARANCE } else null
+        "style:borderTopStyle" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "Tabs", "TextField", "RichText", "Switch")) { borderTopStyle = parseOptionalString(value); TXGeneratedUpdate.COMPONENT_AND_APPEARANCE } else null
+        "style:borderRightStyle" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "Tabs", "TextField", "RichText", "Switch")) { borderRightStyle = parseOptionalString(value); TXGeneratedUpdate.COMPONENT_AND_APPEARANCE } else null
+        "style:borderBottomStyle" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "Tabs", "TextField", "RichText", "Switch")) { borderBottomStyle = parseOptionalString(value); TXGeneratedUpdate.COMPONENT_AND_APPEARANCE } else null
+        "style:borderLeftStyle" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "Tabs", "TextField", "RichText", "Switch")) { borderLeftStyle = parseOptionalString(value); TXGeneratedUpdate.COMPONENT_AND_APPEARANCE } else null
+        "style:boxShadow" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "Tabs", "TextField", "RichText", "Switch")) { boxShadow = parseShadowLayers(value); TXGeneratedUpdate.APPEARANCE } else null
         "props:text" -> if (component in setOf("Text", "Button")) { text = (value as? String) ?: ""; TXGeneratedUpdate.COMPONENT } else null
         "style:fontSize" -> if (component in setOf("Text", "Button", "TextField", "RichText")) { fontSize = (value as? Number)?.toDouble() ?: 15.0; TXGeneratedUpdate.COMPONENT } else null
         "style:fontWeight" -> if (component in setOf("Text", "Button", "TextField", "RichText")) { fontWeight = (value as? Number)?.toInt() ?: 400; TXGeneratedUpdate.COMPONENT } else null
@@ -900,11 +958,12 @@ class TXGeneratedNodeProperties {
         "props:errorAction" -> if (component in setOf("Image")) { errorAction = (value as? String) ?: ""; TXGeneratedUpdate.NONE } else null
         "props:scrollBarEnable" -> if (component in setOf("List", "Scroll")) { scrollBarEnable = (value as? Boolean) ?: true; TXGeneratedUpdate.COMPONENT } else null
         "props:orientation" -> if (component in setOf("List", "Scroll")) { orientation = (value as? String) ?: "vertical"; TXGeneratedUpdate.COMPONENT } else null
+        "props:spanCount" -> if (component in setOf("List")) { spanCount = (value as? Number)?.toInt() ?: 1; TXGeneratedUpdate.COMPONENT } else null
         "props:label" -> if (component in setOf("CatalogBadge")) { label = (value as? String) ?: ""; TXGeneratedUpdate.COMPONENT } else null
         "props:checked" -> if (component in setOf("CheckBox", "Switch")) { checked = (value as? Boolean) ?: false; TXGeneratedUpdate.COMPONENT } else null
         "props:indeterminate" -> if (component in setOf("CheckBox")) { indeterminate = (value as? Boolean) ?: false; TXGeneratedUpdate.COMPONENT } else null
         "props:shape" -> if (component in setOf("CheckBox")) { shape = (value as? String) ?: "circle"; TXGeneratedUpdate.COMPONENT } else null
-        "props:changeAction" -> if (component in setOf("CheckBox", "Slider", "Switch")) { changeAction = (value as? String) ?: ""; TXGeneratedUpdate.COMPONENT } else null
+        "props:changeAction" -> if (component in setOf("CheckBox", "Slider", "Tabs", "Switch")) { changeAction = (value as? String) ?: ""; TXGeneratedUpdate.COMPONENT } else null
         "style:checkedColor" -> if (component in setOf("CheckBox")) { checkedColor = (value as? String) ?: "#3077F1"; TXGeneratedUpdate.COMPONENT } else null
         "style:uncheckedBorderColor" -> if (component in setOf("CheckBox")) { uncheckedBorderColor = (value as? String) ?: "#CCCCCC"; TXGeneratedUpdate.COMPONENT } else null
         "style:checkmarkColor" -> if (component in setOf("CheckBox")) { checkmarkColor = (value as? String) ?: "#FFFFFF"; TXGeneratedUpdate.COMPONENT } else null
@@ -921,6 +980,12 @@ class TXGeneratedNodeProperties {
         "style:inactiveTrackColor" -> if (component in setOf("Slider")) { inactiveTrackColor = (value as? String) ?: ""; TXGeneratedUpdate.COMPONENT } else null
         "style:activeTrackColor" -> if (component in setOf("Slider")) { activeTrackColor = (value as? String) ?: ""; TXGeneratedUpdate.COMPONENT } else null
         "style:thumbColor" -> if (component in setOf("Slider", "Switch")) { thumbColor = (value as? String) ?: ""; TXGeneratedUpdate.COMPONENT } else null
+        "props:selectedIndex" -> if (component in setOf("Tabs")) { selectedIndex = (value as? Number)?.toInt() ?: 0; TXGeneratedUpdate.COMPONENT } else null
+        "props:titles" -> if (component in setOf("Tabs")) { titles = (value as? String) ?: ""; TXGeneratedUpdate.COMPONENT } else null
+        "props:tabBarHeight" -> if (component in setOf("Tabs")) { tabBarHeight = (value as? Number)?.toDouble() ?: 44.0; TXGeneratedUpdate.COMPONENT } else null
+        "style:indicatorColor" -> if (component in setOf("Tabs")) { indicatorColor = (value as? String) ?: "#FF2442"; TXGeneratedUpdate.COMPONENT } else null
+        "style:activeTextColor" -> if (component in setOf("Tabs")) { activeTextColor = (value as? String) ?: "#1F2329"; TXGeneratedUpdate.COMPONENT } else null
+        "style:inactiveTextColor" -> if (component in setOf("Tabs")) { inactiveTextColor = (value as? String) ?: "#8F959E"; TXGeneratedUpdate.COMPONENT } else null
         "props:value" -> if (component in setOf("TextField")) { this.value = (value as? String) ?: ""; TXGeneratedUpdate.COMPONENT } else null
         "props:readOnly" -> if (component in setOf("TextField")) { readOnly = (value as? Boolean) ?: false; TXGeneratedUpdate.COMPONENT } else null
         "props:inputAction" -> if (component in setOf("TextField")) { inputAction = (value as? String) ?: ""; TXGeneratedUpdate.COMPONENT } else null

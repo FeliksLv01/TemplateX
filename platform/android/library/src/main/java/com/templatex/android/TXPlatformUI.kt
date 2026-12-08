@@ -70,7 +70,7 @@ internal open class TXPlatformUI(val node: TXRenderNode, val border: TXBorderDra
                 "Card" -> TXCardUI(node, border)
                 "List" -> TXListUI(node, border, density)
                 "Scroll" -> TXScrollUI(node, border)
-                "View", "Row", "Column" -> TXPlatformUI(node, border)
+                "View", "Row", "Column", "Tabs" -> TXPlatformUI(node, border)
                 else -> TXCustomUI(node, border)
             }
         }

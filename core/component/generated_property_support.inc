@@ -8,8 +8,9 @@ std::optional<bool> GeneratedSupports(ComponentType component, PropertyId proper
              component == ComponentType::kCard || component == ComponentType::kList ||
              component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
              component == ComponentType::kDivider || component == ComponentType::kSlider ||
-             component == ComponentType::kTextField || component == ComponentType::kRichText ||
-             component == ComponentType::kSwitch || component == ComponentType::kCustom;
+             component == ComponentType::kTabs || component == ComponentType::kTextField ||
+             component == ComponentType::kRichText || component == ComponentType::kSwitch ||
+             component == ComponentType::kCustom;
     case PropertyId::kGap:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
@@ -17,8 +18,9 @@ std::optional<bool> GeneratedSupports(ComponentType component, PropertyId proper
              component == ComponentType::kCard || component == ComponentType::kList ||
              component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
              component == ComponentType::kDivider || component == ComponentType::kSlider ||
-             component == ComponentType::kTextField || component == ComponentType::kRichText ||
-             component == ComponentType::kSwitch || component == ComponentType::kCustom;
+             component == ComponentType::kTabs || component == ComponentType::kTextField ||
+             component == ComponentType::kRichText || component == ComponentType::kSwitch ||
+             component == ComponentType::kCustom;
     case PropertyId::kPosition:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
@@ -26,8 +28,9 @@ std::optional<bool> GeneratedSupports(ComponentType component, PropertyId proper
              component == ComponentType::kCard || component == ComponentType::kList ||
              component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
              component == ComponentType::kDivider || component == ComponentType::kSlider ||
-             component == ComponentType::kTextField || component == ComponentType::kRichText ||
-             component == ComponentType::kSwitch || component == ComponentType::kCustom;
+             component == ComponentType::kTabs || component == ComponentType::kTextField ||
+             component == ComponentType::kRichText || component == ComponentType::kSwitch ||
+             component == ComponentType::kCustom;
     case PropertyId::kTop:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
@@ -35,8 +38,9 @@ std::optional<bool> GeneratedSupports(ComponentType component, PropertyId proper
              component == ComponentType::kCard || component == ComponentType::kList ||
              component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
              component == ComponentType::kDivider || component == ComponentType::kSlider ||
-             component == ComponentType::kTextField || component == ComponentType::kRichText ||
-             component == ComponentType::kSwitch || component == ComponentType::kCustom;
+             component == ComponentType::kTabs || component == ComponentType::kTextField ||
+             component == ComponentType::kRichText || component == ComponentType::kSwitch ||
+             component == ComponentType::kCustom;
     case PropertyId::kRight:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
@@ -44,8 +48,9 @@ std::optional<bool> GeneratedSupports(ComponentType component, PropertyId proper
              component == ComponentType::kCard || component == ComponentType::kList ||
              component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
              component == ComponentType::kDivider || component == ComponentType::kSlider ||
-             component == ComponentType::kTextField || component == ComponentType::kRichText ||
-             component == ComponentType::kSwitch || component == ComponentType::kCustom;
+             component == ComponentType::kTabs || component == ComponentType::kTextField ||
+             component == ComponentType::kRichText || component == ComponentType::kSwitch ||
+             component == ComponentType::kCustom;
     case PropertyId::kBottom:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
@@ -53,8 +58,9 @@ std::optional<bool> GeneratedSupports(ComponentType component, PropertyId proper
              component == ComponentType::kCard || component == ComponentType::kList ||
              component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
              component == ComponentType::kDivider || component == ComponentType::kSlider ||
-             component == ComponentType::kTextField || component == ComponentType::kRichText ||
-             component == ComponentType::kSwitch || component == ComponentType::kCustom;
+             component == ComponentType::kTabs || component == ComponentType::kTextField ||
+             component == ComponentType::kRichText || component == ComponentType::kSwitch ||
+             component == ComponentType::kCustom;
     case PropertyId::kLeft:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
@@ -62,8 +68,9 @@ std::optional<bool> GeneratedSupports(ComponentType component, PropertyId proper
              component == ComponentType::kCard || component == ComponentType::kList ||
              component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
              component == ComponentType::kDivider || component == ComponentType::kSlider ||
-             component == ComponentType::kTextField || component == ComponentType::kRichText ||
-             component == ComponentType::kSwitch || component == ComponentType::kCustom;
+             component == ComponentType::kTabs || component == ComponentType::kTextField ||
+             component == ComponentType::kRichText || component == ComponentType::kSwitch ||
+             component == ComponentType::kCustom;
     case PropertyId::kDisplay:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
@@ -71,8 +78,9 @@ std::optional<bool> GeneratedSupports(ComponentType component, PropertyId proper
              component == ComponentType::kCard || component == ComponentType::kList ||
              component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
              component == ComponentType::kDivider || component == ComponentType::kSlider ||
-             component == ComponentType::kTextField || component == ComponentType::kRichText ||
-             component == ComponentType::kSwitch || component == ComponentType::kCustom;
+             component == ComponentType::kTabs || component == ComponentType::kTextField ||
+             component == ComponentType::kRichText || component == ComponentType::kSwitch ||
+             component == ComponentType::kCustom;
     case PropertyId::kOpacity:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
@@ -80,8 +88,9 @@ std::optional<bool> GeneratedSupports(ComponentType component, PropertyId proper
              component == ComponentType::kCard || component == ComponentType::kList ||
              component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
              component == ComponentType::kDivider || component == ComponentType::kSlider ||
-             component == ComponentType::kTextField || component == ComponentType::kRichText ||
-             component == ComponentType::kSwitch || component == ComponentType::kCustom;
+             component == ComponentType::kTabs || component == ComponentType::kTextField ||
+             component == ComponentType::kRichText || component == ComponentType::kSwitch ||
+             component == ComponentType::kCustom;
     case PropertyId::kOverflow:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
@@ -89,8 +98,9 @@ std::optional<bool> GeneratedSupports(ComponentType component, PropertyId proper
              component == ComponentType::kCard || component == ComponentType::kList ||
              component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
              component == ComponentType::kDivider || component == ComponentType::kSlider ||
-             component == ComponentType::kTextField || component == ComponentType::kRichText ||
-             component == ComponentType::kSwitch || component == ComponentType::kCustom;
+             component == ComponentType::kTabs || component == ComponentType::kTextField ||
+             component == ComponentType::kRichText || component == ComponentType::kSwitch ||
+             component == ComponentType::kCustom;
     case PropertyId::kBackgroundColor:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
@@ -98,8 +108,9 @@ std::optional<bool> GeneratedSupports(ComponentType component, PropertyId proper
              component == ComponentType::kCard || component == ComponentType::kList ||
              component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
              component == ComponentType::kDivider || component == ComponentType::kSlider ||
-             component == ComponentType::kTextField || component == ComponentType::kRichText ||
-             component == ComponentType::kSwitch || component == ComponentType::kCustom;
+             component == ComponentType::kTabs || component == ComponentType::kTextField ||
+             component == ComponentType::kRichText || component == ComponentType::kSwitch ||
+             component == ComponentType::kCustom;
     case PropertyId::kBorderRadius:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
@@ -107,8 +118,9 @@ std::optional<bool> GeneratedSupports(ComponentType component, PropertyId proper
              component == ComponentType::kCard || component == ComponentType::kList ||
              component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
              component == ComponentType::kDivider || component == ComponentType::kSlider ||
-             component == ComponentType::kTextField || component == ComponentType::kRichText ||
-             component == ComponentType::kSwitch || component == ComponentType::kCustom;
+             component == ComponentType::kTabs || component == ComponentType::kTextField ||
+             component == ComponentType::kRichText || component == ComponentType::kSwitch ||
+             component == ComponentType::kCustom;
     case PropertyId::kBorderTopLeftRadius:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
@@ -116,8 +128,9 @@ std::optional<bool> GeneratedSupports(ComponentType component, PropertyId proper
              component == ComponentType::kCard || component == ComponentType::kList ||
              component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
              component == ComponentType::kDivider || component == ComponentType::kSlider ||
-             component == ComponentType::kTextField || component == ComponentType::kRichText ||
-             component == ComponentType::kSwitch || component == ComponentType::kCustom;
+             component == ComponentType::kTabs || component == ComponentType::kTextField ||
+             component == ComponentType::kRichText || component == ComponentType::kSwitch ||
+             component == ComponentType::kCustom;
     case PropertyId::kBorderTopRightRadius:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
@@ -125,8 +138,9 @@ std::optional<bool> GeneratedSupports(ComponentType component, PropertyId proper
              component == ComponentType::kCard || component == ComponentType::kList ||
              component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
              component == ComponentType::kDivider || component == ComponentType::kSlider ||
-             component == ComponentType::kTextField || component == ComponentType::kRichText ||
-             component == ComponentType::kSwitch || component == ComponentType::kCustom;
+             component == ComponentType::kTabs || component == ComponentType::kTextField ||
+             component == ComponentType::kRichText || component == ComponentType::kSwitch ||
+             component == ComponentType::kCustom;
     case PropertyId::kBorderBottomRightRadius:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
@@ -134,8 +148,9 @@ std::optional<bool> GeneratedSupports(ComponentType component, PropertyId proper
              component == ComponentType::kCard || component == ComponentType::kList ||
              component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
              component == ComponentType::kDivider || component == ComponentType::kSlider ||
-             component == ComponentType::kTextField || component == ComponentType::kRichText ||
-             component == ComponentType::kSwitch || component == ComponentType::kCustom;
+             component == ComponentType::kTabs || component == ComponentType::kTextField ||
+             component == ComponentType::kRichText || component == ComponentType::kSwitch ||
+             component == ComponentType::kCustom;
     case PropertyId::kBorderBottomLeftRadius:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
@@ -143,8 +158,9 @@ std::optional<bool> GeneratedSupports(ComponentType component, PropertyId proper
              component == ComponentType::kCard || component == ComponentType::kList ||
              component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
              component == ComponentType::kDivider || component == ComponentType::kSlider ||
-             component == ComponentType::kTextField || component == ComponentType::kRichText ||
-             component == ComponentType::kSwitch || component == ComponentType::kCustom;
+             component == ComponentType::kTabs || component == ComponentType::kTextField ||
+             component == ComponentType::kRichText || component == ComponentType::kSwitch ||
+             component == ComponentType::kCustom;
     case PropertyId::kBorderWidth:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
@@ -152,8 +168,9 @@ std::optional<bool> GeneratedSupports(ComponentType component, PropertyId proper
              component == ComponentType::kCard || component == ComponentType::kList ||
              component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
              component == ComponentType::kDivider || component == ComponentType::kSlider ||
-             component == ComponentType::kTextField || component == ComponentType::kRichText ||
-             component == ComponentType::kSwitch || component == ComponentType::kCustom;
+             component == ComponentType::kTabs || component == ComponentType::kTextField ||
+             component == ComponentType::kRichText || component == ComponentType::kSwitch ||
+             component == ComponentType::kCustom;
     case PropertyId::kBorderTopWidth:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
@@ -161,8 +178,9 @@ std::optional<bool> GeneratedSupports(ComponentType component, PropertyId proper
              component == ComponentType::kCard || component == ComponentType::kList ||
              component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
              component == ComponentType::kDivider || component == ComponentType::kSlider ||
-             component == ComponentType::kTextField || component == ComponentType::kRichText ||
-             component == ComponentType::kSwitch || component == ComponentType::kCustom;
+             component == ComponentType::kTabs || component == ComponentType::kTextField ||
+             component == ComponentType::kRichText || component == ComponentType::kSwitch ||
+             component == ComponentType::kCustom;
     case PropertyId::kBorderRightWidth:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
@@ -170,8 +188,9 @@ std::optional<bool> GeneratedSupports(ComponentType component, PropertyId proper
              component == ComponentType::kCard || component == ComponentType::kList ||
              component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
              component == ComponentType::kDivider || component == ComponentType::kSlider ||
-             component == ComponentType::kTextField || component == ComponentType::kRichText ||
-             component == ComponentType::kSwitch || component == ComponentType::kCustom;
+             component == ComponentType::kTabs || component == ComponentType::kTextField ||
+             component == ComponentType::kRichText || component == ComponentType::kSwitch ||
+             component == ComponentType::kCustom;
     case PropertyId::kBorderBottomWidth:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
@@ -179,8 +198,9 @@ std::optional<bool> GeneratedSupports(ComponentType component, PropertyId proper
              component == ComponentType::kCard || component == ComponentType::kList ||
              component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
              component == ComponentType::kDivider || component == ComponentType::kSlider ||
-             component == ComponentType::kTextField || component == ComponentType::kRichText ||
-             component == ComponentType::kSwitch || component == ComponentType::kCustom;
+             component == ComponentType::kTabs || component == ComponentType::kTextField ||
+             component == ComponentType::kRichText || component == ComponentType::kSwitch ||
+             component == ComponentType::kCustom;
     case PropertyId::kBorderLeftWidth:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
@@ -188,8 +208,9 @@ std::optional<bool> GeneratedSupports(ComponentType component, PropertyId proper
              component == ComponentType::kCard || component == ComponentType::kList ||
              component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
              component == ComponentType::kDivider || component == ComponentType::kSlider ||
-             component == ComponentType::kTextField || component == ComponentType::kRichText ||
-             component == ComponentType::kSwitch || component == ComponentType::kCustom;
+             component == ComponentType::kTabs || component == ComponentType::kTextField ||
+             component == ComponentType::kRichText || component == ComponentType::kSwitch ||
+             component == ComponentType::kCustom;
     case PropertyId::kBorderColor:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
@@ -197,8 +218,9 @@ std::optional<bool> GeneratedSupports(ComponentType component, PropertyId proper
              component == ComponentType::kCard || component == ComponentType::kList ||
              component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
              component == ComponentType::kDivider || component == ComponentType::kSlider ||
-             component == ComponentType::kTextField || component == ComponentType::kRichText ||
-             component == ComponentType::kSwitch || component == ComponentType::kCustom;
+             component == ComponentType::kTabs || component == ComponentType::kTextField ||
+             component == ComponentType::kRichText || component == ComponentType::kSwitch ||
+             component == ComponentType::kCustom;
     case PropertyId::kBorderTopColor:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
@@ -206,8 +228,9 @@ std::optional<bool> GeneratedSupports(ComponentType component, PropertyId proper
              component == ComponentType::kCard || component == ComponentType::kList ||
              component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
              component == ComponentType::kDivider || component == ComponentType::kSlider ||
-             component == ComponentType::kTextField || component == ComponentType::kRichText ||
-             component == ComponentType::kSwitch || component == ComponentType::kCustom;
+             component == ComponentType::kTabs || component == ComponentType::kTextField ||
+             component == ComponentType::kRichText || component == ComponentType::kSwitch ||
+             component == ComponentType::kCustom;
     case PropertyId::kBorderRightColor:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
@@ -215,8 +238,9 @@ std::optional<bool> GeneratedSupports(ComponentType component, PropertyId proper
              component == ComponentType::kCard || component == ComponentType::kList ||
              component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
              component == ComponentType::kDivider || component == ComponentType::kSlider ||
-             component == ComponentType::kTextField || component == ComponentType::kRichText ||
-             component == ComponentType::kSwitch || component == ComponentType::kCustom;
+             component == ComponentType::kTabs || component == ComponentType::kTextField ||
+             component == ComponentType::kRichText || component == ComponentType::kSwitch ||
+             component == ComponentType::kCustom;
     case PropertyId::kBorderBottomColor:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
@@ -224,8 +248,9 @@ std::optional<bool> GeneratedSupports(ComponentType component, PropertyId proper
              component == ComponentType::kCard || component == ComponentType::kList ||
              component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
              component == ComponentType::kDivider || component == ComponentType::kSlider ||
-             component == ComponentType::kTextField || component == ComponentType::kRichText ||
-             component == ComponentType::kSwitch || component == ComponentType::kCustom;
+             component == ComponentType::kTabs || component == ComponentType::kTextField ||
+             component == ComponentType::kRichText || component == ComponentType::kSwitch ||
+             component == ComponentType::kCustom;
     case PropertyId::kBorderLeftColor:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
@@ -233,8 +258,9 @@ std::optional<bool> GeneratedSupports(ComponentType component, PropertyId proper
              component == ComponentType::kCard || component == ComponentType::kList ||
              component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
              component == ComponentType::kDivider || component == ComponentType::kSlider ||
-             component == ComponentType::kTextField || component == ComponentType::kRichText ||
-             component == ComponentType::kSwitch || component == ComponentType::kCustom;
+             component == ComponentType::kTabs || component == ComponentType::kTextField ||
+             component == ComponentType::kRichText || component == ComponentType::kSwitch ||
+             component == ComponentType::kCustom;
     case PropertyId::kBorderStyle:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
@@ -242,8 +268,9 @@ std::optional<bool> GeneratedSupports(ComponentType component, PropertyId proper
              component == ComponentType::kCard || component == ComponentType::kList ||
              component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
              component == ComponentType::kDivider || component == ComponentType::kSlider ||
-             component == ComponentType::kTextField || component == ComponentType::kRichText ||
-             component == ComponentType::kSwitch || component == ComponentType::kCustom;
+             component == ComponentType::kTabs || component == ComponentType::kTextField ||
+             component == ComponentType::kRichText || component == ComponentType::kSwitch ||
+             component == ComponentType::kCustom;
     case PropertyId::kBorderTopStyle:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
@@ -251,8 +278,9 @@ std::optional<bool> GeneratedSupports(ComponentType component, PropertyId proper
              component == ComponentType::kCard || component == ComponentType::kList ||
              component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
              component == ComponentType::kDivider || component == ComponentType::kSlider ||
-             component == ComponentType::kTextField || component == ComponentType::kRichText ||
-             component == ComponentType::kSwitch || component == ComponentType::kCustom;
+             component == ComponentType::kTabs || component == ComponentType::kTextField ||
+             component == ComponentType::kRichText || component == ComponentType::kSwitch ||
+             component == ComponentType::kCustom;
     case PropertyId::kBorderRightStyle:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
@@ -260,8 +288,9 @@ std::optional<bool> GeneratedSupports(ComponentType component, PropertyId proper
              component == ComponentType::kCard || component == ComponentType::kList ||
              component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
              component == ComponentType::kDivider || component == ComponentType::kSlider ||
-             component == ComponentType::kTextField || component == ComponentType::kRichText ||
-             component == ComponentType::kSwitch || component == ComponentType::kCustom;
+             component == ComponentType::kTabs || component == ComponentType::kTextField ||
+             component == ComponentType::kRichText || component == ComponentType::kSwitch ||
+             component == ComponentType::kCustom;
     case PropertyId::kBorderBottomStyle:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
@@ -269,8 +298,9 @@ std::optional<bool> GeneratedSupports(ComponentType component, PropertyId proper
              component == ComponentType::kCard || component == ComponentType::kList ||
              component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
              component == ComponentType::kDivider || component == ComponentType::kSlider ||
-             component == ComponentType::kTextField || component == ComponentType::kRichText ||
-             component == ComponentType::kSwitch || component == ComponentType::kCustom;
+             component == ComponentType::kTabs || component == ComponentType::kTextField ||
+             component == ComponentType::kRichText || component == ComponentType::kSwitch ||
+             component == ComponentType::kCustom;
     case PropertyId::kBorderLeftStyle:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
@@ -278,8 +308,9 @@ std::optional<bool> GeneratedSupports(ComponentType component, PropertyId proper
              component == ComponentType::kCard || component == ComponentType::kList ||
              component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
              component == ComponentType::kDivider || component == ComponentType::kSlider ||
-             component == ComponentType::kTextField || component == ComponentType::kRichText ||
-             component == ComponentType::kSwitch || component == ComponentType::kCustom;
+             component == ComponentType::kTabs || component == ComponentType::kTextField ||
+             component == ComponentType::kRichText || component == ComponentType::kSwitch ||
+             component == ComponentType::kCustom;
     case PropertyId::kBoxShadow:
       return component == ComponentType::kView || component == ComponentType::kRow ||
              component == ComponentType::kColumn || component == ComponentType::kText ||
@@ -287,8 +318,9 @@ std::optional<bool> GeneratedSupports(ComponentType component, PropertyId proper
              component == ComponentType::kCard || component == ComponentType::kList ||
              component == ComponentType::kScroll || component == ComponentType::kCheckBox ||
              component == ComponentType::kDivider || component == ComponentType::kSlider ||
-             component == ComponentType::kTextField || component == ComponentType::kRichText ||
-             component == ComponentType::kSwitch || component == ComponentType::kCustom;
+             component == ComponentType::kTabs || component == ComponentType::kTextField ||
+             component == ComponentType::kRichText || component == ComponentType::kSwitch ||
+             component == ComponentType::kCustom;
     case PropertyId::kText:
       return component == ComponentType::kText || component == ComponentType::kButton;
     case PropertyId::kFontSize:
@@ -328,6 +360,8 @@ std::optional<bool> GeneratedSupports(ComponentType component, PropertyId proper
       return component == ComponentType::kList || component == ComponentType::kScroll;
     case PropertyId::kOrientation:
       return component == ComponentType::kList || component == ComponentType::kScroll;
+    case PropertyId::kSpanCount:
+      return component == ComponentType::kList;
     case PropertyId::kItems:
       return component == ComponentType::kList;
     case PropertyId::kChecked:
@@ -366,6 +400,18 @@ std::optional<bool> GeneratedSupports(ComponentType component, PropertyId proper
       return component == ComponentType::kSlider;
     case PropertyId::kThumbColor:
       return component == ComponentType::kSlider || component == ComponentType::kSwitch;
+    case PropertyId::kSelectedIndex:
+      return component == ComponentType::kTabs;
+    case PropertyId::kTitles:
+      return component == ComponentType::kTabs;
+    case PropertyId::kTabBarHeight:
+      return component == ComponentType::kTabs;
+    case PropertyId::kIndicatorColor:
+      return component == ComponentType::kTabs;
+    case PropertyId::kActiveTextColor:
+      return component == ComponentType::kTabs;
+    case PropertyId::kInactiveTextColor:
+      return component == ComponentType::kTabs;
     case PropertyId::kValue:
       return component == ComponentType::kTextField;
     case PropertyId::kReadOnly:

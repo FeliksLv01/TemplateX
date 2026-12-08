@@ -21,7 +21,7 @@ constexpr std::array components = {
     ComponentDefinition{ComponentType::kIcon, "Icon", false, ComponentSupport::kPlaceholder},
     ComponentDefinition{ComponentType::kModal, "Modal", false, ComponentSupport::kPlaceholder},
     ComponentDefinition{ComponentType::kSlider, "Slider", false, ComponentSupport::kImplemented},
-    ComponentDefinition{ComponentType::kTabs, "Tabs", false, ComponentSupport::kPlaceholder},
+    ComponentDefinition{ComponentType::kTabs, "Tabs", true, ComponentSupport::kImplemented},
     ComponentDefinition{ComponentType::kTextField, "TextField", false,
                         ComponentSupport::kImplemented},
     ComponentDefinition{ComponentType::kVideo, "Video", false, ComponentSupport::kPlaceholder},

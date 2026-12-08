@@ -21,6 +21,7 @@ bool HasNativePainter(ComponentType type) {
     case ComponentType::kDivider:
     case ComponentType::kSwitch:
     case ComponentType::kSlider:
+    case ComponentType::kTabs:
     case ComponentType::kCheckBox:
     case ComponentType::kTextField:
       return true;
@@ -62,7 +63,8 @@ const Value::Object& CreationDefaults(ComponentType type, PropertyDomain domain)
                    ComponentType::kList, ComponentType::kScroll, ComponentType::kCard,
                    ComponentType::kImage, ComponentType::kText, ComponentType::kRichText,
                    ComponentType::kSlider, ComponentType::kSwitch, ComponentType::kDivider,
-                   ComponentType::kButton, ComponentType::kCheckBox, ComponentType::kTextField}) {
+                   ComponentType::kTabs, ComponentType::kButton, ComponentType::kCheckBox,
+                   ComponentType::kTextField}) {
       ElementData data;
       data.type = t;
       result.emplace(t, std::make_pair(data.Props(), data.Style()));

@@ -58,6 +58,8 @@ import type { GeneratedDividerProperties } from '../../catalog/components/divide
 export type { GeneratedDividerProperties } from '../../catalog/components/divider';
 import type { GeneratedSliderProperties } from '../../catalog/components/slider';
 export type { GeneratedSliderProperties } from '../../catalog/components/slider';
+import type { GeneratedTabsProperties } from '../../catalog/components/tabs';
+export type { GeneratedTabsProperties } from '../../catalog/components/tabs';
 import type { GeneratedTextFieldProperties } from '../../catalog/components/textField';
 export type { GeneratedTextFieldProperties } from '../../catalog/components/textField';
 import type { GeneratedRichTextProperties } from '../../catalog/components/richText';
@@ -114,6 +116,7 @@ export interface GeneratedNodeProperties {
   errorAction: string;
   scrollBarEnable: boolean;
   orientation: string;
+  spanCount: number;
   label: string;
   checked: boolean;
   indeterminate: boolean;
@@ -135,6 +138,12 @@ export interface GeneratedNodeProperties {
   inactiveTrackColor: string;
   activeTrackColor: string;
   thumbColor: string;
+  selectedIndex: number;
+  titles: string;
+  tabBarHeight: number;
+  indicatorColor: string;
+  activeTextColor: string;
+  inactiveTextColor: string;
   value: string;
   readOnly: boolean;
   inputAction: string;
@@ -418,6 +427,7 @@ export function selectListProperties(current: GeneratedNodeProperties): Generate
   return {
     orientation: current.orientation,
     scrollBarEnable: current.scrollBarEnable,
+    spanCount: current.spanCount,
     padding: current.padding,
     gap: current.gap,
     overflow: current.overflow,
@@ -698,6 +708,49 @@ export function selectSliderProperties(current: GeneratedNodeProperties): Genera
     boxShadow: current.boxShadow,
   };
 }
+export function selectTabsProperties(current: GeneratedNodeProperties): GeneratedTabsProperties {
+  return {
+    selectedIndex: current.selectedIndex,
+    titles: current.titles,
+    tabBarHeight: current.tabBarHeight,
+    changeAction: current.changeAction,
+    indicatorColor: current.indicatorColor,
+    activeTextColor: current.activeTextColor,
+    inactiveTextColor: current.inactiveTextColor,
+    padding: current.padding,
+    gap: current.gap,
+    overflow: current.overflow,
+    position: current.position,
+    top: current.top,
+    right: current.right,
+    bottom: current.bottom,
+    left: current.left,
+    opacity: current.opacity,
+    display: current.display,
+    backgroundColor: current.backgroundColor,
+    borderRadius: current.borderRadius,
+    borderTopLeftRadius: current.borderTopLeftRadius,
+    borderTopRightRadius: current.borderTopRightRadius,
+    borderBottomRightRadius: current.borderBottomRightRadius,
+    borderBottomLeftRadius: current.borderBottomLeftRadius,
+    borderWidth: current.borderWidth,
+    borderTopWidth: current.borderTopWidth,
+    borderRightWidth: current.borderRightWidth,
+    borderBottomWidth: current.borderBottomWidth,
+    borderLeftWidth: current.borderLeftWidth,
+    borderColor: current.borderColor,
+    borderTopColor: current.borderTopColor,
+    borderRightColor: current.borderRightColor,
+    borderBottomColor: current.borderBottomColor,
+    borderLeftColor: current.borderLeftColor,
+    borderStyle: current.borderStyle,
+    borderTopStyle: current.borderTopStyle,
+    borderRightStyle: current.borderRightStyle,
+    borderBottomStyle: current.borderBottomStyle,
+    borderLeftStyle: current.borderLeftStyle,
+    boxShadow: current.boxShadow,
+  };
+}
 export function selectTextFieldProperties(current: GeneratedNodeProperties): GeneratedTextFieldProperties {
   return {
     value: current.value,
@@ -882,6 +935,7 @@ export function createGeneratedNodeProperties(): GeneratedNodeProperties {
     errorAction: '',
     scrollBarEnable: true,
     orientation: 'vertical',
+    spanCount: 1,
     label: '',
     checked: false,
     indeterminate: false,
@@ -903,6 +957,12 @@ export function createGeneratedNodeProperties(): GeneratedNodeProperties {
     inactiveTrackColor: '',
     activeTrackColor: '',
     thumbColor: '',
+    selectedIndex: 0,
+    titles: '',
+    tabBarHeight: 44,
+    indicatorColor: '#FF2442',
+    activeTextColor: '#1F2329',
+    inactiveTextColor: '#8F959E',
     value: '',
     readOnly: false,
     inputAction: '',
@@ -929,6 +989,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CheckBox',
         'Divider',
         'Slider',
+        'Tabs',
         'TextField',
         'RichText',
         'Switch',
@@ -949,6 +1010,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CheckBox',
         'Divider',
         'Slider',
+        'Tabs',
         'TextField',
         'RichText',
         'Switch',
@@ -969,6 +1031,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CheckBox',
         'Divider',
         'Slider',
+        'Tabs',
         'TextField',
         'RichText',
         'Switch',
@@ -989,6 +1052,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CheckBox',
         'Divider',
         'Slider',
+        'Tabs',
         'TextField',
         'RichText',
         'Switch',
@@ -1009,6 +1073,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CheckBox',
         'Divider',
         'Slider',
+        'Tabs',
         'TextField',
         'RichText',
         'Switch',
@@ -1029,6 +1094,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CheckBox',
         'Divider',
         'Slider',
+        'Tabs',
         'TextField',
         'RichText',
         'Switch',
@@ -1049,6 +1115,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CheckBox',
         'Divider',
         'Slider',
+        'Tabs',
         'TextField',
         'RichText',
         'Switch',
@@ -1069,6 +1136,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CheckBox',
         'Divider',
         'Slider',
+        'Tabs',
         'TextField',
         'RichText',
         'Switch',
@@ -1089,6 +1157,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CheckBox',
         'Divider',
         'Slider',
+        'Tabs',
         'TextField',
         'RichText',
         'Switch',
@@ -1109,6 +1178,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CheckBox',
         'Divider',
         'Slider',
+        'Tabs',
         'TextField',
         'RichText',
         'Switch',
@@ -1129,6 +1199,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CheckBox',
         'Divider',
         'Slider',
+        'Tabs',
         'TextField',
         'RichText',
         'Switch',
@@ -1149,6 +1220,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CheckBox',
         'Divider',
         'Slider',
+        'Tabs',
         'TextField',
         'RichText',
         'Switch',
@@ -1169,6 +1241,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CheckBox',
         'Divider',
         'Slider',
+        'Tabs',
         'TextField',
         'RichText',
         'Switch',
@@ -1189,6 +1262,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CheckBox',
         'Divider',
         'Slider',
+        'Tabs',
         'TextField',
         'RichText',
         'Switch',
@@ -1209,6 +1283,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CheckBox',
         'Divider',
         'Slider',
+        'Tabs',
         'TextField',
         'RichText',
         'Switch',
@@ -1229,6 +1304,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CheckBox',
         'Divider',
         'Slider',
+        'Tabs',
         'TextField',
         'RichText',
         'Switch',
@@ -1249,6 +1325,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CheckBox',
         'Divider',
         'Slider',
+        'Tabs',
         'TextField',
         'RichText',
         'Switch',
@@ -1269,6 +1346,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CheckBox',
         'Divider',
         'Slider',
+        'Tabs',
         'TextField',
         'RichText',
         'Switch',
@@ -1289,6 +1367,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CheckBox',
         'Divider',
         'Slider',
+        'Tabs',
         'TextField',
         'RichText',
         'Switch',
@@ -1309,6 +1388,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CheckBox',
         'Divider',
         'Slider',
+        'Tabs',
         'TextField',
         'RichText',
         'Switch',
@@ -1329,6 +1409,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CheckBox',
         'Divider',
         'Slider',
+        'Tabs',
         'TextField',
         'RichText',
         'Switch',
@@ -1349,6 +1430,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CheckBox',
         'Divider',
         'Slider',
+        'Tabs',
         'TextField',
         'RichText',
         'Switch',
@@ -1369,6 +1451,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CheckBox',
         'Divider',
         'Slider',
+        'Tabs',
         'TextField',
         'RichText',
         'Switch',
@@ -1389,6 +1472,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CheckBox',
         'Divider',
         'Slider',
+        'Tabs',
         'TextField',
         'RichText',
         'Switch',
@@ -1409,6 +1493,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CheckBox',
         'Divider',
         'Slider',
+        'Tabs',
         'TextField',
         'RichText',
         'Switch',
@@ -1429,6 +1514,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CheckBox',
         'Divider',
         'Slider',
+        'Tabs',
         'TextField',
         'RichText',
         'Switch',
@@ -1449,6 +1535,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CheckBox',
         'Divider',
         'Slider',
+        'Tabs',
         'TextField',
         'RichText',
         'Switch',
@@ -1469,6 +1556,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CheckBox',
         'Divider',
         'Slider',
+        'Tabs',
         'TextField',
         'RichText',
         'Switch',
@@ -1489,6 +1577,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CheckBox',
         'Divider',
         'Slider',
+        'Tabs',
         'TextField',
         'RichText',
         'Switch',
@@ -1509,6 +1598,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CheckBox',
         'Divider',
         'Slider',
+        'Tabs',
         'TextField',
         'RichText',
         'Switch',
@@ -1529,6 +1619,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CheckBox',
         'Divider',
         'Slider',
+        'Tabs',
         'TextField',
         'RichText',
         'Switch',
@@ -1549,6 +1640,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
         'CheckBox',
         'Divider',
         'Slider',
+        'Tabs',
         'TextField',
         'RichText',
         'Switch',
@@ -1587,6 +1679,8 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
       return ['List', 'Scroll'].includes(component);
     case 'props:orientation':
       return ['List', 'Scroll'].includes(component);
+    case 'props:spanCount':
+      return ['List'].includes(component);
     case 'props:items':
       return ['List'].includes(component);
     case 'props:label':
@@ -1598,7 +1692,7 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
     case 'props:shape':
       return ['CheckBox'].includes(component);
     case 'props:changeAction':
-      return ['CheckBox', 'Slider', 'Switch'].includes(component);
+      return ['CheckBox', 'Slider', 'Tabs', 'Switch'].includes(component);
     case 'style:checkedColor':
       return ['CheckBox'].includes(component);
     case 'style:uncheckedBorderColor':
@@ -1631,6 +1725,18 @@ export function supportsGeneratedNodeProperty(component: string, domain: 'props'
       return ['Slider'].includes(component);
     case 'style:thumbColor':
       return ['Slider', 'Switch'].includes(component);
+    case 'props:selectedIndex':
+      return ['Tabs'].includes(component);
+    case 'props:titles':
+      return ['Tabs'].includes(component);
+    case 'props:tabBarHeight':
+      return ['Tabs'].includes(component);
+    case 'style:indicatorColor':
+      return ['Tabs'].includes(component);
+    case 'style:activeTextColor':
+      return ['Tabs'].includes(component);
+    case 'style:inactiveTextColor':
+      return ['Tabs'].includes(component);
     case 'props:value':
       return ['TextField'].includes(component);
     case 'props:readOnly':
@@ -1748,6 +1854,8 @@ export function generatedNodePropertyType(component: string, domain: 'props' | '
       return 'boolean';
     case 'props:orientation':
       return 'string';
+    case 'props:spanCount':
+      return 'integer';
     case 'props:items':
       return 'array';
     case 'props:label':
@@ -1792,6 +1900,18 @@ export function generatedNodePropertyType(component: string, domain: 'props' | '
       return 'string';
     case 'style:thumbColor':
       return 'string';
+    case 'props:selectedIndex':
+      return 'integer';
+    case 'props:titles':
+      return 'string';
+    case 'props:tabBarHeight':
+      return 'number';
+    case 'style:indicatorColor':
+      return 'string';
+    case 'style:activeTextColor':
+      return 'string';
+    case 'style:inactiveTextColor':
+      return 'string';
     case 'props:value':
       return 'string';
     case 'props:readOnly':
@@ -1833,6 +1953,7 @@ export function applyGeneratedNodeProperty(
           'CheckBox',
           'Divider',
           'Slider',
+          'Tabs',
           'TextField',
           'RichText',
           'Switch',
@@ -1863,6 +1984,7 @@ export function applyGeneratedNodeProperty(
           'CheckBox',
           'Divider',
           'Slider',
+          'Tabs',
           'TextField',
           'RichText',
           'Switch',
@@ -1890,6 +2012,7 @@ export function applyGeneratedNodeProperty(
           'CheckBox',
           'Divider',
           'Slider',
+          'Tabs',
           'TextField',
           'RichText',
           'Switch',
@@ -1917,6 +2040,7 @@ export function applyGeneratedNodeProperty(
           'CheckBox',
           'Divider',
           'Slider',
+          'Tabs',
           'TextField',
           'RichText',
           'Switch',
@@ -1941,6 +2065,7 @@ export function applyGeneratedNodeProperty(
           'CheckBox',
           'Divider',
           'Slider',
+          'Tabs',
           'TextField',
           'RichText',
           'Switch',
@@ -1965,6 +2090,7 @@ export function applyGeneratedNodeProperty(
           'CheckBox',
           'Divider',
           'Slider',
+          'Tabs',
           'TextField',
           'RichText',
           'Switch',
@@ -1989,6 +2115,7 @@ export function applyGeneratedNodeProperty(
           'CheckBox',
           'Divider',
           'Slider',
+          'Tabs',
           'TextField',
           'RichText',
           'Switch',
@@ -2013,6 +2140,7 @@ export function applyGeneratedNodeProperty(
           'CheckBox',
           'Divider',
           'Slider',
+          'Tabs',
           'TextField',
           'RichText',
           'Switch',
@@ -2040,6 +2168,7 @@ export function applyGeneratedNodeProperty(
           'CheckBox',
           'Divider',
           'Slider',
+          'Tabs',
           'TextField',
           'RichText',
           'Switch',
@@ -2070,6 +2199,7 @@ export function applyGeneratedNodeProperty(
           'CheckBox',
           'Divider',
           'Slider',
+          'Tabs',
           'TextField',
           'RichText',
           'Switch',
@@ -2097,6 +2227,7 @@ export function applyGeneratedNodeProperty(
           'CheckBox',
           'Divider',
           'Slider',
+          'Tabs',
           'TextField',
           'RichText',
           'Switch',
@@ -2124,6 +2255,7 @@ export function applyGeneratedNodeProperty(
           'CheckBox',
           'Divider',
           'Slider',
+          'Tabs',
           'TextField',
           'RichText',
           'Switch',
@@ -2148,6 +2280,7 @@ export function applyGeneratedNodeProperty(
           'CheckBox',
           'Divider',
           'Slider',
+          'Tabs',
           'TextField',
           'RichText',
           'Switch',
@@ -2172,6 +2305,7 @@ export function applyGeneratedNodeProperty(
           'CheckBox',
           'Divider',
           'Slider',
+          'Tabs',
           'TextField',
           'RichText',
           'Switch',
@@ -2196,6 +2330,7 @@ export function applyGeneratedNodeProperty(
           'CheckBox',
           'Divider',
           'Slider',
+          'Tabs',
           'TextField',
           'RichText',
           'Switch',
@@ -2220,6 +2355,7 @@ export function applyGeneratedNodeProperty(
           'CheckBox',
           'Divider',
           'Slider',
+          'Tabs',
           'TextField',
           'RichText',
           'Switch',
@@ -2244,6 +2380,7 @@ export function applyGeneratedNodeProperty(
           'CheckBox',
           'Divider',
           'Slider',
+          'Tabs',
           'TextField',
           'RichText',
           'Switch',
@@ -2268,6 +2405,7 @@ export function applyGeneratedNodeProperty(
           'CheckBox',
           'Divider',
           'Slider',
+          'Tabs',
           'TextField',
           'RichText',
           'Switch',
@@ -2295,6 +2433,7 @@ export function applyGeneratedNodeProperty(
           'CheckBox',
           'Divider',
           'Slider',
+          'Tabs',
           'TextField',
           'RichText',
           'Switch',
@@ -2322,6 +2461,7 @@ export function applyGeneratedNodeProperty(
           'CheckBox',
           'Divider',
           'Slider',
+          'Tabs',
           'TextField',
           'RichText',
           'Switch',
@@ -2349,6 +2489,7 @@ export function applyGeneratedNodeProperty(
           'CheckBox',
           'Divider',
           'Slider',
+          'Tabs',
           'TextField',
           'RichText',
           'Switch',
@@ -2376,6 +2517,7 @@ export function applyGeneratedNodeProperty(
           'CheckBox',
           'Divider',
           'Slider',
+          'Tabs',
           'TextField',
           'RichText',
           'Switch',
@@ -2400,6 +2542,7 @@ export function applyGeneratedNodeProperty(
           'CheckBox',
           'Divider',
           'Slider',
+          'Tabs',
           'TextField',
           'RichText',
           'Switch',
@@ -2424,6 +2567,7 @@ export function applyGeneratedNodeProperty(
           'CheckBox',
           'Divider',
           'Slider',
+          'Tabs',
           'TextField',
           'RichText',
           'Switch',
@@ -2448,6 +2592,7 @@ export function applyGeneratedNodeProperty(
           'CheckBox',
           'Divider',
           'Slider',
+          'Tabs',
           'TextField',
           'RichText',
           'Switch',
@@ -2472,6 +2617,7 @@ export function applyGeneratedNodeProperty(
           'CheckBox',
           'Divider',
           'Slider',
+          'Tabs',
           'TextField',
           'RichText',
           'Switch',
@@ -2496,6 +2642,7 @@ export function applyGeneratedNodeProperty(
           'CheckBox',
           'Divider',
           'Slider',
+          'Tabs',
           'TextField',
           'RichText',
           'Switch',
@@ -2520,6 +2667,7 @@ export function applyGeneratedNodeProperty(
           'CheckBox',
           'Divider',
           'Slider',
+          'Tabs',
           'TextField',
           'RichText',
           'Switch',
@@ -2547,6 +2695,7 @@ export function applyGeneratedNodeProperty(
           'CheckBox',
           'Divider',
           'Slider',
+          'Tabs',
           'TextField',
           'RichText',
           'Switch',
@@ -2574,6 +2723,7 @@ export function applyGeneratedNodeProperty(
           'CheckBox',
           'Divider',
           'Slider',
+          'Tabs',
           'TextField',
           'RichText',
           'Switch',
@@ -2601,6 +2751,7 @@ export function applyGeneratedNodeProperty(
           'CheckBox',
           'Divider',
           'Slider',
+          'Tabs',
           'TextField',
           'RichText',
           'Switch',
@@ -2628,6 +2779,7 @@ export function applyGeneratedNodeProperty(
           'CheckBox',
           'Divider',
           'Slider',
+          'Tabs',
           'TextField',
           'RichText',
           'Switch',
@@ -2752,6 +2904,15 @@ export function applyGeneratedNodeProperty(
         properties: { ...current, orientation: typeof value === 'string' ? (value as string) : 'vertical' },
         update: 'component',
       };
+    case 'props:spanCount':
+      if (!['List'].includes(component)) return null;
+      return {
+        properties: {
+          ...current,
+          spanCount: typeof value === 'number' && Number.isInteger(value) ? (value as number) : 1,
+        },
+        update: 'component',
+      };
     case 'props:label':
       if (!['CatalogBadge'].includes(component)) return null;
       return {
@@ -2777,7 +2938,7 @@ export function applyGeneratedNodeProperty(
         update: 'component',
       };
     case 'props:changeAction':
-      if (!['CheckBox', 'Slider', 'Switch'].includes(component)) return null;
+      if (!['CheckBox', 'Slider', 'Tabs', 'Switch'].includes(component)) return null;
       return {
         properties: { ...current, changeAction: typeof value === 'string' ? (value as string) : '' },
         update: 'component',
@@ -2879,6 +3040,48 @@ export function applyGeneratedNodeProperty(
       if (!['Slider', 'Switch'].includes(component)) return null;
       return {
         properties: { ...current, thumbColor: typeof value === 'string' ? (value as string) : '' },
+        update: 'component',
+      };
+    case 'props:selectedIndex':
+      if (!['Tabs'].includes(component)) return null;
+      return {
+        properties: {
+          ...current,
+          selectedIndex: typeof value === 'number' && Number.isInteger(value) ? (value as number) : 0,
+        },
+        update: 'component',
+      };
+    case 'props:titles':
+      if (!['Tabs'].includes(component)) return null;
+      return {
+        properties: { ...current, titles: typeof value === 'string' ? (value as string) : '' },
+        update: 'component',
+      };
+    case 'props:tabBarHeight':
+      if (!['Tabs'].includes(component)) return null;
+      return {
+        properties: {
+          ...current,
+          tabBarHeight: typeof value === 'number' && Number.isFinite(value) ? (value as number) : 44,
+        },
+        update: 'component',
+      };
+    case 'style:indicatorColor':
+      if (!['Tabs'].includes(component)) return null;
+      return {
+        properties: { ...current, indicatorColor: typeof value === 'string' ? (value as string) : '#FF2442' },
+        update: 'component',
+      };
+    case 'style:activeTextColor':
+      if (!['Tabs'].includes(component)) return null;
+      return {
+        properties: { ...current, activeTextColor: typeof value === 'string' ? (value as string) : '#1F2329' },
+        update: 'component',
+      };
+    case 'style:inactiveTextColor':
+      if (!['Tabs'].includes(component)) return null;
+      return {
+        properties: { ...current, inactiveTextColor: typeof value === 'string' ? (value as string) : '#8F959E' },
         update: 'component',
       };
     case 'props:value':

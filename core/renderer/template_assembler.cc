@@ -664,11 +664,19 @@ struct TemplateAssembler::Impl {
       auto value = root_style && root_style->IsObject() ? Field(*root_style, name) : nullptr;
       return value && value->IsNumber() && value->GetDouble() > 0 ? value->GetDouble() : 44.0;
     };
-    return Value(Value::Object{{"id", Value(prefix + "cell/" + root_id)},
-                               {"key", Value(id)},
-                               {"type", Value(*type_name)},
-                               {"estimatedHeight", Value(estimated_dimension("height"))},
-                               {"estimatedWidth", Value(estimated_dimension("width"))}});
+    auto full_span_it = obj.find("fullSpan");
+    const bool full_span = full_span_it != obj.end() &&
+                           std::holds_alternative<bool>(full_span_it->second.storage()) &&
+                           std::get<bool>(full_span_it->second.storage());
+    Value::Object meta{{"id", Value(prefix + "cell/" + root_id)},
+                       {"key", Value(id)},
+                       {"type", Value(*type_name)},
+                       {"estimatedHeight", Value(estimated_dimension("height"))},
+                       {"estimatedWidth", Value(estimated_dimension("width"))}};
+    if (full_span) {
+      meta.emplace("fullSpan", Value(true));
+    }
+    return Value(std::move(meta));
   }
 
   static const Value::Array& Rows(const ListModel& model, const Value& state) {
@@ -906,7 +914,7 @@ struct TemplateAssembler::Impl {
           Fail(node.id + ".props." + name + " " + error);
         }
         if (node.type == ComponentType::kDivider || node.type == ComponentType::kSwitch ||
-            node.type == ComponentType::kSlider) {
+            node.type == ComponentType::kSlider || node.type == ComponentType::kTabs) {
           auto status = entry.ApplyProperty(PropertyDomain::kProps, name, value);
           if (!status.ok()) {
             Fail(node.id + ".props." + name + " " + status.message());
@@ -951,6 +959,9 @@ struct TemplateAssembler::Impl {
               Fail(node.id + ".props.orientation must be vertical or horizontal");
             }
             entry.list_orientation = std::get<std::string>(value.storage());
+            break;
+          case PropertyId::kSpanCount:
+            entry.span_count = std::max(1, static_cast<int>(std::get<double>(value.storage())));
             break;
           case PropertyId::kUrl:
             entry.url = std::get<std::string>(value.storage());
@@ -1999,6 +2010,11 @@ std::string TemplateAssembler::Dispatch(std::string_view handle, std::string_vie
       if (!value || !value->IsNumber() || !std::isfinite(value->GetDouble())) {
         Fail("slider payload.value must be a number");
       }
+    } else if (target->type == ComponentType::kTabs && target_binding.name == "change") {
+      auto index = Field(event_payload, "index");
+      if (!index || !index->IsNumber() || !std::isfinite(index->GetDouble())) {
+        Fail("tabs payload.index must be a number");
+      }
     } else if (target_binding.name == "change") {
       if (target->disabled) {
         Fail("change target is disabled");
@@ -2178,6 +2194,7 @@ std::string TemplateAssembler::RenderTree() const {
       }
       if (entry.type == ComponentType::kSlider || entry.type == ComponentType::kSwitch ||
           entry.type == ComponentType::kDivider || entry.type == ComponentType::kRichText ||
+          entry.type == ComponentType::kTabs ||
           (entry.type == ComponentType::kList && entry.virtual_list)) {
         json::Document props_json;
         auto props = ToJson(Value(entry.Props()), props_json.GetAllocator());

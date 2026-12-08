@@ -19,7 +19,7 @@ export const generatedComponents = {
   Icon: { children: false, support: 'placeholder', nodeFields: [] },
   Modal: { children: false, support: 'placeholder', nodeFields: [] },
   Slider: { children: false, support: 'implemented', nodeFields: [] },
-  Tabs: { children: false, support: 'placeholder', nodeFields: [] },
+  Tabs: { children: true, support: 'implemented', nodeFields: [] },
   TextField: { children: false, support: 'implemented', nodeFields: [] },
   Video: { children: false, support: 'placeholder', nodeFields: [] },
   RichText: { children: false, support: 'implemented', nodeFields: [] },

@@ -101,6 +101,13 @@ enum class PropertyId : uint8_t {
   kThumbColor,
   kActiveTrackColor,
   kInactiveTrackColor,
+  kSpanCount,
+  kSelectedIndex,
+  kTitles,
+  kTabBarHeight,
+  kIndicatorColor,
+  kActiveTextColor,
+  kInactiveTextColor,
 };
 enum class PropertyValueType : uint8_t {
   kDisplay,

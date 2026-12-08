@@ -131,6 +131,16 @@
         "shadow"
       ]
     },
+    "Tabs": {
+      "groups": [
+        "tabsInput",
+        "tabsAppearance",
+        "box",
+        "containerAppearance",
+        "border",
+        "shadow"
+      ]
+    },
     "Text": {
       "groups": [
         "textContent",
@@ -386,6 +396,9 @@
         },
         "scrollBarEnable": {
           "type": "boolean"
+        },
+        "spanCount": {
+          "type": "integer"
         }
       }
     },
@@ -396,6 +409,9 @@
         },
         "scrollBarEnable": {
           "type": "boolean"
+        },
+        "spanCount": {
+          "type": "integer"
         }
       }
     },
@@ -487,6 +503,35 @@
         },
         "description": {
           "type": "string"
+        },
+        "changeAction": {
+          "type": "string"
+        }
+      }
+    },
+    "tabsAppearance": {
+      "style": {
+        "indicatorColor": {
+          "type": "string"
+        },
+        "activeTextColor": {
+          "type": "string"
+        },
+        "inactiveTextColor": {
+          "type": "string"
+        }
+      }
+    },
+    "tabsInput": {
+      "props": {
+        "selectedIndex": {
+          "type": "integer"
+        },
+        "titles": {
+          "type": "string"
+        },
+        "tabBarHeight": {
+          "type": "number"
         },
         "changeAction": {
           "type": "string"
@@ -859,6 +904,7 @@
     "List": [
       "orientation",
       "scrollBarEnable",
+      "spanCount",
       "padding",
       "gap",
       "overflow",
@@ -1090,6 +1136,47 @@
       "borderLeftStyle",
       "boxShadow"
     ],
+    "Tabs": [
+      "selectedIndex",
+      "titles",
+      "tabBarHeight",
+      "changeAction",
+      "indicatorColor",
+      "activeTextColor",
+      "inactiveTextColor",
+      "padding",
+      "gap",
+      "overflow",
+      "position",
+      "top",
+      "right",
+      "bottom",
+      "left",
+      "opacity",
+      "display",
+      "backgroundColor",
+      "borderRadius",
+      "borderTopLeftRadius",
+      "borderTopRightRadius",
+      "borderBottomRightRadius",
+      "borderBottomLeftRadius",
+      "borderWidth",
+      "borderTopWidth",
+      "borderRightWidth",
+      "borderBottomWidth",
+      "borderLeftWidth",
+      "borderColor",
+      "borderTopColor",
+      "borderRightColor",
+      "borderBottomColor",
+      "borderLeftColor",
+      "borderStyle",
+      "borderTopStyle",
+      "borderRightStyle",
+      "borderBottomStyle",
+      "borderLeftStyle",
+      "boxShadow"
+    ],
     "Text": [
       "text",
       "fontSize",
@@ -1231,7 +1318,7 @@
     "catalog/components/scroll.ts": "5c41dbb58f37c6066057f5eb6db533d9f85616c1d70137e0ccda29563702e33d",
     "catalog/components/slider.ts": "8271a199f37e782f85f04866b689edea6f45b3b8d72d344b969c2eec153e6907",
     "catalog/components/switch.ts": "7759f588cfa565fe5344446833b5c768d3501c555ff82738711adf3a7a976eb2",
-    "catalog/components/tabs.ts": "dec48f9373cbe08f0d4e40746aae2692e34fd3a4645815d5abc559b6c690d138",
+    "catalog/components/tabs.ts": "2499e9f07ddafd0f1dee92754e1c7c851f7fb368b3136f50f0148cd7206f78de",
     "catalog/components/text.ts": "13e7e6162ed030a756f0764fcfa3ab3cd7d4836bdd16908377fed3f287ca5686",
     "catalog/components/textField.ts": "4c10b517b4f268f7b4656fdc5a34f5042af6aa57aa0559e7d1831ffd6e99834f",
     "catalog/components/video.ts": "55f40f9e823d2d87f7a4f1a3c089476b94790d70b5fb0ff21af914f00fb50c13",
@@ -1247,7 +1334,7 @@
     "catalog/shared/imageInput.ts": "f1f3b877027bb64961e1c670e011a27ea7c0a1ad831ce68baf39b20ed26ba73f",
     "catalog/shared/inputText.ts": "88b1a22fc5811aa87373686bc198757b282e7818eba645aa6451b983c8f9f383",
     "catalog/shared/listInput.ts": "ac77f041f460a0f7b9d92f380cb69249ad9c4550113ce33b1cf7a4d5bcaa5983",
-    "catalog/shared/listRender.ts": "9a4cede3c06619f7bfeba657b190a6f3c405188ed425ef49847ef45cf04c1c2b",
+    "catalog/shared/listRender.ts": "18868e1d68a736353876fb5219a7af013e2c83b3301951869f4a120e51691456",
     "catalog/shared/richTextContent.ts": "c2cd3baa7a65449cb2882a01f9bbc9e82f68c0325798f88525f270c3b5cb0c7c",
     "catalog/shared/scrollInput.ts": "44dc794031b82f55b2f0730e8a138b827a3d633aaaf6644dde23a44f09d2310b",
     "catalog/shared/shadow.ts": "440f73608e08213988b80eb1fb8854808b4e1550fc2f0f25cca6af751ae29ac6",
@@ -1255,6 +1342,8 @@
     "catalog/shared/sliderInput.ts": "ad83e3dbadaf2ef973dcba68cbd6f9f1e887477abd0fb611966d0ba9755f64b4",
     "catalog/shared/switchAppearance.ts": "be6f500eef03102a40904eae5eb7858474e37a9b43b3cda136528048ef551ba5",
     "catalog/shared/switchInput.ts": "e378912f3b138d598de1c488b3f612c42e10d7e20c6b173d661abf6797c6d32d",
+    "catalog/shared/tabsAppearance.ts": "0d15b30faf3b123470e28a48d3b2c319b4f7b87c252d37d1f88e18ee763e373f",
+    "catalog/shared/tabsInput.ts": "fe28caf6985d69675b4930a318837d7963411215a7a10b911360880f6badf69c",
     "catalog/shared/textBase.ts": "f3fadf927fa58751f68a9b10bfb1895e6d701851debdc020be3c8c20c985616e",
     "catalog/shared/textColor.ts": "6338d0cde5eeb60a4337fef16e90b59d54b4026c40dcbd9e1cf00e8f4d311f14",
     "catalog/shared/textContent.ts": "9440adccad6cec9513bb723c80777d39dbdb2ef8613ed97d3d095f002b5b458e",
@@ -1269,7 +1358,7 @@
     "tools/codegen/swift.mustache": "c94675fe6fbbdbf6cb7710be61e97fb152a06f83bb472f822fa1d8acce3241e3"
   },
   "nativeOutputs": {
-    "platform/apple/swift/TXGeneratedComponentTypes.swift": "e72eb36d6a85bb6221b654c79fad92672af4dc272cb45340301a9f9ac6d026c6",
-    "platform/android/library/src/main/java/com/templatex/android/TXGeneratedComponentTypes.kt": "8aaa9fe8e58bc9704455842e7c19f402c985557d4863d9dea9a02080615c5c67"
+    "platform/apple/swift/TXGeneratedComponentTypes.swift": "27b34ac828b255251cf4b3ed0c74be8b498cb9005008cdbdfd55f6a44a17aee4",
+    "platform/android/library/src/main/java/com/templatex/android/TXGeneratedComponentTypes.kt": "c00036502384f6478681c759421fc0c9f75c68f9db34f25eac71b4a3b499ad1f"
   }
 }

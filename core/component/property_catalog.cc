@@ -82,6 +82,20 @@ constexpr std::array kProperties = {
                        PropertyValueType::kBoolean, UpdateScope::kPaint},
     PropertyDefinition{PropertyId::kOrientation, "orientation", PropertyDomain::kProps,
                        PropertyValueType::kString, UpdateScope::kLayout},
+    PropertyDefinition{PropertyId::kSpanCount, "spanCount", PropertyDomain::kProps,
+                       PropertyValueType::kNumber, UpdateScope::kLayout},
+    PropertyDefinition{PropertyId::kSelectedIndex, "selectedIndex", PropertyDomain::kProps,
+                       PropertyValueType::kNumber, UpdateScope::kPaint},
+    PropertyDefinition{PropertyId::kTitles, "titles", PropertyDomain::kProps,
+                       PropertyValueType::kString, UpdateScope::kPaint},
+    PropertyDefinition{PropertyId::kTabBarHeight, "tabBarHeight", PropertyDomain::kProps,
+                       PropertyValueType::kLength, UpdateScope::kLayout},
+    PropertyDefinition{PropertyId::kIndicatorColor, "indicatorColor", PropertyDomain::kStyle,
+                       PropertyValueType::kColor, UpdateScope::kPaint},
+    PropertyDefinition{PropertyId::kActiveTextColor, "activeTextColor", PropertyDomain::kStyle,
+                       PropertyValueType::kColor, UpdateScope::kPaint},
+    PropertyDefinition{PropertyId::kInactiveTextColor, "inactiveTextColor", PropertyDomain::kStyle,
+                       PropertyValueType::kColor, UpdateScope::kPaint},
     PropertyDefinition{PropertyId::kUrl, "url", PropertyDomain::kProps, PropertyValueType::kString,
                        UpdateScope::kPaint},
     PropertyDefinition{PropertyId::kDescription, "description", PropertyDomain::kProps,
@@ -313,6 +327,9 @@ const EventDefinition* FindEvent(ComponentType component, std::string_view name)
   static constexpr EventDefinition kChangeEnd{"changeEnd", EventPayloadType::kObject};
   if (component == ComponentType::kSlider && name == kChangeEnd.name) {
     return &kChangeEnd;
+  }
+  if (component == ComponentType::kTabs && name == kChange.name) {
+    return &kChange;
   }
   if (component == ComponentType::kCheckBox || component == ComponentType::kSwitch ||
       component == ComponentType::kSlider) {

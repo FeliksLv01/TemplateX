@@ -58,6 +58,7 @@ class TXPlatformUI {
         case "Card": return TXCardUI(node)
         case "List": return TXListUI(node)
         case "Scroll": return TXScrollUI(node)
+        case "Tabs": return TXTabsUI(node)
         case "View", "Row", "Column": return TXPlatformUI(node)
         default: return TXCustomUI(node)
         }

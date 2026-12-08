@@ -88,6 +88,22 @@ public final class TXNativeRenderer: NSObject {
             list.visibleWindowMiss = { [weak self] in self?.visibleWindowMiss(id, $0) }
             list.cellSize = { [weak self] id in self?.uis[id]?.node.frame.size ?? .zero }
             list.requestWindow = { [weak self] id, first, count in self?.setListWindow(id, first, count) }
+            list.onNestedScroll = { [weak self, weak list] sv in
+                guard let self, let list else { return }
+                self.findAncestorScroll(of: list.node)?.handleInnerDidScroll(sv)
+            }
+        }
+        if let tabs = ui as? TXTabsUI {
+            let id = ui.node.id
+            tabs.onChange = { [weak self, weak tabs] index in
+                guard let self, !self.closed, let tabs, self.uis[id] === tabs,
+                    !tabs.node.typed.tabsProperties.changeAction.isEmpty,
+                    let data = try? JSONSerialization.data(withJSONObject: ["index": index]),
+                    let payload = String(data: data, encoding: .utf8)
+                else { return }
+                self.dispatch(id, tabs.node.typed.tabsProperties.changeAction, payload)
+            }
+            findAncestorScroll(of: tabs.node)?.attachNestedTabs(tabs)
         }
         if let rich = view as? TXNativeRichTextView {
             let id = ui.node.id
@@ -176,6 +192,15 @@ public final class TXNativeRenderer: NSObject {
             styler: styler, interaction: interaction, components: components,
             requiresEventHandle: requiresEventHandle)
         return view
+    }
+
+    private func findAncestorScroll(of node: TXRenderNode) -> TXScrollUI? {
+        var ancestorID = node.parent
+        while let id = ancestorID, let ancestor = uis[id] {
+            if let scroll = ancestor as? TXScrollUI { return scroll }
+            ancestorID = ancestor.node.parent
+        }
+        return nil
     }
 
     private func isDeferred(_ node: TXRenderNode) -> Bool {
@@ -293,6 +318,9 @@ public final class TXNativeRenderer: NSObject {
                     }
                     parent.children.insert(childID, at: index)
                     child.parent = parentID
+                    if let tabs = childUI as? TXTabsUI {
+                        findAncestorScroll(of: tabs.node)?.attachNestedTabs(tabs)
+                    }
                     mark(parentUI, .full)
                     mark(childUI, .full)
                     if (parentUI as? TXListUI)?.isVirtual != true
@@ -345,16 +373,20 @@ public final class TXNativeRenderer: NSObject {
                     let oldFrame = node.frame
                     node.frame = frame
                     if oldFrame != frame, let parent = node.parent,
-                        let parentUI = uis[parent], parentUI is TXScrollUI || parentUI is TXListUI
+                        let parentUI = uis[parent], parentUI is TXScrollUI || parentUI is TXListUI || parentUI is TXTabsUI
                     {
                         mark(parentUI, .content)
                     }
+                    let isTabPage = node.parent.flatMap({ uis[$0] is TXTabsUI }) == true
                     if let view = ui.view {
-                        view.frame =
-                            node.parent.flatMap({ uis[$0] as? TXListUI })?.isVirtual == true
-                            ? CGRect(origin: .zero, size: frame.size) : frame
+                        if !isTabPage {
+                            view.frame =
+                                node.parent.flatMap({ uis[$0] as? TXListUI })?.isVirtual == true
+                                ? CGRect(origin: .zero, size: frame.size) : frame
+                        }
                     } else if !isDeferred(node) {
-                        try materialize(ui).frame = frame
+                        let materialized = try materialize(ui)
+                        if !isTabPage { materialized.frame = frame }
                     }
                     if oldFrame.size != frame.size || components.supports(node.type)
                         || (oldFrame.origin != frame.origin && node.typed.boxShadow != nil)

@@ -353,9 +353,45 @@ std::string LayoutContext::Render(float requested_width, TextMeasureCallback cal
         node.custom_type = data.custom_type;
         node.layout = data.layout;
         node.layout.scroll_container = data.type == ComponentType::kScroll;
-        if (!record.parent.empty() &&
-            impl_->nodes.at(record.parent)->data.type == ComponentType::kScroll) {
-          node.layout.flex_shrink = 0;
+        if (!record.parent.empty()) {
+          const auto& parent_data = impl_->nodes.at(record.parent)->data;
+          if (parent_data.type == ComponentType::kScroll) {
+            node.layout.flex_shrink = 0;
+          } else if (parent_data.type == ComponentType::kTabs) {
+            const float bar_h = static_cast<float>(parent_data.Controls().tab_bar_height);
+            node.layout.absolute = true;
+            node.layout.inset = {bar_h, 0.0f, 0.0f, 0.0f};
+          } else if (parent_data.type == ComponentType::kList && parent_data.span_count > 1 &&
+                     parent_data.list_orientation == "vertical" && !node.layout.width) {
+            bool is_full_span = false;
+            const auto& items = parent_data.list_items.Get();
+            for (const auto& item_val : items) {
+              const auto* obj = std::get_if<Value::Object>(&item_val.storage());
+              if (!obj) continue;
+              auto id_it = obj->find("id");
+              if (id_it != obj->end() &&
+                  std::holds_alternative<std::string>(id_it->second.storage()) &&
+                  std::get<std::string>(id_it->second.storage()) == id) {
+                auto fs_it = obj->find("fullSpan");
+                is_full_span = fs_it != obj->end() &&
+                               std::holds_alternative<bool>(fs_it->second.storage()) &&
+                               std::get<bool>(fs_it->second.storage());
+                break;
+              }
+            }
+            const float list_w = parent_data.layout.width.value_or(requested_width);
+            const float inner_w =
+                std::max(1.0f, list_w - parent_data.layout.padding * 2.0f -
+                                   parent_data.layout.border[1] - parent_data.layout.border[3]);
+            if (is_full_span) {
+              node.layout.width = inner_w;
+            } else {
+              const float cols = static_cast<float>(parent_data.span_count);
+              const float col_w =
+                  std::max(1.0f, (inner_w - parent_data.layout.gap * (cols - 1.0f)) / cols);
+              node.layout.width = col_w;
+            }
+          }
         }
         if (data.type == ComponentType::kRichText || data.type == ComponentType::kText ||
             data.type == ComponentType::kTextField) {

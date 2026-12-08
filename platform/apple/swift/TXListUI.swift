@@ -4,10 +4,14 @@ import UIKit
 final class TXListUI: TXPlatformUI {
     var isVirtual: Bool { node.virtualList }
     var isHorizontal: Bool { node.typed.listProperties.orientation == "horizontal" }
+    var spanCount: Int { max(1, Int(node.typed.listProperties.spanCount)) }
+    var isWaterfall: Bool { !isHorizontal && spanCount > 1 }
     var cellView: ((String) throws -> UIView)?
     var cellSize: ((String) -> CGSize)?
     var requestWindow: ((String, Int, Int) -> Void)?
     var visibleWindowMiss: ((Bool) -> Void)?
+    var onNestedScroll: ((UIScrollView) -> Void)?
+    var scrollViewForNested: UIScrollView { collectionView }
     var itemCount: Int { isVirtual ? displayedItems.count : node.children.count }
     func id(at index: Int) -> String {
         isVirtual ? displayedItems[index].id : node.children[index]
@@ -17,14 +21,25 @@ final class TXListUI: TXPlatformUI {
     fileprivate var displayedItems: [TXListItem] = []
     fileprivate var availableChildren = Set<String>()
     private var previousOrientation = "vertical"
+    private var previousSpanCount = 1
     private var previousCrossSize: CGFloat = 0
 
-    fileprivate lazy var collectionView: UICollectionView = {
+    private lazy var flowLayout: UICollectionViewFlowLayout = {
         let layout = UICollectionViewFlowLayout()
         layout.scrollDirection = .vertical
         layout.minimumLineSpacing = 0
         layout.minimumInteritemSpacing = 0
-        let view = UICollectionView(frame: .zero, collectionViewLayout: layout)
+        return layout
+    }()
+
+    private lazy var waterfallLayout: TXWaterfallLayout = {
+        let layout = TXWaterfallLayout()
+        layout.delegate = coordinator
+        return layout
+    }()
+
+    fileprivate lazy var collectionView: UICollectionView = {
+        let view = UICollectionView(frame: .zero, collectionViewLayout: flowLayout)
         view.backgroundColor = .clear
         view.contentInsetAdjustmentBehavior = .never
         view.showsVerticalScrollIndicator = true
@@ -45,23 +60,34 @@ final class TXListUI: TXPlatformUI {
         collectionView.showsVerticalScrollIndicator = enabled && !isHorizontal
         coordinator.isApplying = true
         defer { coordinator.isApplying = false }
-        let layout = collectionView.collectionViewLayout as! UICollectionViewFlowLayout
         let padding = CGFloat(node.typed.padding)
         let borderInsets = border.contentInsets(style: node.typed)
-        layout.sectionInset = UIEdgeInsets(
+        let insets = UIEdgeInsets(
             top: padding + borderInsets.top, left: padding + borderInsets.left,
             bottom: padding + borderInsets.bottom, right: padding + borderInsets.right)
-        layout.minimumLineSpacing = CGFloat(node.typed.gap)
-        layout.minimumInteritemSpacing = CGFloat(node.typed.gap)
-        let direction: UICollectionView.ScrollDirection = isHorizontal ? .horizontal : .vertical
+        let gap = CGFloat(node.typed.gap)
+        let targetLayout: UICollectionViewLayout = isWaterfall ? waterfallLayout : flowLayout
+        if collectionView.collectionViewLayout !== targetLayout {
+            collectionView.setCollectionViewLayout(targetLayout, animated: false)
+        }
+        if isWaterfall {
+            waterfallLayout.sectionInset = insets
+            waterfallLayout.minimumLineSpacing = gap
+            waterfallLayout.minimumInteritemSpacing = gap
+        } else {
+            flowLayout.sectionInset = insets
+            flowLayout.minimumLineSpacing = gap
+            flowLayout.minimumInteritemSpacing = gap
+            let direction: UICollectionView.ScrollDirection = isHorizontal ? .horizontal : .vertical
+            if flowLayout.scrollDirection != direction { flowLayout.scrollDirection = direction }
+        }
         let orientationChanged = previousOrientation != node.typed.listProperties.orientation
+        let spanChanged = previousSpanCount != spanCount
         let crossSize = isHorizontal ? node.frame.height : node.frame.width
-        if orientationChanged || previousCrossSize != crossSize { coordinator.clearSizes() }
+        if orientationChanged || spanChanged || previousCrossSize != crossSize { coordinator.clearSizes() }
         previousCrossSize = crossSize
-        let metadataChanged =
-            displayedItems != node.listItems || previousOrientation != node.typed.listProperties.orientation
-        if layout.scrollDirection != direction { layout.scrollDirection = direction }
-        let reset = node.children.isEmpty || orientationChanged
+        let metadataChanged = displayedItems != node.listItems || orientationChanged || spanChanged
+        let reset = node.children.isEmpty || orientationChanged || spanChanged
         if reset {
             coordinator.resetWindow()
             coordinator.clearSizes()
@@ -73,6 +99,7 @@ final class TXListUI: TXPlatformUI {
         let currentChildren = Set(node.children)
         let newlyAvailable = currentChildren.subtracting(availableChildren)
         previousOrientation = node.typed.listProperties.orientation
+        previousSpanCount = spanCount
         availableChildren = currentChildren
         coordinator.preloaded = coordinator.preloaded.intersection(node.children)
         if node.children.isEmpty { coordinator.resetWindow() }
@@ -95,7 +122,7 @@ final class TXListUI: TXPlatformUI {
                 collectionView.reloadData()
             }
         }
-        if sizesChanged { layout.invalidateLayout() }
+        if sizesChanged { collectionView.collectionViewLayout.invalidateLayout() }
         collectionView.layoutIfNeeded()
         if metadataChanged || sizesChanged { coordinator.restoreAnchor(anchor) }
         collectionView.layoutIfNeeded()
@@ -138,7 +165,7 @@ private final class TXListCell: UICollectionViewCell {
 
 @MainActor
 private final class TXListCoordinator: NSObject, UICollectionViewDataSource, UICollectionViewDelegateFlowLayout,
-    UICollectionViewDataSourcePrefetching
+    UICollectionViewDataSourcePrefetching, TXWaterfallLayoutDelegate
 {
     private weak var owner: TXListUI?
     var isApplying = false
@@ -274,6 +301,24 @@ private final class TXListCoordinator: NSObject, UICollectionViewDataSource, UIC
         }
     }
 
+    func waterfallSpanCount(in layout: TXWaterfallLayout) -> Int {
+        owner?.spanCount ?? 1
+    }
+
+    func waterfallIsFullSpan(in layout: TXWaterfallLayout, at indexPath: IndexPath) -> Bool {
+        guard let owner, owner.displayedItems.indices.contains(indexPath.item) else { return false }
+        return owner.displayedItems[indexPath.item].fullSpan
+    }
+
+    func waterfallHeight(in layout: TXWaterfallLayout, at indexPath: IndexPath, columnWidth: CGFloat) -> CGFloat {
+        guard let owner else { return 44 }
+        let id = owner.id(at: indexPath.item)
+        let measured = measuredSizes[id] ?? owner.cellSize?(id) ?? .zero
+        let estimate =
+            owner.displayedItems.indices.contains(indexPath.item) ? owner.displayedItems[indexPath.item] : nil
+        return max(1, measured.height > 0 ? measured.height : estimate?.estimatedHeight ?? 44)
+    }
+
     func collectionView(
         _ collectionView: UICollectionView, layout collectionViewLayout: UICollectionViewLayout,
         sizeForItemAt indexPath: IndexPath
@@ -404,6 +449,7 @@ private final class TXListCoordinator: NSObject, UICollectionViewDataSource, UIC
     private var ownerItemsEmpty: Bool { owner?.itemCount == 0 }
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
         guard !isApplying, let owner else { return }
+        owner.onNestedScroll?(scrollView)
         let offset = owner.isHorizontal ? scrollView.contentOffset.x : scrollView.contentOffset.y
         let direction = offset - (lastOffset ?? offset)
         lastOffset = offset

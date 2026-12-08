@@ -317,6 +317,7 @@ struct TXGeneratedImageProperties {
 struct TXGeneratedListProperties {
     let orientation: String
     let scrollBarEnable: Bool
+    let spanCount: Int
     let padding: CGFloat
     let gap: CGFloat
     let overflow: String
@@ -520,6 +521,48 @@ struct TXGeneratedSwitchProperties {
     let onColor: String
     let offColor: String
     let thumbColor: String
+    let padding: CGFloat
+    let gap: CGFloat
+    let overflow: String
+    let position: String
+    let top: CGFloat?
+    let right: CGFloat?
+    let bottom: CGFloat?
+    let left: CGFloat?
+    let opacity: CGFloat
+    let display: String
+    let backgroundColor: String
+    let borderRadius: [TXCornerRadius]?
+    let borderTopLeftRadius: TXCornerRadius?
+    let borderTopRightRadius: TXCornerRadius?
+    let borderBottomRightRadius: TXCornerRadius?
+    let borderBottomLeftRadius: TXCornerRadius?
+    let borderWidth: [CGFloat]?
+    let borderTopWidth: CGFloat?
+    let borderRightWidth: CGFloat?
+    let borderBottomWidth: CGFloat?
+    let borderLeftWidth: CGFloat?
+    let borderColor: [String]?
+    let borderTopColor: String?
+    let borderRightColor: String?
+    let borderBottomColor: String?
+    let borderLeftColor: String?
+    let borderStyle: [String]?
+    let borderTopStyle: String?
+    let borderRightStyle: String?
+    let borderBottomStyle: String?
+    let borderLeftStyle: String?
+    let boxShadow: [TXShadowLayer]?
+}
+
+struct TXGeneratedTabsProperties {
+    let selectedIndex: Int
+    let titles: String
+    let tabBarHeight: CGFloat
+    let changeAction: String
+    let indicatorColor: String
+    let activeTextColor: String
+    let inactiveTextColor: String
     let padding: CGFloat
     let gap: CGFloat
     let overflow: String

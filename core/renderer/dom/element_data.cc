@@ -179,6 +179,7 @@ void ElementData::VisitPropertyChanges(PropertyDomain domain, const ElementData*
     }
     if (type == ComponentType::kList) {
       field("virtualList", &ElementData::virtual_list, virtual_list, old && old->virtual_list);
+      field("spanCount", &ElementData::span_count);
       changed("listItems", list_items.Snapshot(), virtual_list, old && old->virtual_list,
               old && old->list_items == list_items);
     }
@@ -197,6 +198,12 @@ void ElementData::VisitPropertyChanges(PropertyDomain domain, const ElementData*
       control_field("axis", &ControlData::axis);
       control_field("thickness", &ControlData::thickness);
       control_field("color", &ControlData::divider_color);
+    }
+    if (type == ComponentType::kTabs) {
+      optional_text("changeAction", &ElementData::change_action);
+      control_field("selectedIndex", &ControlData::selected_index);
+      control_field("titles", &ControlData::titles);
+      control_field("tabBarHeight", &ControlData::tab_bar_height);
     }
     if (type == ComponentType::kSlider || type == ComponentType::kSwitch) {
       optional_text("changeAction", &ElementData::change_action);
@@ -306,6 +313,16 @@ void ElementData::VisitPropertyChanges(PropertyDomain domain, const ElementData*
       tint("inactiveTrackColor", &ControlData::inactive_track_color);
     }
   }
+  if (type == ComponentType::kTabs) {
+    auto tab_color = [&](std::string_view name, auto member) {
+      const auto& current = Controls().*member;
+      changed(name, current, !current.empty(), old && !(old->Controls().*member).empty(),
+              old && current == old->Controls().*member);
+    };
+    tab_color("indicatorColor", &ControlData::indicator_color);
+    tab_color("activeTextColor", &ControlData::active_text_color);
+    tab_color("inactiveTextColor", &ControlData::inactive_text_color);
+  }
   optional_text("backgroundColor", &ElementData::background_color);
   optional_text("color", &ElementData::color);
   if (type == ComponentType::kCheckBox) {
@@ -393,7 +410,7 @@ Status ElementData::ApplyProperty(PropertyDomain domain, std::string_view name,
   }
   if (domain == PropertyDomain::kProps &&
       (type == ComponentType::kCheckBox || type == ComponentType::kSlider ||
-       type == ComponentType::kSwitch) &&
+       type == ComponentType::kSwitch || type == ComponentType::kTabs) &&
       (name == "changeAction" || (type == ComponentType::kSlider && name == "changeEndAction"))) {
     if (value && !std::get_if<std::string>(&value->storage())) {
       return Status::InvalidArgument("invalid change event handle");
@@ -489,6 +506,36 @@ Status ElementData::ApplyProperty(PropertyDomain domain, std::string_view name,
       return Status::Ok();
     case PropertyId::kInactiveTrackColor:
       MutableControls().inactive_track_color = value ? std::get<std::string>(value->storage()) : "";
+      return Status::Ok();
+    case PropertyId::kSpanCount: {
+      const int next = value ? static_cast<int>(std::get<double>(value->storage())) : 1;
+      span_count = next < 1 ? 1 : next;
+      return Status::Ok();
+    }
+    case PropertyId::kSelectedIndex: {
+      const int next = value ? static_cast<int>(std::get<double>(value->storage())) : 0;
+      MutableControls().selected_index = next < 0 ? 0 : next;
+      return Status::Ok();
+    }
+    case PropertyId::kTitles:
+      MutableControls().titles = value ? std::get<std::string>(value->storage()) : "";
+      return Status::Ok();
+    case PropertyId::kTabBarHeight: {
+      const double h = value ? std::get<double>(value->storage()) : 44.0;
+      MutableControls().tab_bar_height = h > 0 ? h : 44.0;
+      return Status::Ok();
+    }
+    case PropertyId::kIndicatorColor:
+      MutableControls().indicator_color =
+          value ? std::get<std::string>(value->storage()) : "#FF2442";
+      return Status::Ok();
+    case PropertyId::kActiveTextColor:
+      MutableControls().active_text_color =
+          value ? std::get<std::string>(value->storage()) : "#1F2329";
+      return Status::Ok();
+    case PropertyId::kInactiveTextColor:
+      MutableControls().inactive_text_color =
+          value ? std::get<std::string>(value->storage()) : "#8F959E";
       return Status::Ok();
     default:
       break;
