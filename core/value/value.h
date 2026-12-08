@@ -4,10 +4,14 @@
 #include <cstddef>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
+
+#include "core/base/overloaded.h"
 
 namespace templatex {
 
@@ -33,6 +37,42 @@ class Value final {
 
   explicit Value(Object value) : storage_(std::make_shared<Storage>(std::move(value))) {}
 
+  template <class T>
+  [[nodiscard]] bool Is() const {
+    return std::holds_alternative<T>(storage());
+  }
+
+  template <class T>
+  [[nodiscard]] const T* As() const {
+    return std::get_if<T>(&storage());
+  }
+
+  [[nodiscard]] std::optional<bool> AsBool() const {
+    if (auto p = As<bool>()) {
+      return *p;
+    }
+    return std::nullopt;
+  }
+
+  [[nodiscard]] std::optional<double> AsNumber() const {
+    if (auto p = As<double>()) {
+      return *p;
+    }
+    return std::nullopt;
+  }
+
+  [[nodiscard]] std::optional<std::string_view> AsString() const {
+    if (auto p = As<std::string>()) {
+      return *p;
+    }
+    return std::nullopt;
+  }
+
+  template <class... Fs>
+  decltype(auto) Visit(Fs&&... fs) const {
+    return std::visit(Overloaded{std::forward<Fs>(fs)...}, storage());
+  }
+
   bool is_null() const { return std::holds_alternative<std::monostate>(storage()); }
 
   const Storage& storage() const {
@@ -52,20 +92,20 @@ class Value final {
   }
 
   static Value ShallowCopy(const Value& source) {
-    if (const auto* array = std::get_if<Array>(&source.storage())) {
+    if (const auto* array = source.As<Array>()) {
       return Value(*array);
     }
-    if (const auto* object = std::get_if<Object>(&source.storage())) {
+    if (const auto* object = source.As<Object>()) {
       return Value(*object);
     }
     return source;
   }
 
   static Value Clone(const Value& source) {
-    if (const auto* text = std::get_if<std::string>(&source.storage())) {
+    if (const auto* text = source.As<std::string>()) {
       return Value(std::string(*text));
     }
-    if (const auto* array = std::get_if<Array>(&source.storage())) {
+    if (const auto* array = source.As<Array>()) {
       Array copy;
       copy.reserve(array->size());
       for (const auto& item : *array) {
@@ -73,7 +113,7 @@ class Value final {
       }
       return Value(std::move(copy));
     }
-    if (const auto* object = std::get_if<Object>(&source.storage())) {
+    if (const auto* object = source.As<Object>()) {
       Object copy;
       for (const auto& [key, item] : *object) {
         copy.emplace(key, Clone(item));

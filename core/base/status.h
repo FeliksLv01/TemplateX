@@ -14,7 +14,7 @@ enum class StatusCode {
   kInternal,
 };
 
-class Status final {
+class [[nodiscard]] Status final {
  public:
   Status() = default;
 

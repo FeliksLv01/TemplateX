@@ -1,10 +1,14 @@
 #include "core/component/property_catalog.h"
 
+#include <algorithm>
 #include <array>
-#include <cctype>
+#include <clocale>
 #include <cmath>
+#include <compare>
 #include <cstdlib>
-#include <sstream>
+#include <locale>
+
+#include "core/base/parse_utils.h"
 
 namespace templatex {
 namespace {
@@ -207,6 +211,54 @@ constexpr std::array kProperties = {
 };
 #include "core/component/generated_property_support.inc"
 
+template <typename T, size_t N, typename Key>
+consteval auto SortedIndex(const std::array<T, N>& definitions, Key key) {
+  std::array<const T*, N> index{};
+  for (size_t i = 0; i < N; ++i) {
+    index[i] = &definitions[i];
+  }
+  // Preserve declaration order among shared names such as props.orientation.
+  std::ranges::sort(index, [&](const T* left, const T* right) {
+    const auto order = key(left) <=> key(right);
+    return order == 0 ? left < right : order < 0;
+  });
+  return index;
+}
+
+constexpr auto ComponentKey = [](const ComponentDefinition* component) { return component->name; };
+constexpr auto PropertyKey = [](const PropertyDefinition* property) {
+  return std::pair{property->domain, property->name};
+};
+constexpr auto kComponentsByName = SortedIndex(components, ComponentKey);
+constexpr auto kPropertiesByName = SortedIndex(kProperties, PropertyKey);
+constexpr auto kComponentsByType = [] {
+  std::array<const ComponentDefinition*, 256> index{};
+  for (const auto& component : components) {
+    index[static_cast<uint8_t>(component.type)] = &component;
+  }
+  return index;
+}();
+
+std::optional<double> ParseStyleLength(std::string_view text) {
+  // Style strings historically accept the C locale's radix and hexadecimal strtod syntax.
+  // Decimal expressions always use a dot. Share their parser when both grammars agree.
+  text = text.substr(0, text.find('\0'));
+  std::optional<double> number;
+  if (std::string_view(std::localeconv()->decimal_point) == ".") {
+    number = ParseDouble(text);
+  }
+  if (!number) {
+    const std::string terminated(text);
+    char* end = nullptr;
+    const double parsed = std::strtod(terminated.c_str(), &end);
+    if (end == terminated.c_str() || *end || !std::isfinite(parsed)) {
+      return std::nullopt;
+    }
+    number = parsed;
+  }
+  return *number >= 0 && *number <= 10000 ? number : std::nullopt;
+}
+
 bool Supports(ComponentType component, PropertyId property) {
   if (auto generated = GeneratedSupports(component, property)) {
     return *generated;
@@ -222,21 +274,24 @@ bool Supports(ComponentType component, PropertyId property) {
 }  // namespace
 
 std::optional<BorderShorthand> ParseBorderShorthand(std::string_view input) {
-  std::istringstream stream{std::string(input)};
-  std::string part;
+  const std::locale locale;
+  const auto& spaces = std::use_facet<std::ctype<char>>(locale);
   BorderShorthand result;
   bool has_width = false;
   bool has_style = false;
   bool has_color = false;
-  while (stream >> part) {
+  while (!input.empty()) {
+    const auto* end = input.data() + input.size();
+    const auto* begin = spaces.scan_not(std::ctype_base::space, input.data(), end);
+    if (begin == end) {
+      break;
+    }
+    const auto* next = spaces.scan_is(std::ctype_base::space, begin, end);
+    std::string_view part(begin, next);
+    input.remove_prefix(next - input.data());
     if (part[0] == '#') {
-      if (has_color || (part.size() != 7 && part.size() != 9)) {
+      if (has_color || !IsValidHexColor(part)) {
         return std::nullopt;
-      }
-      for (size_t i = 1; i < part.size(); ++i) {
-        if (!std::isxdigit(static_cast<unsigned char>(part[i]))) {
-          return std::nullopt;
-        }
       }
       result.color = part;
       has_color = true;
@@ -253,14 +308,13 @@ std::optional<BorderShorthand> ParseBorderShorthand(std::string_view input) {
         return std::nullopt;
       }
       if (part.ends_with("px")) {
-        part.resize(part.size() - 2);
+        part.remove_suffix(2);
       }
-      char* end = nullptr;
-      const double width = std::strtod(part.c_str(), &end);
-      if (end == part.c_str() || *end || !std::isfinite(width) || width < 0 || width > 10000) {
+      const auto width = ParseStyleLength(part);
+      if (!width) {
         return std::nullopt;
       }
-      result.width = width;
+      result.width = *width;
       has_width = true;
     }
   }
@@ -268,12 +322,8 @@ std::optional<BorderShorthand> ParseBorderShorthand(std::string_view input) {
 }
 
 const ComponentDefinition* FindComponent(std::string_view name) {
-  for (const auto& definition : components) {
-    if (definition.name == name) {
-      return &definition;
-    }
-  }
-  return nullptr;
+  const auto it = std::ranges::lower_bound(kComponentsByName, name, {}, ComponentKey);
+  return it != kComponentsByName.end() && (*it)->name == name ? *it : nullptr;
 }
 
 bool IsCatalogPlatformComponent(std::string_view name) {
@@ -309,12 +359,8 @@ const PropertyDefinition* PropertyById(uint16_t id) {
 }
 
 std::string_view ComponentName(ComponentType type) {
-  for (const auto& definition : components) {
-    if (definition.type == type) {
-      return definition.name;
-    }
-  }
-  return {};
+  const auto* component = kComponentsByType[static_cast<uint8_t>(type)];
+  return component ? component->name : std::string_view{};
 }
 
 bool IsGestureEvent(std::string_view name) { return name == "press" || name == "longPress"; }
@@ -361,316 +407,293 @@ const EventDefinition* FindEvent(ComponentType component, std::string_view name)
 
 const PropertyDefinition* FindProperty(ComponentType component, PropertyDomain domain,
                                        std::string_view name) {
-  for (const auto& definition : components) {
-    if (definition.type == component && definition.support == ComponentSupport::kPlaceholder) {
-      return nullptr;
-    }
+  const auto* definition = kComponentsByType[static_cast<uint8_t>(component)];
+  if (definition && definition->support == ComponentSupport::kPlaceholder) {
+    return nullptr;
   }
-  for (const auto& property : kProperties) {
-    if (property.domain == domain && property.name == name && Supports(component, property.id)) {
-      return &property;
+  const auto key = std::pair{domain, name};
+  for (const auto* property : std::ranges::equal_range(kPropertiesByName, key, {}, PropertyKey)) {
+    if (Supports(component, property->id)) {
+      return property;
     }
   }
   return nullptr;
 }
 
+namespace {
+bool Reject(std::string* error, std::string message) {
+  if (error) {
+    *error = std::move(message);
+  }
+  return false;
+}
+
+bool InRange(const Value& value, double min, double max) {
+  const auto* number = value.As<double>();
+  return number && *number >= min && *number <= max;
+}
+
+bool IsWidth(const Value& value) { return InRange(value, 0, 10000); }
+
+bool IsKeyword(const Value& value, std::initializer_list<std::string_view> keywords) {
+  const auto* text = value.As<std::string>();
+  return text && std::ranges::find(keywords, *text) != keywords.end();
+}
+
+bool IsRadiusNumber(const Value& item) {
+  if (item.Is<double>()) {
+    return IsWidth(item);
+  }
+  auto text = item.As<std::string>();
+  if (!text || text->size() < 2 || text->back() != '%') {
+    return false;
+  }
+  return text->front() >= '0' && text->front() <= '9' &&
+         ParseStyleLength(std::string_view(*text).substr(0, text->size() - 1)).has_value();
+}
+
+bool IsCornerRadius(const Value& item) {
+  if (IsRadiusNumber(item)) {
+    return true;
+  }
+  auto pair = item.As<Value::Array>();
+  return pair && pair->size() == 2 && IsRadiusNumber((*pair)[0]) && IsRadiusNumber((*pair)[1]);
+}
+
+bool IsBorderColor(const Value& item) {
+  auto color = item.As<std::string>();
+  return color && IsValidHexColor(*color);
+}
+
+bool IsBorderStyle(const Value& item) {
+  return IsKeyword(item, {"solid", "dashed", "dotted", "double", "groove", "ridge", "inset",
+                          "outset", "hidden", "none"});
+}
+
+bool ValidSides(const Value& value, bool (*valid)(const Value&)) {
+  if (valid(value)) {
+    return true;
+  }
+  const auto* parts = value.As<Value::Array>();
+  return parts && !parts->empty() && parts->size() <= 4 && std::ranges::all_of(*parts, valid);
+}
+
+bool ValidateShadowLayer(const Value& layer, std::string* error) {
+  auto tuple = layer.As<Value::Array>();
+  if (!tuple || tuple->size() != 6) {
+    return Reject(error, "each shadow must have six values");
+  }
+
+  for (size_t i = 0; i < 4; ++i) {
+    if (!InRange((*tuple)[i], i == 2 ? 0 : -10000, 10000)) {
+      return Reject(error, "invalid shadow length");
+    }
+  }
+  auto inset = (*tuple)[4].As<double>();
+  if (!inset || (*inset != 0 && *inset != 1) || !IsBorderColor((*tuple)[5])) {
+    return Reject(error, "shadow requires inset 0/1 and #RRGGBB/#RRGGBBAA color");
+  }
+
+  return true;
+}
+
+bool ValidateBoxShadow(const Value& value, std::string* error) {
+  auto layers = value.As<Value::Array>();
+  if (!layers) {
+    return Reject(error, "must be an array of [x, y, blur, spread, inset, color]");
+  }
+
+  return std::ranges::all_of(*layers,
+                             [&](const Value& layer) { return ValidateShadowLayer(layer, error); });
+}
+
+bool ValidateRadiusShorthand(const Value& value, std::string* error) {
+  if (IsRadiusNumber(value)) {
+    return true;
+  }
+  auto corners = value.As<Value::Array>();
+  if (!corners || corners->empty() || corners->size() > 4) {
+    return Reject(error, "must be a number or 1 to 4 corner radii");
+  }
+
+  return std::ranges::all_of(*corners, IsCornerRadius) ||
+         Reject(error, "each corner must be a number or [horizontal, vertical]");
+}
+
+bool ValidateString(PropertyId id, const Value& value, std::string* error) {
+  if (id == PropertyId::kAxis || id == PropertyId::kDividerOrientation) {
+    return IsKeyword(value, {"vertical", "horizontal"}) || Reject(error, "invalid divider axis");
+  }
+  if (id == PropertyId::kShape) {
+    return IsKeyword(value, {"circle", "square"}) || Reject(error, "must be circle or square");
+  }
+  auto text = value.As<std::string>();
+  if (!text) {
+    return Reject(error, "must be string");
+  }
+  return id != PropertyId::kValue || text->find_first_of("\r\n") == std::string::npos ||
+         Reject(error, "must be single-line text");
+}
+
+bool ValidateSpanField(bool image, const std::string& key, const Value& item, std::string* error) {
+  if (key == "type") {
+    return true;
+  }
+  if (key == "action" || (image && key == "url") || (!image && key == "text")) {
+    return item.Is<std::string>() || Reject(error, "expected span string");
+  }
+  if (image && key == "align") {
+    return IsKeyword(item, {"baseline", "center", "top", "bottom"}) ||
+           Reject(error, "invalid image alignment");
+  }
+  if (!image && (key == "italic" || key == "underline" || key == "strikethrough")) {
+    return item.Is<bool>() || Reject(error, "expected boolean");
+  }
+  if (!image &&
+      (key == "fontSize" || key == "fontWeight" || key == "color" || key == "backgroundColor")) {
+    return ValidateProperty(*FindProperty(ComponentType::kText, PropertyDomain::kStyle, key), item,
+                            error);
+  }
+  if ((image &&
+       (key == "width" || key == "height" || key == "marginLeft" || key == "marginRight")) ||
+      (!image && key == "borderRadius")) {
+    return IsWidth(item) || Reject(error, "invalid span dimension");
+  }
+  return Reject(error, "unsupported span field: " + key);
+}
+
+bool ValidateSpan(const Value& span, std::string* error) {
+  const auto* fields = span.As<Value::Object>();
+  if (!fields || !fields->contains("type")) {
+    return Reject(error, "span requires type");
+  }
+  const auto* type = fields->at("type").As<std::string>();
+  if (!type || (*type != "image" && *type != "text")) {
+    return Reject(error, "invalid span type");
+  }
+  const bool image = *type == "image";
+  if (image ? !(fields->contains("url") && fields->contains("width") && fields->contains("height"))
+            : !fields->contains("text")) {
+    return Reject(error, "missing span content");
+  }
+  for (const auto& [key, item] : *fields) {
+    if (!ValidateSpanField(image, key, item, error)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool ValidateRichSpans(const Value& value, std::string* error) {
+  const auto* spans = value.As<Value::Array>();
+  if (!spans) {
+    return Reject(error, "expected spans array");
+  }
+
+  return std::ranges::all_of(*spans, [&](const Value& span) { return ValidateSpan(span, error); });
+}
+
+bool ValidateNumericRange(PropertyValueType type, const Value& value, std::string* error) {
+  auto number = value.As<double>();
+  if (!number || !std::isfinite(*number) ||
+      (type == PropertyValueType::kLetterSpacing ? (*number < -20 || *number > 100)
+                                                 : (*number < 0 || *number > 10000))) {
+    return Reject(error, type == PropertyValueType::kLetterSpacing ? "must be number in [-20,100]"
+                                                                   : "must be number in [0,10000]");
+  }
+  if (type == PropertyValueType::kLineHeight && *number > 512) {
+    return Reject(error, "must be number in [0,512]");
+  }
+  if (type == PropertyValueType::kAspectRatio && *number == 0) {
+    return Reject(error, "must be positive");
+  }
+  if (type == PropertyValueType::kFontSize && (*number < 1 || *number > 256)) {
+    return Reject(error, "must be number in [1,256]");
+  }
+  if (type == PropertyValueType::kFontWeight &&
+      (*number < 100 || *number > 900 || std::fmod(*number, 100) != 0)) {
+    return Reject(error, "must be 100, 200, ..., 900");
+  }
+  if (type == PropertyValueType::kMaxLines && (*number != std::floor(*number) || *number > 100)) {
+    return Reject(error, "must be integer in [0,100]");
+  }
+  return true;
+}
+
+}  // namespace
+
 bool ValidateProperty(const PropertyDefinition& property, const Value& value, std::string* error) {
-  auto reject = [&](std::string message) {
-    if (error) {
-      *error = std::move(message);
-    }
-    return false;
-  };
-  auto radius_number = [](const Value& item) {
-    auto n = std::get_if<double>(&item.storage());
-    if (n) {
-      return std::isfinite(*n) && *n >= 0 && *n <= 10000;
-    }
-    auto text = std::get_if<std::string>(&item.storage());
-    if (!text || text->size() < 2 || text->back() != '%') {
-      return false;
-    }
-    const auto number = text->substr(0, text->size() - 1);
-    if (number[0] < '0' || number[0] > '9') {
-      return false;
-    }
-    char* end = nullptr;
-    const double percent = std::strtod(number.c_str(), &end);
-    return end != number.c_str() && !*end && std::isfinite(percent) && percent >= 0 &&
-           percent <= 10000;
-  };
-  auto corner_radius = [&](const Value& item) {
-    if (radius_number(item)) {
-      return true;
-    }
-    auto pair = std::get_if<Value::Array>(&item.storage());
-    return pair && pair->size() == 2 && radius_number((*pair)[0]) && radius_number((*pair)[1]);
-  };
-  auto border_color = [](const Value& item) {
-    auto color = std::get_if<std::string>(&item.storage());
-    if (!color || (color->size() != 7 && color->size() != 9) || (*color)[0] != '#') {
-      return false;
-    }
-    for (size_t i = 1; i < color->size(); ++i) {
-      if (!std::isxdigit(static_cast<unsigned char>((*color)[i]))) {
-        return false;
-      }
-    }
-    return true;
-  };
-  auto border_style = [](const Value& item) {
-    auto name = std::get_if<std::string>(&item.storage());
-    if (!name) {
-      return false;
-    }
-    for (auto style : {"solid", "dashed", "dotted", "double", "groove", "ridge", "inset", "outset",
-                       "hidden", "none"}) {
-      if (*name == style) {
-        return true;
-      }
-    }
-    return false;
-  };
-  auto sides = [&](bool (*valid)(const Value&)) {
-    if (valid(value)) {
-      return true;
-    }
-    auto parts = std::get_if<Value::Array>(&value.storage());
-    if (!parts || parts->empty() || parts->size() > 4) {
-      return false;
-    }
-    for (const auto& part : *parts) {
-      if (!valid(part)) {
-        return false;
-      }
-    }
-    return true;
-  };
   switch (property.type) {
-    case PropertyValueType::kBoxShadow: {
-      auto layers = std::get_if<Value::Array>(&value.storage());
-      if (!layers) {
-        return reject("must be an array of [x, y, blur, spread, inset, color]");
-      }
-      for (const auto& layer : *layers) {
-        auto tuple = std::get_if<Value::Array>(&layer.storage());
-        if (!tuple || tuple->size() != 6) {
-          return reject("each shadow must have six values");
-        }
-        for (size_t i = 0; i < 4; ++i) {
-          auto n = std::get_if<double>(&(*tuple)[i].storage());
-          if (!n || !std::isfinite(*n) || (i == 2 && *n < 0) || std::abs(*n) > 10000) {
-            return reject("invalid shadow length");
-          }
-        }
-        auto inset = std::get_if<double>(&(*tuple)[4].storage());
-        if (!inset || (*inset != 0 && *inset != 1) || !border_color((*tuple)[5])) {
-          return reject("shadow requires inset 0/1 and #RRGGBB/#RRGGBBAA color");
-        }
-      }
-      return true;
-    }
+    case PropertyValueType::kBoxShadow:
+      return ValidateBoxShadow(value, error);
     case PropertyValueType::kBorderShorthand: {
-      auto shorthand = std::get_if<std::string>(&value.storage());
+      auto shorthand = value.As<std::string>();
       return (shorthand && ParseBorderShorthand(*shorthand)) ||
-             reject("must contain width, style and #RRGGBB/#RRGGBBAA color");
+             Reject(error, "must contain width, style and #RRGGBB/#RRGGBBAA color");
     }
     case PropertyValueType::kBorderWidths:
-      return sides(+[](const Value& item) {
-               auto n = std::get_if<double>(&item.storage());
-               return n && std::isfinite(*n) && *n >= 0 && *n <= 10000;
-             }) ||
-             reject("must be a nonnegative number or 1 to 4 widths");
+      return ValidSides(value, IsWidth) ||
+             Reject(error, "must be a nonnegative number or 1 to 4 widths");
     case PropertyValueType::kBorderColors:
-      return sides(border_color) || reject("must be #RRGGBB/#RRGGBBAA or 1 to 4 colors");
+      return ValidSides(value, IsBorderColor) ||
+             Reject(error, "must be #RRGGBB/#RRGGBBAA or 1 to 4 colors");
     case PropertyValueType::kBorderStyles:
-      return sides(border_style) || reject("must be a border style or 1 to 4 styles");
+      return ValidSides(value, IsBorderStyle) ||
+             Reject(error, "must be a border style or 1 to 4 styles");
     case PropertyValueType::kBorderStyle:
-      return border_style(value) || reject("invalid border style");
+      return IsBorderStyle(value) || Reject(error, "invalid border style");
     case PropertyValueType::kCornerRadius:
-      return corner_radius(value) ||
-             reject("must be a nonnegative number or [horizontal, vertical]");
-    case PropertyValueType::kRadiusShorthand: {
-      if (radius_number(value)) {
-        return true;
-      }
-      auto corners = std::get_if<Value::Array>(&value.storage());
-      if (!corners || corners->empty() || corners->size() > 4) {
-        return reject("must be a number or 1 to 4 corner radii");
-      }
-      for (const auto& corner : *corners) {
-        if (!corner_radius(corner)) {
-          return reject("each corner must be a number or [horizontal, vertical]");
-        }
-      }
-      return true;
-    }
-    case PropertyValueType::kDisplay: {
-      auto keyword = std::get_if<std::string>(&value.storage());
-      return (keyword && (*keyword == "flex" || *keyword == "none")) ||
-             reject("must be flex or none");
-    }
-    case PropertyValueType::kPosition: {
-      auto keyword = std::get_if<std::string>(&value.storage());
-      return (keyword && (*keyword == "relative" || *keyword == "absolute")) ||
-             reject("must be relative or absolute");
-    }
-    case PropertyValueType::kOffset: {
-      auto number = std::get_if<double>(&value.storage());
-      return (number && std::isfinite(*number) && *number >= -10000 && *number <= 10000) ||
-             reject("must be number in [-10000,10000]");
-    }
-    case PropertyValueType::kOpacity: {
-      auto number = std::get_if<double>(&value.storage());
-      return (number && std::isfinite(*number) && *number >= 0 && *number <= 1) ||
-             reject("must be number in [0,1]");
-    }
+      return IsCornerRadius(value) ||
+             Reject(error, "must be a nonnegative number or [horizontal, vertical]");
+    case PropertyValueType::kRadiusShorthand:
+      return ValidateRadiusShorthand(value, error);
+    case PropertyValueType::kDisplay:
+      return IsKeyword(value, {"flex", "none"}) || Reject(error, "must be flex or none");
+    case PropertyValueType::kPosition:
+      return IsKeyword(value, {"relative", "absolute"}) ||
+             Reject(error, "must be relative or absolute");
+    case PropertyValueType::kOffset:
+      return InRange(value, -10000, 10000) || Reject(error, "must be number in [-10000,10000]");
+    case PropertyValueType::kOpacity:
+      return InRange(value, 0, 1) || Reject(error, "must be number in [0,1]");
     case PropertyValueType::kNumber: {
-      const auto* n = std::get_if<double>(&value.storage());
+      const auto* n = value.As<double>();
       return (n && std::isfinite(*n) && (property.id != PropertyId::kStep || *n > 0)) ||
-             reject("must be a finite number (step must be positive)");
+             Reject(error, "must be a finite number (step must be positive)");
     }
     case PropertyValueType::kString:
-      if (property.id == PropertyId::kAxis || property.id == PropertyId::kDividerOrientation) {
-        const auto* axis = std::get_if<std::string>(&value.storage());
-        return (axis && (*axis == "vertical" || *axis == "horizontal")) ||
-               reject("invalid divider axis");
-      }
-      if (property.id == PropertyId::kShape) {
-        const auto* shape = std::get_if<std::string>(&value.storage());
-        return (shape && (*shape == "circle" || *shape == "square")) ||
-               reject("must be circle or square");
-      }
-      if (property.id == PropertyId::kValue) {
-        if (const auto* text = std::get_if<std::string>(&value.storage());
-            text && text->find_first_of("\r\n") != std::string::npos) {
-          return reject("must be single-line text");
-        }
-      }
-      return std::get_if<std::string>(&value.storage()) != nullptr || reject("must be string");
+      return ValidateString(property.id, value, error);
     case PropertyValueType::kColor: {
-      return border_color(value) || reject("must be #RRGGBB or #RRGGBBAA");
+      return IsBorderColor(value) || Reject(error, "must be #RRGGBB or #RRGGBBAA");
     }
-    case PropertyValueType::kImageMode: {
-      auto mode = std::get_if<std::string>(&value.storage());
-      return (mode && (*mode == "scaleToFill" || *mode == "aspectFit" || *mode == "aspectFill" ||
-                       *mode == "center")) ||
-             reject("must be scaleToFill, aspectFit, aspectFill or center");
-    }
-    case PropertyValueType::kImageFit: {
-      auto fit = std::get_if<std::string>(&value.storage());
-      return (fit && (*fit == "fill" || *fit == "contain" || *fit == "cover" || *fit == "none" ||
-                      *fit == "scaleDown")) ||
-             reject("must be fill, contain, cover, none or scaleDown");
-    }
-    case PropertyValueType::kTextAlign: {
-      auto align = std::get_if<std::string>(&value.storage());
-      return (align && (*align == "left" || *align == "center" || *align == "right")) ||
-             reject("must be left, center or right");
-    }
+    case PropertyValueType::kImageMode:
+      return IsKeyword(value, {"scaleToFill", "aspectFit", "aspectFill", "center"}) ||
+             Reject(error, "must be scaleToFill, aspectFit, aspectFill or center");
+    case PropertyValueType::kImageFit:
+      return IsKeyword(value, {"fill", "contain", "cover", "none", "scaleDown"}) ||
+             Reject(error, "must be fill, contain, cover, none or scaleDown");
+    case PropertyValueType::kTextAlign:
+      return IsKeyword(value, {"left", "center", "right"}) ||
+             Reject(error, "must be left, center or right");
     case PropertyValueType::kBoolean:
-      return std::get_if<bool>(&value.storage()) != nullptr || reject("must be boolean");
+      return value.Is<bool>() || Reject(error, "must be boolean");
     case PropertyValueType::kArray:
       if (property.id == PropertyId::kSpans) {
-        const auto* spans = std::get_if<Value::Array>(&value.storage());
-        if (!spans) {
-          return reject("expected spans array");
-        }
-        for (const auto& span : *spans) {
-          const auto* fields = std::get_if<Value::Object>(&span.storage());
-          if (!fields || !fields->contains("type")) {
-            return reject("span requires type");
-          }
-          const auto* type = std::get_if<std::string>(&fields->at("type").storage());
-          if (!type || (*type != "image" && *type != "text")) {
-            return reject("invalid span type");
-          }
-          const bool image = *type == "image";
-          if (image ? !(fields->contains("url") && fields->contains("width") &&
-                        fields->contains("height"))
-                    : !fields->contains("text")) {
-            return reject("missing span content");
-          }
-          for (const auto& [key, item] : *fields) {
-            if (key == "type") {
-              continue;
-            }
-            if (key == "action" || (image && key == "url") || (!image && key == "text")) {
-              if (!std::get_if<std::string>(&item.storage())) {
-                return reject("expected span string");
-              }
-            } else if (image && key == "align") {
-              auto a = std::get_if<std::string>(&item.storage());
-              if (!a || (*a != "baseline" && *a != "center" && *a != "top" && *a != "bottom")) {
-                return reject("invalid image alignment");
-              }
-            } else if (!image &&
-                       (key == "italic" || key == "underline" || key == "strikethrough")) {
-              if (!std::get_if<bool>(&item.storage())) {
-                return reject("expected boolean");
-              }
-            } else if (!image && (key == "fontSize" || key == "fontWeight" || key == "color" ||
-                                  key == "backgroundColor")) {
-              if (!ValidateProperty(
-                      *FindProperty(ComponentType::kText, PropertyDomain::kStyle, key), item,
-                      error)) {
-                return false;
-              }
-            } else if ((image && (key == "width" || key == "height" || key == "marginLeft" ||
-                                  key == "marginRight")) ||
-                       (!image && key == "borderRadius")) {
-              auto n = std::get_if<double>(&item.storage());
-              if (!n || !std::isfinite(*n) || *n < 0 || *n > 10000) {
-                return reject("invalid span dimension");
-              }
-            } else {
-              return reject("unsupported span field: " + key);
-            }
-          }
-        }
-        return true;
+        return ValidateRichSpans(value, error);
       }
-      return std::get_if<Value::Array>(&value.storage()) != nullptr || reject("must be array");
-    case PropertyValueType::kOverflow: {
-      auto keyword = std::get_if<std::string>(&value.storage());
-      return (keyword && (*keyword == "hidden" || *keyword == "visible")) ||
-             reject("must be hidden or visible");
-    }
+      return value.Is<Value::Array>() || Reject(error, "must be array");
+    case PropertyValueType::kOverflow:
+      return IsKeyword(value, {"hidden", "visible"}) || Reject(error, "must be hidden or visible");
     case PropertyValueType::kDimension: {
-      if (auto keyword = std::get_if<std::string>(&value.storage())) {
-        return *keyword == "auto" || reject("must be number in [0,10000] or auto");
+      if (auto keyword = value.As<std::string>()) {
+        return *keyword == "auto" || Reject(error, "must be number in [0,10000] or auto");
       }
       break;
     }
     default:
       break;
   }
-  auto number = std::get_if<double>(&value.storage());
-  if (!number || !std::isfinite(*number) ||
-      (property.type == PropertyValueType::kLetterSpacing ? (*number < -20 || *number > 100)
-                                                          : (*number < 0 || *number > 10000))) {
-    return reject(property.type == PropertyValueType::kLetterSpacing
-                      ? "must be number in [-20,100]"
-                      : "must be number in [0,10000]");
-  }
-  if (property.type == PropertyValueType::kLineHeight && *number > 512) {
-    return reject("must be number in [0,512]");
-  }
-  if (property.type == PropertyValueType::kAspectRatio && *number == 0) {
-    return reject("must be positive");
-  }
-  if (property.type == PropertyValueType::kFontSize && (*number < 1 || *number > 256)) {
-    return reject("must be number in [1,256]");
-  }
-  if (property.type == PropertyValueType::kFontWeight &&
-      (*number < 100 || *number > 900 || std::fmod(*number, 100) != 0)) {
-    return reject("must be 100, 200, ..., 900");
-  }
-  if (property.type == PropertyValueType::kMaxLines &&
-      (*number != std::floor(*number) || *number > 100)) {
-    return reject("must be integer in [0,100]");
-  }
-  return true;
+  return ValidateNumericRange(property.type, value, error);
 }
 
 void ApplyLayoutProperty(PropertyId property, float value, LayoutStyle* style) {
@@ -714,7 +737,7 @@ void ApplyLayoutProperty(PropertyId property, float value, LayoutStyle* style) {
 }
 
 void ApplyDimensionProperty(PropertyId property, const Value& value, LayoutStyle* style) {
-  const auto* number = std::get_if<double>(&value.storage());
+  const auto* number = value.As<double>();
   const auto dimension = number ? std::optional<float>(static_cast<float>(*number)) : std::nullopt;
   if (property == PropertyId::kWidth) {
     style->width = dimension;

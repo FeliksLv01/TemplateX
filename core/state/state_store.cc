@@ -1,7 +1,8 @@
 #include "core/state/state_store.h"
 
-#include <cmath>
 #include <utility>
+
+#include "core/base/parse_utils.h"
 
 namespace templatex {
 namespace {
@@ -9,13 +10,12 @@ Status Validate(const Value& value, size_t* count, size_t limit, size_t depth = 
   if (++*count > limit || depth > 32) {
     return Status::InvalidArgument("JSON budget exceeded");
   }
-  if (const auto* number = std::get_if<double>(&value.storage())) {
-    if (!std::isfinite(*number) ||
-        (std::trunc(*number) == *number && std::abs(*number) > 9007199254740991.0)) {
+  if (const auto* number = value.As<double>()) {
+    if (!IsSafeNumber(*number)) {
       return Status::InvalidArgument("invalid or unsafe number");
     }
   }
-  if (const auto* array = std::get_if<Value::Array>(&value.storage())) {
+  if (const auto* array = value.As<Value::Array>()) {
     for (const auto& child : *array) {
       auto status = Validate(child, count, limit, depth + 1);
       if (!status.ok()) {
@@ -23,7 +23,7 @@ Status Validate(const Value& value, size_t* count, size_t limit, size_t depth = 
       }
     }
   }
-  if (const auto* object = std::get_if<Value::Object>(&value.storage())) {
+  if (const auto* object = value.As<Value::Object>()) {
     for (const auto& [key, child] : *object) {
       auto status = Validate(child, count, limit, depth + 1);
       if (!status.ok()) {
@@ -35,7 +35,7 @@ Status Validate(const Value& value, size_t* count, size_t limit, size_t depth = 
 }
 
 Status ValidateRoot(const Value& root, size_t& count, size_t limit) {
-  if (!std::holds_alternative<Value::Object>(root.storage())) {
+  if (!root.Is<Value::Object>()) {
     return Status::InvalidArgument("state must be object");
   }
   return Validate(root, &count, limit);
@@ -49,7 +49,7 @@ Status StateStore::Replace(Value root) {
     return status;
   }
   std::erase_if(indices_, [&](const auto& index) {
-    const auto& next = std::get<Value::Object>(root.storage());
+    const auto& next = *root.As<Value::Object>();
     auto it = next.find(index.first);
     return it == next.end() || &ReadTopLevel(index.first)->storage() != &it->second.storage();
   });
@@ -68,8 +68,8 @@ Status StateStore::PreparePatch(const Value& patch, Value* candidate) const {
   if (!status.ok()) {
     return status;
   }
-  auto object = std::get<Value::Object>(root_.storage());
-  for (const auto& [key, value] : std::get<Value::Object>(patch.storage())) {
+  auto object = *root_.As<Value::Object>();
+  for (const auto& [key, value] : *patch.As<Value::Object>()) {
     object.insert_or_assign(key, value);
   }
   Value next(std::move(object));
@@ -87,18 +87,18 @@ Status StateStore::IndexRows(const std::string& field) {
     return Status::Ok();
   }
   auto* value = ReadTopLevel(field);
-  auto* rows = value ? std::get_if<Value::Array>(&value->storage()) : nullptr;
+  auto* rows = value ? value->As<Value::Array>() : nullptr;
   if (!rows) {
     return Status::InvalidArgument("list edit field must contain an array");
   }
   std::unordered_map<std::string, size_t> index;
   index.reserve(rows->size());
   for (size_t i = 0; i < rows->size(); ++i) {
-    const auto* row = std::get_if<Value::Object>(&(*rows)[i].storage());
+    const auto* row = (*rows)[i].As<Value::Object>();
     if (!row || !row->contains("key")) {
       return Status::InvalidArgument("list edit requires keyed rows");
     }
-    const auto* key = std::get_if<std::string>(&row->at("key").storage());
+    const auto* key = row->at("key").As<std::string>();
     if (!key || key->empty() || !index.emplace(*key, i).second) {
       return Status::InvalidArgument("list edit requires unique row keys");
     }
@@ -126,7 +126,7 @@ Status StateStore::EditRow(const std::string& field, const std::string& key, Val
     }
     position = it->second;
   }
-  const auto* object = std::get_if<Value::Object>(&row.storage());
+  const auto* object = row.As<Value::Object>();
   if (!object || !object->contains("key") || object->at("key") != Value(key)) {
     return Status::InvalidArgument("list edit requires matching row key");
   }
@@ -168,8 +168,7 @@ Status StateStore::EditRow(const std::string& field, const std::string& key, Val
   }
   if (insert) {
     for (size_t i = position + 1; i < rows.size(); ++i) {
-      index.at(std::get<std::string>(
-          std::get<Value::Object>(rows[i].storage()).at("key").storage())) = i;
+      index.at(*rows[i].As<Value::Object>()->at("key").As<std::string>()) = i;
     }
   }
   nodes_ = nodes_ - removed + added;
@@ -178,7 +177,7 @@ Status StateStore::EditRow(const std::string& field, const std::string& key, Val
 }
 
 const Value* StateStore::ReadTopLevel(std::string_view key) const {
-  const auto* object = std::get_if<Value::Object>(&root_.storage());
+  const auto* object = root_.As<Value::Object>();
   if (object == nullptr) {
     return nullptr;
   }

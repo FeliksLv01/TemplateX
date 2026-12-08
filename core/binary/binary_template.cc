@@ -12,6 +12,7 @@
 #include <rapidjson/memorystream.h>
 
 #include "core/base/binary_io.h"
+#include "core/base/parse_utils.h"
 #include "core/binary/decoded_template.h"
 #include "core/component/property_catalog.h"
 #include "core/value/json_value.h"
@@ -24,7 +25,7 @@ using wire::Reader;
 using wire::Require;
 using wire::Writer;
 
-enum Section {
+enum class Section : uint8_t {
   Strings = 1,
   Nodes,
   StaticProps,
@@ -37,7 +38,7 @@ enum Section {
   Defaults
 };
 
-enum Tag {
+enum class Tag : uint8_t {
   Null,
   Boolean,
   Number,
@@ -54,13 +55,15 @@ enum Tag {
   RgbaUpper
 };
 
+constexpr size_t Index(Section section) { return static_cast<size_t>(section); }
+
 constexpr uint32_t kNone = UINT32_MAX;
 constexpr size_t kMaxBytes = 4 * kMaxJsonBytes;
 constexpr uint16_t kSymbolBase = 0x8000;
 
 std::string_view Text(const J& j) {
   Require(j.IsString(), "expected template string");
-  return {j.GetString(), j.GetStringLength()};
+  return JsonStringView(j);
 }
 
 J Str(std::string_view s) { return J(json::StringRef(s.data(), s.size())); }
@@ -70,11 +73,7 @@ J Default(unsigned domain, std::string_view key) {
   return J();
 }
 
-void CheckNumber(double value) {
-  Require(
-      std::isfinite(value) && (std::trunc(value) != value || std::abs(value) <= 9007199254740991.0),
-      "unsafe template number");
-}
+void CheckNumber(double value) { Require(IsSafeNumber(value), "unsafe template number"); }
 
 void CheckObject(const J& v) { Require(v.IsObject(), "expected template object"); }
 
@@ -118,7 +117,7 @@ bool Dynamic(const J& value) {
 }
 
 struct Encoder {
-  std::array<Writer, Defaults + 1> sections;
+  std::array<Writer, Index(Section::Defaults) + 1> sections;
   std::map<std::string_view, uint32_t> strings;
   std::map<std::string_view, uint32_t> expressions;
   std::map<std::string_view, uint32_t> symbols;
@@ -144,13 +143,13 @@ struct Encoder {
       if (!status.ok()) {
         throw std::invalid_argument(status.message());
       }
-      sections[Exprs].Text(expr->Serialize());
+      sections[Index(Section::Exprs)].Text(expr->Serialize());
     }
     return it->second;
   }
 
   std::optional<std::pair<Tag, uint64_t>> Color(std::string_view text) {
-    if ((text.size() != 7 && text.size() != 9) || text.front() != '#') {
+    if (!IsValidHexColor(text)) {
       return {};
     }
     const bool upper = text.find_first_of("ABCDEF") != text.npos;
@@ -164,44 +163,44 @@ struct Encoder {
       return {};
     }
     if (text.size() == 7) {
-      return std::pair{upper ? RgbUpper : Rgb, (value << 8) | 255u};
+      return std::pair{upper ? Tag::RgbUpper : Tag::Rgb, (value << 8) | 255u};
     }
-    return std::pair{upper ? RgbaUpper : Rgba, value};
+    return std::pair{upper ? Tag::RgbaUpper : Tag::Rgba, value};
   }
 
   std::pair<Tag, uint64_t> Scalar(const J& v, bool color = false) {
     if (v.IsNull()) {
-      return {Null, 0};
+      return {Tag::Null, 0};
     }
     if (v.IsBool()) {
-      return {Boolean, v.GetBool()};
+      return {Tag::Boolean, v.GetBool()};
     }
     if (v.IsString()) {
       auto s = Text(v);
       if (s.starts_with("${")) {
-        return {Expression, Expr(s)};
+        return {Tag::Expression, Expr(s)};
       }
       if (color) {
         if (auto rgba = Color(s)) {
           return *rgba;
         }
       }
-      return {String, Intern(s)};
+      return {Tag::String, Intern(s)};
     }
     if (v.IsInt()) {
-      return {Integer, std::bit_cast<uint32_t>(v.GetInt())};
+      return {Tag::Integer, std::bit_cast<uint32_t>(v.GetInt())};
     }
     double number = v.GetDouble();
     if (std::abs(number) <= std::numeric_limits<float>::max() &&
         static_cast<float>(number) == number) {
-      return {Float, std::bit_cast<uint32_t>(static_cast<float>(number))};
+      return {Tag::Float, std::bit_cast<uint32_t>(static_cast<float>(number))};
     }
-    return {Number, std::bit_cast<uint64_t>(v.GetDouble())};
+    return {Tag::Number, std::bit_cast<uint64_t>(v.GetDouble())};
   }
 
   void Value(Writer& w, const J& v) {
     if (v.IsObject() || v.IsArray()) {
-      w.Put(v.IsObject() ? Object : Array, 1);
+      w.Put(static_cast<uint8_t>(v.IsObject() ? Tag::Object : Tag::Array), 1);
       w.Var(v.IsObject() ? v.MemberCount() : v.Size());
       if (v.IsObject()) {
         for (auto& m : v.GetObject()) {
@@ -215,9 +214,9 @@ struct Encoder {
       }
     } else {
       auto [tag, payload] = Scalar(v);
-      w.Put(tag, 1);
-      if (tag == Number || tag == Float) {
-        w.Put(payload, tag == Number ? 8 : 4);
+      w.Put(static_cast<uint8_t>(tag), 1);
+      if (tag == Tag::Number || tag == Tag::Float) {
+        w.Put(payload, tag == Tag::Number ? 8 : 4);
       } else {
         w.Var(payload);
       }
@@ -225,7 +224,7 @@ struct Encoder {
   }
 
   uint32_t Constant(const J& v) {
-    auto& w = sections[Constants];
+    auto& w = sections[Index(Section::Constants)];
     auto offset = w.bytes.size();
     Value(w, v);
     return offset;
@@ -239,7 +238,7 @@ struct Encoder {
     auto [it, added] = symbols.emplace(key, symbols.size());
     Require(it->second < kSymbolBase, "too many custom properties");
     if (added) {
-      sections[Symbols].Put(Intern(key), 4);
+      sections[Index(Section::Symbols)].Put(Intern(key), 4);
     }
     return kSymbolBase + it->second;
   }
@@ -259,7 +258,7 @@ struct Encoder {
       auto d = Default(domain, key);
       if (!d.IsNull() && m.value == d) {
         // Presence is observable (required text, Card padding and explicit style).
-        auto& w = sections[Defaults];
+        auto& w = sections[Index(Section::Defaults)];
         w.Var(node);
         w.Put(domain, 1);
         w.Var(id);
@@ -267,13 +266,13 @@ struct Encoder {
       }
       auto [tag, payload] =
           (m.value.IsArray() || m.value.IsObject())
-              ? std::pair<Tag, uint64_t>{Compound, Constant(m.value)}
+              ? std::pair<Tag, uint64_t>{Tag::Compound, Constant(m.value)}
               : Scalar(m.value, property && property->type == PropertyValueType::kColor);
-      auto& w = sections[tag == Expression ? Bindings : StaticProps];
+      auto& w = sections[Index(tag == Tag::Expression ? Section::Bindings : Section::StaticProps)];
       w.Put(id, 2);
       w.Put(domain, 1);
-      w.Put(tag == Expression ? 0 : tag, 1);
-      w.Put(payload, tag == Expression ? 4 : 8);
+      w.Put(tag == Tag::Expression ? 0 : static_cast<uint8_t>(tag), 1);
+      w.Put(payload, tag == Tag::Expression ? 4 : 8);
     }
   }
 
@@ -285,7 +284,7 @@ struct Encoder {
             "invalid action chain");
     Require(chain || obj.HasMember("action") || (!capture && obj.HasMember("capture")),
             "event requires target or capture action");
-    auto& w = sections[Events];
+    auto& w = sections[Index(Section::Events)];
     w.Put(Intern(name), 4);
     w.Put(obj.HasMember("action") ? Intern(Text(obj["action"])) : kNone, 4);
     w.Put(chain                     ? Constant(obj["actions"])
@@ -318,7 +317,7 @@ struct Encoder {
     auto type_name = cell ? std::string_view("Component") : Text(n["type"]);
     auto* builtin = FindComponent(type_name);
     auto type = builtin ? builtin->type : ComponentType::kCustom;
-    auto& w = sections[Nodes];
+    auto& w = sections[Index(Section::Nodes)];
     w.Put(index, 4);
     node_names.Var(Intern(cell ? cell_name : Text(n["id"])));
     w.Put(parent, 4);
@@ -331,9 +330,9 @@ struct Encoder {
       flags |= 8;
     }
     w.Put(flags, 2);
-    auto props = sections[StaticProps].bytes.size() / 12;
-    auto bindings = sections[Bindings].bytes.size() / 8;
-    auto events = sections[Events].bytes.size() / 15;
+    auto props = sections[Index(Section::StaticProps)].bytes.size() / 12;
+    auto bindings = sections[Index(Section::Bindings)].bytes.size() / 8;
+    auto events = sections[Index(Section::Events)].bytes.size() / 15;
     if (n.HasMember("props")) {
       Properties(index, type, 0, n["props"]);
     }
@@ -346,13 +345,14 @@ struct Encoder {
         Event(Text(e.name), e.value, false);
       }
     }
-    for (auto [offset, end] : {std::pair{props, sections[StaticProps].bytes.size() / 12},
-                               {bindings, sections[Bindings].bytes.size() / 8},
-                               {events, sections[Events].bytes.size() / 15}}) {
+    for (auto [offset, end] :
+         {std::pair{props, sections[Index(Section::StaticProps)].bytes.size() / 12},
+          {bindings, sections[Index(Section::Bindings)].bytes.size() / 8},
+          {events, sections[Index(Section::Events)].bytes.size() / 15}}) {
       w.Put(offset, 4);
       w.Put(end - offset, 2);
     }
-    auto& entries = sections[Components];
+    auto& entries = sections[Index(Section::Components)];
     if (n.HasMember("component")) {
       entries.Put(1, 1);
       entries.Var(index);
@@ -382,14 +382,14 @@ struct Encoder {
   std::string Encode(const J& def) {
     Fields(def, {"root", "components"});
     Require(def.HasMember("root"), "template requires root");
-    sections[Nodes].Put(0, 4);
+    sections[Index(Section::Nodes)].Put(0, 4);
     Node(def["root"], kNone);
     if (def.HasMember("components")) {
       CheckObject(def["components"]);
       for (auto& m : def["components"].GetObject()) {
         Fields(m.value, {"root", "props"});
         Require(m.value.HasMember("root"), "component requires root");
-        auto& w = sections[Components];
+        auto& w = sections[Index(Section::Components)];
         w.Put(0, 1);
         w.Var(node_count);
         w.Var(Intern(Text(m.name)));
@@ -397,11 +397,11 @@ struct Encoder {
         Node(m.value["root"], kNone);
       }
     }
-    sections[Components].bytes.insert(0, node_names.bytes);
+    sections[Index(Section::Components)].bytes.insert(0, node_names.bytes);
     Writer count;
     count.Put(node_count, 4);
-    sections[Nodes].bytes.replace(0, 4, count.bytes);
-    auto& table = sections[Strings];
+    sections[Index(Section::Nodes)].bytes.replace(0, 4, count.bytes);
+    auto& table = sections[Index(Section::Strings)];
     table.Put(pool.size(), 4);
     size_t offset = 0;
     for (auto s : pool) {
@@ -415,7 +415,8 @@ struct Encoder {
     std::vector<unsigned> tags;
     size_t total = 17;
     for (unsigned i = 1; i < sections.size(); ++i) {
-      if ((i != Events && i != Symbols && i != Constants && i != Defaults) ||
+      if ((i != Index(Section::Events) && i != Index(Section::Symbols) &&
+           i != Index(Section::Constants) && i != Index(Section::Defaults)) ||
           !sections[i].bytes.empty()) {
         tags.push_back(i);
         total += 9 + sections[i].bytes.size();
@@ -445,7 +446,7 @@ struct Encoder {
 };
 
 struct Decoder {
-  std::array<std::string_view, Defaults + 1> sections{};
+  std::array<std::string_view, Index(Section::Defaults) + 1> sections{};
   DecodedTemplate output;
   std::vector<std::string_view> strings;
   std::vector<std::string_view> symbols;
@@ -508,13 +509,14 @@ struct Decoder {
       Require(begin >= start, "overlapping TXB sections");
       start = end;
     }
-    for (auto tag : {Strings, Nodes, StaticProps, Bindings, Exprs, Components}) {
-      Require(tags.contains(tag), "missing TXB section");
+    for (auto tag : {Section::Strings, Section::Nodes, Section::StaticProps, Section::Bindings,
+                     Section::Exprs, Section::Components}) {
+      Require(tags.contains(Index(tag)), "missing TXB section");
     }
   }
 
   void ReadPools() {
-    Reader r{sections[Strings]};
+    Reader r{sections[Index(Section::Strings)]};
     auto count = r.Get(4);
     Require(count <= 20000, "too many template strings");
     Reader offsets{r.Take((count + 1) * 4)};
@@ -533,11 +535,11 @@ struct Decoder {
       begin = end;
     }
     Require(begin == r.bytes.size(), "trailing string bytes");
-    Reader names{sections[Symbols]};
+    Reader names{sections[Index(Section::Symbols)]};
     while (!names.bytes.empty()) {
       symbols.push_back(Lookup(names.Get(4)));
     }
-    Reader expressions{sections[Exprs]};
+    Reader expressions{sections[Index(Section::Exprs)]};
     while (!expressions.bytes.empty()) {
       Require(output.expressions.size() < 256, "too many binary expressions");
       std::shared_ptr<const CompiledExpression> expr;
@@ -549,45 +551,45 @@ struct Decoder {
     }
   }
 
-  J Scalar(uint64_t tag, uint64_t payload) {
+  J Scalar(Tag tag, uint64_t payload) {
     switch (tag) {
-      case Null:
+      case Tag::Null:
         Require(!payload, "invalid null");
         return J();
-      case Boolean:
+      case Tag::Boolean:
         Require(payload < 2, "invalid boolean");
         return J(bool(payload));
-      case Number: {
+      case Tag::Number: {
         auto d = std::bit_cast<double>(payload);
         CheckNumber(d);
         return J(d);
       }
-      case Integer:
+      case Tag::Integer:
         Require(payload <= UINT32_MAX, "invalid integer");
         return J(std::bit_cast<int32_t>(static_cast<uint32_t>(payload)));
-      case Float: {
+      case Tag::Float: {
         Require(payload <= UINT32_MAX, "invalid float payload");
         auto number = std::bit_cast<float>(static_cast<uint32_t>(payload));
         CheckNumber(number);
         return J(static_cast<double>(number));
       }
-      case Rgb:
-      case RgbUpper:
-      case Rgba:
-      case RgbaUpper: {
-        bool rgb = tag == Rgb || tag == RgbUpper;
+      case Tag::Rgb:
+      case Tag::RgbUpper:
+      case Tag::Rgba:
+      case Tag::RgbaUpper: {
+        bool rgb = tag == Tag::Rgb || tag == Tag::RgbUpper;
         Require(payload <= UINT32_MAX && (!rgb || (payload & 255) == 255), "invalid color payload");
-        auto digits =
-            (tag == RgbUpper || tag == RgbaUpper) ? "0123456789ABCDEF" : "0123456789abcdef";
+        auto digits = (tag == Tag::RgbUpper || tag == Tag::RgbaUpper) ? "0123456789ABCDEF"
+                                                                      : "0123456789abcdef";
         char color[9] = {'#'};
         for (int i = 0; i < 8; ++i) {
           color[1 + i] = digits[(payload >> (28 - 4 * i)) & 15];
         }
         return J(color, rgb ? 7 : 9, Alloc());
       }
-      case String:
+      case Tag::String:
         return Str(Lookup(payload));
-      case Expression: {
+      case Tag::Expression: {
         Require(payload < output.expressions.size(), "invalid expression index");
         auto marker = "${" + std::to_string(payload) + "}";
         return J(marker.data(), marker.size(), Alloc());
@@ -599,14 +601,14 @@ struct Decoder {
 
   J Value(Reader& r, size_t depth) {
     Require(++value_count <= 10000 && depth <= 32, "binary constant budget exceeded");
-    auto tag = r.Get(1);
-    if (tag != Array && tag != Object) {
-      return Scalar(tag, tag == Number ? r.Get(8) : tag == Float ? r.Get(4) : r.Var());
+    auto tag = static_cast<Tag>(r.Get(1));
+    if (tag != Tag::Array && tag != Tag::Object) {
+      return Scalar(tag, tag == Tag::Number ? r.Get(8) : tag == Tag::Float ? r.Get(4) : r.Var());
     }
-    J v(tag == Array ? json::kArrayType : json::kObjectType);
+    J v(tag == Tag::Array ? json::kArrayType : json::kObjectType);
     auto count = r.Var();
     for (size_t i = 0; i < count; ++i) {
-      if (tag == Array) {
+      if (tag == Tag::Array) {
         v.PushBack(Value(r, depth + 1), Alloc());
       } else {
         auto key = Str(Lookup(r.Var()));
@@ -617,10 +619,10 @@ struct Decoder {
   }
 
   J Constant(uint64_t offset) {
-    Require(offset < sections[Constants].size(), "invalid constant offset");
-    Reader r{sections[Constants].substr(offset)};
+    Require(offset < sections[Index(Section::Constants)].size(), "invalid constant offset");
+    Reader r{sections[Index(Section::Constants)].substr(offset)};
     auto v = Value(r, 0);
-    auto end = sections[Constants].size() - r.bytes.size();
+    auto end = sections[Index(Section::Constants)].size() - r.bytes.size();
     Require(constant_ranges.emplace(offset, end).second, "duplicate constant offset");
     return v;
   }
@@ -639,12 +641,12 @@ struct Decoder {
   void Rows(Reader& node, Section section, size_t width, size_t& cursor, J& obj) {
     size_t first = node.Get(4);
     size_t count = node.Get(2);
-    Require(first == cursor && first + count <= sections[section].size() / width,
+    Require(first == cursor && first + count <= sections[Index(section)].size() / width,
             "invalid node record range");
     cursor += count;
-    Reader r{sections[section].substr(first * width, count * width)};
+    Reader r{sections[Index(section)].substr(first * width, count * width)};
     while (!r.bytes.empty()) {
-      if (section == Events) {
+      if (section == Section::Events) {
         auto name = Str(Lookup(r.Get(4)));
         auto action = r.Get(4);
         auto offset = r.Get(4);
@@ -675,29 +677,29 @@ struct Decoder {
       } else {
         auto id = r.Get(2);
         auto domain = r.Get(1);
-        auto tag = r.Get(1);
+        auto tag = static_cast<Tag>(r.Get(1));
         auto key = Property(id, domain);
-        auto payload = r.Get(section == Bindings ? 4 : 8);
-        if (section == Bindings) {
-          Require(tag == 0, "invalid binding flags");
-          tag = Expression;
+        auto payload = r.Get(section == Section::Bindings ? 4 : 8);
+        if (section == Section::Bindings) {
+          Require(static_cast<uint8_t>(tag) == 0, "invalid binding flags");
+          tag = Tag::Expression;
         } else {
-          Require(tag != Expression, "unexpected static expression");
+          Require(tag != Tag::Expression, "unexpected static expression");
         }
-        auto v = tag == Compound ? Constant(payload) : Scalar(tag, payload);
+        auto v = tag == Tag::Compound ? Constant(payload) : Scalar(tag, payload);
         Add(Group(obj, domain ? "style" : "props"), Str(key), std::move(v));
       }
     }
   }
 
   void ReadNodes() {
-    Reader r{sections[Nodes]};
+    Reader r{sections[Index(Section::Nodes)]};
     auto count = r.Get(4);
     Require(count && count <= 10000 && r.bytes.size() == count * 34, "invalid binary node count");
     size_t props = 0;
     size_t bindings = 0;
     size_t events = 0;
-    Reader names{sections[Components]};
+    Reader names{sections[Index(Section::Components)]};
     std::vector<size_t> ancestors;
     for (size_t i = 0; i < count; ++i) {
       J obj(json::kObjectType);
@@ -733,23 +735,24 @@ struct Decoder {
         Group(obj, "cells");
       }
 
-      Rows(r, StaticProps, 12, props, obj);
-      Rows(r, Bindings, 8, bindings, obj);
-      Rows(r, Events, 15, events, obj);
+      Rows(r, Section::StaticProps, 12, props, obj);
+      Rows(r, Section::Bindings, 8, bindings, obj);
+      Rows(r, Section::Events, 15, events, obj);
       nodes.push_back(std::move(obj));
       parents.push_back(parent);
       flags.push_back(flag);
     }
 
-    sections[Components] = names.bytes;
-    Require(props * 12 == sections[StaticProps].size() &&
-                bindings * 8 == sections[Bindings].size() && events * 15 == sections[Events].size(),
+    sections[Index(Section::Components)] = names.bytes;
+    Require(props * 12 == sections[Index(Section::StaticProps)].size() &&
+                bindings * 8 == sections[Index(Section::Bindings)].size() &&
+                events * 15 == sections[Index(Section::Events)].size(),
             "unclaimed node records");
   }
 
   void Assemble() {
     output.definition.SetObject();
-    Reader defaults{sections[Defaults]};
+    Reader defaults{sections[Index(Section::Defaults)]};
     while (!defaults.bytes.empty()) {
       auto index = defaults.Var();
       auto domain = defaults.Get(1);
@@ -762,7 +765,7 @@ struct Decoder {
 
     std::map<size_t, std::pair<std::string_view, J>> roots;
     std::set<size_t> cells;
-    Reader entries{sections[Components]};
+    Reader entries{sections[Index(Section::Components)]};
     while (!entries.bytes.empty()) {
       auto tag = entries.Get(1);
       auto idx = entries.Var();
@@ -825,7 +828,7 @@ struct Decoder {
       Require(start == end, "invalid constant range");
       end = next;
     }
-    Require(end == sections[Constants].size(), "unclaimed constant bytes");
+    Require(end == sections[Index(Section::Constants)].size(), "unclaimed constant bytes");
     size_t count = 0;
     CheckInput(output.definition, count, 0);
   }

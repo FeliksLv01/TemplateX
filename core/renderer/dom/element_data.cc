@@ -1,7 +1,110 @@
+#include <algorithm>
+#include <type_traits>
+
 #include "core/renderer/dom/element.h"
 
 namespace templatex {
 namespace {
+const ElementData& Defaults() {
+  static const ElementData defaults;
+  return defaults;
+}
+
+template <class Owner, class Field>
+void AssignMember(ElementData& data, const std::optional<Value>& value, Field Owner::* member) {
+  auto assign = [&](Field& field, const Field& fallback) {
+    if (!value) {
+      field = fallback;
+    } else if constexpr (std::is_same_v<Field, ComponentString> ||
+                         std::is_same_v<Field, std::string>) {
+      field = *value->As<std::string>();
+    } else if constexpr (std::is_same_v<Field, bool>) {
+      field = *value->AsBool();
+    } else if constexpr (std::is_same_v<Field, int>) {
+      field = static_cast<int>(static_cast<float>(*value->AsNumber()));
+    } else {
+      field = *value->AsNumber();
+    }
+  };
+  if constexpr (std::is_same_v<Owner, ElementData>) {
+    assign(data.*member, Defaults().*member);
+  } else if constexpr (std::is_same_v<Owner, ControlData>) {
+    assign(data.MutableControls().*member, Defaults().Controls().*member);
+  } else {
+    assign(data.layout.*member, Defaults().layout.*member);
+  }
+}
+
+struct PropertyBinding {
+  PropertyId id;
+  void (*apply)(ElementData&, const std::optional<Value>&);
+};
+
+template <auto Member>
+constexpr PropertyBinding Bind(PropertyId id) {
+  return {id, [](ElementData& data, const std::optional<Value>& value) {
+            AssignMember(data, value, Member);
+          }};
+}
+
+constexpr auto kAssignProperty = [] {
+  constexpr PropertyBinding bindings[] = {
+      Bind<&ElementData::text>(PropertyId::kText),
+      Bind<&ElementData::url>(PropertyId::kUrl),
+      Bind<&ElementData::url>(PropertyId::kSrc),
+      Bind<&ElementData::description>(PropertyId::kDescription),
+      Bind<&ElementData::fit>(PropertyId::kFit),
+      Bind<&ElementData::placeholder>(PropertyId::kPlaceholder),
+      Bind<&ElementData::background_color>(PropertyId::kBackgroundColor),
+      Bind<&ElementData::color>(PropertyId::kColor),
+      Bind<&ElementData::text_align>(PropertyId::kTextAlign),
+      Bind<&ElementData::checked>(PropertyId::kChecked),
+      Bind<&ElementData::indeterminate>(PropertyId::kIndeterminate),
+      Bind<&ElementData::shape>(PropertyId::kShape),
+      Bind<&ElementData::checked_color>(PropertyId::kCheckedColor),
+      Bind<&ElementData::unchecked_border_color>(PropertyId::kUncheckedBorderColor),
+      Bind<&ElementData::checkmark_color>(PropertyId::kCheckmarkColor),
+      Bind<&ElementData::disabled_fill_color>(PropertyId::kDisabledFillColor),
+      Bind<&ElementData::value>(PropertyId::kValue),
+      Bind<&ElementData::read_only>(PropertyId::kReadOnly),
+      Bind<&ElementData::disabled>(PropertyId::kDisabled),
+      Bind<&ElementData::scroll_bar_enable>(PropertyId::kScrollBarEnable),
+      Bind<&ElementData::overflow>(PropertyId::kOverflow),
+      Bind<&ElementData::opacity>(PropertyId::kOpacity),
+      Bind<&ElementData::font_size>(PropertyId::kFontSize),
+      Bind<&ElementData::line_height>(PropertyId::kLineHeight),
+      Bind<&ElementData::letter_spacing>(PropertyId::kLetterSpacing),
+      Bind<&ElementData::font_weight>(PropertyId::kFontWeight),
+      Bind<&ElementData::max_lines>(PropertyId::kMaxLines),
+      Bind<&ControlData::min>(PropertyId::kMin),
+      Bind<&ControlData::max>(PropertyId::kMax),
+      Bind<&ControlData::value>(PropertyId::kSliderValue),
+      Bind<&ControlData::divider_color>(PropertyId::kDividerColor),
+      Bind<&ControlData::on_color>(PropertyId::kOnColor),
+      Bind<&ControlData::off_color>(PropertyId::kOffColor),
+      Bind<&ControlData::thumb_color>(PropertyId::kThumbColor),
+      Bind<&ControlData::active_track_color>(PropertyId::kActiveTrackColor),
+      Bind<&ControlData::inactive_track_color>(PropertyId::kInactiveTrackColor),
+      Bind<&ControlData::step>(PropertyId::kStep),
+      Bind<&ControlData::titles>(PropertyId::kTitles),
+      Bind<&ControlData::indicator_color>(PropertyId::kIndicatorColor),
+      Bind<&ControlData::active_text_color>(PropertyId::kActiveTextColor),
+      Bind<&ControlData::inactive_text_color>(PropertyId::kInactiveTextColor),
+      Bind<&LayoutStyle::min_width>(PropertyId::kMinWidth),
+      Bind<&LayoutStyle::min_height>(PropertyId::kMinHeight),
+      Bind<&LayoutStyle::max_width>(PropertyId::kMaxWidth),
+      Bind<&LayoutStyle::max_height>(PropertyId::kMaxHeight),
+      Bind<&LayoutStyle::aspect_ratio>(PropertyId::kAspectRatio),
+      Bind<&LayoutStyle::flex_shrink>(PropertyId::kFlexShrink),
+  };
+  // PropertyId is an unsigned byte in the binary contract.
+  std::array<decltype(PropertyBinding::apply), 256> table{};
+  for (auto binding : bindings) {
+    table[static_cast<size_t>(binding.id)] = binding.apply;
+  }
+  return table;
+}();
+
 Value SideValue(const std::optional<Value>& shorthand, const std::optional<Value>& side,
                 size_t index, Value fallback) {
   if (side) {
@@ -10,7 +113,7 @@ Value SideValue(const std::optional<Value>& shorthand, const std::optional<Value
   if (!shorthand) {
     return fallback;
   }
-  if (auto parts = std::get_if<Value::Array>(&shorthand->storage())) {
+  if (auto parts = shorthand->As<Value::Array>()) {
     const auto count = parts->size();
     const size_t selection = count == 1   ? 0
                              : count == 2 ? index % 2
@@ -53,10 +156,9 @@ void ElementData::RecalculateBorder() {
                                 : std::nullopt;
     const auto width = SideValue(base_width, side_width, i, Value(0.0));
     const auto style = SideValue(base_style, side_style, i, Value(std::string("solid")));
-    const auto& keyword = std::get<std::string>(style.storage());
-    layout.border[i] = keyword == "none" || keyword == "hidden"
-                           ? 0.0f
-                           : static_cast<float>(std::get<double>(width.storage()));
+    const auto& keyword = *style.As<std::string>();
+    layout.border[i] =
+        keyword == "none" || keyword == "hidden" ? 0.0f : static_cast<float>(*width.As<double>());
   }
 }
 
@@ -368,57 +470,57 @@ Status ElementData::ApplyProperty(PropertyDomain domain, std::string_view name,
                                   const std::optional<Value>& value) {
   if (domain == PropertyDomain::kProps && name == "longPressAction" &&
       (type != ComponentType::kCustom || IsCatalogPlatformComponent(custom_type))) {
-    if (value && !std::get_if<std::string>(&value->storage())) {
+    if (value && !value->Is<std::string>()) {
       return Status::InvalidArgument("invalid long press handle");
     }
-    long_press_action = value ? std::get<std::string>(value->storage()) : "";
+    long_press_action = value ? *value->As<std::string>() : "";
     return Status::Ok();
   }
   if (domain == PropertyDomain::kProps && type == ComponentType::kList && name == "listItems") {
-    if (value && !std::get_if<Value::Array>(&value->storage())) {
+    if (value && !value->Is<Value::Array>()) {
       return Status::InvalidArgument("invalid virtual list items");
     }
     list_items.Assign(value);
     return Status::Ok();
   }
   if (domain == PropertyDomain::kProps && type == ComponentType::kList && name == "virtualList") {
-    if (value && !std::get_if<bool>(&value->storage())) {
+    if (value && !value->Is<bool>()) {
       return Status::InvalidArgument("invalid virtual list marker");
     }
-    virtual_list = value && std::get<bool>(value->storage());
+    virtual_list = value && *value->As<bool>();
     return Status::Ok();
   }
   if (domain == PropertyDomain::kProps &&
       (type == ComponentType::kList || type == ComponentType::kScroll) && name == "orientation") {
-    if (value && (!std::get_if<std::string>(&value->storage()) ||
-                  (std::get<std::string>(value->storage()) != "vertical" &&
-                   std::get<std::string>(value->storage()) != "horizontal"))) {
+    const auto orientation =
+        value ? value->AsString() : std::optional<std::string_view>("vertical");
+    if (orientation != "vertical" && orientation != "horizontal") {
       return Status::InvalidArgument("invalid list orientation");
     }
-    list_orientation = value ? std::get<std::string>(value->storage()) : "vertical";
+    list_orientation = std::string(*orientation);
     layout.flex_direction =
         list_orientation == "horizontal" ? FlexDirection::kRow : FlexDirection::kColumn;
     return Status::Ok();
   }
   if (domain == PropertyDomain::kProps && type == ComponentType::kTextField &&
       name == "inputAction") {
-    if (value && !std::get_if<std::string>(&value->storage())) {
+    if (value && !value->Is<std::string>()) {
       return Status::InvalidArgument("invalid input event handle");
     }
-    input_action = value ? std::get<std::string>(value->storage()) : "";
+    input_action = value ? *value->As<std::string>() : "";
     return Status::Ok();
   }
   if (domain == PropertyDomain::kProps &&
       (type == ComponentType::kCheckBox || type == ComponentType::kSlider ||
        type == ComponentType::kSwitch || type == ComponentType::kTabs) &&
       (name == "changeAction" || (type == ComponentType::kSlider && name == "changeEndAction"))) {
-    if (value && !std::get_if<std::string>(&value->storage())) {
+    if (value && !value->Is<std::string>()) {
       return Status::InvalidArgument("invalid change event handle");
     }
     if (name == "changeEndAction") {
-      MutableControls().change_end_action = value ? std::get<std::string>(value->storage()) : "";
+      MutableControls().change_end_action = value ? *value->As<std::string>() : "";
     } else {
-      change_action = value ? std::get<std::string>(value->storage()) : "";
+      change_action = value ? *value->As<std::string>() : "";
     }
     return Status::Ok();
   }
@@ -426,11 +528,11 @@ Status ElementData::ApplyProperty(PropertyDomain domain, std::string_view name,
   // from template props. They travel through the existing property mutation.
   if (domain == PropertyDomain::kProps && type == ComponentType::kImage &&
       (name == "loadAction" || name == "errorAction")) {
-    if (value && !std::get_if<std::string>(&value->storage())) {
+    if (value && !value->Is<std::string>()) {
       return Status::InvalidArgument("invalid image event handle");
     }
     auto& handle = name == "loadAction" ? load_action : error_action;
-    handle = value ? std::get<std::string>(value->storage()) : "";
+    handle = value ? *value->As<std::string>() : "";
     return Status::Ok();
   }
   if (domain == PropertyDomain::kProps && type == ComponentType::kCustom) {
@@ -447,7 +549,7 @@ Status ElementData::ApplyProperty(PropertyDomain domain, std::string_view name,
       layout.flex_direction = FlexDirection::kColumn;
       return Status::Ok();
     }
-    auto text = std::get_if<std::string>(&value->storage());
+    auto text = value->As<std::string>();
     if (!text || (*text != "row" && *text != "column")) {
       return Status::InvalidArgument("invalid flex direction");
     }
@@ -464,266 +566,152 @@ Status ElementData::ApplyProperty(PropertyDomain domain, std::string_view name,
       return Status::InvalidArgument(error);
     }
   }
-  const ElementData defaults;
   const auto id = property->id;
-  switch (id) {
-    case PropertyId::kAxis:
-    case PropertyId::kDividerOrientation:
-      MutableControls().axis = value ? std::get<std::string>(value->storage()) : "horizontal";
-      ResolveDividerSize();
-      return Status::Ok();
-    case PropertyId::kThickness:
-      MutableControls().thickness = value ? std::get<double>(value->storage()) : 1;
-      ResolveDividerSize();
-      return Status::Ok();
-    case PropertyId::kStep:
-      MutableControls().step =
-          value ? std::optional(std::get<double>(value->storage())) : std::nullopt;
-      return Status::Ok();
-    case PropertyId::kSliderValue:
-      MutableControls().value = value ? std::get<double>(value->storage()) : 0;
-      return Status::Ok();
-    case PropertyId::kMin:
-      MutableControls().min = value ? std::get<double>(value->storage()) : 0;
-      return Status::Ok();
-    case PropertyId::kMax:
-      MutableControls().max = value ? std::get<double>(value->storage()) : 100;
-      return Status::Ok();
-    case PropertyId::kDividerColor:
-      MutableControls().divider_color = value ? std::get<std::string>(value->storage()) : "#E5E5E5";
-      return Status::Ok();
-    case PropertyId::kOnColor:
-      MutableControls().on_color = value ? std::get<std::string>(value->storage()) : "";
-      return Status::Ok();
-    case PropertyId::kOffColor:
-      MutableControls().off_color = value ? std::get<std::string>(value->storage()) : "";
-      return Status::Ok();
-    case PropertyId::kThumbColor:
-      MutableControls().thumb_color = value ? std::get<std::string>(value->storage()) : "";
-      return Status::Ok();
-    case PropertyId::kActiveTrackColor:
-      MutableControls().active_track_color = value ? std::get<std::string>(value->storage()) : "";
-      return Status::Ok();
-    case PropertyId::kInactiveTrackColor:
-      MutableControls().inactive_track_color = value ? std::get<std::string>(value->storage()) : "";
-      return Status::Ok();
-    case PropertyId::kSpanCount: {
-      const int next = value ? static_cast<int>(std::get<double>(value->storage())) : 1;
-      span_count = next < 1 ? 1 : next;
-      return Status::Ok();
-    }
-    case PropertyId::kSelectedIndex: {
-      const int next = value ? static_cast<int>(std::get<double>(value->storage())) : 0;
-      MutableControls().selected_index = next < 0 ? 0 : next;
-      return Status::Ok();
-    }
-    case PropertyId::kTitles:
-      MutableControls().titles = value ? std::get<std::string>(value->storage()) : "";
-      return Status::Ok();
-    case PropertyId::kTabBarHeight: {
-      const double h = value ? std::get<double>(value->storage()) : 44.0;
-      MutableControls().tab_bar_height = h > 0 ? h : 44.0;
-      return Status::Ok();
-    }
-    case PropertyId::kIndicatorColor:
-      MutableControls().indicator_color =
-          value ? std::get<std::string>(value->storage()) : "#FF2442";
-      return Status::Ok();
-    case PropertyId::kActiveTextColor:
-      MutableControls().active_text_color =
-          value ? std::get<std::string>(value->storage()) : "#1F2329";
-      return Status::Ok();
-    case PropertyId::kInactiveTextColor:
-      MutableControls().inactive_text_color =
-          value ? std::get<std::string>(value->storage()) : "#8F959E";
-      return Status::Ok();
-    default:
-      break;
+  const auto index = static_cast<size_t>(id);
+  if (auto assign = kAssignProperty[index]) {
+    assign(*this, value);
+    return Status::Ok();
   }
-  if (id == PropertyId::kScrollBarEnable) {
-    scroll_bar_enable = value ? std::get<bool>(value->storage()) : defaults.scroll_bar_enable;
-  } else if (id == PropertyId::kSpans) {
-    RichSpans().Assign(value);
-  } else if (id == PropertyId::kText) {
-    text = value ? std::get<std::string>(value->storage()) : defaults.text;
-  } else if (id == PropertyId::kUrl || id == PropertyId::kSrc) {
-    url = value ? std::get<std::string>(value->storage()) : defaults.url;
-  } else if (id == PropertyId::kDescription) {
-    description = value ? std::get<std::string>(value->storage()) : defaults.description;
-  } else if (id == PropertyId::kFit) {
-    fit = value ? std::get<std::string>(value->storage()) : defaults.fit;
-  } else if (id == PropertyId::kMode) {
-    if (!value) {
-      fit = defaults.fit;
-    } else {
-      const auto& mode = std::get<std::string>(value->storage());
+  using enum PropertyId;
+  switch (id) {
+    case kAxis:
+    case kDividerOrientation:
+      AssignMember(*this, value, &ControlData::axis);
+      ResolveDividerSize();
+      break;
+    case kThickness:
+      AssignMember(*this, value, &ControlData::thickness);
+      ResolveDividerSize();
+      break;
+    case kSpanCount:
+      span_count = std::max(1, value ? static_cast<int>(*value->AsNumber()) : 1);
+      break;
+    case kSelectedIndex:
+      MutableControls().selected_index =
+          std::max(0, value ? static_cast<int>(*value->AsNumber()) : 0);
+      break;
+    case kTabBarHeight: {
+      const double h = value ? *value->AsNumber() : 44;
+      MutableControls().tab_bar_height = h > 0 ? h : 44;
+      break;
+    }
+    case kSpans:
+      RichSpans().Assign(value);
+      break;
+    case kMode: {
+      if (!value) {
+        fit = Defaults().fit;
+        break;
+      }
+      auto mode = *value->AsString();
       fit = mode == "aspectFit"    ? "contain"
             : mode == "aspectFill" ? "cover"
             : mode == "center"     ? "none"
                                    : "fill";
+      break;
     }
-  } else if (id == PropertyId::kPlaceholder) {
-    placeholder = value ? std::get<std::string>(value->storage()) : defaults.placeholder;
-  } else if (id == PropertyId::kBackgroundColor) {
-    background_color = value ? std::get<std::string>(value->storage()) : defaults.background_color;
-  } else if (id == PropertyId::kDisplay) {
-    layout.display_none = value && std::get<std::string>(value->storage()) == "none";
-  } else if (id == PropertyId::kPosition) {
-    layout.absolute = value && std::get<std::string>(value->storage()) == "absolute";
-  } else if (property->type == PropertyValueType::kOffset) {
-    const size_t side = id == PropertyId::kTop      ? 0
-                        : id == PropertyId::kRight  ? 1
-                        : id == PropertyId::kBottom ? 2
-                                                    : 3;
-    layout.inset[side] =
-        value ? std::optional<float>(std::get<double>(value->storage())) : std::nullopt;
-  } else if (id == PropertyId::kOpacity) {
-    opacity = value ? std::get<double>(value->storage()) : defaults.opacity;
-  } else if (id == PropertyId::kOverflow) {
-    overflow = value ? std::get<std::string>(value->storage()) : defaults.overflow;
-  } else if (id == PropertyId::kBoxShadow) {
-    border.Write().box_shadow = value;
-  } else if (id == PropertyId::kBorderRadius) {
-    border.Write().border_radius = value;
-  } else if (id == PropertyId::kBorderTopLeftRadius) {
-    border.Write().corner_radius[0] = value;
-  } else if (id == PropertyId::kBorderTopRightRadius) {
-    border.Write().corner_radius[1] = value;
-  } else if (id == PropertyId::kBorderBottomRightRadius) {
-    border.Write().corner_radius[2] = value;
-  } else if (id == PropertyId::kBorderBottomLeftRadius) {
-    border.Write().corner_radius[3] = value;
-  } else if (id == PropertyId::kBorderWidth) {
-    border.Write().border_width = value;
-    RecalculateBorder();
-  } else if (id == PropertyId::kBorderColor) {
-    border.Write().border_color = value;
-  } else if (id == PropertyId::kBorderStyle) {
-    border.Write().border_style = value;
-    RecalculateBorder();
-  } else if (id == PropertyId::kBorder) {
-    border.Write().border_shorthand =
-        value ? ParseBorderShorthand(std::get<std::string>(value->storage())) : std::nullopt;
-    RecalculateBorder();
-  } else if (id == PropertyId::kBorderTop || id == PropertyId::kBorderRight ||
-             id == PropertyId::kBorderBottom || id == PropertyId::kBorderLeft) {
-    const size_t side = id == PropertyId::kBorderTop      ? 0
-                        : id == PropertyId::kBorderRight  ? 1
-                        : id == PropertyId::kBorderBottom ? 2
-                                                          : 3;
-    border.Write().side_border_shorthand[side] =
-        value ? ParseBorderShorthand(std::get<std::string>(value->storage())) : std::nullopt;
-    RecalculateBorder();
-  } else if (id == PropertyId::kBorderTopWidth || id == PropertyId::kBorderRightWidth ||
-             id == PropertyId::kBorderBottomWidth || id == PropertyId::kBorderLeftWidth) {
-    const size_t side = id == PropertyId::kBorderTopWidth      ? 0
-                        : id == PropertyId::kBorderRightWidth  ? 1
-                        : id == PropertyId::kBorderBottomWidth ? 2
-                                                               : 3;
-    border.Write().side_border_width[side] = value;
-    RecalculateBorder();
-  } else if (id == PropertyId::kBorderTopColor || id == PropertyId::kBorderRightColor ||
-             id == PropertyId::kBorderBottomColor || id == PropertyId::kBorderLeftColor) {
-    const size_t side = id == PropertyId::kBorderTopColor      ? 0
-                        : id == PropertyId::kBorderRightColor  ? 1
-                        : id == PropertyId::kBorderBottomColor ? 2
-                                                               : 3;
-    border.Write().side_border_color[side] = value;
-  } else if (id == PropertyId::kBorderTopStyle || id == PropertyId::kBorderRightStyle ||
-             id == PropertyId::kBorderBottomStyle || id == PropertyId::kBorderLeftStyle) {
-    const size_t side = id == PropertyId::kBorderTopStyle      ? 0
-                        : id == PropertyId::kBorderRightStyle  ? 1
-                        : id == PropertyId::kBorderBottomStyle ? 2
-                                                               : 3;
-    border.Write().side_border_style[side] = value;
-    RecalculateBorder();
-  } else if (id == PropertyId::kColor) {
-    color = value ? std::get<std::string>(value->storage()) : defaults.color;
-  } else if (id == PropertyId::kTextAlign) {
-    text_align = value ? std::get<std::string>(value->storage()) : defaults.text_align;
-  } else if (id == PropertyId::kChecked) {
-    checked = value ? std::get<bool>(value->storage()) : defaults.checked;
-  } else if (id == PropertyId::kIndeterminate) {
-    indeterminate = value ? std::get<bool>(value->storage()) : defaults.indeterminate;
-  } else if (id == PropertyId::kShape) {
-    shape = value ? std::get<std::string>(value->storage()) : defaults.shape;
-  } else if (id == PropertyId::kCheckedColor) {
-    checked_color = value ? std::get<std::string>(value->storage()) : defaults.checked_color;
-  } else if (id == PropertyId::kUncheckedBorderColor) {
-    unchecked_border_color =
-        value ? std::get<std::string>(value->storage()) : defaults.unchecked_border_color;
-  } else if (id == PropertyId::kCheckmarkColor) {
-    checkmark_color = value ? std::get<std::string>(value->storage()) : defaults.checkmark_color;
-  } else if (id == PropertyId::kDisabledFillColor) {
-    disabled_fill_color =
-        value ? std::get<std::string>(value->storage()) : defaults.disabled_fill_color;
-  } else if (id == PropertyId::kValue) {
-    this->value = value ? std::get<std::string>(value->storage()) : defaults.value;
-  } else if (id == PropertyId::kReadOnly) {
-    read_only = value ? std::get<bool>(value->storage()) : defaults.read_only;
-  } else if (id == PropertyId::kDisabled) {
-    disabled = value ? std::get<bool>(value->storage()) : defaults.disabled;
-  } else if (property->type == PropertyValueType::kDimension) {
-    if (type == ComponentType::kDivider) {
+    case kDisplay:
+      layout.display_none = value && value->AsString() == "none";
+      break;
+    case kPosition:
+      layout.absolute = value && value->AsString() == "absolute";
+      break;
+    case kTop:
+    case kRight:
+    case kBottom:
+    case kLeft: {
+      const size_t side = index - static_cast<size_t>(kTop);
+      layout.inset[side] = value ? value->AsNumber() : std::nullopt;
+      break;
+    }
+    case kBorderTopLeftRadius:
+    case kBorderTopRightRadius:
+    case kBorderBottomRightRadius:
+    case kBorderBottomLeftRadius: {
+      const size_t side = index - static_cast<size_t>(kBorderTopLeftRadius);
+      border.Write().corner_radius[side] = value;
+      break;
+    }
+    case kBorder:
+      border.Write().border_shorthand =
+          value ? ParseBorderShorthand(*value->AsString()) : std::nullopt;
+      RecalculateBorder();
+      break;
+    case kBorderTop:
+    case kBorderRight:
+    case kBorderBottom:
+    case kBorderLeft: {
+      const size_t side = index - static_cast<size_t>(kBorderTop);
+      border.Write().side_border_shorthand[side] =
+          value ? ParseBorderShorthand(*value->AsString()) : std::nullopt;
+      RecalculateBorder();
+      break;
+    }
+    case kBorderWidth:
+      border.Write().border_width = value;
+      RecalculateBorder();
+      break;
+    case kBorderTopWidth:
+    case kBorderRightWidth:
+    case kBorderBottomWidth:
+    case kBorderLeftWidth: {
+      const size_t side = index - static_cast<size_t>(kBorderTopWidth);
+      border.Write().side_border_width[side] = value;
+      RecalculateBorder();
+      break;
+    }
+    case kBorderStyle:
+      border.Write().border_style = value;
+      RecalculateBorder();
+      break;
+    case kBorderTopStyle:
+    case kBorderRightStyle:
+    case kBorderBottomStyle:
+    case kBorderLeftStyle: {
+      const size_t side = index - static_cast<size_t>(kBorderTopStyle);
+      border.Write().side_border_style[side] = value;
+      RecalculateBorder();
+      break;
+    }
+    case kBorderColor:
+      border.Write().border_color = value;
+      break;
+    case kBorderTopColor:
+    case kBorderRightColor:
+    case kBorderBottomColor:
+    case kBorderLeftColor: {
+      const size_t side = index - static_cast<size_t>(kBorderTopColor);
+      border.Write().side_border_color[side] = value;
+      break;
+    }
+    case kBoxShadow:
+      border.Write().box_shadow = value;
+      break;
+    case kBorderRadius:
+      border.Write().border_radius = value;
+      break;
+    case kWidth:
+    case kHeight: {
       LayoutStyle explicit_style;
       if (value) {
         ApplyDimensionProperty(id, *value, &explicit_style);
       }
-      if (id == PropertyId::kWidth) {
-        MutableControls().width = explicit_style.width;
+      auto dimension = id == kWidth ? explicit_style.width : explicit_style.height;
+      if (type == ComponentType::kDivider) {
+        auto& controls = MutableControls();
+        (id == kWidth ? controls.width : controls.height) = dimension;
+        ResolveDividerSize();
       } else {
-        MutableControls().height = explicit_style.height;
+        if (!value && type == ComponentType::kCheckBox) {
+          dimension = 20;
+        }
+        (id == kWidth ? layout.width : layout.height) = dimension;
       }
-      ResolveDividerSize();
-      return Status::Ok();
+      break;
     }
-    if (value) {
-      ApplyDimensionProperty(id, *value, &layout);
-    } else if (id == PropertyId::kWidth) {
-      layout.width = type == ComponentType::kCheckBox ? std::optional<float>(20) : std::nullopt;
-    } else {
-      layout.height = type == ComponentType::kCheckBox ? std::optional<float>(20) : std::nullopt;
-    }
-  } else {
-    const float number = value ? static_cast<float>(std::get<double>(value->storage())) : 0;
-    switch (id) {
-      case PropertyId::kFontSize:
-        font_size = value ? number : defaults.font_size;
-        break;
-      case PropertyId::kLineHeight:
-        line_height = value ? number : defaults.line_height;
-        break;
-      case PropertyId::kLetterSpacing:
-        letter_spacing = value ? number : defaults.letter_spacing;
-        break;
-      case PropertyId::kFontWeight:
-        font_weight = value ? static_cast<int>(number) : defaults.font_weight;
-        break;
-      case PropertyId::kMaxLines:
-        max_lines = value ? static_cast<int>(number) : defaults.max_lines;
-        break;
-      case PropertyId::kMinWidth:
-        layout.min_width = value ? std::optional<float>(number) : std::nullopt;
-        break;
-      case PropertyId::kMinHeight:
-        layout.min_height = value ? std::optional<float>(number) : std::nullopt;
-        break;
-      case PropertyId::kMaxWidth:
-        layout.max_width = value ? std::optional<float>(number) : std::nullopt;
-        break;
-      case PropertyId::kMaxHeight:
-        layout.max_height = value ? std::optional<float>(number) : std::nullopt;
-        break;
-      case PropertyId::kAspectRatio:
-        layout.aspect_ratio = value ? std::optional<float>(number) : std::nullopt;
-        break;
-      case PropertyId::kFlexShrink:
-        layout.flex_shrink = value ? number : defaults.layout.flex_shrink;
-        break;
-      default:
-        ApplyLayoutProperty(id, number, &layout);
-        break;
-    }
+    default:
+      ApplyLayoutProperty(id, value ? static_cast<float>(*value->AsNumber()) : 0, &layout);
+      break;
   }
   return Status::Ok();
 }

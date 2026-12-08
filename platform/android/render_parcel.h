@@ -5,7 +5,6 @@
 #include <limits>
 #include <stdexcept>
 #include <string>
-#include <type_traits>
 #include <vector>
 
 #include "core/renderer/render_batch.h"
@@ -45,22 +44,22 @@ class RenderParcel {
   void Field(const Value& value) {
     if (value.is_null()) {
       bytes.push_back(0);
-    } else if (auto v = std::get_if<bool>(&value.storage())) {
+    } else if (auto v = value.As<bool>()) {
       bytes.push_back(*v ? 2 : 1);
-    } else if (auto v = std::get_if<double>(&value.storage())) {
+    } else if (auto v = value.As<double>()) {
       bytes.push_back(3);
       Word(std::bit_cast<uint64_t>(*v));
-    } else if (auto v = std::get_if<std::string>(&value.storage())) {
+    } else if (auto v = value.As<std::string>()) {
       bytes.push_back(4);
       Text(*v);
-    } else if (auto v = std::get_if<Value::Array>(&value.storage())) {
+    } else if (auto v = value.As<Value::Array>()) {
       bytes.push_back(5);
       Count(v->size());
       for (const auto& item : *v) {
         Field(item);
       }
     } else {
-      const auto& object = std::get<Value::Object>(value.storage());
+      const auto& object = *value.As<Value::Object>();
       bytes.push_back(6);
       Count(object.size());
       for (const auto& [key, item] : object) {

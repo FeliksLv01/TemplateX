@@ -5,7 +5,7 @@ target_link_libraries(templatex_logging_bridge PRIVATE templatex_base)
 
 templatex_module(templatex_batch_encoder render_batch.cc)
 target_compile_options(templatex_batch_encoder PRIVATE -fexceptions)
-target_link_libraries(templatex_batch_encoder PRIVATE templatex_renderer templatex_rapidjson)
+target_link_libraries(templatex_batch_encoder PRIVATE templatex_renderer templatex_value templatex_rapidjson)
 if(TEMPLATEX_ENABLE_YOGA)
   templatex_module(templatex_c_api templatex_c_api.cc)
   target_compile_definitions(templatex_c_api PRIVATE TEMPLATEX_EXPORT_SYMBOLS=1)

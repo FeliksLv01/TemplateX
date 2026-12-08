@@ -4,7 +4,15 @@ templatex_module(templatex_painting ui_wrapper/painting/painting_context.cc)
 target_compile_options(templatex_painting PRIVATE -fexceptions)
 target_link_libraries(templatex_painting PRIVATE templatex_renderer)
 
-templatex_module(templatex_template_assembler template_assembler.cc)
+templatex_module(templatex_template_assembler
+  template_assembler.cc
+  template_assembler_input.cc
+  template_assembler_builder.cc
+  template_assembler_bindings.cc
+  template_assembler_list.cc
+  template_assembler_events.cc
+  template_assembler_render.cc
+)
 target_link_libraries(templatex_template_assembler PRIVATE templatex_value templatex_binary templatex_base templatex_state templatex_binding templatex_dom templatex_expression templatex_component templatex_rapidjson)
 target_compile_options(templatex_template_assembler PRIVATE -fexceptions)
 if(TEMPLATEX_ENABLE_YOGA)

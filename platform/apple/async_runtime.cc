@@ -28,36 +28,37 @@ void AppendValue(std::vector<TXAppleValue>& out, const templatex::Value& value,
                  std::string_view key = {}) {
   TXAppleValue record{};
   record.key = Bytes(key);
-  std::visit(
-      [&](const auto& v) {
-        using T = std::decay_t<decltype(v)>;
-        if constexpr (std::is_same_v<T, templatex::Value::Array> ||
-                      std::is_same_v<T, templatex::Value::Object>) {
-          constexpr bool kArray = std::is_same_v<T, templatex::Value::Array>;
-          record.kind = kArray ? TXAppleArray : TXAppleObject;
-          record.children = v.size();
-          out.push_back(record);
-          for (const auto& child : v) {
-            if constexpr (kArray) {
-              AppendValue(out, child);
-            } else {
-              AppendValue(out, child.second, child.first);
-            }
-          }
-        } else {
-          if constexpr (std::is_same_v<T, std::string>) {
-            record.kind = TXAppleText;
-            record.text = Bytes(v);
-          } else if constexpr (std::is_same_v<T, bool> || std::is_same_v<T, double>) {
-            record.kind = std::is_same_v<T, bool> ? TXAppleBool : TXAppleNumber;
-            record.number = v;
-          } else {
-            record.kind = TXAppleNull;
-          }
-          out.push_back(record);
-        }
-      },
-      value.storage());
+  auto append = [&](auto kind) {
+    record.kind = kind;
+    out.push_back(record);
+  };
+  value.Visit([&](std::monostate) { append(TXAppleNull); },
+              [&](bool v) {
+                record.number = v;
+                append(TXAppleBool);
+              },
+              [&](double v) {
+                record.number = v;
+                append(TXAppleNumber);
+              },
+              [&](const std::string& v) {
+                record.text = Bytes(v);
+                append(TXAppleText);
+              },
+              [&](const templatex::Value::Array& items) {
+                record.children = items.size();
+                append(TXAppleArray);
+                for (const auto& item : items) {
+                  AppendValue(out, item);
+                }
+              },
+              [&](const templatex::Value::Object& fields) {
+                record.children = fields.size();
+                append(TXAppleObject);
+                for (const auto& [name, item] : fields) {
+                  AppendValue(out, item, name);
+                }
+              });
 }
 
 bool ApplyBatch(const templatex::RenderBatch& batch, TXAppleApplyBatch apply, void* context) {
@@ -67,55 +68,62 @@ bool ApplyBatch(const templatex::RenderBatch& batch, TXAppleApplyBatch apply, vo
   operations.reserve(batch.mutations.size());
   for (const auto& mutation : batch.mutations) {
     TXAppleOp op{};
-    std::visit(
-        [&](const auto& m) {
-          using T = std::decay_t<decltype(m)>;
-          if constexpr (std::is_same_v<T, InsertChild> || std::is_same_v<T, RemoveChild>) {
-            op.id = Bytes(m.parent);
-            op.argument = Bytes(m.child);
-            if constexpr (std::is_same_v<T, InsertChild>) {
-              op.kind = TXAppleInsert;
-              op.index = m.index;
-            } else {
-              op.kind = TXAppleRemove;
-            }
-          } else if constexpr (std::is_same_v<T, SetRootSize>) {
-            op.kind = TXAppleSize;
-            op.width = m.width;
-            op.height = m.height;
-          } else {
-            op.id = Bytes(m.id);
-            if constexpr (std::is_same_v<T, CreateNode>) {
-              op.kind = TXAppleCreate;
-              op.argument = m.type == ComponentType::kCustom ? Bytes(m.custom_type)
-                                                             : Bytes(ComponentName(m.type));
-            } else if constexpr (std::is_same_v<T, SetProperty>) {
-              op.kind = TXAppleProperty;
-              op.argument = Bytes(m.name);
-              op.style = m.domain == PropertyDomain::kStyle;
-              op.hasValue = m.value.has_value();
-              op.index = values.size();
-              if (m.value) {
-                AppendValue(values, *m.value);
-              }
-            } else if constexpr (std::is_same_v<T, SetEvent>) {
-              op.kind = TXAppleEvent;
-              op.argument = Bytes(m.handle);
-            } else if constexpr (std::is_same_v<T, DeleteNode>) {
-              op.kind = TXAppleDelete;
-            } else if constexpr (std::is_same_v<T, SetRoot>) {
-              op.kind = TXAppleRoot;
-            } else {
-              static_assert(std::is_same_v<T, SetLayout>);
-              op.kind = TXAppleLayout;
-              op.x = m.x;
-              op.y = m.y;
-              op.width = m.width;
-              op.height = m.height;
-            }
-          }
-        },
-        mutation);
+    std::visit(Overloaded{[&](const CreateNode& m) {
+                            op.id = Bytes(m.id);
+                            op.kind = TXAppleCreate;
+                            op.argument = m.type == ComponentType::kCustom
+                                              ? Bytes(m.custom_type)
+                                              : Bytes(ComponentName(m.type));
+                          },
+                          [&](const SetProperty& m) {
+                            op.id = Bytes(m.id);
+                            op.kind = TXAppleProperty;
+                            op.argument = Bytes(m.name);
+                            op.style = m.domain == PropertyDomain::kStyle;
+                            op.hasValue = m.value.has_value();
+                            op.index = values.size();
+                            if (m.value) {
+                              AppendValue(values, *m.value);
+                            }
+                          },
+                          [&](const SetEvent& m) {
+                            op.id = Bytes(m.id);
+                            op.kind = TXAppleEvent;
+                            op.argument = Bytes(m.handle);
+                          },
+                          [&](const InsertChild& m) {
+                            op.id = Bytes(m.parent);
+                            op.argument = Bytes(m.child);
+                            op.kind = TXAppleInsert;
+                            op.index = m.index;
+                          },
+                          [&](const RemoveChild& m) {
+                            op.id = Bytes(m.parent);
+                            op.argument = Bytes(m.child);
+                            op.kind = TXAppleRemove;
+                          },
+                          [&](const DeleteNode& m) {
+                            op.id = Bytes(m.id);
+                            op.kind = TXAppleDelete;
+                          },
+                          [&](const SetRoot& m) {
+                            op.id = Bytes(m.id);
+                            op.kind = TXAppleRoot;
+                          },
+                          [&](const SetLayout& m) {
+                            op.id = Bytes(m.id);
+                            op.kind = TXAppleLayout;
+                            op.x = m.x;
+                            op.y = m.y;
+                            op.width = m.width;
+                            op.height = m.height;
+                          },
+                          [&](const SetRootSize& m) {
+                            op.kind = TXAppleSize;
+                            op.width = m.width;
+                            op.height = m.height;
+                          }},
+               mutation);
     operations.push_back(op);
   }
   return apply(context, operations.data(), operations.size(), values.data(), values.size());

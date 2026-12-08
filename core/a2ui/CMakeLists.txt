@@ -1,3 +1,3 @@
 templatex_module(templatex_a2ui demo_surface.cc)
-target_link_libraries(templatex_a2ui PRIVATE templatex_rapidjson)
+target_link_libraries(templatex_a2ui PRIVATE templatex_base templatex_value templatex_rapidjson)
 target_compile_options(templatex_a2ui PRIVATE -fexceptions)

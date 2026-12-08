@@ -1,1 +1,2 @@
 add_library(templatex_value INTERFACE)
+target_link_libraries(templatex_value INTERFACE templatex_base)
