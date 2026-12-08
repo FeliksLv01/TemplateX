@@ -5,13 +5,14 @@
 <h3 align="center">High-performance cross-platform C++20 dynamic UI engine for iOS, Android, and Web</h3>
 
 <p align="center">
-  Structured JSON &amp; <code>.txb</code> binary templates · C++ View Flattening · O(1) Virtual Lists · Action Chains · Async Prefetch
+  Declarative TSX (TS 7.0 + Oxc) · JSON &amp; <code>.txb</code> Binary Templates · Typed C++20 TemplateIR · View Flattening · O(1) Virtual Lists · Async Prefetch
 </p>
 
 ---
 
 **TemplateX** is a lightweight, cross-platform dynamic UI rendering engine built on a shared **C++20 core** with native renderers for **iOS (UIKit)**, **Android (Views/Kotlin)**, and **Web / Electron (TypeScript/DOM)**. Cards, feeds, dynamic pages, and A2UI surfaces are application scenarios built on top of one general-purpose runtime.
 
+- **Declarative TSX authoring (`tools/tsx`)**: [tools/tsx/README.md](tools/tsx/README.md)
 - **Full V2 capabilities & component reference**: [docs/capabilities.md](docs/capabilities.md)
 - **V2 pipeline & `.txb` architecture**: [docs/v2-pipeline-architecture.md](docs/v2-pipeline-architecture.md)
 - **Public API reference**: [docs/public-api.md](docs/public-api.md)
@@ -20,7 +21,7 @@
 
 ## Highlights
 
-- **Dual-entry templates, single C++ core**: Deliver human-readable **JSON** from servers (or AI streams) or precompile offline to the compact **`TXB1` (`.txb`)** binary format with hash-keyed disk caching and automatic `catalog_hash` fallback.
+- **Declarative TSX, JSON, and `.txb` templates — one typed C++20 `TemplateIR`**: Author templates in native React-style **TSX** checked by **TypeScript 7.0** and statically lowered via **`oxc-parser`** ([tools/tsx](tools/tsx/README.md)), deliver **JSON** dynamically from servers/AI streams, or precompile offline to compact **`TXB1` (`.txb`)** binaries. Both JSON and TXB decode directly into a strongly typed in-memory `TemplateIR` (`DecodedTemplate`), keeping `TemplateAssembler` and `LayoutContext` free of internal RapidJSON trees.
 - **Zero-dependency C++ expression engine**: Handwritten recursive-descent parser ([TemplateXExpression.g4](core/expression/TemplateXExpression.g4)) with short-circuiting, optional chaining, compile/eval budgets, and path-level dependency tracking—no ANTLR4 or Java runtime required.
 - **Fine-grained partial refresh & O(1) virtual lists**: `DependencyIndex` recomputes only affected bindings, `FlattenedDiff` preserves live native views in place (no image flicker), and `applyListEdit` updates keyed rows in O(1) while preserving scroll anchors and cell identity.
 - **C++ View Flattening**: Automatically flattens pure layout containers (`View` / `Row` / `Column`) after Yoga layout with clip-overflow, shadow, scroll-root, and virtual-row guards—cutting 23%–47% of native views and 77%–87% of initial render operations.
@@ -29,7 +30,7 @@
   - **Android**: Little-endian `DirectByteBuffer` (`TXRenderParcel`) with cached JNI `jclass`/`jmethodID`, `StaticLayout` LRU cache + custom-drawn text/rich-text views, `View` recycle pool, and a shared display-priority `HandlerThread`.
 - **Headless async prefetch**: `TXTemplatePrefetcher` precomputes parsing, binding, layout, flattening, and initial batches off the main thread (bounded 20-item LRU) for synchronous zero-wait mount on screen.
 - **Action chains & host action bus**: Trigger-time expression evaluation for `press`, `longPress` (lazy-mounted), `input`, `change`, `changeEnd`, `load`, and `error`, with ordered `actions` chains (`when` guards, built-in `setState`/`editList`, and main-thread `TXActionEvent` callbacks to host handlers).
-- **15 built-in components + custom registration**: `View`, `Row`, `Column`, `Card`, `Scroll`, `List`, `Text`, `RichText` (structured `spans`; iOS backed by [RichTextView](https://github.com/FeliksLv01/RichTextView), Android by `SpannableStringBuilder`/`StaticLayout`), `Image`, `Button`, `CheckBox`, `TextField`, `Divider`, `Switch`, `Slider`, plus dynamic host `registerComponent`.
+- **16 built-in components + custom registration**: `View`, `Row`, `Column`, `Card`, `Scroll`, `List`, `Tabs`, `Text`, `RichText` (structured `spans`; iOS backed by [RichTextView](https://github.com/FeliksLv01/RichTextView), Android by `SpannableStringBuilder`/`StaticLayout`), `Image`, `Button`, `CheckBox`, `TextField`, `Divider`, `Switch`, `Slider`, plus dynamic host `registerComponent`.
 
 ## Performance Snapshot
 
@@ -49,20 +50,20 @@ TemplateX/
 ├── catalog/                Shared TypeScript component & property type contracts
 ├── cmake/                  CMake compiler options and package configuration
 ├── core/
-│   ├── base/               Status, logging, binary I/O, and threading primitives
-│   ├── binary/             TXB1 (.txb) binary template compiler, loader, and disk cache
+│   ├── base/               Status, logging, C++20 utilities (Overloaded, parse_utils), binary I/O, threading
+│   ├── binary/             Typed TemplateIR (DecodedTemplate), TXB1 (.txb) compiler/decoder, disk cache
 │   ├── binding/            Path-level dependency index
 │   ├── catalog/            Component, function, and action capability registry
-│   ├── component/          Typed components, property catalog, and generated tables
+│   ├── component/          Typed components, consteval-indexed property catalog, generated tables
 │   ├── diff/               Ordered platform mutation batches
-│   ├── expression/         Zero-dependency C++ recursive-descent parser & budgeted evaluator
+│   ├── expression/         Modular zero-dependency C++ recursive-descent parser & budgeted evaluator
 │   ├── layout/             Layout contract, typed text measurement, and Yoga engine
 │   ├── public/             Host-facing C++ API
-│   ├── renderer/           TemplateAssembler, slim Element DOM, LayoutContext, ViewFlattener
+│   ├── renderer/           Modular TemplateAssembler (IR-backed), slim Element DOM, exception-free LayoutContext, ViewFlattener
 │   ├── runtime/            Update transaction orchestration
 │   ├── shell/              Actors, host-injected queues, frame commits, headless PrefetchCache
 │   ├── state/              Instance state, revisions, and O(1) keyed list edits
-│   └── value/              JSON value model
+│   └── value/              Typed Value model and boundary JSON helpers
 ├── platform/
 │   ├── common/             Stable C ABI (TemplateX*)
 │   ├── apple/              Swift/C++ interop facade, zero-copy batching, UIKit renderer & prefetcher
@@ -72,7 +73,7 @@ TemplateX/
 ├── third_party/yoga/       Pinned Yoga build configuration (private symbol prefixing)
 ├── testing/                Host, ASan/UBSan, TSan, and package-consumer tests
 ├── examples/               Shared fixtures and iOS / Android / Web / Electron demos
-└── tools/                  Dependency sync, codegen, symbol gates, and templatex_compiler CLI
+└── tools/                  Dependency sync, codegen, symbol gates, templatex_compiler CLI, and tsx/ compiler
 ```
 
 ## Setup and Build
@@ -94,8 +95,21 @@ Native dependency sync pins **Yoga** (`403c3632a198eac10694c6ec6ba6676fb43dcb76`
 
 ```bash
 cmake --build --preset host --target templatex_compiler
-./out/cmake/host/tools/compiler/templatex_compiler examples/shared/card.json /tmp/card.txb
+./out/cmake/host/bin/templatex_compiler examples/shared/card.json /tmp/card.txb
 ```
+
+### Declarative TSX Compiler (`tools/tsx`)
+
+Author templates in React-style `.tsx` with `import { Column, Props, Text } from 'templatex'`, type-checked by **TypeScript 7.0** and lowered via **`oxc-parser`** to standard JSON or `.txb`:
+
+```bash
+npm ci --prefix tools/tsx
+npm run generate-types --prefix tools/tsx
+node tools/tsx/cli.mjs tools/tsx/examples/card.tsx -o /tmp/card.json --txb /tmp/card.txb
+node tools/tsx/test.mjs
+```
+
+See [tools/tsx/README.md](tools/tsx/README.md) for authoring rules, supported expression lowering, and examples.
 
 ### Platform Demos & Verification
 
@@ -103,6 +117,7 @@ For iOS, Android, Web, and Electron build/test instructions, see [examples/READM
 
 ## Documentation
 
+- [Declarative TSX Compiler](tools/tsx/README.md)
 - [V2 Capabilities Manual](docs/capabilities.md)
 - [V2 Pipeline & `.txb` Architecture](docs/v2-pipeline-architecture.md)
 - [Public API Reference](docs/public-api.md)
