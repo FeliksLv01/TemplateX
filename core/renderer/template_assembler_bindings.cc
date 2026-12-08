@@ -2,7 +2,78 @@
 
 #include "core/base/parse_utils.h"
 #include "core/renderer/template_assembler_internal.h"
-#include "core/value/json_value.h"
+
+namespace templatex::assembler_internal {
+Value Evaluate(const IRValue& v, const Value& context, const ExpressionTable& cache, size_t depth,
+               std::vector<std::string>* reads) {
+  if (depth > 32) {
+    Fail("binding depth exceeded");
+  }
+  if (auto literal = v.literal()) {
+    return *literal;
+  }
+  if (auto ref = v.expression()) {
+    const auto& expression = cache.expressions.at(ref->index);
+    ++cache.evaluations;
+    ExpressionResult result;
+    auto status = reads ? expression->EvaluateValidated(context, &result, *reads)
+                        : expression->EvaluateValidated(context, &result);
+    if (!status.ok()) {
+      Fail(status.message());
+    }
+    return std::move(result.value);
+  }
+  if (auto array = std::get_if<IRValue::Array>(&v.data)) {
+    Value::Array result;
+    for (const auto& item : *array) {
+      result.push_back(Evaluate(item, context, cache, depth + 1, reads));
+    }
+    return Value(std::move(result));
+  }
+  Value::Object result;
+  for (const auto& [key, item] : std::get<IRValue::Object>(v.data)) {
+    result.emplace(key, Evaluate(item, context, cache, depth + 1, reads));
+  }
+  return Value(std::move(result));
+}
+
+Value EvaluateProperty(const IRValue& value, const PropertyDefinition* property,
+                       const Value& context, const ExpressionTable& cache,
+                       std::vector<std::string>* reads) {
+  if (property && property->domain == PropertyDomain::kStyle) {
+    const auto type = property->type;
+    const bool color =
+        type == PropertyValueType::kColor || type == PropertyValueType::kBorderColors;
+    const bool font = type == PropertyValueType::kFontSize ||
+                      type == PropertyValueType::kFontWeight ||
+                      type == PropertyValueType::kLineHeight;
+    if ((color || font) && value.expression()) {
+      const auto& reference = cache.theme_references.at(value.expression()->index);
+      if (!reference.keys.empty() && reference.keys[1] == (color ? "color" : "font")) {
+        ++cache.evaluations;
+        const Value* current = &context;
+        for (const auto& key : reference.keys) {
+          const auto* object = current->As<Value::Object>();
+          if (!object) {
+            Fail("MissingError: " + reference.path);
+          }
+          auto entry = object->find(key);
+          if (entry == object->end()) {
+            Fail("MissingError: " + reference.path);
+          }
+          current = &entry->second;
+        }
+        if (reads) {
+          reads->push_back(reference.path);
+        }
+        return *current;
+      }
+    }
+  }
+  return Evaluate(value, context, cache, 0, reads);
+}
+
+}  // namespace templatex::assembler_internal
 
 namespace templatex {
 
@@ -30,15 +101,14 @@ Value TemplateAssembler::Impl::Context(const Value& state, const Value* item, si
 }
 
 Value TemplateAssembler::Impl::Resolve(Binding binding, const Value& context,
-                                       const Cache& expressions, Snapshot& out,
+                                       const ExpressionTable& expressions, Snapshot& out,
                                        const Value* component_props,
                                        const std::set<size_t>* affected,
                                        const PropertyDefinition* override_property) {
   binding.component_props = component_props ? *component_props : Value();
   if (binding.property && binding.property->id == PropertyId::kItems && !component_props) {
-    auto compiled = expressions.expressions.find(Source(*binding.source));
-    if (compiled != expressions.expressions.end()) {
-      const auto& path = compiled->second->StaticMemberPath();
+    if (auto ref = binding.source->expression()) {
+      const auto& path = expressions.expressions.at(ref->index)->StaticMemberPath();
       if (path.size() == 2 && path.front() == "data") {
         const auto& data = *context.As<Value::Object>()->at("data").As<Value::Object>();
         auto it = data.find(path[1]);
@@ -46,7 +116,7 @@ Value TemplateAssembler::Impl::Resolve(Binding binding, const Value& context,
           Fail("MissingError: missing list items");
         }
         ++expressions.evaluations;
-        binding.reads.push_back("/data/" + Pointer(path[1]));
+        binding.reads.push_back("/data/" + EscapePointerSegment(path[1]));
         out.AddBinding(std::move(binding));
         return it->second;
       }
@@ -78,14 +148,6 @@ Value TemplateAssembler::Impl::Resolve(Binding binding, const Value& context,
   return value;
 }
 
-void TemplateAssembler::Impl::Patch(const J& patch) {
-  if (!loaded || !patch.IsObject()) {
-    Fail("data patch must be object on loaded instance");
-  }
-  auto values = ValueFromJson(patch);
-  PatchValues(values);
-}
-
 void TemplateAssembler::Impl::PatchValues(const Value& values) {
   Value next;
   auto status = state.PreparePatch(values, &next);
@@ -96,7 +158,7 @@ void TemplateAssembler::Impl::PatchValues(const Value& values) {
   for (const auto& [name, value] : *values.As<Value::Object>()) {
     auto old = state.ReadTopLevel(name);
     if (!old || *old != value) {
-      changed.insert("/data/" + Pointer(name));
+      changed.insert("/data/" + EscapePointerSegment(name));
     }
   }
   RefreshBindings(std::move(next), changed);
@@ -127,7 +189,7 @@ void TemplateAssembler::Impl::RefreshBindings(Value next,
     }
   }
   if (structural) {
-    auto snapshot = BuildTree(definition, next, cache, true, &affected);
+    auto snapshot = BuildTree(*definition, next, true, &affected);
     Publish(std::move(snapshot), true);
     status = state.Replace(std::move(next));
     if (!status.ok()) {
@@ -150,7 +212,7 @@ void TemplateAssembler::Impl::RefreshBindings(Value next,
         *binding.source, binding.property,
         Context(next, binding.has_item ? &binding.item : nullptr, binding.index, nullptr,
                 binding.component_props.is_null() ? nullptr : &binding.component_props),
-        cache, &reads);
+        definition->bindings, &reads);
     std::string error;
     if (!binding.property) {
       if (!MatchesType(value, binding.custom_type)) {
@@ -211,40 +273,39 @@ void TemplateAssembler::Impl::RefreshBindings(Value next,
 
 std::string TemplateAssembler::UpdateTheme(std::string_view input) {
   try {
-    auto snapshot = Parse(input);
-    Keys(snapshot, {"color", "font"});
+    auto next = ParseInput(input);
+    Keys(next, {"color", "font"});
     for (const auto* group : {"color", "font"}) {
-      auto entries = JsonField(snapshot, group);
-      if (!entries || !entries->IsObject() || entries->MemberCount() > 256) {
+      auto entry = Field(next, group);
+      auto entries = entry ? entry->As<Value::Object>() : nullptr;
+      if (!entries || entries->size() > 256) {
         Fail(std::string("theme.") + group + " must be object (max 256 tokens)");
       }
-      for (auto i = entries->MemberBegin(); i != entries->MemberEnd(); ++i) {
-        if (JsonStringView(i->name).empty() || JsonStringView(i->name).size() > 64) {
+      for (const auto& [name, token] : *entries) {
+        if (name.empty() || name.size() > 64) {
           Fail("invalid theme token name");
         }
         if (std::string_view(group) == "color") {
           auto property = FindProperty(ComponentType::kText, PropertyDomain::kStyle, "color");
           std::string error;
-          if (!ValidateProperty(*property, ValueFromJson(i->value), &error)) {
+          if (!ValidateProperty(*property, token, &error)) {
             Fail("theme.color " + error);
           }
         } else {
-          Keys(i->value, {"fontSize", "fontWeight", "lineHeight"});
-          if (!JsonField(i->value, "fontSize") || !JsonField(i->value, "fontWeight")) {
+          Keys(token, {"fontSize", "fontWeight", "lineHeight"});
+          if (!Field(token, "fontSize") || !Field(token, "fontWeight")) {
             Fail("theme.font requires fontSize and fontWeight");
           }
-          for (auto f = i->value.MemberBegin(); f != i->value.MemberEnd(); ++f) {
-            auto property =
-                FindProperty(ComponentType::kText, PropertyDomain::kStyle, JsonString(f->name));
+          for (const auto& [field, value] : *token.As<Value::Object>()) {
+            auto property = FindProperty(ComponentType::kText, PropertyDomain::kStyle, field);
             std::string error;
-            if (!property || !ValidateProperty(*property, ValueFromJson(f->value), &error)) {
+            if (!property || !ValidateProperty(*property, value, &error)) {
               Fail("theme.font " + error);
             }
           }
         }
       }
     }
-    auto next = ValueFromJson(snapshot);
     if (next == impl_->theme) {
       return "{}";
     }
@@ -256,12 +317,12 @@ std::string TemplateAssembler::UpdateTheme(std::string_view input) {
       for (const auto& [key, token] : entries) {
         auto prior = old.find(key);
         if (prior == old.end() || prior->second != token) {
-          changed.insert("/theme/" + group + "/" + Pointer(key));
+          changed.insert("/theme/" + group + "/" + EscapePointerSegment(key));
         }
       }
       for (const auto& [key, token] : old) {
         if (!entries.contains(key)) {
-          changed.insert("/theme/" + group + "/" + Pointer(key));
+          changed.insert("/theme/" + group + "/" + EscapePointerSegment(key));
         }
       }
     }
@@ -285,8 +346,11 @@ std::string TemplateAssembler::UpdateTheme(std::string_view input) {
 
 std::string TemplateAssembler::UpdateData(std::string_view input) {
   try {
-    auto patch = Parse(input, true);
-    impl_->Patch(patch);
+    auto patch = ParseInput(input, true);
+    if (!impl_->loaded || !patch.Is<Value::Object>()) {
+      Fail("data patch must be object on loaded instance");
+    }
+    impl_->PatchValues(patch);
     return "{}";
   } catch (const Failure& f) {
     return Error(f.message);

@@ -79,6 +79,32 @@ bool SameConstraint(float a, float b) { return a == b || (std::isnan(a) && std::
 
 }  // namespace
 
+MeasureFunction MakeTextMeasureFunction(TXTypedTextMeasurer typed, void* context,
+                                        std::shared_ptr<const TextMeasureInput> text_input) {
+  return [typed, context, text_input = std::move(text_input)](float w, MeasureMode wm, float h,
+                                                              MeasureMode hm) {
+    const auto& input = *text_input;
+    const TXTextMeasureSpec spec{input.text.data(), input.text.size(),    input.font_size,
+                                 input.font_weight, input.max_lines,      input.text_align,
+                                 input.line_height, input.letter_spacing, input.rich};
+    MeasuredSize size{NAN, NAN};
+    typed(context, &spec, w, static_cast<int>(wm), h, static_cast<int>(hm), &size.width,
+          &size.height);
+    return size;
+  };
+}
+
+MeasureFunction MakeTextMeasureFunction(TextMeasureCallback callback, void* context,
+                                        std::string request) {
+  return [callback, context, request = std::move(request)](float w, MeasureMode wm, float h,
+                                                           MeasureMode hm) {
+    MeasuredSize size{NAN, NAN};
+    callback(context, request.c_str(), w, static_cast<int>(wm), h, static_cast<int>(hm),
+             &size.width, &size.height);
+    return size;
+  };
+}
+
 // Entire object, including callbacks and Yoga contexts, belongs to the layout
 // runner. Input DTOs are read only during synchronization and never retained.
 struct YogaLayoutEngine::Impl {

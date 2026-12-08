@@ -13,19 +13,21 @@
 
 namespace templatex::assembler_internal {
 
-namespace json = templatex_rapidjson;
-using J = json::Value;
+template <class Map>
+const typename Map::mapped_type* Find(const Map& map, std::string_view key) {
+  auto it = map.find(key);
+  return it == map.end() ? nullptr : &it->second;
+}
 
-struct ThemeReference {
-  std::vector<std::string> keys;
-  std::string path;
-};
-
-struct Cache {
-  std::map<std::string, ThemeReference, std::less<>> theme_references;
-  decltype(DecodedTemplate::expressions) expressions;
-  mutable size_t evaluations = 0;
-};
+template <class T>
+const T* Find(const std::vector<std::pair<std::string, T>>& entries, std::string_view key) {
+  for (const auto& [name, value] : entries) {
+    if (name == key) {
+      return &value;
+    }
+  }
+  return nullptr;
+}
 
 struct Failure {
   std::string message;
@@ -37,17 +39,11 @@ struct CustomDefinition {
   bool catalog_component = false;
 };
 
-struct Listener {
-  const J* params = nullptr;
-  const J* actions = nullptr;
-  bool stop = false;
-};
-
 struct EventBinding {
   std::string name;
   std::string target_id;
-  Listener listener;
-  Listener capture;
+  const IRListener* listener;
+  const IRListener* capture;
   Value item;
   size_t index;
   bool has_item;
@@ -57,7 +53,7 @@ struct EventBinding {
 struct Binding {
   std::string id;
   const PropertyDefinition* property;
-  const J* source;
+  const IRValue* source;
   Value item;
   size_t index;
   bool has_item;
@@ -69,8 +65,8 @@ struct Binding {
 };
 
 struct ListModel {
-  const J* cells = nullptr;
-  const J* composites = nullptr;
+  const IRNode::Cells* cells = nullptr;
+  const IRComponents* composites = nullptr;
   // Direct state fields stay in StateStore. Computed arrays own an immutable snapshot.
   std::optional<std::string> field;
   Value rows;
@@ -96,7 +92,7 @@ struct Snapshot {
   std::set<std::string, std::less<>> ids;
   std::vector<Binding> bindings;
   DependencyIndex dependencies;
-  std::map<std::pair<std::string, const J*>, size_t> binding_lookup;
+  std::map<std::pair<std::string, const IRValue*>, size_t> binding_lookup;
 
   void Keep(const std::function<bool(const std::string&)>& keep) {
     std::erase_if(events, [&](const auto& entry) { return !keep(entry.second.target_id); });
@@ -122,22 +118,23 @@ struct Snapshot {
 };
 
 [[noreturn]] void Fail(std::string message);
-std::string Pointer(std::string key);
-std::string Text(const J& v, const char* key);
+Value ParseInput(std::string_view input, bool business_data = false);
+std::pair<DecodedTemplate, Value> ParseEnvelope(std::string_view input);
+std::string EncodeOutput(const Value& value);
+void Keys(const Value& value, std::initializer_list<std::string_view> allowed);
+inline const Value* Field(const Value& value, std::string_view name) {
+  auto fields = value.As<Value::Object>();
+  return fields ? Find(*fields, name) : nullptr;
+}
+
 std::string Error(const std::string& message);
-void Validate(const J& v, size_t& count, size_t depth = 0, size_t limit = 10000);
-json::Document Parse(std::string_view input, bool business_data = false);
-std::string Source(const J& v);
-ThemeReference ThemeReferenceFromPath(const std::vector<std::string>& keys);
-void CompileValues(const J& v, Cache& cache);
-Value Evaluate(const J& v, const Value& context, const Cache& cache, size_t depth = 0,
-               std::vector<std::string>* reads = nullptr);
-Value EvaluateProperty(const J& value, const PropertyDefinition* property, const Value& context,
-                       const Cache& cache, std::vector<std::string>* reads);
-void Keys(const J& v, std::initializer_list<std::string_view> allowed);
+Value Evaluate(const IRValue& v, const Value& context, const ExpressionTable& cache,
+               size_t depth = 0, std::vector<std::string>* reads = nullptr);
+Value EvaluateProperty(const IRValue& value, const PropertyDefinition* property,
+                       const Value& context, const ExpressionTable& cache,
+                       std::vector<std::string>* reads);
 bool MatchesType(const Value& value, const std::string& expected);
 bool ValidTypeName(const std::string& name);
-Listener ReadListener(const J& source, bool gesture, bool target);
 void NormalizeReads(std::vector<std::string>& reads);
 
 }  // namespace templatex::assembler_internal
@@ -145,12 +142,10 @@ void NormalizeReads(std::vector<std::string>& reads);
 namespace templatex {
 
 struct TemplateAssembler::Impl {
-  std::shared_ptr<const std::string> binary_owner;
-  templatex_rapidjson::Document definition;
+  std::unique_ptr<const DecodedTemplate> definition = std::make_unique<DecodedTemplate>();
   StateStore state;
   Value theme =
       Value(Value::Object{{"color", Value(Value::Object{})}, {"font", Value(Value::Object{})}});
-  assembler_internal::Cache cache;
   assembler_internal::Snapshot current;
   ElementManager elements;
   std::map<std::string, assembler_internal::CustomDefinition, std::less<>> custom_components;
@@ -163,14 +158,13 @@ struct TemplateAssembler::Impl {
   bool loaded = false;
 
   Impl();
-  std::string Install(TemplateAssembler& owner, templatex_rapidjson::Document& next,
-                      assembler_internal::Cache cache, const Value& state,
-                      size_t initial_root_list_count,
-                      std::shared_ptr<const std::string> owner_bytes);
+  void ValidateComponents(const DecodedTemplate& ir) const;
+  std::string Install(TemplateAssembler& owner, DecodedTemplate next, const Value& state,
+                      size_t initial_root_list_count);
   Value Context(const Value& state, const Value* item, size_t index, const Value* event = nullptr,
                 const Value* component_props = nullptr, bool include_data = false);
   Value Resolve(assembler_internal::Binding binding, const Value& context,
-                const assembler_internal::Cache& expressions, assembler_internal::Snapshot& out,
+                const ExpressionTable& expressions, assembler_internal::Snapshot& out,
                 const Value* component_props, const std::set<size_t>* affected,
                 const PropertyDefinition* override_property = nullptr);
   static Value ListMetadata(const std::string& list_id, const assembler_internal::ListModel& model,
@@ -178,29 +172,28 @@ struct TemplateAssembler::Impl {
   static const Value::Array& Rows(const assembler_internal::ListModel& model, const Value& state);
   std::shared_ptr<Element> BuildListCell(const std::string& list_id,
                                          const assembler_internal::ListModel& model, size_t i,
-                                         const Value& state,
-                                         const assembler_internal::Cache& expressions,
+                                         const Value& state, const ExpressionTable& expressions,
                                          assembler_internal::Snapshot& out,
                                          const std::set<size_t>* affected = nullptr);
-  std::shared_ptr<Element> Build(
-      const assembler_internal::J& def, const assembler_internal::J* composites, const Value& state,
-      const assembler_internal::Cache& expressions, assembler_internal::Snapshot& out,
-      const std::map<std::string, std::string, std::less<>>& previous, const Value* item = nullptr,
-      size_t index = 0, std::string prefix = {}, size_t depth = 0,
-      const Value* component_props = nullptr, std::vector<std::string> stack = {},
-      const std::set<size_t>* affected = nullptr);
-  assembler_internal::Snapshot BuildTree(const assembler_internal::J& def, const Value& state,
-                                         const assembler_internal::Cache& expressions,
+  std::shared_ptr<Element> Build(const IRNode& def, const IRComponents* composites,
+                                 const Value& state, const ExpressionTable& expressions,
+                                 assembler_internal::Snapshot& out,
+                                 const std::map<std::string, std::string, std::less<>>& previous,
+                                 const Value* item = nullptr, size_t index = 0,
+                                 std::string prefix = {}, size_t depth = 0,
+                                 const Value* component_props = nullptr,
+                                 std::vector<std::string> stack = {},
+                                 const std::set<size_t>* affected = nullptr);
+  assembler_internal::Snapshot BuildTree(const DecodedTemplate& def, const Value& state,
                                          bool preserve, const std::set<size_t>* affected = nullptr,
                                          const assembler_internal::RowEdit* edit = nullptr);
   void Publish(assembler_internal::Snapshot candidate, bool reuse);
   void RefreshRow(const std::string& field, const std::string& key, size_t position, bool insert,
                   const Value& old);
-  void ExecuteActions(const assembler_internal::J& steps, const std::string& key,
+  void ExecuteActions(const std::vector<IRAction>& steps, const std::string& key,
                       const Value& event, const assembler_internal::EventBinding& target,
                       Value::Array& actions);
-  void EditList(const assembler_internal::J& edit);
-  void Patch(const assembler_internal::J& patch);
+  void EditList(const Value& edit);
   void PatchValues(const Value& values);
   void RefreshBindings(Value next, const std::set<std::string, std::less<>>& changed);
 };

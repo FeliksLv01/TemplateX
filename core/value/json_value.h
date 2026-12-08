@@ -1,6 +1,8 @@
 #ifndef TEMPLATEX_CORE_VALUE_JSON_VALUE_H_
 #define TEMPLATEX_CORE_VALUE_JSON_VALUE_H_
 
+#include <type_traits>
+
 #include <rapidjson/document.h>
 #include <rapidjson/stringbuffer.h>
 #include <rapidjson/writer.h>
@@ -62,6 +64,25 @@ void WriteJsonValue(Writer& w, const Value& value) {
                 }
                 w.EndObject();
               });
+}
+
+template <class Writer, class T>
+void WriteJsonField(Writer& w, std::string_view key, const T& value) {
+  w.Key(key.empty() ? "" : key.data(), key.size());
+  if constexpr (std::is_same_v<T, Value>) {
+    WriteJsonValue(w, value);
+  } else if constexpr (std::is_same_v<T, bool>) {
+    w.Bool(value);
+  } else if constexpr (std::is_integral_v<T> && std::is_signed_v<T>) {
+    w.Int64(value);
+  } else if constexpr (std::is_integral_v<T>) {
+    w.Uint64(value);
+  } else if constexpr (std::is_floating_point_v<T>) {
+    w.Double(value);
+  } else {
+    const std::string_view text = value;
+    w.String(text.empty() ? "" : text.data(), text.size());
+  }
 }
 
 inline templatex_rapidjson::Value ValueToJson(const Value& v,

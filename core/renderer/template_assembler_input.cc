@@ -8,24 +8,12 @@
 
 namespace templatex::assembler_internal {
 
+namespace json = templatex_rapidjson;
+using J = json::Value;
+
 [[noreturn]] void Fail(std::string message) { throw Failure{std::move(message)}; }
 
-std::string Pointer(std::string key) {
-  std::string out;
-  out.reserve(key.size());
-  for (char c : key) {
-    if (c == '~') {
-      out += "~0";
-    } else if (c == '/') {
-      out += "~1";
-    } else {
-      out += c;
-    }
-  }
-  return out;
-}
-
-std::string Text(const J& v, const char* key) {
+static std::string Text(const J& v, const char* key) {
   auto p = JsonField(v, key);
   return p && p->IsString() ? JsonString(*p) : std::string();
 }
@@ -35,7 +23,7 @@ std::string Error(const std::string& message) {
   return EncodeErrorJson(message.c_str());
 }
 
-void Validate(const J& v, size_t& count, size_t depth, size_t limit) {
+static void Validate(const J& v, size_t& count, size_t depth = 0, size_t limit = 10000) {
   if (++count > limit || depth > 32) {
     Fail("JSON budget exceeded");
   }
@@ -58,7 +46,7 @@ void Validate(const J& v, size_t& count, size_t depth, size_t limit) {
   }
 }
 
-json::Document Parse(std::string_view input, bool business_data) {
+static json::Document Parse(std::string_view input, bool business_data) {
   if (input.size() > kMaxJsonBytes) {
     Fail("JSON exceeds 1 MiB");
   }
@@ -73,7 +61,7 @@ json::Document Parse(std::string_view input, bool business_data) {
   return d;
 }
 
-std::string Source(const J& v) {
+static std::string Source(const J& v) {
   if (!v.IsString()) {
     return {};
   }
@@ -87,23 +75,10 @@ std::string Source(const J& v) {
   return s.substr(2, s.size() - 3);
 }
 
-ThemeReference ThemeReferenceFromPath(const std::vector<std::string>& keys) {
-  const bool color = keys.size() == 3 && keys[0] == "theme" && keys[1] == "color";
-  const bool font = keys.size() == 4 && keys[0] == "theme" && keys[1] == "font" &&
-                    (keys[3] == "fontSize" || keys[3] == "fontWeight" || keys[3] == "lineHeight");
-  if (!color && !font) {
-    return {};
-  }
-  ThemeReference reference{keys, {}};
-  for (const auto& key : keys) {
-    reference.path += "/" + Pointer(key);
-  }
-  return reference;
-}
-
-void CompileValues(const J& v, Cache& cache) {
+using ExpressionIndices = std::map<std::string, uint32_t, std::less<>>;
+static void CompileValues(const J& v, ExpressionTable& cache, ExpressionIndices& indices) {
   auto source = Source(v);
-  if (!source.empty() && !cache.expressions.contains(source)) {
+  if (!source.empty() && !indices.contains(source)) {
     if (cache.expressions.size() >= 256) {
       Fail("expression cache budget exceeded");
     }
@@ -112,106 +87,53 @@ void CompileValues(const J& v, Cache& cache) {
     if (!status.ok()) {
       Fail(status.message());
     }
-    auto reference = ThemeReferenceFromPath(compiled->StaticMemberPath());
-    cache.expressions.emplace(source, std::move(compiled));
-    if (!reference.keys.empty()) {
-      cache.theme_references.emplace(source, std::move(reference));
-    }
+    indices.emplace(source, cache.expressions.size());
+    cache.Add(std::move(compiled));
   }
   if (v.IsArray()) {
     for (auto& x : v.GetArray()) {
-      CompileValues(x, cache);
+      CompileValues(x, cache, indices);
     }
   }
   if (v.IsObject()) {
     for (auto i = v.MemberBegin(); i != v.MemberEnd(); ++i) {
-      CompileValues(i->value, cache);
+      CompileValues(i->value, cache, indices);
     }
   }
 }
 
-Value Evaluate(const J& v, const Value& context, const Cache& cache, size_t depth,
-               std::vector<std::string>* reads) {
-  if (depth > 32) {
-    Fail("binding depth exceeded");
-  }
-  auto source = Source(v);
-  if (!source.empty()) {
-    auto i = cache.expressions.find(source);
-    if (i == cache.expressions.end()) {
-      Fail("expression not compiled");
+static IRValue ReadValue(const J& value, const ExpressionIndices& indices) {
+  if (value.IsString()) {
+    auto source = Source(value);
+    if (!source.empty()) {
+      return {ExprRef{indices.at(source)}};
     }
-    ++cache.evaluations;
-    ExpressionResult result;
-    auto status = reads ? i->second->EvaluateValidated(context, &result, *reads)
-                        : i->second->EvaluateValidated(context, &result);
-    if (!status.ok()) {
-      Fail(status.message());
-    }
-    return std::move(result.value);  // Evaluated strings/objects are data, never executed again.
+    return {Value(JsonString(value))};
   }
-  if (v.IsString()) {
-    auto s = JsonString(v);
-    if (s.starts_with("$${") && s.ends_with("}")) {
-      s.erase(0, 1);
+  if (value.IsArray()) {
+    IRValue::Array array;
+    for (const auto& item : value.GetArray()) {
+      array.push_back(ReadValue(item, indices));
     }
-    return Value(std::move(s));
+    return {std::move(array)};
   }
-  if (v.IsArray()) {
-    Value::Array a;
-    for (auto& x : v.GetArray()) {
-      a.push_back(Evaluate(x, context, cache, depth + 1, reads));
+  if (value.IsObject()) {
+    IRValue::Object object;
+    for (const auto& m : value.GetObject()) {
+      object.emplace_back(JsonString(m.name), ReadValue(m.value, indices));
     }
-    return Value(std::move(a));
+    return {std::move(object)};
   }
-  if (v.IsObject()) {
-    Value::Object o;
-    for (auto i = v.MemberBegin(); i != v.MemberEnd(); ++i) {
-      o.emplace(JsonString(i->name), Evaluate(i->value, context, cache, depth + 1, reads));
-    }
-    return Value(std::move(o));
-  }
-  return ValueFromJson(v);
+  return {ValueFromJson(value)};
 }
 
-Value EvaluateProperty(const J& value, const PropertyDefinition* property, const Value& context,
-                       const Cache& cache, std::vector<std::string>* reads) {
-  if (property && property->domain == PropertyDomain::kStyle) {
-    const auto type = property->type;
-    const bool color =
-        type == PropertyValueType::kColor || type == PropertyValueType::kBorderColors;
-    const bool font = type == PropertyValueType::kFontSize ||
-                      type == PropertyValueType::kFontWeight ||
-                      type == PropertyValueType::kLineHeight;
-    if (color || font) {
-      auto found = cache.theme_references.find(Source(value));
-      if (found != cache.theme_references.end() &&
-          found->second.keys[1] == (color ? "color" : "font")) {
-        ++cache.evaluations;
-        const auto& reference = found->second;
-        const Value* current = &context;
-        for (const auto& key : reference.keys) {
-          const auto* object = current->As<Value::Object>();
-          if (!object) {
-            Fail("MissingError: " + reference.path);
-          }
-          auto entry = object->find(key);
-          if (entry == object->end()) {
-            Fail("MissingError: " + reference.path);
-          }
-          current = &entry->second;
-        }
-        if (reads) {
-          reads->push_back(reference.path);
-        }
-        return *current;
-      }
-    }
-  }
-  return Evaluate(value, context, cache, 0, reads);
+static IRValue ParseValue(const J& v, const ExpressionIndices& indices) {
+  auto value = ReadValue(v, indices);
+  value.PrepareBinding();
+  return value;
 }
 
-void Keys(const J& v, std::initializer_list<std::string_view> allowed) {
+static void Keys(const J& v, std::initializer_list<std::string_view> allowed) {
   if (!v.IsObject()) {
     Fail("expected object");
   }
@@ -242,7 +164,8 @@ bool ValidTypeName(const std::string& name) {
                      [](unsigned char c) { return std::isalnum(c) || c == '_'; });
 }
 
-Listener ReadListener(const J& source, bool gesture, bool target) {
+static IRListener ReadListener(const J& source, bool gesture, bool target,
+                               const ExpressionIndices& indices) {
   if (gesture && target) {
     Keys(source, {"action", "params", "actions", "capture", "stopPropagation"});
   } else if (gesture) {
@@ -250,28 +173,39 @@ Listener ReadListener(const J& source, bool gesture, bool target) {
   } else {
     Keys(source, {"action", "params", "actions"});
   }
-  Listener listener{JsonField(source, "params"), JsonField(source, "actions")};
-  if (listener.actions) {
-    if (!listener.actions->IsArray() || listener.params || JsonField(source, "action")) {
+  IRListener listener;
+  auto params = JsonField(source, "params");
+  if (auto actions = JsonField(source, "actions")) {
+    if (!actions->IsArray() || params || JsonField(source, "action")) {
       Fail("actions requires a separate array of steps");
     }
-    for (const auto& step : listener.actions->GetArray()) {
+    listener.actions.emplace();
+    for (const auto& step : actions->GetArray()) {
       Keys(step, {"type", "when", "params"});
-      if (Text(step, "type").empty()) {
+      auto& action = listener.actions->emplace_back();
+      auto type = Text(step, "type");
+      if (type.empty()) {
         Fail("action step requires nonempty type");
       }
-      if (auto when = JsonField(step, "when"); when && !when->IsBool() && Source(*when).empty()) {
-        Fail("when requires a boolean expression");
+      action.type = std::move(type);
+      if (auto when = JsonField(step, "when")) {
+        if (!when->IsBool() && Source(*when).empty()) {
+          Fail("when requires a boolean expression");
+        }
+        action.when = ParseValue(*when, indices);
       }
-      if (auto params = JsonField(step, "params");
-          params && !params->IsObject() && Source(*params).empty()) {
-        Fail("params requires an object expression");
+      if (auto p = JsonField(step, "params")) {
+        if (!p->IsObject() && Source(*p).empty()) {
+          Fail("params requires an object expression");
+        }
+        action.params = ParseValue(*p, indices);
       }
     }
-  } else if (listener.params || JsonField(source, "action")) {
-    if (!listener.params || Text(source, "action") != "set") {
+  } else if (params || JsonField(source, "action")) {
+    if (!params || Text(source, "action") != "set") {
       Fail("event requires set action and params");
     }
+    listener.params = ParseValue(*params, indices);
   } else if (!JsonField(source, "capture")) {
     Fail("event requires a listener");
   }
@@ -282,6 +216,171 @@ Listener ReadListener(const J& source, bool gesture, bool target) {
     listener.stop = stop->GetBool();
   }
   return listener;
+}
+
+static IRValue::Object ParseProperties(const J& object, const ExpressionIndices& indices) {
+  IRValue::Object fields;
+  for (const auto& m : object.GetObject()) {
+    fields.emplace_back(JsonString(m.name), ParseValue(m.value, indices));
+  }
+  return fields;
+}
+
+static IRCell ParseCell(const J& value, const ExpressionIndices& indices) {
+  IRCell cell;
+  try {
+    Keys(value, {"component", "props"});
+    cell.component = Text(value, "component");
+    if (auto props = JsonField(value, "props")) {
+      cell.valid_props = props->IsObject();
+      if (cell.valid_props) {
+        cell.props = ParseProperties(*props, indices);
+      }
+    }
+  } catch (const Failure& failure) {
+    cell.error = failure.message;
+  }
+  return cell;
+}
+
+static IRNode ParseNode(const J& value, const ExpressionIndices& indices) {
+  IRNode n;
+  try {
+    n.id = Text(value, "id");
+    n.type_name = Text(value, "type");
+    if (n.type_name == "Component") {
+      Keys(value, {"id", "type", "component", "props", "style"});
+    } else {
+      Keys(value, {"id", "type", "props", "style", "events", "children", "template", "cells"});
+    }
+    if (JsonField(value, "component")) {
+      n.component = Text(value, "component");
+    }
+    for (auto field : {"props", "style"}) {
+      if (auto group = JsonField(value, field)) {
+        if (!group->IsObject()) {
+          if (n.type_name == "Component") {
+            Fail("component " + std::string(field) + " must be object");
+          }
+          Fail(n.id + "." + field + " must be object");
+        }
+        auto& dest = std::string_view(field) == "props" ? n.props : n.style;
+        dest = ParseProperties(*group, indices);
+      }
+    }
+    if (auto events = JsonField(value, "events")) {
+      Keys(*events, {"press", "longPress", "load", "error", "input", "change", "changeEnd"});
+      for (auto& m : events->GetObject()) {
+        auto name = JsonString(m.name);
+        IREvent event;
+        event.target = ReadListener(m.value, IsGestureEvent(name), true, indices);
+        if (auto capture = JsonField(m.value, "capture")) {
+          event.capture = ReadListener(*capture, true, false, indices);
+        }
+        n.events.emplace_back(name, std::move(event));
+      }
+    }
+    if (auto children = JsonField(value, "children")) {
+      if (!children->IsArray()) {
+        Fail("invalid children");
+      }
+      n.children.emplace();
+      for (const auto& child : children->GetArray()) {
+        n.children->push_back(ParseNode(child, indices));
+      }
+    }
+    if (auto model = JsonField(value, "template")) {
+      n.template_node = std::make_unique<IRNode>(ParseNode(*model, indices));
+    }
+    if (auto cells = JsonField(value, "cells")) {
+      if (!cells->IsObject()) {
+        Fail("List cells must be a nonempty object (max 64)");
+      }
+      n.cells.emplace();
+      for (const auto& m : cells->GetObject()) {
+        n.cells->emplace(JsonString(m.name), ParseCell(m.value, indices));
+      }
+    }
+  } catch (const Failure& failure) {
+    n.error = failure.message;
+  }
+  return n;
+}
+
+static DecodedTemplate ParseTemplate(const J& definition) {
+  DecodedTemplate ir;
+  ExpressionIndices indices;
+  CompileValues(definition, ir.bindings, indices);
+  Keys(definition, {"root", "components"});
+  auto root = JsonField(definition, "root");
+  if (!root) {
+    Fail("template.root and object data required");
+  }
+  ir.root = ParseNode(*root, indices);
+  if (auto components = JsonField(definition, "components")) {
+    if (!components->IsObject() || components->MemberCount() > 64) {
+      Fail("template.components must be object (max 64)");
+    }
+    ir.components.emplace();
+    for (const auto& m : components->GetObject()) {
+      auto name = JsonString(m.name);
+      Keys(m.value, {"root", "props"});
+      auto node = JsonField(m.value, "root");
+      if (!node || !node->IsObject()) {
+        Fail("component root must be object: " + name);
+      }
+      auto& component = (*ir.components)[name];
+      component.root = ParseNode(*node, indices);
+      if (auto props = JsonField(m.value, "props")) {
+        if (!props->IsObject() || props->MemberCount() > 64) {
+          Fail("component props must be object (max 64)");
+        }
+        for (const auto& p : props->GetObject()) {
+          if (!p.value.IsString()) {
+            Fail("invalid component prop definition");
+          }
+          component.props.emplace_back(JsonString(p.name), JsonString(p.value));
+        }
+      }
+    }
+  }
+  return ir;
+}
+
+Value ParseInput(std::string_view input, bool business_data) {
+  return ValueFromJson(Parse(input, business_data));
+}
+
+std::pair<DecodedTemplate, Value> ParseEnvelope(std::string_view input) {
+  auto envelope = Parse(input, true);
+  Keys(envelope, {"template", "data"});
+  auto def = JsonField(envelope, "template");
+  auto data = JsonField(envelope, "data");
+  if (!def || !data) {
+    Fail("load requires separate template and data");
+  }
+  size_t count = 0;
+  Validate(*def, count);
+  return {ParseTemplate(*def), ValueFromJson(*data)};
+}
+
+void Keys(const Value& value, std::initializer_list<std::string_view> allowed) {
+  auto fields = value.As<Value::Object>();
+  if (!fields) {
+    Fail("expected object");
+  }
+  for (const auto& [name, item] : *fields) {
+    if (std::find(allowed.begin(), allowed.end(), name) == allowed.end()) {
+      Fail("unsupported field: " + name);
+    }
+  }
+}
+
+std::string EncodeOutput(const Value& value) {
+  json::StringBuffer buffer;
+  json::Writer<json::StringBuffer> writer(buffer);
+  WriteJsonValue(writer, value);
+  return {buffer.GetString(), buffer.GetSize()};
 }
 
 void NormalizeReads(std::vector<std::string>& reads) {

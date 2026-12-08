@@ -4,6 +4,7 @@
 #include <memory>
 
 #include "core/layout/layout_engine.h"
+#include "core/layout/text_measure.h"
 
 namespace templatex {
 
@@ -18,6 +19,12 @@ struct TextMeasureInput {
   bool rich = false;
   bool operator==(const TextMeasureInput&) const = default;
 };
+
+// Construct host adapters in the exception-enabled Yoga measurement trampoline translation unit.
+MeasureFunction MakeTextMeasureFunction(TXTypedTextMeasurer typed, void* context,
+                                        std::shared_ptr<const TextMeasureInput> text_input);
+MeasureFunction MakeTextMeasureFunction(TextMeasureCallback callback, void* context,
+                                        std::string request);
 
 class YogaLayoutEngine final : public LayoutEngine {
  public:

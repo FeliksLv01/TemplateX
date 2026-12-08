@@ -237,6 +237,70 @@ void Corruption(const std::string& bytes) {
   Ok(ValidateBinaryTemplate(future));
 }
 
+void CompoundBindings() {
+  const std::string definition = R"({
+    "root":{"type":"Text","id":"label","props":{"text":"${data.title}"},
+      "style":{"color":"#ABCDEF"},
+      "events":{"press":{"actions":[{"type":"notify","when":"${data.enabled}",
+        "params":{"values":["${data.title}",{"escaped":"$${data.title}"}]}}]}}}
+  })";
+  const std::string data = R"({"title":"first","enabled":true})";
+  std::string bytes;
+  Ok(CompileTemplateToBinary(definition, &bytes));
+  TemplateAssembler from_json, from_binary;
+  Ok(from_json.Load("{\"template\":" + definition + ",\"data\":" + data + "}"));
+  Ok(from_binary.LoadBinary(bytes, data));
+  bytes.assign(bytes.size(), 'x');
+  for (auto* assembler : {&from_json, &from_binary}) {
+    assert(assembler->BindingEvaluations() == 1);
+    Ok(assembler->UpdateData(R"({"title":"second"})"));
+    std::string batch;
+    Ok(assembler->Dispatch(assembler->FindElement("label")->action, "{}", &batch));
+    assert(assembler->BindingEvaluations() == 4);
+    json::Document actions;
+    actions.Parse(batch.c_str());
+    json::Document params;
+    params.Parse(actions["actions"][0]["params_json"].GetString());
+    assert(params["values"][0] == "second");
+    assert(params["values"][1]["escaped"] == "${data.title}");
+  }
+  Compare(from_json, from_binary);
+}
+
+void CompoundBudget() {
+  // This fixture has just one constant in the final section. Extend that
+  // constant without changing the prototype or any property record.
+  std::string bytes;
+  Ok(CompileTemplateToBinary(R"({"root":{"type":"List","id":"l","props":{"items":[]}}})", &bytes));
+  auto offset = Section(bytes, 9);
+  assert(offset + 2 == bytes.size());
+  auto check = [&](std::string constant, bool valid) {
+    auto packet = bytes.substr(0, offset) + constant;
+    for (size_t i = 0; i < static_cast<unsigned char>(packet[16]); ++i) {
+      if (packet[17 + 9 * i] == 9) {
+        Put(packet, 22 + 9 * i, constant.size());
+      }
+    }
+    Put(packet, 12, packet.size());
+    assert(ValidateBinaryTemplate(packet).ok() == valid);
+  };
+  constexpr char array_tag = 6;
+  std::string nested;
+  // The property value starts at depth 3 (template.root.props.items).
+  for (size_t i = 0; i < 29; ++i) {
+    nested.append({array_tag, 1});
+  }
+  check(nested + std::string({array_tag, 0}), true);
+  check(nested + std::string({array_tag, 1, array_tag, 0}), false);
+  for (size_t count : {9994, 9995}) {
+    // Definition, prototype, id, type, props and array account for six values.
+    std::string flat{array_tag, static_cast<char>(128 | (count & 127)),
+                     static_cast<char>(count >> 7)};
+    flat.append(count * 2, '\0');  // Null tags with zero payloads.
+    check(std::move(flat), count == 9994);
+  }
+}
+
 void Cache(const std::string& source, const std::string& bytes) {
   auto path = fs::current_path() /
               ("binary-cache-" +
@@ -275,6 +339,8 @@ void Cache(const std::string& source, const std::string& bytes) {
 }  // namespace
 
 int main() {
+  CompoundBindings();
+  CompoundBudget();
   RegisteredComponentAndRollback();
   for (auto file : {"controls.json", "rich-text.json", "card.json", "nested-events.json",
                     "theme.json", "typed-list.json", "virtual-list.json", "rounded-card.json",

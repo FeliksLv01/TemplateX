@@ -1,3 +1,2 @@
-templatex_module(templatex_layout_context layout_context.cc view_flattener.cc)
+templatex_module(templatex_layout_context layout_context.cc layout_snapshot_json.cc view_flattener.cc)
 target_link_libraries(templatex_layout_context PRIVATE templatex_base templatex_diff templatex_dom templatex_yoga_layout templatex_renderer templatex_value templatex_rapidjson)
-target_compile_options(templatex_layout_context PRIVATE -fexceptions)

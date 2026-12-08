@@ -1,7 +1,6 @@
 #include <algorithm>
 
 #include "core/renderer/template_assembler_internal.h"
-#include "core/value/json_value.h"
 
 namespace templatex {
 
@@ -17,24 +16,25 @@ Value TemplateAssembler::Impl::ListMetadata(const std::string& list_id, const Li
   if (!type_name || type_name->empty() || type_name->find('/') != std::string::npos) {
     Fail("list item type must be nonempty string without slash");
   }
-  auto cell = JsonField(*model.cells, type_name->c_str());
+  auto cell = Find(*model.cells, *type_name);
   if (!cell) {
     Fail("unknown list cell type: " + *type_name);
   }
   auto prefix = list_id + "/" + id + "/" + *type_name + "/";
-  Keys(*cell, {"component", "props"});
-  auto component_name = Text(*cell, "component");
-  auto definition =
-      model.composites ? JsonField(*model.composites, component_name.c_str()) : nullptr;
+  if (!cell->error.empty()) {
+    Fail(cell->error);
+  }
+  const auto& component_name = cell->component;
+  auto definition = model.composites ? Find(*model.composites, component_name) : nullptr;
   if (!definition) {
     Fail("unknown composite component: " + component_name);
   }
-  auto component_root = JsonField(*definition, "root");
-  auto root_id = Text(*component_root, "id");
-  auto root_style = JsonField(*component_root, "style");
+  const auto& root = definition->root;
+  const auto& root_id = root.id;
   auto estimated_dimension = [&](const char* name) {
-    auto value = root_style && root_style->IsObject() ? JsonField(*root_style, name) : nullptr;
-    return value && value->IsNumber() && value->GetDouble() > 0 ? value->GetDouble() : 44.0;
+    auto value = Find(root.style, name);
+    auto n = value && value->literal() ? value->literal()->AsNumber() : std::nullopt;
+    return n && *n > 0 ? *n : 44.0;
   };
   auto full_span_it = obj.find("fullSpan");
   const bool full_span = full_span_it != obj.end() && full_span_it->second.AsBool().value_or(false);
@@ -56,14 +56,14 @@ const Value::Array& TemplateAssembler::Impl::Rows(const ListModel& model, const 
 
 std::shared_ptr<Element> TemplateAssembler::Impl::BuildListCell(
     const std::string& list_id, const ListModel& model, size_t i, const Value& state,
-    const Cache& expressions, Snapshot& out, const std::set<size_t>* affected) {
+    const ExpressionTable& expressions, Snapshot& out, const std::set<size_t>* affected) {
   const auto& row = Rows(model, state).at(i);
   const auto& obj = *row.As<Value::Object>();
   const auto& key = *obj.at("key").As<std::string>();
   const auto& type = *obj.at("type").As<std::string>();
-  auto cell = JsonField(*model.cells, type.c_str());
-  auto component_name = Text(*cell, "component");
-  auto definition = JsonField(*model.composites, component_name.c_str());
+  auto cell = Find(*model.cells, type);
+  const auto& component_name = cell->component;
+  auto definition = Find(*model.composites, component_name);
   auto prefix = list_id + "/" + key + "/" + type + "/";
   const auto& stack = model.stack;
   const auto* component_props = model.component_props.is_null() ? nullptr : &model.component_props;
@@ -71,46 +71,38 @@ std::shared_ptr<Element> TemplateAssembler::Impl::BuildListCell(
   if (std::find(stack.begin(), stack.end(), component_name) != stack.end()) {
     Fail("recursive composite component: " + component_name);
   }
-  auto parameters = JsonField(*definition, "props");
-  auto supplied = JsonField(*cell, "props");
-  if (supplied && !supplied->IsObject()) {
+  if (!cell->valid_props) {
     Fail("component props must be object");
   }
   Value::Object values;
   const auto parent_context = Context(state, &row, i, nullptr, component_props);
-  if (parameters) {
-    for (auto p = parameters->MemberBegin(); p != parameters->MemberEnd(); ++p) {
-      auto name = JsonString(p->name);
-      auto source = supplied ? JsonField(*supplied, name.c_str()) : nullptr;
-      if (!source) {
-        Fail("missing component prop: " + component_name + "." + name);
-      }
-      auto value = Resolve({prefix + "cell", nullptr, source, row, i, true}, parent_context,
-                           expressions, out, component_props, affected);
-      auto expected = JsonString(p->value);
-      if (!MatchesType(value, expected)) {
-        Fail("component prop " + component_name + "." + name + " must be " + expected);
-      }
-      values.emplace(std::move(name), std::move(value));
+  for (const auto& [name, expected] : definition->props) {
+    auto source = Find(cell->props, name);
+    if (!source) {
+      Fail("missing component prop: " + component_name + "." + name);
     }
+    auto value = Resolve({prefix + "cell", nullptr, source, row, i, true}, parent_context,
+                         expressions, out, component_props, affected);
+    if (!MatchesType(value, expected)) {
+      Fail("component prop " + component_name + "." + name + " must be " + expected);
+    }
+    values.emplace(std::move(name), std::move(value));
   }
-  if (supplied) {
-    for (auto p = supplied->MemberBegin(); p != supplied->MemberEnd(); ++p) {
-      if (!parameters || !parameters->HasMember(p->name)) {
-        Fail("unknown component prop: " + component_name + "." + JsonString(p->name));
-      }
+  for (const auto& [name, source] : cell->props) {
+    if (!Find(definition->props, name)) {
+      Fail("unknown component prop: " + component_name + "." + name);
     }
   }
   auto next_stack = stack;
   next_stack.push_back(component_name);
   Value scope(std::move(values));
-  return Build(*JsonField(*definition, "root"), model.composites, state, expressions, out, previous,
-               &row, i, prefix + "cell/", model.depth + 1, &scope, std::move(next_stack), affected);
+  return Build(definition->root, model.composites, state, expressions, out, previous, &row, i,
+               prefix + "cell/", model.depth + 1, &scope, std::move(next_stack), affected);
 }
 
 void TemplateAssembler::Impl::RefreshRow(const std::string& field, const std::string& key,
                                          size_t position, bool insert, const Value& old) {
-  const auto affected = current.dependencies.ConsumersFor("/data/" + Pointer(field));
+  const auto affected = current.dependencies.ConsumersFor("/data/" + EscapePointerSegment(field));
   if (affected.empty()) {
     return;
   }
@@ -120,7 +112,7 @@ void TemplateAssembler::Impl::RefreshRow(const std::string& field, const std::st
       found == current.lists.end() || found->second->field != field) {
     // Arbitrary expressions can consume the edited field outside a cell.
     const RowEdit edit{field, key, position, insert};
-    Publish(BuildTree(definition, state.root(), cache, true, &affected, &edit), true);
+    Publish(BuildTree(*definition, state.root(), true, &affected, &edit), true);
     return;
   }
   const auto& name = found->first;
@@ -184,7 +176,8 @@ void TemplateAssembler::Impl::RefreshRow(const std::string& field, const std::st
                           [&](const auto& root) { return id.starts_with(root); });
     });
     for (auto i : rebuild) {
-      auto child = BuildListCell(name, model, i, state.root(), cache, candidate, &affected);
+      auto child =
+          BuildListCell(name, model, i, state.root(), definition->bindings, candidate, &affected);
       if (insert) {
         children.push_back(std::move(child));
       } else {
@@ -203,31 +196,34 @@ void TemplateAssembler::Impl::RefreshRow(const std::string& field, const std::st
   elements.EditListMetadata(*list, position, insert, std::move(metadata));
 }
 
-void TemplateAssembler::Impl::EditList(const J& edit) {
+void TemplateAssembler::Impl::EditList(const Value& edit) {
   if (!loaded) {
     Fail("load a template before editing a list");
   }
   Keys(edit, {"field", "replace", "insert", "before"});
-  const auto field = Text(edit, "field");
+  auto name = Field(edit, "field");
+  const auto field = std::string(name ? name->AsString().value_or("") : "");
   if (field.empty()) {
     Fail("list edit requires a nonempty field");
   }
-  const auto* insert = JsonField(edit, "insert");
-  const auto* replace = JsonField(edit, "replace");
-  const auto* before = JsonField(edit, "before");
-  if ((insert == nullptr) == (replace == nullptr) || (before && (!insert || !before->IsString()))) {
+  const auto* insert = Field(edit, "insert");
+  const auto* replace = Field(edit, "replace");
+  const auto* before = Field(edit, "before");
+  if ((insert == nullptr) == (replace == nullptr) ||
+      (before && (!insert || !before->Is<std::string>()))) {
     Fail("expected one replacement or insertion with optional before key");
   }
   const auto& row = insert ? *insert : *replace;
-  if (!row.IsObject()) {
+  if (!row.Is<Value::Object>()) {
     Fail("list edit requires a row object");
   }
-  const auto key = Text(row, "key");
+  auto key_field = Find(*row.As<Value::Object>(), "key");
+  const auto key = std::string(key_field ? key_field->AsString().value_or("") : "");
   if (key.empty()) {
     Fail("list edit requires a nonempty key");
   }
-  auto status = state.EditRow(field, key, ValueFromJson(row), insert != nullptr,
-                              before ? std::optional(JsonString(*before)) : std::nullopt,
+  auto status = state.EditRow(field, key, row, insert != nullptr,
+                              before ? std::optional(*before->As<std::string>()) : std::nullopt,
                               [&](size_t position, const Value& old) {
                                 try {
                                   RefreshRow(field, key, position, insert != nullptr, old);
@@ -324,8 +320,8 @@ std::string TemplateAssembler::SetListWindow(std::string_view list_id, size_t fi
       };
       collect(*impl_->elements.root());
       for (auto i : missing) {
-        children.push_back(
-            impl_->BuildListCell(name, model, i, impl_->state.root(), impl_->cache, candidate));
+        children.push_back(impl_->BuildListCell(name, model, i, impl_->state.root(),
+                                                impl_->definition->bindings, candidate));
       }
       const auto status = impl_->elements.ReplaceChildren(name, children);
       if (!status.ok()) {
@@ -351,7 +347,7 @@ std::string TemplateAssembler::SetListWindow(std::string_view list_id, size_t fi
 
 std::string TemplateAssembler::ApplyListEdit(std::string_view input) {
   try {
-    impl_->EditList(Parse(input));
+    impl_->EditList(ParseInput(input));
     return "{}";
   } catch (const Failure& f) {
     return Error(f.message);

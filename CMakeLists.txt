@@ -86,6 +86,7 @@ install(TARGETS templatex_static templatex_expression_static EXPORT TemplateXTar
   ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
 install(DIRECTORY core/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/core
   FILES_MATCHING PATTERN "*.h" PATTERN "yoga" EXCLUDE
+  PATTERN "layout_snapshot_json.h" EXCLUDE
   PATTERN "expression_internal.h" EXCLUDE PATTERN "template_assembler_internal.h" EXCLUDE)
 install(FILES core/component/generated_component_types.inc
   DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/core/component)

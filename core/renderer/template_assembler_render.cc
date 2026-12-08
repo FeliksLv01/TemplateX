@@ -6,6 +6,7 @@
 namespace templatex {
 
 using namespace assembler_internal;
+namespace json = templatex_rapidjson;
 
 std::string TemplateAssembler::RenderTree() const {
   try {
