@@ -43,7 +43,7 @@ export function validateThemeTokens(value: unknown): asserts value is ThemeToken
 let provider: ThemeTokenProvider | null = null;
 let tokens: ThemeTokens = { color: {}, font: {} };
 const listeners = new Set<(tokens: ThemeTokens) => void>();
-/** One configuration per JS realm. Hosts synchronize Electron renderer processes. */
+/** One configuration per JS realm. */
 export const Configuration = {
   configure(configuration: { themeTokenProvider: ThemeTokenProvider | null }) {
     const next = configuration.themeTokenProvider?.snapshot() ?? { color: {}, font: {} };

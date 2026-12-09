@@ -8,6 +8,7 @@ final class DemoListController: UIViewController, UITableViewDataSource, UITable
     }
 
     static let samples: [Sample] = [
+        .init(name: "music-home", title: "音乐发现", detail: "横向歌单、三行曲目与播放栏"),
         .init(name: "check-box", title: "CheckBox · 圆形与方形", detail: "勾选、半选、禁用与状态同步"),
         Sample(name: "text-field", title: "单行输入", detail: "状态同步、中文输入与外部赋值"),
         .init(name: "card", title: "Daily Brief", detail: "状态、表达式与事件更新"),

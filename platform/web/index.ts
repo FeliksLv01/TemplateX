@@ -10,5 +10,7 @@ export type { JSONValue, ExpressionResult } from './expression';
 export { Configuration } from './configuration';
 export type { ThemeFont, ThemeTokens, ThemeTokenProvider } from './configuration';
 export { browserImageLoader } from './image_loader';
-export type { ImageLoader } from './image_loader';
+export type { ImageLoader, ImageRequestOptions } from './image_loader';
 import './card.css';
+export { ServiceCenter, consoleLogService } from './service_center';
+export type { LogService, MonitorService } from './service_center';

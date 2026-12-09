@@ -1,5 +1,10 @@
+export interface ImageRequestOptions {
+  fit?: string;
+  placeholder?: string;
+}
+
 export interface ImageLoader {
-  load(url: string, element: HTMLImageElement): () => void;
+  load(url: string, element: HTMLImageElement, options?: ImageRequestOptions): () => void;
 }
 
 export const browserImageLoader: ImageLoader = {

@@ -11,17 +11,30 @@ The common application contract is loadTemplate / updateData / close, with insta
 | Custom registration | TXNativeComponentRegistry | TXNativeComponentRegistry | ComponentRegistry |
 | Theme configuration | TXConfiguration | TXConfiguration | Configuration |
 | Theme values/provider | TXThemeFont / TXThemeTokens / TXThemeTokenProvider | TXThemeFont / TXThemeTokens / TXThemeTokenProvider | ThemeFont / ThemeTokens / ThemeTokenProvider |
-| Image boundary | TXImageLoader / TXImageLoadTask | TXImageLoader / TXImageLoadTask | ImageLoader / browserImageLoader |
+| Host services | TXServiceCenter.shared | TXServiceCenter | ServiceCenter |
+| Telemetry | TXMonitorService | TXMonitorService | MonitorService |
+| Host logger | TXLogService / TXConsoleLogService | TXLogService / TXLogcatLogService | LogService / consoleLogService |
+| Image boundary | TXImageRequest / TXImageLoader / TXImageLoadTask | TXImageRequest / TXImageLoader / TXImageLoadTask | ImageLoader / ImageRequestOptions / browserImageLoader |
 | Logging | TXLogging / TXLogLevel | TXLogging / TXLogLevel | TemplateEngine.setLogCallback / LogCallback / LogLevel |
 | Diagnostic values | TXRenderSnapshot / TXJSONValue | JSONObject | RenderSnapshot / RenderNode / JSONValue |
 | Optional A2UI path | TXA2UIEngine | TXA2UIEngine | A2UIAdapter |
+
+## Registering host services
+
+Register the image loader, logger and monitor at application startup. A view-specific image loader takes precedence over the registered one. Native views resolve their loader at construction and complete missing images with nil/null when no loader is registered. Web defaults to browserImageLoader and passes fit and placeholder hints as an optional third load argument. Native TXImageRequest carries an optional target size (UIKit points or Android pixels, zero on Android when unknown), fit/content mode and placeholder. The request overload delegates to the original URL method for existing loaders. TemplateX defines only the host service interfaces and does not bundle concrete third-party image library implementations; hosts implement `TXImageLoader` (or `ImageLoader`) against their own image stack (for example SDWebImage, Kingfisher, Glide, or Coil) — see the demo implementations in `examples/ios/TXSDWebImageLoader.swift` and `examples/android/app/src/main/java/com/templatex/demo/GlideImageLoader.kt`.
+
+Native logger registration returns the result from TXLogging and preserves the previous service on failure. Web engines use the global logger until setLogCallback installs an instance override. Passing null restores fallback. Call reset() to clear the host services and restore platform defaults.
+
+View telemetry reports elapsed milliseconds from submission to the render batch callback. A coalesced batch can report both template.load and template.update, once per kind. The interval excludes waiting for an initial native viewport. Render failures use the render domain and also reach the existing error callback. Browser layout and image download time are outside the measurement.
+
+The service lookup follows Lynx’s Android `platform/android/service_api/src/main/java/com/lynx/tasm/service/LynxServiceCenter.java` and Darwin `platform/darwin/common/lynx/public/service/LynxServiceImageProtocol.h` consumed by `platform/darwin/ios/lynx/ui/image/LynxUIImage.mm`. TemplateX exposes typed slots for its three host capabilities and keeps JSON property resolution and layout in their existing engines.
 
 ## Intentional differences
 
 - Swift `view(for:)` and Kotlin `viewForId` use platform naming conventions. Web hosts use their DOM ref and scoped queries. UIKit CGSize and Android SizeF report native point/dp sizes; Web onRendered reports committed node count. Browser layout can finish after that callback.
 - UIKit deinitialization closes its engine; Android owners must explicitly close permanently disposed views. React unmount closes its owned engine. Temporary native detach/reparent does not dispose the instance. React StrictMode's discarded setup cannot commit into the replacement.
 - Native layout uses Yoga with a supported viewport range; Web uses CSS width and text reflow. No fake resize work or mobile width thresholds are added to Web.
-- Native logging is process-wide. Web logging is engine-scoped, preserving renderer-process/instance isolation. Its string-literal levels correspond to the native warning/error enum values.
+- Native logging is process-wide. Web logging supports an engine-scoped override of the host default. Its string-literal levels correspond to the native warning/error enum values.
 - Native image tasks expose cancel(); the browser loader returns a cancellation closure associated with an HTMLImageElement. Native resources remain host-injected; browser loading retains its existing default adapter.
 - Native A2UI entries assemble message processing with an engine. The Web A2UIAdapter converts supported complete messages into template input; host delivery/application remains explicit. A converter is not renamed to Engine merely to match another platform.
 - The synchronous iOS regression engine remains Testing SPI. Shared snapshot and JSON types live in TXRenderSnapshot.swift and TXJSONValue.swift, independent of that testing implementation.
@@ -40,7 +53,7 @@ Old public names are removed rather than retained as aliases. Update imports, fi
 
 - iOS: rebuilt the single arm64 device/simulator XCFramework; both isolated pure Swift consumers compiled/linked using view, loader, configuration/theme/provider and logging APIs without private Core imports. All 51 hosted unit tests and the two actual Scroll/typed List and theme-switch UI tests passed. Swift strict formatting passed. Existing implementation-only/deprecation/test deployment-target warnings remain.
 - Android: Debug application/test compilation, Release AAR, application/library lint and all 51 API 35 arm64 instrumentation tests passed. AAR inspection confirmed the new configuration/theme/image/logging/native-view classes and absence of their former classes. A separately minified Release application cold-launched, updated state on a real click, and retained state through a dark-theme switch.
-- Web: production build, full Chrome regression (including 22 TemplateView lifecycle assertions), generated contract/format checks, Electron 38.1.2 DSL/A2UI application verification and the isolated exported-package consumer passed. The latter compiles the new configuration, theme, loader, log and diagnostic types with library checking enabled, then bundles and exercises the package in Chrome. Vite retains its existing large-chunk warning.
+- Web: production build, full Chrome regression (including 22 TemplateView lifecycle assertions), generated contract/format checks, and the isolated exported-package consumer passed. The latter compiles the new configuration, theme, loader, log and diagnostic types with library checking enabled, then bundles and exercises the package in Chrome. Vite retains its existing large-chunk warning.
 
 This pass changes naming, source ownership and an Android logging facade. It does not change shared Core/C ABI, template data, expression behavior or drawing. Physical devices, Android API 26, additional browsers/React versions and performance measurements were not rerun.
 

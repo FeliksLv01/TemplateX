@@ -17,6 +17,7 @@ import scrollTemplate from '../../shared/scroll.json';
 import typedListTemplate from '../../shared/typed-list.json';
 import virtualListTemplate from '../../shared/virtual-list.json';
 import richListTemplate from '../../shared/rich-list.json';
+import musicHomeTemplate from '../../shared/music-home.json';
 import horizontalListTemplate from '../../shared/horizontal-list.json';
 import a2uiDemo from '../../shared/a2ui-demo.json';
 import { A2UIJsonlFramer } from './a2ui-jsonl';
@@ -61,37 +62,39 @@ function App() {
   const [liveBusy, setLiveBusy] = useState(false);
   const actualWidth = Math.max(160, Math.min(width, viewport - 32));
   const query = new URLSearchParams(location.search);
-  const initialTemplate = query.has('controls')
-    ? controlsTemplate
-    : query.has('check-box')
-      ? checkBoxTemplate
-      : query.has('text-field')
-        ? textFieldTemplate
-        : query.has('theme')
-          ? themeTemplate
-          : query.has('list-stress')
-            ? listStressTemplate
-            : query.has('scroll')
-              ? scrollTemplate
-              : query.has('rich-list')
-                ? richListTemplate
-                : query.has('horizontal-list')
-                  ? horizontalListTemplate
-                  : query.has('virtual-list')
-                    ? virtualListTemplate
-                    : query.has('typed-list')
-                      ? typedListTemplate
-                      : query.has('events')
-                        ? nestedEventsTemplate
-                        : query.has('images')
-                          ? imageTemplate
-                          : borderDemo
-                            ? borderRadiusTemplate
-                            : shadowDemo
-                              ? shadowLayersTemplate
-                              : roundedDemo
-                                ? roundedCardTemplate
-                                : template;
+  const initialTemplate = query.has('music-home')
+    ? musicHomeTemplate
+    : query.has('controls')
+      ? controlsTemplate
+      : query.has('check-box')
+        ? checkBoxTemplate
+        : query.has('text-field')
+          ? textFieldTemplate
+          : query.has('theme')
+            ? themeTemplate
+            : query.has('list-stress')
+              ? listStressTemplate
+              : query.has('scroll')
+                ? scrollTemplate
+                : query.has('rich-list')
+                  ? richListTemplate
+                  : query.has('horizontal-list')
+                    ? horizontalListTemplate
+                    : query.has('virtual-list')
+                      ? virtualListTemplate
+                      : query.has('typed-list')
+                        ? typedListTemplate
+                        : query.has('events')
+                          ? nestedEventsTemplate
+                          : query.has('images')
+                            ? imageTemplate
+                            : borderDemo
+                              ? borderRadiusTemplate
+                              : shadowDemo
+                                ? shadowLayersTemplate
+                                : roundedDemo
+                                  ? roundedCardTemplate
+                                  : template;
   useEffect(() => {
     const resize = () => setViewport(window.innerWidth);
     window.addEventListener('resize', resize);
@@ -194,7 +197,7 @@ function App() {
         a2uiStarted.current = false;
         setReady(false);
         setLiveText('');
-      } else engine.current.loadTemplate(template);
+      } else engine.current.loadTemplate(initialTemplate);
     } catch (e) {
       setError(String(e));
     }
@@ -235,10 +238,7 @@ function App() {
           },
         ]);
       } else if (id) engine.current?.dispatch(id, payload);
-      else
-        engine.current?.loadTemplate(
-          new URLSearchParams(location.search).has('text-field') ? textFieldTemplate : template,
-        );
+      else engine.current?.loadTemplate(initialTemplate);
       setError('');
     } catch (e) {
       setError(String(e));
@@ -263,7 +263,7 @@ function App() {
               <>
                 一张卡片，
                 <br />
-                四端同频。
+                三端同频。
               </>
             ) : (
               <>
@@ -275,7 +275,7 @@ function App() {
           </h1>
           <p>
             {mode === 'live' ? (
-              'Electron 主进程连接真实模型；宿主接收流并组帧，完整 A2UI 消息进入 TypeScript 运行时。'
+              '宿主连接模型并接收流式响应，完整 A2UI 消息进入 TypeScript 运行时。'
             ) : mode === 'a2ui' ? (
               '固定 A2UI 消息样例与本地模拟 Agent 响应，用于离线回归。'
             ) : (
@@ -287,6 +287,7 @@ function App() {
             )}
           </p>
           <div className="mode-switch">
+            <a href="?music-home">音乐发现</a>
             <a href="?theme">主题色与字号</a>
             {new URLSearchParams(location.search).has('theme') && (
               <>
@@ -332,7 +333,7 @@ function App() {
             </div>
           )}
           <div className="chips">
-            {['iOS', 'Android', 'Electron', 'Web'].map((x) => (
+            {['iOS', 'Android', 'Web'].map((x) => (
               <span key={x}>{x}</span>
             ))}
           </div>
@@ -360,7 +361,7 @@ function App() {
           )}
           <small>
             {mode === 'live'
-              ? '真实模型请求；密钥只在 Electron 主进程读取。'
+              ? '模型请求由宿主处理。'
               : mode === 'a2ui'
                 ? '本地固定样例，无网络请求。'
                 : '刷新使用本地模拟数据，无网络请求。'}

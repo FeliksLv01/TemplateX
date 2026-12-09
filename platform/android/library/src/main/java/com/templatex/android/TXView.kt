@@ -7,7 +7,7 @@ import android.view.View
 import android.widget.FrameLayout
 import org.json.JSONObject
 
-class TXView(context: Context, imageLoader: TXImageLoader) : FrameLayout(context), AutoCloseable {
+class TXView @JvmOverloads constructor(context: Context, imageLoader: TXImageLoader? = null) : FrameLayout(context), AutoCloseable {
     private val contentView = FrameLayout(context)
     private val templateRender: TXTemplateRender
     var onAction: ((TXActionEvent) -> Unit)?
@@ -25,7 +25,7 @@ class TXView(context: Context, imageLoader: TXImageLoader) : FrameLayout(context
         clipChildren = false
         clipToPadding = false
         addView(contentView, LayoutParams(LayoutParams.MATCH_PARENT, 0))
-        templateRender = TXTemplateRender(contentView, imageLoader)
+        templateRender = TXTemplateRender(contentView, imageLoader ?: TXServiceCenter.imageLoader ?: TXNoOpImageLoader)
         templateRender.onRendered = { size ->
             requestLayout()
             onRendered?.invoke(size)

@@ -99,7 +99,9 @@ internal class TXImageUI(node: TXRenderNode, border: TXBorderDrawable) : TXPlatf
         (view as? TXNativeImageView)?.apply {
             onLoad = { url, width, height -> this@TXImageUI.onLoad?.invoke(url, width, height) }
             onError = { url -> this@TXImageUI.onError?.invoke(url) }
-            configure(node.typed.imageProperties)
+            val size = mountView?.layoutParams
+            configure(node.typed.imageProperties, size?.width?.coerceAtLeast(0) ?: width,
+                size?.height?.coerceAtLeast(0) ?: height)
         }
     }
 

@@ -18,8 +18,8 @@ class TXNativeImageView(context: Context, private val loader: TXImageLoader) : I
     private var generation = 0
     private var fit = "fill"
 
-    internal fun configure(parameters: TXGeneratedImageProperties) {
-        configure(parameters.url, parameters.placeholder, parameters.description, parameters.fit)
+    internal fun configure(parameters: TXGeneratedImageProperties, targetWidth: Int, targetHeight: Int) {
+        configure(parameters.url, parameters.placeholder, parameters.description, parameters.fit, targetWidth, targetHeight)
     }
 
     fun configure(node: JSONObject) {
@@ -27,7 +27,8 @@ class TXNativeImageView(context: Context, private val loader: TXImageLoader) : I
             node.optString("description", ""), node.optString("fit", "fill"))
     }
 
-    private fun configure(url: String, placeholder: String, description: String, fit: String) {
+    private fun configure(url: String, placeholder: String, description: String, fit: String,
+                          targetWidth: Int = width, targetHeight: Int = height) {
         contentDescription = description
         this.fit = fit
         updateScaleType()
@@ -41,10 +42,10 @@ class TXNativeImageView(context: Context, private val loader: TXImageLoader) : I
         setImageDrawable(null)
         currentUrl = url
         currentPlaceholder = placeholder
-        if (placeholder.isNotEmpty()) placeholderTask = loader.load(placeholder) { drawable ->
+        if (placeholder.isNotEmpty()) placeholderTask = loader.load(TXImageRequest(placeholder, targetWidth, targetHeight, fit)) { drawable ->
             if (generation == requestGeneration && this.drawable == null) setImageDrawable(drawable)
         }
-        if (url.isNotEmpty()) task = loader.load(url) { drawable ->
+        if (url.isNotEmpty()) task = loader.load(TXImageRequest(url, targetWidth, targetHeight, fit, placeholder.ifEmpty { null })) { drawable ->
             if (generation == requestGeneration) {
                 if (drawable != null) {
                     setImageDrawable(drawable)

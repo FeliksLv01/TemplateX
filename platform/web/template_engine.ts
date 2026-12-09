@@ -1,3 +1,4 @@
+import { ServiceCenter } from './service_center';
 import { currentTheme, observeTheme } from './configuration';
 export { Configuration } from './configuration';
 export type { ThemeTokenProvider, ThemeTokens, ThemeFont } from './configuration';
@@ -103,10 +104,12 @@ export class TemplateEngine {
   }
   private report(failure: unknown) {
     const message = String(failure);
-    if (this.logger) {
+    const service = ServiceCenter.logger;
+    if (this.logger || service) {
       this.inLogCallback = true;
       try {
-        this.logger('error', message);
+        if (this.logger) this.logger('error', message);
+        else service?.log('error', message);
       } catch {
       } finally {
         this.inLogCallback = false;

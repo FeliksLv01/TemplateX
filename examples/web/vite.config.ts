@@ -1,3 +1,7 @@
-import {defineConfig} from 'vite';
-import react from '@vitejs/plugin-react';
-export default defineConfig({base: './', plugins: [react()], resolve: {dedupe: ['react', 'react-dom']}});
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  base: './',
+  esbuild: { jsx: 'automatic' },
+  resolve: { dedupe: ['react', 'react-dom'] },
+});

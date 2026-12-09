@@ -1,0 +1,621 @@
+{
+  "template": {
+    "components": {
+      "Playlist": {
+        "props": {
+          "entry": "object",
+          "selectedTitle": "string"
+        },
+        "root": {
+          "id": "root",
+          "type": "View",
+          "style": {
+            "width": 132,
+            "height": 178,
+            "padding": 8,
+            "gap": 8,
+            "borderRadius": 12,
+            "backgroundColor": "${props.entry.title == props.selectedTitle ? '#bce6d4' : '#ffffff'}"
+          },
+          "children": [
+            {
+              "id": "cover",
+              "type": "Image",
+              "props": {
+                "src": "${props.entry.cover}",
+                "mode": "aspectFill",
+                "description": "${props.entry.title}"
+              },
+              "style": {
+                "width": 116,
+                "height": 116,
+                "borderRadius": 8,
+                "backgroundColor": "${props.entry.color}"
+              }
+            },
+            {
+              "id": "title",
+              "type": "Text",
+              "props": {
+                "text": "${props.entry.title}"
+              },
+              "style": {
+                "fontSize": 14,
+                "height": 38,
+                "maxLines": 2,
+                "fontWeight": 600,
+                "color": "#1b3336"
+              }
+            }
+          ],
+          "events": {
+            "press": {
+              "action": "set",
+              "params": {
+                "selectedTitle": "${props.entry.title}",
+                "selectedSubtitle": "${props.entry.subtitle}",
+                "playing": true
+              }
+            }
+          }
+        }
+      },
+      "Track": {
+        "props": {
+          "entry": "object",
+          "selectedTitle": "string"
+        },
+        "root": {
+          "id": "root",
+          "type": "Row",
+          "style": {
+            "width": 250,
+            "height": 68,
+            "padding": 6,
+            "gap": 8,
+            "borderRadius": 12,
+            "backgroundColor": "${props.entry.title == props.selectedTitle ? '#bce6d4' : '#ffffff'}"
+          },
+          "children": [
+            {
+              "id": "cover",
+              "type": "Image",
+              "props": {
+                "src": "${props.entry.cover}",
+                "mode": "aspectFill",
+                "description": "${props.entry.title}"
+              },
+              "style": {
+                "width": 56,
+                "height": 56,
+                "borderRadius": 8,
+                "backgroundColor": "${props.entry.color}"
+              }
+            },
+            {
+              "id": "details",
+              "type": "Column",
+              "style": {
+                "width": 166
+              },
+              "children": [
+                {
+                  "id": "title",
+                  "type": "Text",
+                  "props": {
+                    "text": "${props.entry.title}"
+                  },
+                  "style": {
+                    "fontSize": 14,
+                    "height": 20,
+                    "maxLines": 1,
+                    "fontWeight": 600,
+                    "color": "#1b3336"
+                  }
+                },
+                {
+                  "id": "subtitle",
+                  "type": "Text",
+                  "props": {
+                    "text": "${props.entry.subtitle}"
+                  },
+                  "style": {
+                    "fontSize": 12,
+                    "height": 18,
+                    "maxLines": 1,
+                    "color": "#4d6362"
+                  }
+                }
+              ]
+            }
+          ],
+          "events": {
+            "press": {
+              "action": "set",
+              "params": {
+                "selectedTitle": "${props.entry.title}",
+                "selectedSubtitle": "${props.entry.subtitle}",
+                "playing": true
+              }
+            }
+          }
+        }
+      },
+      "TrackColumn": {
+        "props": {
+          "column": "object",
+          "selectedTitle": "string"
+        },
+        "root": {
+          "id": "column",
+          "type": "Column",
+          "style": {
+            "width": 250,
+            "height": 216,
+            "gap": 6
+          },
+          "children": [
+            {
+              "id": "first",
+              "type": "Component",
+              "props": {
+                "entry": "${props.column.first}",
+                "selectedTitle": "${props.selectedTitle}"
+              },
+              "component": "Track"
+            },
+            {
+              "id": "second",
+              "type": "Component",
+              "props": {
+                "entry": "${props.column.second}",
+                "selectedTitle": "${props.selectedTitle}"
+              },
+              "component": "Track"
+            },
+            {
+              "id": "third",
+              "type": "Component",
+              "props": {
+                "entry": "${props.column.third}",
+                "selectedTitle": "${props.selectedTitle}"
+              },
+              "component": "Track"
+            }
+          ]
+        }
+      }
+    },
+    "root": {
+      "id": "musicHome",
+      "type": "Column",
+      "style": {
+        "padding": 12,
+        "gap": 10,
+        "backgroundColor": "#f3f6f3"
+      },
+      "children": [
+        {
+          "id": "heading",
+          "type": "Text",
+          "props": {
+            "text": "Music Home"
+          },
+          "style": {
+            "fontSize": 28,
+            "height": 38,
+            "fontWeight": 700,
+            "color": "#1b3336"
+          }
+        },
+        {
+          "id": "player",
+          "type": "Row",
+          "style": {
+            "padding": 12,
+            "gap": 8,
+            "backgroundColor": "#203f42",
+            "borderRadius": 14
+          },
+          "children": [
+            {
+              "id": "metadata",
+              "type": "Column",
+              "style": {
+                "width": 0,
+                "flexGrow": 1,
+                "gap": 2
+              },
+              "children": [
+                {
+                  "id": "playerLabel",
+                  "type": "Text",
+                  "props": {
+                    "text": "NOW PLAYING"
+                  },
+                  "style": {
+                    "fontSize": 11,
+                    "height": 15,
+                    "color": "#abdfca",
+                    "fontWeight": 700
+                  }
+                },
+                {
+                  "id": "selectedTitle",
+                  "type": "Text",
+                  "props": {
+                    "text": "${data.selectedTitle}"
+                  },
+                  "style": {
+                    "fontSize": 16,
+                    "height": 22,
+                    "maxLines": 1,
+                    "color": "#ffffff",
+                    "fontWeight": 600
+                  }
+                },
+                {
+                  "id": "selectedSubtitle",
+                  "type": "Text",
+                  "props": {
+                    "text": "${data.selectedSubtitle}"
+                  },
+                  "style": {
+                    "fontSize": 12,
+                    "height": 18,
+                    "maxLines": 1,
+                    "color": "#d0e2dd"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "toggle",
+              "type": "Button",
+              "props": {
+                "text": "${data.playing ? 'Pause' : 'Play'}"
+              },
+              "style": {
+                "width": 72,
+                "height": 44,
+                "borderRadius": 12,
+                "backgroundColor": "#bce6d4",
+                "color": "#1b3336"
+              },
+              "events": {
+                "press": {
+                  "action": "set",
+                  "params": {
+                    "playing": "${!data.playing}"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "discovery",
+          "type": "Scroll",
+          "props": {
+            "orientation": "vertical"
+          },
+          "style": {
+            "height": 414
+          },
+          "children": [
+            {
+              "id": "sections",
+              "type": "Column",
+              "style": {
+                "gap": 10
+              },
+              "children": [
+                {
+                  "id": "recommendedHeading",
+                  "type": "Text",
+                  "props": {
+                    "text": "Recommended Playlists"
+                  },
+                  "style": {
+                    "fontSize": 19,
+                    "height": 26,
+                    "color": "#1b3336",
+                    "fontWeight": 700
+                  }
+                },
+                {
+                  "id": "recommended",
+                  "type": "List",
+                  "props": {
+                    "items": "${data.recommended}",
+                    "orientation": "horizontal"
+                  },
+                  "style": {
+                    "height": 180,
+                    "gap": 8
+                  },
+                  "cells": {
+                    "playlist": {
+                      "component": "Playlist",
+                      "props": {
+                        "entry": "${item}",
+                        "selectedTitle": "${data.selectedTitle}"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "freshHeading",
+                  "type": "Text",
+                  "props": {
+                    "text": "Fresh Releases"
+                  },
+                  "style": {
+                    "fontSize": 19,
+                    "height": 26,
+                    "color": "#1b3336",
+                    "fontWeight": 700
+                  }
+                },
+                {
+                  "id": "fresh",
+                  "type": "List",
+                  "props": {
+                    "items": "${data.fresh}",
+                    "orientation": "horizontal"
+                  },
+                  "style": {
+                    "height": 218,
+                    "gap": 8
+                  },
+                  "cells": {
+                    "column": {
+                      "component": "TrackColumn",
+                      "props": {
+                        "column": "${item}",
+                        "selectedTitle": "${data.selectedTitle}"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "focusHeading",
+                  "type": "Text",
+                  "props": {
+                    "text": "Focus & Ambient Playlists"
+                  },
+                  "style": {
+                    "fontSize": 19,
+                    "height": 26,
+                    "color": "#1b3336",
+                    "fontWeight": 700
+                  }
+                },
+                {
+                  "id": "focus",
+                  "type": "List",
+                  "props": {
+                    "items": "${data.focus}",
+                    "orientation": "horizontal"
+                  },
+                  "style": {
+                    "height": 180,
+                    "gap": 8
+                  },
+                  "cells": {
+                    "playlist": {
+                      "component": "Playlist",
+                      "props": {
+                        "entry": "${item}",
+                        "selectedTitle": "${data.selectedTitle}"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "eveningHeading",
+                  "type": "Text",
+                  "props": {
+                    "text": "Evening Picks"
+                  },
+                  "style": {
+                    "fontSize": 19,
+                    "height": 26,
+                    "color": "#1b3336",
+                    "fontWeight": 700
+                  }
+                },
+                {
+                  "id": "evening",
+                  "type": "List",
+                  "props": {
+                    "items": "${data.evening}",
+                    "orientation": "horizontal"
+                  },
+                  "style": {
+                    "height": 218,
+                    "gap": 8
+                  },
+                  "cells": {
+                    "column": {
+                      "component": "TrackColumn",
+                      "props": {
+                        "column": "${item}",
+                        "selectedTitle": "${data.selectedTitle}"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "data": {
+    "recommended": [
+      {
+        "key": "1",
+        "type": "playlist",
+        "title": "Maps for a Paper Ferry",
+        "subtitle": "Paper Jetty Studio",
+        "color": "#536c93",
+        "cover": "https://placehold.co/320x320/536c93/ffffff.png"
+      },
+      {
+        "key": "2",
+        "type": "playlist",
+        "title": "The Copper Kite Index",
+        "subtitle": "Copperfold Circle",
+        "color": "#a66550",
+        "cover": "https://placehold.co/320x320/a66550/ffffff.png"
+      },
+      {
+        "key": "3",
+        "type": "playlist",
+        "title": "Pocketful of Reedlight",
+        "subtitle": "Reedlight Studio",
+        "color": "#4a7f71",
+        "cover": "https://placehold.co/320x320/4a7f71/ffffff.png"
+      },
+      {
+        "key": "4",
+        "type": "playlist",
+        "title": "A Lantern Atlas",
+        "subtitle": "Lantern Loom",
+        "color": "#875e86",
+        "cover": "https://placehold.co/320x320/875e86/ffffff.png"
+      }
+    ],
+    "fresh": [
+      {
+        "key": "1",
+        "type": "column",
+        "first": {
+          "title": "Cobalt Fold at Noon",
+          "subtitle": "Cobalt Thimble",
+          "color": "#4a7f71",
+          "cover": "https://placehold.co/320x320/4a7f71/ffffff.png"
+        },
+        "second": {
+          "title": "A Thimble of Tide",
+          "subtitle": "Tidefold Trio",
+          "color": "#875e86",
+          "cover": "https://placehold.co/320x320/875e86/ffffff.png"
+        },
+        "third": {
+          "title": "Ferry Bell in Ochre",
+          "subtitle": "Ochre Jetty",
+          "color": "#966e38",
+          "cover": "https://placehold.co/320x320/966e38/ffffff.png"
+        }
+      },
+      {
+        "key": "2",
+        "type": "column",
+        "first": {
+          "title": "Reedlight Relay",
+          "subtitle": "Reedlight Studio",
+          "color": "#517888",
+          "cover": "https://placehold.co/320x320/517888/ffffff.png"
+        },
+        "second": {
+          "title": "Moss Dial Waltz",
+          "subtitle": "Moss Dial Duo",
+          "color": "#766892",
+          "cover": "https://placehold.co/320x320/766892/ffffff.png"
+        },
+        "third": {
+          "title": "Nine Paper Oars",
+          "subtitle": "Paper Jetty Studio",
+          "color": "#975f6c",
+          "cover": "https://placehold.co/320x320/975f6c/ffffff.png"
+        }
+      }
+    ],
+    "focus": [
+      {
+        "key": "1",
+        "type": "playlist",
+        "title": "Glasshouse Semaphore",
+        "subtitle": "Glassfold Collective",
+        "color": "#966e38",
+        "cover": "https://placehold.co/320x320/966e38/ffffff.png"
+      },
+      {
+        "key": "2",
+        "type": "playlist",
+        "title": "Quiet Hours at Loom Pier",
+        "subtitle": "Loom Pier Studio",
+        "color": "#517888",
+        "cover": "https://placehold.co/320x320/517888/ffffff.png"
+      },
+      {
+        "key": "3",
+        "type": "playlist",
+        "title": "Notebook of Pale Reeds",
+        "subtitle": "Reedlight Studio",
+        "color": "#766892",
+        "cover": "https://placehold.co/320x320/766892/ffffff.png"
+      },
+      {
+        "key": "4",
+        "type": "playlist",
+        "title": "Silt and Spindle",
+        "subtitle": "Silt Loom Duo",
+        "color": "#975f6c",
+        "cover": "https://placehold.co/320x320/975f6c/ffffff.png"
+      }
+    ],
+    "evening": [
+      {
+        "key": "1",
+        "type": "column",
+        "first": {
+          "title": "Plum Lantern Drift",
+          "subtitle": "Plum Loom Duo",
+          "color": "#766892",
+          "cover": "https://placehold.co/320x320/766892/ffffff.png"
+        },
+        "second": {
+          "title": "Indigo at Silt Pier",
+          "subtitle": "Silt Loom Duo",
+          "color": "#975f6c",
+          "cover": "https://placehold.co/320x320/975f6c/ffffff.png"
+        },
+        "third": {
+          "title": "Violet Thread Meter",
+          "subtitle": "Violet Meter Trio",
+          "color": "#536c93",
+          "cover": "https://placehold.co/320x320/536c93/ffffff.png"
+        }
+      },
+      {
+        "key": "2",
+        "type": "column",
+        "first": {
+          "title": "Cinder Ferry Notes",
+          "subtitle": "Cinderfold Studio",
+          "color": "#a66550",
+          "cover": "https://placehold.co/320x320/a66550/ffffff.png"
+        },
+        "second": {
+          "title": "Dusk on Graph Paper",
+          "subtitle": "Graphite Jetty",
+          "color": "#4a7f71",
+          "cover": "https://placehold.co/320x320/4a7f71/ffffff.png"
+        },
+        "third": {
+          "title": "Amber Spindle Echo",
+          "subtitle": "Amber Loom Duo",
+          "color": "#875e86",
+          "cover": "https://placehold.co/320x320/875e86/ffffff.png"
+        }
+      }
+    ],
+    "selectedTitle": "Maps for a Paper Ferry",
+    "selectedSubtitle": "Paper Jetty Studio",
+    "playing": false
+  }
+}

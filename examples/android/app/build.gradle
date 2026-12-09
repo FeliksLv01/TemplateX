@@ -5,7 +5,12 @@ plugins {
 android {
   namespace 'com.templatex.demo'
   compileSdk 35
-  sourceSets { main { jniLibs.srcDirs = [] } }
+  sourceSets {
+    main {
+      assets.srcDirs = ['../../shared']
+      jniLibs.srcDirs = []
+    }
+  }
   compileOptions {
     sourceCompatibility JavaVersion.VERSION_17
     targetCompatibility JavaVersion.VERSION_17

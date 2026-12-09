@@ -56,20 +56,6 @@ def main():
         dest = ROOT / "platform/android/library/src/main/jniLibs" / args.android_abi
         dest.mkdir(parents=True, exist_ok=True)
         shutil.copy2(output / "lib/libtemplatex_jni.so", dest)
-        assets = ROOT / "examples/android/app/src/main/assets"
-        assets.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(ROOT / "examples/shared/check-box.json", assets)
-        shutil.copy2(ROOT / "examples/shared/text-field.json", assets)
-        shutil.copy2(ROOT / "examples/shared/card.json", assets)
-        shutil.copy2(ROOT / "examples/shared/theme.json", assets)
-        shutil.copy2(ROOT / "examples/shared/example-theme.json", assets)
-        shutil.copy2(ROOT / "examples/shared/list-stress.json", assets)
-        shutil.copy2(ROOT / "examples/shared/scroll.json", assets)
-        shutil.copy2(ROOT / "examples/shared/a2ui-list.json", assets)
-        shutil.copy2(ROOT / "examples/shared/typed-list.json", assets)
-        shutil.copy2(ROOT / "examples/shared/virtual-list.json", assets)
-        shutil.copy2(ROOT / "examples/shared/rich-list.json", assets)
-        shutil.copy2(ROOT / "examples/shared/horizontal-list.json", assets)
     if args.platform == "web":
         dest = ROOT / "examples/web/public/engine"
         dest.mkdir(parents=True, exist_ok=True)

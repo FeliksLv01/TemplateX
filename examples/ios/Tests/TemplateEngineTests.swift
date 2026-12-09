@@ -27,6 +27,22 @@ private final class TestImageLoader: TXImageLoader {
 
 final class TemplateEngineTests: XCTestCase {
     @MainActor
+    func testMusicHomeRendersBundledTemplateAndSelectsTrack() throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "music-home", withExtension: "json"))
+        let engine = TXSynchronousTemplateEngine()
+        try engine.load(String(contentsOf: url, encoding: .utf8))
+        try engine.setListWindow("fresh", first: 0, count: 1)
+        let initial = try engine.render(width: 320)
+        XCTAssertGreaterThan(initial.height, 0)
+        let track = try XCTUnwrap(initial.nodes.first { $0.id == "fresh/1/column/cell/third/root" })
+        try engine.dispatch(track.action)
+        let selected = try engine.render(width: 320)
+        XCTAssertEqual(selected.nodes.first { $0.id == "selectedTitle" }?.text, "Ferry Bell in Ochre")
+        XCTAssertEqual(selected.nodes.first { $0.id == "selectedSubtitle" }?.text, "Ochre Jetty")
+        XCTAssertEqual(selected.nodes.first { $0.id == "toggle" }?.text, "Pause")
+    }
+
+    @MainActor
     func testGlobalHiThemeRetainsStateAndRemeasuresFonts() throws {
         let old = TXConfiguration.themeTokenProvider
         defer { try? TXConfiguration.configure(themeTokenProvider: old) }

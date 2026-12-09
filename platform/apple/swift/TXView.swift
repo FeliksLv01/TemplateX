@@ -23,12 +23,15 @@ public final class TXView: UIView {
     public var isClosed: Bool { templateRender?.isClosed ?? true }
 
     public init(
-        frame: CGRect = .zero, imageLoader: TXImageLoader,
+        frame: CGRect = .zero, imageLoader: TXImageLoader? = nil,
         components: TXNativeComponentRegistry? = nil
     ) {
         super.init(frame: frame)
         addSubview(contentView)
-        templateRender = TXTemplateRender(host: contentView, imageLoader: imageLoader, components: components)
+        templateRender = TXTemplateRender(
+            host: contentView,
+            imageLoader: imageLoader ?? TXServiceCenter.shared.imageLoader ?? TXNoOpImageLoader.shared,
+            components: components)
         templateRender.onRendered = { [weak self] size in
             guard let self else { return }
             self.invalidateIntrinsicContentSize()

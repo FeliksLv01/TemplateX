@@ -10,7 +10,7 @@
 
 ---
 
-**TemplateX** is a lightweight, cross-platform dynamic UI rendering engine built on a shared **C++20 core** with native renderers for **iOS (UIKit)**, **Android (Views/Kotlin)**, and **Web / Electron (TypeScript/DOM)**. Cards, feeds, dynamic pages, and A2UI surfaces are application scenarios built on top of one general-purpose runtime.
+**TemplateX** is a lightweight, cross-platform dynamic UI rendering engine built on a shared **C++20 core** with native renderers for **iOS (UIKit)**, **Android (Views/Kotlin)**, and **Web (TypeScript/DOM)**. Cards, feeds, dynamic pages, and A2UI surfaces are application scenarios built on top of one general-purpose runtime.
 
 - **Declarative TSX authoring (`tools/tsx`)**: [tools/tsx/README.md](tools/tsx/README.md)
 - **Full V2 capabilities & component reference**: [docs/capabilities.md](docs/capabilities.md)
@@ -72,7 +72,7 @@ TemplateX/
 ├── skills/templatex/       AI Agent skill (SKILL.md)
 ├── third_party/yoga/       Pinned Yoga build configuration (private symbol prefixing)
 ├── testing/                Host, ASan/UBSan, TSan, and package-consumer tests
-├── examples/               Shared fixtures and iOS / Android / Web / Electron demos
+├── examples/               Shared fixtures and iOS / Android / Web demos
 └── tools/                  Dependency sync, codegen, symbol gates, templatex_compiler CLI, and tsx/ compiler
 ```
 
@@ -113,7 +113,7 @@ See [tools/tsx/README.md](tools/tsx/README.md) for authoring rules, supported ex
 
 ### Platform Demos & Verification
 
-For iOS, Android, Web, and Electron build/test instructions, see [examples/README.md](examples/README.md) and the verification gates in [CONTRIBUTING.md](CONTRIBUTING.md).
+For iOS, Android, and Web build/test instructions, see [examples/README.md](examples/README.md) and the verification gates in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Documentation
 

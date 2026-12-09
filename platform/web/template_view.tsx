@@ -1,4 +1,6 @@
 import { forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState, type HTMLAttributes } from 'react';
+import type { ImageLoader } from './image_loader';
+import { reportRenderError } from './service_center';
 import { DOMRenderer } from './dom_renderer';
 import { TemplateRender, type CustomRenderer } from './template_render';
 import type { ComponentRegistry } from './component_registry';
@@ -21,6 +23,7 @@ export interface TemplateViewHandle {
 }
 export interface TemplateViewProps extends Omit<HTMLAttributes<HTMLDivElement>, 'onError' | 'onLoad' | 'children'> {
   template?: unknown;
+  imageLoader?: ImageLoader;
   registry?: ComponentRegistry<CustomRenderer>;
   onReady?: (view: TemplateViewHandle) => void;
   onRendered?: (result: { nodeCount: number }) => void;
@@ -33,6 +36,7 @@ export interface TemplateViewProps extends Omit<HTMLAttributes<HTMLDivElement>, 
 export const TemplateView = forwardRef<TemplateViewHandle, TemplateViewProps>(function TemplateView(
   {
     template,
+    imageLoader,
     registry,
     onReady,
     onRendered,
@@ -99,6 +103,7 @@ export const TemplateView = forwardRef<TemplateViewHandle, TemplateViewProps>(fu
     } catch (failure) {
       session.close();
       setRender(null);
+      reportRenderError(String(failure));
       callbacks.current.onError?.(String(failure));
     }
     return () => {
@@ -113,6 +118,7 @@ export const TemplateView = forwardRef<TemplateViewHandle, TemplateViewProps>(fu
     <div {...attributes}>
       {render && !render.isClosed && visible && (
         <DOMRenderer
+          imageLoader={imageLoader}
           store={render.engine.store}
           registry={render.registry}
           onAction={(event, payload) => {
@@ -123,6 +129,7 @@ export const TemplateView = forwardRef<TemplateViewHandle, TemplateViewProps>(fu
             } catch (failure) {
               render.close();
               setRender(null);
+              reportRenderError(String(failure));
               callbacks.current.onError?.(String(failure));
             }
           }}
@@ -133,6 +140,7 @@ export const TemplateView = forwardRef<TemplateViewHandle, TemplateViewProps>(fu
           onError={(failure) => {
             render.close();
             setRender(null);
+            reportRenderError(String(failure));
             callbacks.current.onError?.(String(failure));
           }}
         />

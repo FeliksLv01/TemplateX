@@ -63,14 +63,20 @@ public final class TXNativeImageView: UIView {
         image = nil
         currentURL = url
         currentPlaceholder = placeholder
+        let size = bounds.inset(by: borderInsets).size
+        func request(_ url: String, placeholder: String? = nil) -> TXImageRequest {
+            TXImageRequest(
+                url: url, targetSize: size.width > 0 && size.height > 0 ? size : nil,
+                contentMode: contentImageView.contentMode, placeholder: placeholder)
+        }
         if let placeholder, !placeholder.isEmpty {
-            placeholderTask = loader.load(placeholder) { [weak self] image in
+            placeholderTask = loader.load(request(placeholder)) { [weak self] image in
                 guard let self, self.generation == requestGeneration, self.image == nil else { return }
                 self.image = image
             }
         }
         guard let url, !url.isEmpty else { return }
-        task = loader.load(url) { [weak self] image in
+        task = loader.load(request(url, placeholder: placeholder)) { [weak self] image in
             guard let self, self.generation == requestGeneration else { return }
             if let image {
                 self.image = image

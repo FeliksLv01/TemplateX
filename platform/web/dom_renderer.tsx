@@ -17,7 +17,8 @@ import {
 import { createPortal } from 'react-dom';
 import { ComponentRegistry, textStyle, type RenderNode } from './template_engine';
 import { NodeStore, StoredNode, type NodeData } from './node_store';
-import { browserImageLoader } from './image_loader';
+import type { ImageLoader } from './image_loader';
+import { ServiceCenter } from './service_center';
 import { applyBorderStyle, isBorderStyleKey } from './border_style';
 import {
   selectButtonProperties,
@@ -34,6 +35,7 @@ import { generatedComponent } from './generated_components';
 
 type Registry = ComponentRegistry<ComponentType<{ node: RenderNode }>>;
 type RendererProps = {
+  imageLoader?: ImageLoader;
   store: NodeStore;
   registry: Registry;
   onAction: (handle: string, payload?: unknown) => void;
@@ -120,6 +122,7 @@ const Paint = memo(function Paint({
   onListWindow,
   a2ui,
   list,
+  imageLoader,
   childHost,
 }: {
   node: StoredNode;
@@ -130,6 +133,7 @@ const Paint = memo(function Paint({
   onListWindow?: (id: string, first: number, count: number) => void;
   a2ui: boolean;
   list?: WebList;
+  imageLoader: ImageLoader;
   childHost: (id: string) => HTMLElement | undefined;
 }) {
   const data = useSyncExternalStore(node.subscribe, node.snapshot),
@@ -314,23 +318,26 @@ const Paint = memo(function Paint({
     host.removeAttribute('src');
     const url = spec.url;
     if (!url) return;
+    let active = true;
     host.onload = () => {
       const handle = selectImageProperties(node.value.typed).loadAction;
-      if (store.get(data.id) === node && host.getAttribute('src') === url && typeof handle === 'string' && handle)
+      if (active && store.get(data.id) === node && node.value.typed.url === url && typeof handle === 'string' && handle)
         action.current(handle, { url, width: host.naturalWidth, height: host.naturalHeight });
     };
     host.onerror = () => {
       const handle = selectImageProperties(node.value.typed).errorAction;
-      if (store.get(data.id) === node && host.getAttribute('src') === url && typeof handle === 'string' && handle)
+      if (active && store.get(data.id) === node && node.value.typed.url === url && typeof handle === 'string' && handle)
         action.current(handle, { url });
     };
-    const cancel = browserImageLoader.load(url, host);
+    const { fit, placeholder } = selectImageProperties(node.value.typed);
+    const cancel = imageLoader.load(url, host, { fit, placeholder });
     return () => {
+      active = false;
       host.onload = null;
       host.onerror = null;
       cancel();
     };
-  }, [host, spec.url, store, node, data.id]);
+  }, [host, spec.url, store, node, data.id, imageLoader]);
   useLayoutEffect(() => {
     if (data.type === 'Divider') {
       host.setAttribute('role', 'separator');
@@ -402,7 +409,14 @@ const Paint = memo(function Paint({
 
 // React owns each node's contents, not the engine hierarchy. Keeping portals in
 // one flat list preserves both React state and DOM identity when parents change.
-function NodeRenderer({ store, registry, onAction, onListWindow, a2ui = false }: RendererProps) {
+function NodeRenderer({
+  imageLoader = ServiceCenter.imageLoader,
+  store,
+  registry,
+  onAction,
+  onListWindow,
+  a2ui = false,
+}: RendererProps) {
   const nodes = useSyncExternalStore(store.subscribe, store.snapshot);
   const mount = useRef<HTMLDivElement>(null);
   const hosts = useMemo(() => new Map<StoredNode, HTMLElement>(), [store]);
@@ -483,6 +497,7 @@ function NodeRenderer({ store, registry, onAction, onListWindow, a2ui = false }:
       {entries.map(({ node, host, list }) => (
         <Paint
           list={list}
+          imageLoader={imageLoader}
           childHost={childHost}
           key={node.value.id}
           node={node}

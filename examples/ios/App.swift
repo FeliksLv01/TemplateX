@@ -63,7 +63,8 @@ final class CardController: UIViewController {
     private var template: String?
     private let sampleName: String
     private var isListSample: Bool {
-        ["scroll", "list-stress", "typed-list", "virtual-list", "rich-list", "horizontal-list"].contains(sampleName)
+        ["music-home", "scroll", "list-stress", "typed-list", "virtual-list", "rich-list", "horizontal-list"].contains(
+            sampleName)
     }
     init(sampleName: String) {
         self.sampleName = sampleName
@@ -112,6 +113,7 @@ final class CardController: UIViewController {
         case "typed-list": "按 type 复用子组件 · 按需创建与相邻预载"
         case "virtual-list": "120 行长列表 · Core 窗口创建与滚动预载"
         case "rich-list": "复杂 cell · 远端图片、点击、嵌套、边框与阴影"
+        case "music-home": "点选歌单或曲目，切换播放状态"
         case "horizontal-list": "横向列表 · 图片、点击与复用"
         default: "Swift ↔ C++ · 增量 UI 操作\n刷新使用本地模拟数据"
         }

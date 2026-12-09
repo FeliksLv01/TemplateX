@@ -1,14 +1,14 @@
 # TemplateX integration demos
 
-## A2UI message demo (Web and Electron)
+## A2UI message demo (Web)
 
 The page now has an **A2UI demo** switch. It feeds the shared [`a2ui-demo.json`](shared/a2ui-demo.json) sequence into a small TypeScript v0.9.1 Basic Catalog adapter. `createSurface` creates one surface, `updateDataModel` supplies its data, and `updateComponents` supplies a flat component graph. The adapter resolves the demonstrated absolute data paths and turns `Column`, `Text`, and `Button` into a TemplateX template input; the shared typed mutation pipeline updates persistent DOM nodes, with browser Flexbox layout.
 
 Pressing **Update tasks** resolves the Button event context against the current data and produces a v0.9.1 client action envelope (the browser supplies the ISO timestamp). The page then simulates an Agent response with four `updateDataModel` messages. No server, STREAM transport, or RPC is involved. Repeated clicks show that event parameters are evaluated at click time. The existing DSL sample remains available via the **DSL demo** switch.
 
-This adapter is intentionally a demonstration slice, not complete Basic Catalog conformance. It supports one surface, static and data-generated children, relative item paths, and a limited set of rendered components. Complete A2UI messages enter the TypeScript adapter; JSONL/SSE framing remains in the host (`src/a2ui-jsonl.ts`). When the generated template is unchanged, Web/Electron call `updateData` instead of reloading it. Unsupported inputs, functions, themes, multi-surface routing, streaming recovery, host authorization, and service integration remain outside this slice. iOS now has `TXA2UIEngine` as a reusable message-to-renderer entry point; the standalone iOS screen has not switched to A2UI.
+This adapter is intentionally a demonstration slice, not complete Basic Catalog conformance. It supports one surface, static and data-generated children, relative item paths, and a limited set of rendered components. Complete A2UI messages enter the TypeScript adapter; JSONL/SSE framing remains in the host (`src/a2ui-jsonl.ts`). When the generated template is unchanged, Web calls `updateData` instead of reloading it. Unsupported inputs, functions, themes, multi-surface routing, streaming recovery, host authorization, and service integration remain outside this slice. iOS now has `TXA2UIEngine` as a reusable message-to-renderer entry point; the standalone iOS screen has not switched to A2UI.
 
-The same `shared/card.json` flows through the native C++ runtime on mobile and the TypeScript runtime on Web/Electron. Android uses Kotlin, JNI, native Views, and Yoga; iOS uses Swift, UIKit, direct Swift/C++ interoperability, and Yoga. Web/Electron use generated TypeScript expression parsing and React/DOM/CSS Flexbox, without Yoga or absolute frame positioning.
+The same `shared/card.json` flows through the native C++ runtime on mobile and the TypeScript runtime on Web. Android uses Kotlin, JNI, native Views, and Yoga; iOS uses Swift, UIKit, direct Swift/C++ interoperability, and Yoga. Web uses generated TypeScript expression parsing and React/DOM/CSS Flexbox, without Yoga or absolute frame positioning.
 
 ## View, Text and remote Image sample
 
@@ -40,9 +40,9 @@ python3 tools/sync_deps.py
 
 The sync script pins and verifies dependency archive hashes. Mobile Core and the optional WASM benchmark use C++ template input/expression sources. Web generates its parser from the same grammar and uses the same TOML-generated component property projection.
 
-## Web / Electron
+## Web
 
-The Demo renders through the public React `TemplateView` entry, using the same `platform/web/index.ts` exports as an independent package consumer. It no longer wires an engine callback to a renderer. The view owns engine setup/teardown; the host retains its application modes and A2UI delivery policy.
+The browser-only Vite demo renders through the public React `TemplateView` entry, using the same `platform/web/index.ts` exports as an independent package consumer. It no longer wires an engine callback to a renderer. The view owns engine setup/teardown; the host retains its application modes and A2UI delivery policy.
 
 Requires Node.js 22.12+, npm, Java 17, and the pinned ANTLR tool from `python3 tools/sync_deps.py --web-parser`. Emscripten is only needed for optional WASM comparisons.
 
@@ -53,23 +53,8 @@ npm ci --prefix examples/web
 cd examples/web
 npm run web          # http://127.0.0.1:4173
 # In another terminal, from examples/web:
-npm run electron:dev # Starts Vite and Electron with React hot reload; do not occupy port 4173 twice.
-```
-
-Production build and desktop launch:
-
-```sh
-npm run build       # Produces a TypeScript/React/CSS bundle.
-npm run electron    # Builds and loads dist in Electron.
-```
-
-Electron disables Node integration and enables context isolation and sandboxing. Pages cannot open arbitrary new windows or navigate freely. Web and Electron share one React page, TypeScript runtime, sample, and test suite; there are not two renderer implementations. Development and production runners are available, but no signed installer is built yet.
-
-UI regression tests require Vite to be running for Web and use locally installed Google Chrome:
-
-```sh
-npm test
-node test.mjs --electron
+npm test             # Runs browser regressions using locally installed Google Chrome.
+npm run build        # Produces the production bundle in dist/.
 ```
 
 Tests cover the initial three items, both reusable-composition instances and their updates, text editing, refresh to two items, height changes, reset, and width changes. Screenshots are written to `out/evidence`.
@@ -131,7 +116,7 @@ python3 tools/check_yoga_symbols.py out/cmake/ios/lib/libTemplateX.a
 - The source now uses template expressions: `props`/`style` accept a whole-string `${...}` value, `$${...}` escapes it, and mixed-string interpolation is unsupported. Templates and data are separate. Event params are evaluated on click; renderers retain only a handle. The earlier `bind` and separate `layout` demo format has been replaced; other platform binaries need rebuilding before verification.
 - Property and composition inputs use dependency indexing; unhit bindings with unchanged local scope reuse their evaluated values. Custom prop-only updates avoid structural expansion. Structural changes validate a detached candidate and coordinate by stable identity. All default platform commits consume typed mutations and retain views/DOM; full snapshots are explicit diagnostics and are never diffed.
 - TextKit and StaticLayout feed native text measurements into mobile Yoga, including auto height. Web DOM performs its own text measurement and reflow. Apple shares measured sizes across engine instances through a bounded cache. Typed `cells` Lists use bounded window creation and native holder reuse; legacy inline-template Lists remain eager.
-- Platform Runtime and measurers live under `platform`. Mobile demos use asynchronous Shell commits; Web/Electron now use a synchronous TypeScript template input API and accumulate typed operations in a microtask before per-node React subscriptions update on the browser main event loop. iOS retains synchronous TXSynchronousTemplateEngine for direct Swift/C++ calls. See the [platform guide](../platform/README.md).
+- Platform Runtime and measurers live under `platform`. Mobile demos use asynchronous Shell commits; Web now uses a synchronous TypeScript template input API and accumulates typed operations in a microtask before per-node React subscriptions update on the browser main event loop. iOS retains synchronous TXSynchronousTemplateEngine for direct Swift/C++ calls. See the [platform guide](../platform/README.md).
 - A2UI streaming, the builder, arbitrary network requests, and business-host integration are out of scope. Image resources load over HTTPS in the demos. The demos verify a cross-platform integration loop, not production readiness.
 
 ## Example theme sample

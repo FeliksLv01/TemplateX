@@ -19,7 +19,59 @@ private final class ViewImageLoader: TXImageLoader {
     }
 }
 
+private struct ServiceMonitor: TXMonitorService {
+    let metric: @Sendable (String, Double) -> Void
+    let error: @Sendable (String) -> Void
+
+    func onMetric(name: String, durationMs: Double, tags: [String: String]) { metric(name, durationMs) }
+    func onError(domain: String, message: String, context: [String: String]) { error(domain) }
+}
+
 final class TXViewTests: XCTestCase {
+    @MainActor
+    func testHostServicesAndViewOverride() async {
+        let center = TXServiceCenter.shared
+        defer { center.reset() }
+        let global = ViewImageLoader()
+        let local = ViewImageLoader()
+        center.register(imageLoader: global)
+        XCTAssertTrue(center.register(logger: TXConsoleLogService()))
+        let load = expectation(description: "Load metrics")
+        load.expectedFulfillmentCount = 2
+        let update = expectation(description: "Update metric")
+        let error = expectation(description: "Render error")
+        center.register(
+            monitor: ServiceMonitor(
+                metric: { name, duration in
+                    XCTAssertGreaterThanOrEqual(duration, 0)
+                    if name == "template.load" { load.fulfill() } else if name == "template.update" { update.fulfill() }
+                },
+                error: { domain in
+                    XCTAssertEqual(domain, "render")
+                    error.fulfill()
+                }))
+        let frame = CGRect(x: 0, y: 0, width: 240, height: 100)
+        let first = TXView(frame: frame)
+        let second = TXView(frame: frame, imageLoader: local)
+        defer {
+            first.close()
+            second.close()
+        }
+        let json =
+            #"{"template":{"root":{"id":"image","type":"Image","props":{"src":"${data.url}"},"style":{"height":40}}},"data":{"url":"first"}}"#
+        first.updateData("{}")
+        await committed(first) { first.loadTemplate(json) }
+        await committed(second) { second.loadTemplate(json) }
+        await committed(first) { first.updateData(#"{"url":"second"}"#) }
+        await fulfillment(of: [load, update, error], timeout: 3)
+        XCTAssertEqual(global.requests.count, 2)
+        XCTAssertEqual(local.requests.count, 1)
+        center.reset()
+        XCTAssertNil(center.imageLoader)
+        XCTAssertNil(center.logger)
+        XCTAssertNil(center.monitor)
+    }
+
     private let source = #"""
         {"template":{"root":{"id":"root","type":"Column","children":[
           {"id":"title","type":"Text","props":{"text":"${data.title}"}},

@@ -3,6 +3,7 @@ import { StrictMode, createRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { TemplateView, TemplateEngine, ComponentRegistry, type TemplateViewHandle, type RenderNode } from './templatex';
+import { ServiceCenter, browserImageLoader } from './templatex';
 import type { ComponentType } from 'react';
 
 export async function runTemplateViewTests() {
@@ -295,4 +296,68 @@ export async function runTemplateViewTests() {
     invalidHost.remove();
   }
   return assertions;
+}
+
+export async function verifyHostServices() {
+  const requests: string[] = [];
+  const logs: string[] = [];
+  const metrics: string[] = [];
+  const errors: string[] = [];
+  const makeLoader = (name: string) => ({
+    load(url: string, element: HTMLImageElement) {
+      requests.push(name + '/' + url);
+      element.dataset.loader = name;
+      return () => {
+        requests.push('cancel/' + name);
+      };
+    },
+  });
+  const root = createRoot(document.createElement('div'));
+  const view = createRef<TemplateViewHandle>();
+  const engine = new TemplateEngine(
+    () => {},
+    () => {},
+  );
+  const wait = () => new Promise((resolve) => setTimeout(resolve, 0));
+  try {
+    ServiceCenter.registerImageLoader(makeLoader('global'));
+    ServiceCenter.registerLogger({ log: (level) => logs.push('global/' + level) });
+    ServiceCenter.registerMonitor({
+      onMetric(name, duration) {
+        metrics.push(Number.isFinite(duration) && duration >= 0 ? name : 'invalid duration');
+      },
+      onError(domain) {
+        errors.push(domain);
+      },
+    });
+    engine.load(null);
+    engine.setLogCallback((level) => logs.push('instance/' + level));
+    engine.load(null);
+    engine.setLogCallback(null);
+    const source = {
+      template: { root: { id: 'pic', type: 'Image', props: { src: '${data.url}' } } },
+      data: { url: 'a' },
+    };
+    flushSync(() => root.render(<TemplateView ref={view} template={source} />));
+    await wait();
+    const local = makeLoader('local');
+    flushSync(() => root.render(<TemplateView ref={view} template={source} imageLoader={local} />));
+    view.current!.updateData({ url: 'b' });
+    await wait();
+    view.current!.loadTemplate(null);
+    flushSync(() => root.unmount());
+    ServiceCenter.reset();
+    engine.load(null);
+    return {
+      requests,
+      logs,
+      metrics,
+      errors,
+      reset: ServiceCenter.imageLoader === browserImageLoader && !ServiceCenter.monitor && !ServiceCenter.logger,
+    };
+  } finally {
+    root.unmount();
+    engine.close();
+    ServiceCenter.reset();
+  }
 }

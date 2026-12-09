@@ -16,6 +16,7 @@ class DemoListActivity : Activity() {
 
     companion object {
         val samples = listOf(
+            Sample("music-home.json", "音乐发现", "横向歌单、三行曲目与播放栏"),
             Sample("check-box.json", "CheckBox · 圆形与方形", "勾选、半选、禁用与状态同步"),
             Sample("text-field.json", "单行输入", "状态同步、中文输入与外部赋值"),
             Sample("card.json", "Daily Brief", "状态、表达式与事件更新"),

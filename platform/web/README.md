@@ -1,4 +1,4 @@
-# Web and Electron runtime
+# Web runtime
 
 To export a standalone package for an independent demo, run `node tools/build_web_runtime.mjs <output-directory>` from the repository root after installing both Web dependency sets. The export contains bundled JavaScript (React remains a peer dependency), declarations, CSS, shared JSON examples and the source revision. Runtime implementation and build tooling stay in this repository.
 
@@ -35,18 +35,17 @@ The package exporter includes JavaScript, declarations and CSS. Verify the resul
 - Production build, generated-contract checks and Prettier checks passed. Vite retains its existing large-chunk warning; this change does not claim bundle-size optimization.
 - Complete Chrome regression passed: 22 TemplateView lifecycle assertions, 42 typed-renderer assertions, expression/dependency checks, DSL/A2UI transitions, typed/virtual/rich/horizontal Lists, Scroll, images, events, appearance, global theme, display and dedicated TextField/CheckBox suites.
 - TemplateView coverage includes StrictMode cancellation, DOM identity, batched patches, default event dispatch, CSS resize, rejected-input recovery, terminal close/unmount, registry replay, host callback failures and invalid registration at construction.
-- Electron 38.1.2 production Demo passed DSL/A2UI creation, event context, data updates, reset and mode switching.
 - An exported package copied into a temporary external consumer passed TypeScript checking with library checks enabled, export-boundary checks, production bundling and actual Chrome rendering/click/update/close under StrictMode. No TemplateX source aliases are used.
 
 React peer compatibility outside the tested React 19.1.1 dependency set, SSR and other browsers were not exercised. Existing CSS-versus-native measurement differences remain unchanged.
 
 ## Runtime responsibilities
 
-Web and Electron use a TypeScript template runtime and browser CSS Flexbox. `template_assembler.ts` validates the JSON template input, evaluates bindings, keeps event handles and emits node mutations. `node_store.ts` applies batches and projects properties through `generated_node_properties.ts`; `dom_renderer.tsx` consumes typed properties and keeps DOM hosts stable. `a2ui_adapter.ts` adapts the supported v0.9.1 Basic Catalog slice to the same JSON template path. The default Web bundle does not load WASM or Yoga. Mobile continues to use the C++ Core and native Yoga.
+Web uses a TypeScript template runtime and browser CSS Flexbox. `template_assembler.ts` validates the JSON template input, evaluates bindings, keeps event handles and emits node mutations. `node_store.ts` applies batches and projects properties through `generated_node_properties.ts`; `dom_renderer.tsx` consumes typed properties and keeps DOM hosts stable. `a2ui_adapter.ts` adapts the supported v0.9.1 Basic Catalog slice to the same JSON template path. The default Web bundle does not load WASM or Yoga. Mobile continues to use the C++ Core and native Yoga.
 
 The expression grammar is shared with C++ at `core/expression/TemplateXExpression.g4`. Run `python3 tools/generate_expression_ts.py` from the repository root after changing it. The generated lexer and parser in `generated_expression/` use ANTLR 4.13.2 and the pinned Web Prettier; install `examples/web` dependencies before regenerating. `--check` and the format gate run before the Web build and test. Built-in component props applicability, primitive types and typed projections come from `catalog/components/*.ts` and `catalog/shared/*.ts`; Web imports these types directly. ts-gyb generates Swift/Kotlin types, and `tools/generate_component_properties.py` combines them with implementation policy for runtime adapters and Core applicability. `Image.src`/`mode` and `List.items` remain compatibility or engine fields; `List.items` has an input-only type and is intentionally excluded from native render properties.
 
-From the root, run `npm ci --prefix tools/codegen`, `npm ci --prefix platform/web`, then `npm ci --prefix examples/web`. Full component generation/check also uses Xcode swift-format. The demo runs with `npm run web` in `examples/web`; `npm test`, `node test.mjs --electron`, and `npm run build` verify the browser and Electron paths. Java 17 and the pinned ANTLR tool from `tools/sync_deps.py --web-parser` are needed for the generation check.
+From the root, run `npm ci --prefix tools/codegen`, `npm ci --prefix platform/web`, then `npm ci --prefix examples/web`. Full component generation/check also uses Xcode swift-format. The demo runs with `npm run web` in `examples/web`; `npm test` and `npm run build` verify the browser demo. Java 17 and the pinned ANTLR tool from `tools/sync_deps.py --web-parser` are needed for the generation check.
 
 `new TemplateEngine(onCommit, onError)` batches mutations in one microtask. The host can set a synchronous log callback; operations attempted inside it are rejected. `close()` cancels queued delivery. `debugSnapshot()` is for diagnostics; the production renderer reads `NodeStore`. `ImageLoader` stays a browser resource boundary. The A2UI adapter accepts complete messages; JSONL/SSE framing remains in the host.
 

@@ -21,6 +21,33 @@ final class TXTemplateRender {
     private var hasTemplate = false
     private var width: CGFloat?
 
+    private var loadStart: CFTimeInterval?
+    private var updateStart: CFTimeInterval?
+
+    private func finishMetrics() {
+        guard loadStart != nil || updateStart != nil else { return }
+        let load = loadStart
+        let update = updateStart
+        loadStart = nil
+        updateStart = nil
+        guard let monitor = TXServiceCenter.shared.monitor else { return }
+        let end = CACurrentMediaTime()
+        if let load { monitor.onMetric(name: "template.load", durationMs: (end - load) * 1000, tags: [:]) }
+        if let update { monitor.onMetric(name: "template.update", durationMs: (end - update) * 1000, tags: [:]) }
+    }
+
+    private func reportError(_ message: String) {
+        loadStart = nil
+        updateStart = nil
+        TXServiceCenter.shared.monitor?.onError(domain: "render", message: message, context: [:])
+        onError?(message)
+    }
+
+    private func apply(_ update: Update) {
+        if updateStart == nil, TXServiceCenter.shared.monitor != nil { updateStart = CACurrentMediaTime() }
+        update.apply(to: engine)
+    }
+
     var onRendered: ((CGSize) -> Void)?
     var onError: ((String) -> Void)?
     var size: CGSize { renderer.size }
@@ -34,12 +61,13 @@ final class TXTemplateRender {
         renderer.retainsSnapshotProperties = false
         engine.renderBatches(with: renderer) { [weak self] in
             guard let self, !self.isClosed else { return }
+            self.finishMetrics()
             self.onRendered?(self.size)
         }
         engine.onError = { [weak self] message in
             guard let self else { return }
             if self.isClosed { self.renderer.close() }
-            self.onError?(message)
+            self.reportError(message)
         }
     }
 
@@ -69,9 +97,9 @@ final class TXTemplateRender {
         if pendingTemplate != nil {
             pendingUpdates.append(update)
         } else if hasTemplate {
-            update.apply(to: engine)
+            apply(update)
         } else {
-            onError?("Load a template before updating data")
+            reportError("Load a template before updating data")
         }
     }
 
@@ -83,8 +111,9 @@ final class TXTemplateRender {
             hasTemplate = true
             let patches = pendingUpdates
             pendingUpdates.removeAll()
+            if TXServiceCenter.shared.monitor != nil { loadStart = CACurrentMediaTime() }
             input(width, patches.isEmpty)
-            for update in patches { update.apply(to: engine) }
+            for update in patches where !isClosed { apply(update) }
         } else if hasTemplate, self.width != width {
             self.width = width
             engine.resize(width)

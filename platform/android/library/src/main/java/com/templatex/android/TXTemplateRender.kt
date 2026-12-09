@@ -18,16 +18,44 @@ internal class TXTemplateRender(host: FrameLayout, imageLoader: TXImageLoader) :
     val renderedSize: SizeF get() = renderer.renderedSize
     val isClosed: Boolean get() = engine.isClosed
 
+    private var loadStart: Long? = null
+    private var updateStart: Long? = null
+
+    private fun finishMetrics() {
+        if (loadStart == null && updateStart == null) return
+        val load = loadStart
+        val update = updateStart
+        loadStart = null
+        updateStart = null
+        val monitor = TXServiceCenter.monitor ?: return
+        val end = System.nanoTime()
+        load?.let { monitor.onMetric("template.load", (end - it) / 1e6) }
+        update?.let { monitor.onMetric("template.update", (end - it) / 1e6) }
+    }
+
+    private fun reportError(message: String) {
+        loadStart = null
+        updateStart = null
+        TXServiceCenter.monitor?.onError("render", message)
+        onError?.invoke(message)
+    }
+
+    private fun applyPatch(patch: String) {
+        if (updateStart == null && TXServiceCenter.monitor != null) updateStart = System.nanoTime()
+        engine.updateData(patch)
+    }
+
     init {
         engine.onParcel = { operations ->
             if (!isClosed) {
                 renderer.apply(operations)
+                finishMetrics()
                 onRendered?.invoke(renderedSize)
             }
         }
         engine.onError = { message ->
             if (isClosed) renderer.close()
-            onError?.invoke(message)
+            reportError(message)
         }
     }
 
@@ -41,8 +69,8 @@ internal class TXTemplateRender(host: FrameLayout, imageLoader: TXImageLoader) :
     fun updateData(patch: String) {
         if (isClosed) return
         if (pendingTemplate != null) pendingPatches.add(patch)
-        else if (hasTemplate) engine.updateData(patch)
-        else onError?.invoke("Load a template before updating data")
+        else if (hasTemplate) applyPatch(patch)
+        else reportError("Load a template before updating data")
     }
 
     fun resize(width: Float) {
@@ -55,9 +83,10 @@ internal class TXTemplateRender(host: FrameLayout, imageLoader: TXImageLoader) :
             val patches = pendingPatches.toList()
             pendingPatches.clear()
             val key = input.key.takeIf { patches.isEmpty() }
+            if (TXServiceCenter.monitor != null) loadStart = System.nanoTime()
             if (input.data == null) engine.loadTemplate(input.bytes, width, key)
             else engine.loadBinaryTemplate(input.bytes, input.data, width, key)
-            if (!isClosed) patches.forEach(engine::updateData)
+            if (!isClosed) patches.forEach(::applyPatch)
         } else if (hasTemplate && this.width != width) {
             this.width = width
             engine.resize(width)

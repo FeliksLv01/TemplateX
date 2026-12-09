@@ -37,6 +37,8 @@ targets:
       - path: App.swift
       - path: DemoListController.swift
       - path: ExampleThemeTokenProvider.swift
+      - path: ../shared/music-home.json
+        buildPhase: resources
       - path: ../shared/theme.json
         buildPhase: resources
       - path: ../shared/example-theme.json
