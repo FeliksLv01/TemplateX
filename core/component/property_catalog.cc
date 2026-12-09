@@ -229,6 +229,30 @@ constexpr auto ComponentKey = [](const ComponentDefinition* component) { return 
 constexpr auto PropertyKey = [](const PropertyDefinition* property) {
   return std::pair{property->domain, property->name};
 };
+struct InternalDefinition {
+  PropertyDomain domain;
+  std::string_view name;
+  InternalProperty id;
+};
+
+constexpr std::array kInternalDefinitions = {
+    InternalDefinition{PropertyDomain::kProps, "longPressAction",
+                       InternalProperty::kLongPressAction},
+    InternalDefinition{PropertyDomain::kProps, "listItems", InternalProperty::kListItems},
+    InternalDefinition{PropertyDomain::kProps, "virtualList", InternalProperty::kVirtualList},
+    InternalDefinition{PropertyDomain::kProps, "inputAction", InternalProperty::kInputAction},
+    InternalDefinition{PropertyDomain::kProps, "changeAction", InternalProperty::kChangeAction},
+    InternalDefinition{PropertyDomain::kProps, "changeEndAction",
+                       InternalProperty::kChangeEndAction},
+    InternalDefinition{PropertyDomain::kProps, "loadAction", InternalProperty::kLoadAction},
+    InternalDefinition{PropertyDomain::kProps, "errorAction", InternalProperty::kErrorAction},
+    InternalDefinition{PropertyDomain::kStyle, "flexDirection", InternalProperty::kFlexDirection},
+};
+constexpr auto InternalKey = [](const InternalDefinition* property) {
+  return std::pair{property->domain, property->name};
+};
+constexpr auto kInternalByName = SortedIndex(kInternalDefinitions, InternalKey);
+
 constexpr auto kComponentsByName = SortedIndex(components, ComponentKey);
 constexpr auto kPropertiesByName = SortedIndex(kProperties, PropertyKey);
 constexpr auto kComponentsByType = [] {
@@ -363,7 +387,16 @@ std::string_view ComponentName(ComponentType type) {
   return component ? component->name : std::string_view{};
 }
 
-bool IsGestureEvent(std::string_view name) { return name == "press" || name == "longPress"; }
+std::optional<InternalProperty> FindInternalProperty(PropertyDomain domain, std::string_view name) {
+  const auto key = std::pair{domain, name};
+  const auto it = std::ranges::lower_bound(kInternalByName, key, {}, InternalKey);
+  if (it == kInternalByName.end() || InternalKey(*it) != key) {
+    return std::nullopt;
+  }
+  return (*it)->id;
+}
+
+bool IsGestureEvent(std::string_view name) { return IsGestureEvent(ParseEnum<EventName>(name)); }
 
 const EventDefinition* FindEvent(ComponentType component, std::string_view name) {
   static constexpr EventDefinition kPress{"press", EventPayloadType::kObject};
@@ -465,10 +498,13 @@ bool IsBorderColor(const Value& item) {
   return color && IsValidHexColor(*color);
 }
 
-bool IsBorderStyle(const Value& item) {
-  return IsKeyword(item, {"solid", "dashed", "dotted", "double", "groove", "ridge", "inset",
-                          "outset", "hidden", "none"});
+template <NamedEnum E>
+bool IsEnumValue(const Value& value) {
+  auto text = value.AsString();
+  return text && ParseEnum<E>(*text).has_value();
 }
+
+bool IsBorderStyle(const Value& item) { return IsEnumValue<BorderLineStyle>(item); }
 
 bool ValidSides(const Value& value, bool (*valid)(const Value&)) {
   if (valid(value)) {
@@ -648,10 +684,9 @@ bool ValidateProperty(const PropertyDefinition& property, const Value& value, st
     case PropertyValueType::kRadiusShorthand:
       return ValidateRadiusShorthand(value, error);
     case PropertyValueType::kDisplay:
-      return IsKeyword(value, {"flex", "none"}) || Reject(error, "must be flex or none");
+      return IsEnumValue<DisplayMode>(value) || Reject(error, "must be flex or none");
     case PropertyValueType::kPosition:
-      return IsKeyword(value, {"relative", "absolute"}) ||
-             Reject(error, "must be relative or absolute");
+      return IsEnumValue<PositionMode>(value) || Reject(error, "must be relative or absolute");
     case PropertyValueType::kOffset:
       return InRange(value, -10000, 10000) || Reject(error, "must be number in [-10000,10000]");
     case PropertyValueType::kOpacity:
@@ -667,7 +702,7 @@ bool ValidateProperty(const PropertyDefinition& property, const Value& value, st
       return IsBorderColor(value) || Reject(error, "must be #RRGGBB or #RRGGBBAA");
     }
     case PropertyValueType::kImageMode:
-      return IsKeyword(value, {"scaleToFill", "aspectFit", "aspectFill", "center"}) ||
+      return IsEnumValue<ImageMode>(value) ||
              Reject(error, "must be scaleToFill, aspectFit, aspectFill or center");
     case PropertyValueType::kImageFit:
       return IsKeyword(value, {"fill", "contain", "cover", "none", "scaleDown"}) ||

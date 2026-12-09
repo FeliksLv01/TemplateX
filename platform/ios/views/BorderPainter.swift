@@ -1,5 +1,9 @@
 import UIKit
 
+enum BorderStyle: String {
+    case solid, dashed, dotted, double, groove, ridge, inset, outset, hidden, none, unknown
+}
+
 @MainActor
 final class BorderPainter {
     private var borderLayer: CALayer?
@@ -206,12 +210,15 @@ final class BorderPainter {
     func contentInsets(style: GeneratedNodeProperties, defaultBorder: Bool = false) -> UIEdgeInsets {
         if !defaultBorder && !hasWidth(style) { return .zero }
         let widthValues = style.borderWidth ?? Array(repeating: defaultBorder ? 1 : 0, count: 4)
-        let styleValues = style.borderStyle ?? Array(repeating: "solid", count: 4)
-        let sideStyles = [style.borderTopStyle, style.borderRightStyle, style.borderBottomStyle, style.borderLeftStyle]
+        let styleValues = style.decodedBorderStyle ?? Array(repeating: .solid, count: 4)
+        let sideStyles = [
+            style.decodedBorderTopStyle, style.decodedBorderRightStyle, style.decodedBorderBottomStyle,
+            style.decodedBorderLeftStyle,
+        ]
         let sideWidths = [style.borderTopWidth, style.borderRightWidth, style.borderBottomWidth, style.borderLeftWidth]
         let widths = (0..<4).map { index -> CGFloat in
             let line = sideStyles[index] ?? styleValues[index]
-            if line == "none" || line == "hidden" { return 0 }
+            if line == .none || line == .hidden { return 0 }
             return sideWidths[index] ?? widthValues[index]
         }
         return UIEdgeInsets(top: widths[0], left: widths[3], bottom: widths[2], right: widths[1])
@@ -219,14 +226,14 @@ final class BorderPainter {
 
     private func draw(
         _ context: CGContext, _ bounds: CGRect, _ radii: [CGFloat],
-        _ widths: [CGFloat], _ colors: [UIColor], _ styles: [String]
+        _ widths: [CGFloat], _ colors: [UIColor], _ styles: [BorderStyle]
     ) {
         guard widths.contains(where: { $0 > 0 }) else { return }
         context.saveGState()
         context.addPath(path(bounds, radii).cgPath)
         context.addPath(insetPath(bounds, radii, widths, 1).cgPath)
         context.clip(using: .evenOdd)
-        if styles.allSatisfy({ $0 == "solid" }),
+        if styles.allSatisfy({ $0 == .solid }),
             colors.allSatisfy({ $0.isEqual(colors[0]) })
         {
             context.setFillColor(colors[0].cgColor)
@@ -234,13 +241,13 @@ final class BorderPainter {
             context.restoreGState()
             return
         }
-        if styles[0] == "dashed" || styles[0] == "dotted",
+        if styles[0] == .dashed || styles[0] == .dotted,
             styles.allSatisfy({ $0 == styles[0] }),
             colors.allSatisfy({ $0.isEqual(colors[0]) }),
             widths.allSatisfy({ abs($0 - widths[0]) < 0.001 }),
             radii.contains(where: { $0 > 0.001 })
         {
-            let dash = widths[0] * (styles[0] == "dotted" ? 1 : 3)
+            let dash = widths[0] * (styles[0] == .dotted ? 1 : 3)
             context.setStrokeColor(colors[0].cgColor)
             context.setLineWidth(widths[0])
             context.setLineDash(phase: 0, lengths: [dash, dash])
@@ -252,7 +259,7 @@ final class BorderPainter {
         let regions = sideRegions(size: bounds.size, radii: radii, widths: widths)
         let rounded = radii.contains { $0 > 0.001 }
         let maximumWidth = widths.max() ?? 0
-        for side in 0..<4 where widths[side] > 0 && styles[side] != "none" && styles[side] != "hidden" {
+        for side in 0..<4 where widths[side] > 0 && styles[side] != .none && styles[side] != .hidden {
             context.saveGState()
             context.addLines(between: regions[side])
             context.closePath()
@@ -275,19 +282,19 @@ final class BorderPainter {
                 context.strokePath()
             }
             switch style {
-            case "dashed", "dotted":
+            case .dashed, .dotted:
                 let line = widths[side]
                 context.setStrokeColor(color.cgColor)
                 context.setLineCap(.butt)
                 if rounded {
                     context.setLineWidth(maximumWidth)
-                    let dash = (style == "dotted" ? 1 : 3) * line
+                    let dash = (style == .dotted ? 1 : 3) * line
                     context.setLineDash(phase: 0, lengths: [dash, dash])
                     context.addPath(insetPath(bounds, radii, widths, 0.5).cgPath)
                     context.strokePath()
                 } else {
                     let length = side.isMultiple(of: 2) ? bounds.width : bounds.height
-                    let sectionLength = max(line, 1) * (style == "dotted" ? 2 : 6) * 0.5
+                    let sectionLength = max(line, 1) * (style == .dotted ? 2 : 6) * 0.5
                     let count = Int((length / sectionLength - 0.5) * 0.5) * 2 + 1
                     if count > 1 {
                         let dash = length / CGFloat(count)
@@ -312,15 +319,15 @@ final class BorderPainter {
                     context.strokePath()
                 }
                 context.setLineDash(phase: 0, lengths: [])
-            case "double":
+            case .double:
                 stroke(1 / 6, widths[side] / 3, color)
                 stroke(5 / 6, widths[side] / 3, color)
-            case "groove", "ridge":
-                let darkFirst = (side == 0 || side == 3) == (style == "groove")
+            case .groove, .ridge:
+                let darkFirst = (side == 0 || side == 3) == (style == .groove)
                 stroke(0.25, widths[side] / 2, darkFirst ? shade(color, 0.618) : color)
                 stroke(0.75, widths[side] / 2, darkFirst ? color : shade(color, 0.618))
-            case "inset", "outset":
-                let dark = (side == 0 || side == 3) == (style == "inset")
+            case .inset, .outset:
+                let dark = (side == 0 || side == 3) == (style == .inset)
                 band(0, 1, dark ? shade(color, 0.618) : color)
             default:
                 band(0, 1, color)
@@ -362,18 +369,21 @@ final class BorderPainter {
         guard needsBorder else { return }
         let widthValues = style.borderWidth ?? Array(repeating: defaultBorder ? 1 : 0, count: 4)
         let colorValues = style.borderColor ?? Array(repeating: defaultBorder ? "#e1e9e3" : "#000000", count: 4)
-        let styleValues = style.borderStyle ?? Array(repeating: "solid", count: 4)
-        let sideStyles = [style.borderTopStyle, style.borderRightStyle, style.borderBottomStyle, style.borderLeftStyle]
+        let styleValues = style.decodedBorderStyle ?? Array(repeating: .solid, count: 4)
+        let sideStyles = [
+            style.decodedBorderTopStyle, style.decodedBorderRightStyle, style.decodedBorderBottomStyle,
+            style.decodedBorderLeftStyle,
+        ]
         let sideWidths = [style.borderTopWidth, style.borderRightWidth, style.borderBottomWidth, style.borderLeftWidth]
         let sideColors = [style.borderTopColor, style.borderRightColor, style.borderBottomColor, style.borderLeftColor]
         var widths = [CGFloat]()
         var colors = [UIColor]()
-        var styles = [String]()
+        var styles = [BorderStyle]()
         for i in 0..<4 {
             let line = sideStyles[i] ?? styleValues[i]
             styles.append(line)
             widths.append(
-                line == "none" || line == "hidden"
+                line == .none || line == .hidden
                     ? 0 : (sideWidths[i] ?? widthValues[i]))
             let hex = sideColors[i] ?? colorValues[i]
             colors.append(UIColor(templateXHex: hex) ?? .black)

@@ -1,8 +1,8 @@
-import type { Int32 } from './types';
+import type { Int32, Orientation } from './types';
 
 /** @shouldExport true */
 export interface ListRenderProps {
-  orientation: string;
+  orientation: Orientation;
   scrollBarEnable: boolean;
   spanCount: Int32;
 }

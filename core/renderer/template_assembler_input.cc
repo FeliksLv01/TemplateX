@@ -150,11 +150,12 @@ static void Keys(const J& v, std::initializer_list<std::string_view> allowed) {
 }
 
 bool MatchesType(const Value& value, const std::string& expected) {
-  return (expected == "string" && value.Is<std::string>()) ||
-         (expected == "number" && value.Is<double>()) ||
-         (expected == "boolean" && value.Is<bool>()) ||
-         (expected == "object" && value.Is<Value::Object>()) ||
-         (expected == "array" && value.Is<Value::Array>());
+  const auto type = ParseEnum<SchemaType>(expected);
+  return (type == SchemaType::kString && value.Is<std::string>()) ||
+         (type == SchemaType::kNumber && value.Is<double>()) ||
+         (type == SchemaType::kBoolean && value.Is<bool>()) ||
+         (type == SchemaType::kObject && value.Is<Value::Object>()) ||
+         (type == SchemaType::kArray && value.Is<Value::Array>());
 }
 
 bool ValidTypeName(const std::string& name) {
@@ -248,7 +249,7 @@ static IRNode ParseNode(const J& value, const ExpressionIndices& indices) {
   try {
     n.id = Text(value, "id");
     n.type_name = Text(value, "type");
-    if (n.type_name == "Component") {
+    if (n.type_name == kCompositeType) {
       Keys(value, {"id", "type", "component", "props", "style"});
     } else {
       Keys(value, {"id", "type", "props", "style", "events", "children", "template", "cells"});
@@ -259,7 +260,7 @@ static IRNode ParseNode(const J& value, const ExpressionIndices& indices) {
     for (auto field : {"props", "style"}) {
       if (auto group = JsonField(value, field)) {
         if (!group->IsObject()) {
-          if (n.type_name == "Component") {
+          if (n.type_name == kCompositeType) {
             Fail("component " + std::string(field) + " must be object");
           }
           Fail(n.id + "." + field + " must be object");

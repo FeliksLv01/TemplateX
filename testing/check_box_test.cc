@@ -23,12 +23,14 @@ int main() {
   assert(cache.layout_requests == layouts);
   assert(d.UpdateData(R"({"checked":false,"shape":"square","tint":"#FF000080"})") == "{}");
   render();
-  assert(!node->checked && node->shape == "square" && node->checked_color == "#FF000080");
+  assert(!node->checked && node->shape == CheckBoxShape::kSquare &&
+         node->checked_color == "#FF000080");
   assert(cache.layout_requests == layouts);
   assert(d.UpdateData(R"({"checked":"true"})") != "{}");
   assert(d.UpdateData(R"({"shape":"triangle","checked":true})") != "{}");
   assert(d.UpdateData(R"({"tint":"red"})") != "{}");
-  assert(!node->checked && node->shape == "square" && node->checked_color == "#FF000080");
+  assert(!node->checked && node->shape == CheckBoxShape::kSquare &&
+         node->checked_color == "#FF000080");
   assert(d.Dispatch(handle, R"({"checked":"true","indeterminate":false})") != "{}");
   assert(d.Dispatch(handle, R"({"checked":true,"indeterminate":"false"})") != "{}");
   assert(d.UpdateData(R"({"disabled":true})") == "{}");
@@ -41,7 +43,7 @@ int main() {
          !value.checked);
   assert(value.ApplyProperty(PropertyDomain::kProps, "shape", Value(std::string("square"))).ok());
   assert(value.ApplyProperty(PropertyDomain::kProps, "shape", std::nullopt).ok() &&
-         value.shape == "circle");
+         value.shape == CheckBoxShape::kCircle);
   assert(value.ApplyProperty(PropertyDomain::kStyle, "width", std::nullopt).ok() &&
          value.layout.width == 20);
   assert(d.Load(R"({"template":{"root":{"id":"check","type":"CheckBox"}},"data":{}})") == "{}");

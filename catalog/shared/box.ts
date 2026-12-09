@@ -1,10 +1,10 @@
-import type { Float64 } from './types';
+import type { Float64, Overflow } from './types';
 
 /** @shouldExport true */
 export interface BoxStyle {
   padding: Float64;
   gap: Float64;
-  overflow: string;
+  overflow: Overflow;
   position: string;
   top: Float64 | null;
   right: Float64 | null;

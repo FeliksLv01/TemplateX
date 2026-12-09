@@ -86,7 +86,7 @@ internal class NativeCheckBox(context: Context) : View(context) {
         val left = insets[3]+(width-insets[1]-insets[3]-side)/2
         val top = insets[0]+(height-insets[0]-insets[2]-side)/2
         val selected = p.checked || p.indeterminate
-        val square = p.shape == "square"
+        val square = p.shape == CheckBoxShape.SQUARE
         val line = if (selected) 0f else side * if (square) .08335f else .075f
         fun color(value: String, fallback: String, opacity: Float = 1f) {
             paint.color = txColor(value.ifEmpty { fallback })

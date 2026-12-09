@@ -19,6 +19,15 @@ internal fun txColor(hex: String): Int {
     return Color.parseColor(hex)
 }
 
+internal enum class BorderStyle(val wireName: String) {
+    SOLID("solid"), DASHED("dashed"), DOTTED("dotted"), DOUBLE("double"), GROOVE("groove"), RIDGE("ridge"), INSET("inset"), OUTSET("outset"), HIDDEN("hidden"), NONE("none");
+
+    companion object {
+        private val byName = entries.associateBy { it.wireName }
+        fun decode(name: String) = byName[name] ?: SOLID
+    }
+}
+
 class BorderDrawable(private val density: Float) : Drawable() {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var style = GeneratedNodeProperties()
@@ -58,15 +67,15 @@ class BorderDrawable(private val density: Float) : Drawable() {
             style.borderBottomWidth, style.borderLeftWidth)
         val styles = styles()
         return FloatArray(4) { index ->
-            if (styles[index] == "none" || styles[index] == "hidden") 0f
+            if (styles[index] == BorderStyle.NONE || styles[index] == BorderStyle.HIDDEN) 0f
             else (overrides[index] ?: values[index]).toFloat() * density
         }
     }
 
-    private fun styles(): Array<String> {
-        val values = style.borderStyle ?: List(4) { "solid" }
-        val overrides = listOf(style.borderTopStyle, style.borderRightStyle,
-            style.borderBottomStyle, style.borderLeftStyle)
+    private fun styles(): Array<BorderStyle> {
+        val values = style.decodedBorderStyle ?: List(4) { BorderStyle.SOLID }
+        val overrides = listOf(style.decodedBorderTopStyle, style.decodedBorderRightStyle,
+            style.decodedBorderBottomStyle, style.decodedBorderLeftStyle)
         return Array(4) { index -> overrides[index] ?: values[index] }
     }
 
@@ -154,7 +163,7 @@ class BorderDrawable(private val density: Float) : Drawable() {
         val w = box.width(); val h = box.height()
         val regions = sideRegions(w, h, radius, widths)
         for (side in 0..3) {
-            if (widths[side] <= 0 || styles[side] == "none" || styles[side] == "hidden") continue
+            if (widths[side] <= 0 || styles[side] == BorderStyle.NONE || styles[side] == BorderStyle.HIDDEN) continue
             val region = regions[side]
             val clip = Path().apply {
                 moveTo(region[0],region[1]); lineTo(region[2],region[3]); lineTo(region[4],region[5]);
@@ -170,15 +179,15 @@ class BorderDrawable(private val density: Float) : Drawable() {
                 paint.pathEffect = null
             }
             when (styles[side]) {
-                "dashed", "dotted" -> {
+                BorderStyle.DASHED, BorderStyle.DOTTED -> {
                     val line = widths[side]
                     if (radius.any { it > 0.001f }) {
-                        val dash = if (styles[side] == "dotted") line else line * 3
+                        val dash = if (styles[side] == BorderStyle.DOTTED) line else line * 3
                         stroke(0.5f, widths.maxOrNull() ?: line, color,
                             DashPathEffect(floatArrayOf(dash, dash, dash, dash), 0f))
                     } else {
                         val length = if (side % 2 == 0) box.width() else box.height()
-                        val sectionLength = max(line, 1f) * (if (styles[side] == "dotted") 2f else 6f) * 0.5f
+                        val sectionLength = max(line, 1f) * (if (styles[side] == BorderStyle.DOTTED) 2f else 6f) * 0.5f
                         val count = ((length / sectionLength - 0.5f) * 0.5f).toInt() * 2 + 1
                         paint.reset(); paint.isAntiAlias = true; paint.style = Paint.Style.STROKE
                         paint.strokeWidth = line; paint.color = color
@@ -195,18 +204,18 @@ class BorderDrawable(private val density: Float) : Drawable() {
                         paint.pathEffect = null
                     }
                 }
-                "double" -> {
+                BorderStyle.DOUBLE -> {
                     stroke(1f/6f, widths[side]/3f, color)
                     stroke(5f/6f, widths[side]/3f, color)
                 }
-                "groove", "ridge" -> {
+                BorderStyle.GROOVE, BorderStyle.RIDGE -> {
                     val dark = (color and 0x00fefefe).ushr(1) or (color and -0x1000000)
-                    val outerDark = (side == 0 || side == 3) == (styles[side] == "groove")
+                    val outerDark = (side == 0 || side == 3) == (styles[side] == BorderStyle.GROOVE)
                     stroke(0.25f, widths[side]/2f, if (outerDark) dark else color)
                     stroke(0.75f, widths[side]/2f, if (outerDark) color else dark)
                 }
-                "inset", "outset" -> {
-                    val dark = (side == 0 || side == 3) == (styles[side] == "inset")
+                BorderStyle.INSET, BorderStyle.OUTSET -> {
+                    val dark = (side == 0 || side == 3) == (styles[side] == BorderStyle.INSET)
                     stroke(0.5f, widths[side], if (dark) ((color and 0x00fefefe).ushr(1) or (color and -0x1000000)) else color)
                 }
                 else -> stroke(0.5f, widths[side], color)

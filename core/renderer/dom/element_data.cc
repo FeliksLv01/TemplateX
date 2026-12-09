@@ -18,6 +18,8 @@ void AssignMember(ElementData& data, const std::optional<Value>& value, Field Ow
     } else if constexpr (std::is_same_v<Field, ComponentString> ||
                          std::is_same_v<Field, std::string>) {
       field = *value->As<std::string>();
+    } else if constexpr (NamedEnum<Field>) {
+      field = ParseEnum<Field>(*value->As<std::string>()).value_or(fallback);
     } else if constexpr (std::is_same_v<Field, bool>) {
       field = *value->AsBool();
     } else if constexpr (std::is_same_v<Field, int>) {
@@ -129,7 +131,7 @@ void ElementData::ResolveDividerSize() {
   const auto& p = Controls();
   layout.width = p.width;
   layout.height = p.height;
-  auto& dimension = p.axis == "vertical" ? layout.width : layout.height;
+  auto& dimension = p.axis == Orientation::kVertical ? layout.width : layout.height;
   if (!dimension) {
     dimension = p.thickness;
   }
@@ -156,9 +158,10 @@ void ElementData::RecalculateBorder() {
                                 : std::nullopt;
     const auto width = SideValue(base_width, side_width, i, Value(0.0));
     const auto style = SideValue(base_style, side_style, i, Value(std::string("solid")));
-    const auto& keyword = *style.As<std::string>();
-    layout.border[i] =
-        keyword == "none" || keyword == "hidden" ? 0.0f : static_cast<float>(*width.As<double>());
+    const auto keyword = ParseEnum<BorderLineStyle>(*style.As<std::string>());
+    layout.border[i] = keyword == BorderLineStyle::kNone || keyword == BorderLineStyle::kHidden
+                           ? 0.0f
+                           : static_cast<float>(*width.As<double>());
   }
 }
 
@@ -224,6 +227,8 @@ template <class T>
 Value PropertyValue(const T& value) {
   if constexpr (std::is_same_v<T, Value> || std::is_same_v<T, bool>) {
     return Value(value);
+  } else if constexpr (NamedEnum<T>) {
+    return Value(std::string(EnumName(value)));
   } else if constexpr (std::is_arithmetic_v<T>) {
     return Value(double(value));
   } else {
@@ -286,7 +291,7 @@ void ElementData::VisitPropertyChanges(PropertyDomain domain, const ElementData*
               old && old->list_items == list_items);
     }
     if (type == ComponentType::kList || type == ComponentType::kScroll) {
-      field("orientation", &ElementData::list_orientation);
+      field("orientation", &ElementData::orientation);
       field("scrollBarEnable", &ElementData::scroll_bar_enable);
     }
     if (type == ComponentType::kButton || type == ComponentType::kText) {
@@ -380,8 +385,7 @@ void ElementData::VisitPropertyChanges(PropertyDomain domain, const ElementData*
     scalar("flexGrow", &LayoutStyle::flex_grow);
     scalar("flexShrink", &LayoutStyle::flex_shrink);
     if (!old || old->layout.flex_direction != layout.flex_direction) {
-      visit("flexDirection",
-            Value(std::string(layout.flex_direction == FlexDirection::kRow ? "row" : "column")));
+      visit("flexDirection", Value(std::string(EnumName(layout.flex_direction))));
     }
     if (!old || old->layout.display_none != layout.display_none) {
       visit("display", Value(std::string(layout.display_none ? "none" : "flex")));
@@ -468,71 +472,79 @@ Value::Object ElementData::Style() const { return Snapshot(*this, PropertyDomain
 
 Status ElementData::ApplyProperty(PropertyDomain domain, std::string_view name,
                                   const std::optional<Value>& value) {
-  if (domain == PropertyDomain::kProps && name == "longPressAction") {
-    if (value && !value->Is<std::string>()) {
-      return Status::InvalidArgument("invalid long press handle");
+  const auto internal = FindInternalProperty(domain, name);
+  if (internal) {
+    auto assign_handle = [&](ComponentString& handle, const char* error) {
+      if (value && !value->Is<std::string>()) {
+        return Status::InvalidArgument(error);
+      }
+      handle = value ? *value->As<std::string>() : "";
+      return Status::Ok();
+    };
+    using enum InternalProperty;
+    switch (*internal) {
+      case kLongPressAction:
+        return assign_handle(long_press_action, "invalid long press handle");
+      case kListItems:
+        if (type != ComponentType::kList) {
+          break;
+        }
+        if (value && !value->Is<Value::Array>()) {
+          return Status::InvalidArgument("invalid virtual list items");
+        }
+        list_items.Assign(value);
+        return Status::Ok();
+
+      case kVirtualList:
+        if (type != ComponentType::kList) {
+          break;
+        }
+        if (value && !value->Is<bool>()) {
+          return Status::InvalidArgument("invalid virtual list marker");
+        }
+        virtual_list = value && *value->As<bool>();
+        return Status::Ok();
+
+      case kInputAction:
+        if (type == ComponentType::kTextField) {
+          return assign_handle(input_action, "invalid input event handle");
+        }
+        break;
+      case kChangeAction:
+        if (type == ComponentType::kCheckBox || type == ComponentType::kSlider ||
+            type == ComponentType::kSwitch || type == ComponentType::kTabs) {
+          return assign_handle(change_action, "invalid change event handle");
+        }
+        break;
+      case kChangeEndAction:
+        if (type == ComponentType::kSlider) {
+          if (value && !value->Is<std::string>()) {
+            return Status::InvalidArgument("invalid change event handle");
+          }
+          MutableControls().change_end_action = value ? *value->As<std::string>() : "";
+          return Status::Ok();
+        }
+        break;
+      case kLoadAction:
+      case kErrorAction:
+        if (type == ComponentType::kImage) {
+          return assign_handle(*internal == kLoadAction ? load_action : error_action,
+                               "invalid image event handle");
+        }
+        break;
+      case kFlexDirection: {
+        auto direction = std::optional(FlexDirection::kColumn);
+        if (value) {
+          auto text = value->AsString();
+          direction = text ? ParseEnum<FlexDirection>(*text) : std::nullopt;
+        }
+        if (!direction) {
+          return Status::InvalidArgument("invalid flex direction");
+        }
+        layout.flex_direction = *direction;
+        return Status::Ok();
+      }
     }
-    long_press_action = value ? *value->As<std::string>() : "";
-    return Status::Ok();
-  }
-  if (domain == PropertyDomain::kProps && type == ComponentType::kList && name == "listItems") {
-    if (value && !value->Is<Value::Array>()) {
-      return Status::InvalidArgument("invalid virtual list items");
-    }
-    list_items.Assign(value);
-    return Status::Ok();
-  }
-  if (domain == PropertyDomain::kProps && type == ComponentType::kList && name == "virtualList") {
-    if (value && !value->Is<bool>()) {
-      return Status::InvalidArgument("invalid virtual list marker");
-    }
-    virtual_list = value && *value->As<bool>();
-    return Status::Ok();
-  }
-  if (domain == PropertyDomain::kProps &&
-      (type == ComponentType::kList || type == ComponentType::kScroll) && name == "orientation") {
-    const auto orientation =
-        value ? value->AsString() : std::optional<std::string_view>("vertical");
-    if (orientation != "vertical" && orientation != "horizontal") {
-      return Status::InvalidArgument("invalid list orientation");
-    }
-    list_orientation = std::string(*orientation);
-    layout.flex_direction =
-        list_orientation == "horizontal" ? FlexDirection::kRow : FlexDirection::kColumn;
-    return Status::Ok();
-  }
-  if (domain == PropertyDomain::kProps && type == ComponentType::kTextField &&
-      name == "inputAction") {
-    if (value && !value->Is<std::string>()) {
-      return Status::InvalidArgument("invalid input event handle");
-    }
-    input_action = value ? *value->As<std::string>() : "";
-    return Status::Ok();
-  }
-  if (domain == PropertyDomain::kProps &&
-      (type == ComponentType::kCheckBox || type == ComponentType::kSlider ||
-       type == ComponentType::kSwitch || type == ComponentType::kTabs) &&
-      (name == "changeAction" || (type == ComponentType::kSlider && name == "changeEndAction"))) {
-    if (value && !value->Is<std::string>()) {
-      return Status::InvalidArgument("invalid change event handle");
-    }
-    if (name == "changeEndAction") {
-      MutableControls().change_end_action = value ? *value->As<std::string>() : "";
-    } else {
-      change_action = value ? *value->As<std::string>() : "";
-    }
-    return Status::Ok();
-  }
-  // Opaque event handles are emitted by the instance runtime, never accepted
-  // from template props. They travel through the existing property mutation.
-  if (domain == PropertyDomain::kProps && type == ComponentType::kImage &&
-      (name == "loadAction" || name == "errorAction")) {
-    if (value && !value->Is<std::string>()) {
-      return Status::InvalidArgument("invalid image event handle");
-    }
-    auto& handle = name == "loadAction" ? load_action : error_action;
-    handle = value ? *value->As<std::string>() : "";
-    return Status::Ok();
   }
   if (domain == PropertyDomain::kProps && type == ComponentType::kCustom) {
     if (value) {
@@ -542,20 +554,22 @@ Status ElementData::ApplyProperty(PropertyDomain domain, std::string_view name,
     }
     return Status::Ok();
   }
-  // This is an internal resolved style, not a new public DSL property.
-  if (domain == PropertyDomain::kStyle && name == "flexDirection") {
-    if (!value) {
-      layout.flex_direction = FlexDirection::kColumn;
-      return Status::Ok();
+  const auto* property = FindProperty(type, domain, name);
+  if (property && property->id == PropertyId::kOrientation &&
+      (type == ComponentType::kList || type == ComponentType::kScroll)) {
+    std::optional<Orientation> parsed = Orientation::kVertical;
+    if (value) {
+      const auto text = value->AsString();
+      parsed = text ? ParseEnum<Orientation>(*text) : std::nullopt;
     }
-    auto text = value->As<std::string>();
-    if (!text || (*text != "row" && *text != "column")) {
-      return Status::InvalidArgument("invalid flex direction");
+    if (!parsed) {
+      return Status::InvalidArgument("invalid list orientation");
     }
-    layout.flex_direction = *text == "row" ? FlexDirection::kRow : FlexDirection::kColumn;
+    orientation = *parsed;
+    layout.flex_direction =
+        orientation == Orientation::kHorizontal ? FlexDirection::kRow : FlexDirection::kColumn;
     return Status::Ok();
   }
-  const auto* property = FindProperty(type, domain, name);
   if (!property || property->id == PropertyId::kItems) {
     return Status::InvalidArgument("unsupported resolved property");
   }
@@ -602,18 +616,27 @@ Status ElementData::ApplyProperty(PropertyDomain domain, std::string_view name,
         fit = Defaults().fit;
         break;
       }
-      auto mode = *value->AsString();
-      fit = mode == "aspectFit"    ? "contain"
-            : mode == "aspectFill" ? "cover"
-            : mode == "center"     ? "none"
-                                   : "fill";
+      switch (*ParseEnum<ImageMode>(*value->AsString())) {
+        case ImageMode::kScaleToFill:
+          fit = ImageFit::kFill;
+          break;
+        case ImageMode::kAspectFit:
+          fit = ImageFit::kContain;
+          break;
+        case ImageMode::kAspectFill:
+          fit = ImageFit::kCover;
+          break;
+        case ImageMode::kCenter:
+          fit = ImageFit::kNone;
+          break;
+      }
       break;
     }
     case kDisplay:
-      layout.display_none = value && value->AsString() == "none";
+      layout.display_none = value && value->AsString() == EnumName(DisplayMode::kNone);
       break;
     case kPosition:
-      layout.absolute = value && value->AsString() == "absolute";
+      layout.absolute = value && value->AsString() == EnumName(PositionMode::kAbsolute);
       break;
     case kTop:
     case kRight:

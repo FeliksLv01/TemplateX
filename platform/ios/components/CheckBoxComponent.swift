@@ -85,7 +85,7 @@ final class NativeCheckBox: UIControl {
         let side = max(0, min(20, min(content.width, content.height)))
         let rect = CGRect(x: content.midX - side / 2, y: content.midY - side / 2, width: side, height: side)
         let selected = p.checked || p.indeterminate
-        let square = p.shape == "square"
+        let square = p.shape == .square
         let line = selected ? 0 : side * (square ? 0.08335 : 0.075)
         CATransaction.begin()
         CATransaction.setDisableActions(true)

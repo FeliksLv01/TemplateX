@@ -53,6 +53,48 @@ if (diagnostics.length)
       getNewLine: () => '\n',
     }),
   );
+// Type aliases of string-literal unions in shared/types.ts are closed vocabularies.
+// They project to native enums whose raw values remain the JSON wire names.
+const enums = {};
+for (const node of program.getSourceFile(path.join(root, 'catalog/shared/types.ts')).statements) {
+  if (!ts.isTypeAliasDeclaration(node) || !ts.isUnionTypeNode(node.type)) continue;
+  const values = node.type.types.map((member) =>
+    ts.isLiteralTypeNode(member) && ts.isStringLiteral(member.literal) ? member.literal.text : null,
+  );
+  if (values.includes(null)) continue;
+  if (new Set(values).size !== values.length || values.some((value) => !/^[a-z][A-Za-z0-9]*$/.test(value)))
+    throw Error(`Enum wire names must be unique lowerCamelCase identifiers: ${node.name.text}`);
+  enums[node.name.text] = values;
+  predefined[node.name.text] = [node.name.text, node.name.text];
+  kinds[node.name.text] = `enum:${node.name.text}`;
+}
+const swiftKeywords = new Set(['default', 'case', 'class', 'enum', 'in', 'is', 'repeat', 'return', 'self', 'switch']);
+const kotlinCase = (value) => value.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toUpperCase();
+function swiftEnums() {
+  return Object.entries(enums)
+    .map(([name, values]) => {
+      const cases = values.map((value) => `    case ${swiftKeywords.has(value) ? `\`${value}\`` : value}`);
+      return [`enum ${name}: String, CaseIterable {`, ...cases, '}', ''].join('\n');
+    })
+    .join('\n');
+}
+function kotlinEnums() {
+  return Object.entries(enums)
+    .map(([name, values]) =>
+      [
+        `enum class ${name}(val wireName: String) {`,
+        ...values.map((value) => `    ${kotlinCase(value)}("${value}"),`),
+        '    ;',
+        '',
+        '    companion object {',
+        `        fun fromWireName(name: String?): ${name}? = values().firstOrNull { it.wireName == name }`,
+        '    }',
+        '}',
+        '',
+      ].join('\n'),
+    )
+    .join('\n');
+}
 // Contracts are declarations, never executable configuration or behavior.
 for (const file of [...commonFiles, ...componentFiles]) {
   for (const node of program.getSourceFile(file).statements) {
@@ -137,6 +179,8 @@ try {
       templatePath: path.join(__dirname, suffix === 'swift' ? 'swift.mustache' : 'kotlin.mustache'),
       typeNameMap: Object.fromEntries(Object.entries(predefined).map(([name, values]) => [name, values[index]])),
     });
+    const declarations = suffix === 'swift' ? swiftEnums() : kotlinEnums();
+    if (declarations) fs.appendFileSync(file, `\n${declarations}`);
     if (suffix === 'swift')
       execFileSync('xcrun', [
         'swift-format',
@@ -161,6 +205,7 @@ try {
     version: 1,
     components,
     groups,
+    enums,
     componentFieldOrder: Object.fromEntries(
       target.modules
         .filter((m) => m.name.startsWith('Generated'))

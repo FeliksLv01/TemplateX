@@ -146,7 +146,7 @@ class ListItems {
 
 struct ControlData {
   double thickness = 1;
-  std::string axis = "horizontal";
+  Orientation axis = Orientation::kHorizontal;
   std::string divider_color = "#E5E5E5";
   std::optional<float> width, height;
   double value = 0, min = 0, max = 100;
@@ -193,13 +193,10 @@ struct CustomProps {
 
 // Resolved values owned by a node, never pointers into the input JSON.
 struct ElementData {
-  inline static const std::string kOrientation = "vertical";
   inline static const std::string kDisabledFill = "#F2F2F2";
   inline static const std::string kCheckmark = "#FFFFFF";
   inline static const std::string kUncheckedColor = "#CCCCCC";
   inline static const std::string kCheckedColor = "#3077F1";
-  inline static const std::string kShape = "circle";
-  inline static const std::string kFit = "fill";
   ComponentType type = ComponentType::kView;
   LayoutStyle layout;
   std::string text;
@@ -209,17 +206,17 @@ struct ElementData {
   ComponentString error_action;
   ComponentString url;
   ComponentString description;
-  ComponentString fit = ComponentString::Default<kFit>();
+  ImageFit fit = ImageFit::kFill;
   ComponentString placeholder;
   std::string background_color;
   std::string color;
-  std::string text_align = "left";
-  std::string overflow = "hidden";
+  TextAlign text_align = TextAlign::kLeft;
+  Overflow overflow = Overflow::kHidden;
   double opacity = 1;
   ColdPayload<BorderData> border;
   bool checked = false;
   bool indeterminate = false;
-  ComponentString shape = ComponentString::Default<kShape>();
+  CheckBoxShape shape = CheckBoxShape::kCircle;
   ComponentString change_action;
   ComponentString checked_color = ComponentString::Default<kCheckedColor>();
   ComponentString unchecked_border_color = ComponentString::Default<kUncheckedColor>();
@@ -230,7 +227,7 @@ struct ElementData {
   bool read_only = false;
   bool disabled = false;
   bool virtual_list = false;
-  ComponentString list_orientation = ComponentString::Default<kOrientation>();
+  Orientation orientation = Orientation::kVertical;
   bool scroll_bar_enable = true;
   int span_count = 1;
   ListItems list_items;

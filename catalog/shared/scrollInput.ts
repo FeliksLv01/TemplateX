@@ -1,5 +1,7 @@
+import type { Orientation } from './types';
+
 /** @shouldExport true */
 export interface ScrollInputProps {
-  orientation: string;
+  orientation: Orientation;
   scrollBarEnable: boolean;
 }

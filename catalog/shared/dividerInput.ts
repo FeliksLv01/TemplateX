@@ -1,9 +1,9 @@
-import type { Float64 } from './types';
+import type { Float64, Orientation } from './types';
 
 /** @shouldExport true */
 export interface DividerInputProps {
-  axis: string;
-  orientation: string;
+  axis: Orientation;
+  orientation: Orientation;
   thickness: Float64;
   color: string;
 }

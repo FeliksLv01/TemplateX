@@ -4,8 +4,26 @@ import UIKit
     @_implementationOnly import RichTextView
 #endif
 
+enum RichSpanKind: String, Decodable {
+    case text, image
+
+    init(from decoder: Decoder) throws {
+        let value = try decoder.singleValueContainer().decode(String.self)
+        self = Self(rawValue: value) ?? .text
+    }
+}
+
+enum SpanAlignment: String, Decodable {
+    case baseline, top, center, bottom
+
+    init(from decoder: Decoder) throws {
+        let value = try decoder.singleValueContainer().decode(String.self)
+        self = Self(rawValue: value) ?? .baseline
+    }
+}
+
 struct RichSpan: Decodable, Hashable {
-    let type: String
+    let type: RichSpanKind
     let text: String?
     let url: String?
     let color: String?
@@ -19,7 +37,7 @@ struct RichSpan: Decodable, Hashable {
     let action: String?
     let width: CGFloat?
     let height: CGFloat?
-    let align: String?
+    let align: SpanAlignment?
     let marginLeft: CGFloat?
     let marginRight: CGFloat?
 }
@@ -32,12 +50,14 @@ func txParseRichSpans(_ input: PropertyInput) -> [RichSpan]? {
         func length(_ name: String) -> CGFloat? { field(name).number.map { CGFloat($0) } }
         guard let type = field("type").text else { return nil }
         return RichSpan(
-            type: type, text: field("text").text, url: field("url").text, color: field("color").text,
+            type: RichSpanKind(rawValue: type) ?? .text, text: field("text").text, url: field("url").text,
+            color: field("color").text,
             fontSize: length("fontSize"), fontWeight: field("fontWeight").number.map(Int.init),
             italic: field("italic").boolean, underline: field("underline").boolean,
             strikethrough: field("strikethrough").boolean, backgroundColor: field("backgroundColor").text,
             borderRadius: length("borderRadius"), action: field("action").text, width: length("width"),
-            height: length("height"), align: field("align").text, marginLeft: length("marginLeft"),
+            height: length("height"), align: field("align").text.flatMap(SpanAlignment.init(rawValue:)),
+            marginLeft: length("marginLeft"),
             marginRight: length("marginRight"))
     }
 }
@@ -47,7 +67,7 @@ struct RichContent: Hashable {
     let size: CGFloat
     let weight: Int
     let color: String
-    let align: String
+    let align: TextAlign
     let lineHeight: CGFloat
     let spacing: CGFloat
     let maxLines: Int
@@ -61,7 +81,7 @@ struct RichContent: Hashable {
             font = UIFont(descriptor: descriptor, size: font.pointSize)
         }
         let style = NSMutableParagraphStyle()
-        style.alignment = align == "center" ? .center : align == "right" ? .right : .left
+        style.alignment = align == .center ? .center : align == .right ? .right : .left
         style.minimumLineHeight = lineHeight
         var attrs: [NSAttributedString.Key: Any] = [
             .font: font, .kern: spacing, .paragraphStyle: style,
@@ -152,9 +172,9 @@ struct RichContent: Hashable {
                 let insets = UIEdgeInsets(top: 0, left: span.marginLeft ?? 0, bottom: 0, right: span.marginRight ?? 0)
                 let alignment: RichVerticalAlignment
                 switch span.align {
-                case "center": alignment = .center
-                case "top": alignment = .top
-                case "bottom": alignment = .bottom
+                case .center: alignment = .center
+                case .top: alignment = .top
+                case .bottom: alignment = .bottom
                 default: alignment = .baseline
                 }
                 return RichAttachmentElement(
@@ -182,7 +202,7 @@ struct RichContent: Hashable {
         ) -> (RichElementSnapshot, RichTextLayout) {
             let nodes: [RichContentNode] = spans.enumerated().compactMap { index, span in
                 let action = span.action.map { RichAction(.custom($0)) }
-                if span.type == "image" {
+                if span.type == .image {
                     guard let w = span.width, let h = span.height, w > 0, h > 0 else { return nil }
                     return RichContentNode(
                         id: String(index), type: .image,
@@ -236,10 +256,13 @@ struct RichContent: Hashable {
                     let bitmap = images[url]
                     let font = UIFont.systemFont(ofSize: size)
                     let h = span.height ?? 0
-                    let y =
-                        span.align == "center"
-                        ? (font.capHeight - h) / 2
-                        : span.align == "top" ? font.ascender - h : span.align == "bottom" ? font.descender : 0
+                    let y: CGFloat
+                    switch span.align {
+                    case .center: y = (font.capHeight - h) / 2
+                    case .top: y = font.ascender - h
+                    case .bottom: y = font.descender
+                    default: y = 0
+                    }
                     let left = span.marginLeft ?? 0
                     let size = CGSize(width: left + (span.width ?? 0) + (span.marginRight ?? 0), height: h)
                     attachment.bounds = CGRect(origin: CGPoint(x: 0, y: y), size: size)

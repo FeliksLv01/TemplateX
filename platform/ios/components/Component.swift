@@ -45,21 +45,21 @@ class Component {
     }
 
     static func create(_ node: RenderNode) -> Component {
-        switch node.type {
-        case "RichText": return RichTextComponent(node)
-        case "Text": return TextComponent(node)
-        case "Image": return ImageComponent(node)
-        case "Divider": return DividerComponent(node)
-        case "Switch": return SwitchComponent(node)
-        case "Slider": return SliderComponent(node)
-        case "CheckBox": return CheckBoxComponent(node)
-        case "TextField": return TextFieldComponent(node)
-        case "Button": return ButtonComponent(node)
-        case "Card": return CardComponent(node)
-        case "List": return ListComponent(node)
-        case "Scroll": return ScrollComponent(node)
-        case "Tabs": return TabsComponent(node)
-        case "View", "Row", "Column": return Component(node)
+        switch node.componentType {
+        case .richText: return RichTextComponent(node)
+        case .text: return TextComponent(node)
+        case .image: return ImageComponent(node)
+        case .divider: return DividerComponent(node)
+        case .switch: return SwitchComponent(node)
+        case .slider: return SliderComponent(node)
+        case .checkBox: return CheckBoxComponent(node)
+        case .textField: return TextFieldComponent(node)
+        case .button: return ButtonComponent(node)
+        case .card: return CardComponent(node)
+        case .list: return ListComponent(node)
+        case .scroll: return ScrollComponent(node)
+        case .tabs: return TabsComponent(node)
+        case .view, .row, .column: return Component(node)
         default: return CustomComponent(node)
         }
     }
@@ -217,8 +217,8 @@ final class ViewReusePool: NSObject {
     }
 
     func recycle(_ ui: Component, view: UIView) {
-        switch ui.node.type {
-        case "View", "Row", "Column", "Text", "Image", "Card": break
+        switch ui.node.componentType {
+        case .view, .row, .column, .text, .image, .card: break
         default: return
         }
         guard buckets[ui.node.type, default: []].count < 32 else { return }

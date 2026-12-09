@@ -13,6 +13,26 @@
 namespace templatex {
 
 enum class PropertyDomain : uint8_t { kProps, kStyle };
+enum class EventName : uint8_t { kPress, kLongPress, kChange, kChangeEnd, kInput, kLoad, kError };
+template <>
+struct EnumNames<EventName> {
+  static constexpr std::array<std::string_view, 7> kNames = {
+      "press", "longPress", "change", "changeEnd", "input", "load", "error"};
+};
+
+enum class InternalProperty : uint8_t {
+  kLongPressAction,
+  kListItems,
+  kVirtualList,
+  kInputAction,
+  kChangeAction,
+  kChangeEndAction,
+  kLoadAction,
+  kErrorAction,
+  kFlexDirection
+};
+std::optional<InternalProperty> FindInternalProperty(PropertyDomain domain, std::string_view name);
+
 enum class PropertyId : uint8_t {
   kDisplay,
   kPosition,
@@ -109,6 +129,44 @@ enum class PropertyId : uint8_t {
   kActiveTextColor,
   kInactiveTextColor,
 };
+enum class BorderLineStyle : uint8_t {
+  kSolid,
+  kDashed,
+  kDotted,
+  kDouble,
+  kGroove,
+  kRidge,
+  kInset,
+  kOutset,
+  kHidden,
+  kNone
+};
+template <>
+struct EnumNames<BorderLineStyle> {
+  static constexpr std::array<std::string_view, 10> kNames = {
+      "solid", "dashed", "dotted", "double", "groove",
+      "ridge", "inset",  "outset", "hidden", "none"};
+};
+
+enum class ImageMode : uint8_t { kScaleToFill, kAspectFit, kAspectFill, kCenter };
+template <>
+struct EnumNames<ImageMode> {
+  static constexpr std::array<std::string_view, 4> kNames = {"scaleToFill", "aspectFit",
+                                                             "aspectFill", "center"};
+};
+
+enum class DisplayMode : uint8_t { kFlex, kNone };
+template <>
+struct EnumNames<DisplayMode> {
+  static constexpr std::array<std::string_view, 2> kNames = {"flex", "none"};
+};
+
+enum class PositionMode : uint8_t { kRelative, kAbsolute };
+template <>
+struct EnumNames<PositionMode> {
+  static constexpr std::array<std::string_view, 2> kNames = {"relative", "absolute"};
+};
+
 enum class PropertyValueType : uint8_t {
   kDisplay,
   kPosition,
@@ -191,6 +249,9 @@ bool CatalogSupportsNodeField(std::string_view component, std::string_view field
 std::string_view ComponentName(ComponentType type);
 const PropertyDefinition* FindProperty(ComponentType component, PropertyDomain domain,
                                        std::string_view name);
+constexpr bool IsGestureEvent(std::optional<EventName> name) {
+  return name == EventName::kPress || name == EventName::kLongPress;
+}
 bool IsGestureEvent(std::string_view name);
 // Events are declared by the component catalog, not inferred from JSON listeners.
 const EventDefinition* FindEvent(ComponentType component, std::string_view name);

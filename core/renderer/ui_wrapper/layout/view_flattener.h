@@ -42,7 +42,8 @@ struct FlattenedTree {
   std::unordered_map<std::string_view, size_t> indices;
 };
 
-void RecordPaintProperty(LayoutNode& node, const SetProperty& property);
+void RecordPaintProperty(LayoutNode& node, const SetProperty& property,
+                         const PropertyDefinition* definition);
 FlattenedTree FlattenViews(const LayoutNodes& nodes, const std::string& root,
                            const LayoutResult& layout);
 MutationBatch FlattenedDiff(const FlattenedTree& previous, const FlattenedTree& next);

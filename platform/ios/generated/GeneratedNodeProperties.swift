@@ -4,6 +4,33 @@ enum GeneratedUpdate {
     case none, component, appearance, interaction, componentAndAppearance
 }
 
+enum ComponentType: String {
+    case view = "View"
+    case row = "Row"
+    case column = "Column"
+    case text = "Text"
+    case button = "Button"
+    case image = "Image"
+    case card = "Card"
+    case list = "List"
+    case scroll = "Scroll"
+    case catalogBadge = "CatalogBadge"
+    case catalogContainer = "CatalogContainer"
+    case audioPlayer = "AudioPlayer"
+    case checkBox = "CheckBox"
+    case choicePicker = "ChoicePicker"
+    case dateTimeInput = "DateTimeInput"
+    case divider = "Divider"
+    case icon = "Icon"
+    case modal = "Modal"
+    case slider = "Slider"
+    case tabs = "Tabs"
+    case textField = "TextField"
+    case video = "Video"
+    case richText = "RichText"
+    case `switch` = "Switch"
+}
+
 private func txPropertySlot(_ component: String, _ domain: RenderOperation.Domain, _ name: String) -> String {
     switch (component, domain, name) {
     case ("Divider", .props, "color"): return "dividerColor"
@@ -23,7 +50,7 @@ struct GeneratedNodeProperties {
     private(set) var left: CGFloat? = nil
     private(set) var display: String = "flex"
     private(set) var opacity: CGFloat = 1
-    private(set) var overflow: String = "hidden"
+    private(set) var overflow: Overflow = .hidden
     private(set) var backgroundColor: String = ""
     private(set) var borderRadius: [CornerRadius]? = nil
     private(set) var borderTopLeftRadius: CornerRadius? = nil
@@ -40,17 +67,32 @@ struct GeneratedNodeProperties {
     private(set) var borderRightColor: String? = nil
     private(set) var borderBottomColor: String? = nil
     private(set) var borderLeftColor: String? = nil
-    private(set) var borderStyle: [String]? = nil
-    private(set) var borderTopStyle: String? = nil
-    private(set) var borderRightStyle: String? = nil
-    private(set) var borderBottomStyle: String? = nil
-    private(set) var borderLeftStyle: String? = nil
+    private(set) var borderStyle: [String]? = nil {
+        didSet { decodedBorderStyle = borderStyle?.map { BorderStyle(rawValue: $0) ?? .unknown } }
+    }
+    private(set) var decodedBorderStyle: [BorderStyle]?
+    private(set) var borderTopStyle: String? = nil {
+        didSet { decodedBorderTopStyle = borderTopStyle.map { BorderStyle(rawValue: $0) ?? .unknown } }
+    }
+    private(set) var decodedBorderTopStyle: BorderStyle?
+    private(set) var borderRightStyle: String? = nil {
+        didSet { decodedBorderRightStyle = borderRightStyle.map { BorderStyle(rawValue: $0) ?? .unknown } }
+    }
+    private(set) var decodedBorderRightStyle: BorderStyle?
+    private(set) var borderBottomStyle: String? = nil {
+        didSet { decodedBorderBottomStyle = borderBottomStyle.map { BorderStyle(rawValue: $0) ?? .unknown } }
+    }
+    private(set) var decodedBorderBottomStyle: BorderStyle?
+    private(set) var borderLeftStyle: String? = nil {
+        didSet { decodedBorderLeftStyle = borderLeftStyle.map { BorderStyle(rawValue: $0) ?? .unknown } }
+    }
+    private(set) var decodedBorderLeftStyle: BorderStyle?
     private(set) var boxShadow: [ShadowLayer]? = nil
     private(set) var text: String = ""
     private(set) var fontSize: CGFloat = 15
     private(set) var fontWeight: Int = 400
     private(set) var maxLines: Int = 0
-    private(set) var textAlign: String = "left"
+    private(set) var textAlign: TextAlign = .left
     private(set) var lineHeight: CGFloat = 0
     private(set) var letterSpacing: CGFloat = 0
     private(set) var color: String = ""
@@ -58,16 +100,16 @@ struct GeneratedNodeProperties {
     private(set) var url: String = ""
     private(set) var placeholder: String = ""
     private(set) var description: String = ""
-    private(set) var fit: String = "fill"
+    private(set) var fit: ImageFit = .fill
     private(set) var loadAction: String = ""
     private(set) var errorAction: String = ""
     private(set) var scrollBarEnable: Bool = true
-    private(set) var orientation: String = "vertical"
+    private(set) var orientation: Orientation = .vertical
     private(set) var spanCount: Int = 1
     private(set) var label: String = ""
     private(set) var checked: Bool = false
     private(set) var indeterminate: Bool = false
-    private(set) var shape: String = "circle"
+    private(set) var shape: CheckBoxShape = .circle
     private(set) var changeAction: String = ""
     private(set) var checkedColor: String = "#3077F1"
     private(set) var uncheckedBorderColor: String = "#CCCCCC"
@@ -75,8 +117,8 @@ struct GeneratedNodeProperties {
     private(set) var disabledFillColor: String = "#F2F2F2"
     private(set) var thickness: CGFloat = 1
     private(set) var dividerColor: String = "#E5E5E5"
-    private(set) var axis: String = "horizontal"
-    private(set) var dividerOrientation: String = "horizontal"
+    private(set) var axis: Orientation = .horizontal
+    private(set) var dividerOrientation: Orientation = .horizontal
     private(set) var changeEndAction: String = ""
     private(set) var step: CGFloat? = nil
     private(set) var max: CGFloat = 100
@@ -970,7 +1012,7 @@ struct GeneratedNodeProperties {
             else {
                 return nil
             }
-            overflow = value.text ?? "hidden"
+            overflow = value.text.flatMap(Overflow.init(rawValue:)) ?? .hidden
             return GeneratedUpdate.appearance
         case (.style, "backgroundColor"):
             guard
@@ -1254,7 +1296,7 @@ struct GeneratedNodeProperties {
             return GeneratedUpdate.component
         case (.style, "textAlign"):
             guard ["Text", "TextField", "RichText"].contains(component) else { return nil }
-            textAlign = value.text ?? "left"
+            textAlign = value.text.flatMap(TextAlign.init(rawValue:)) ?? .left
             return GeneratedUpdate.component
         case (.style, "lineHeight"):
             guard ["Text", "RichText"].contains(component) else { return nil }
@@ -1286,7 +1328,7 @@ struct GeneratedNodeProperties {
             return GeneratedUpdate.component
         case (.props, "fit"):
             guard ["Image"].contains(component) else { return nil }
-            fit = value.text ?? "fill"
+            fit = value.text.flatMap(ImageFit.init(rawValue:)) ?? .fill
             return GeneratedUpdate.component
         case (.props, "loadAction"):
             guard ["Image"].contains(component) else { return nil }
@@ -1302,7 +1344,7 @@ struct GeneratedNodeProperties {
             return GeneratedUpdate.component
         case (.props, "orientation"):
             guard ["List", "Scroll"].contains(component) else { return nil }
-            orientation = value.text ?? "vertical"
+            orientation = value.text.flatMap(Orientation.init(rawValue:)) ?? .vertical
             return GeneratedUpdate.component
         case (.props, "spanCount"):
             guard ["List"].contains(component) else { return nil }
@@ -1322,7 +1364,7 @@ struct GeneratedNodeProperties {
             return GeneratedUpdate.component
         case (.props, "shape"):
             guard ["CheckBox"].contains(component) else { return nil }
-            shape = value.text ?? "circle"
+            shape = value.text.flatMap(CheckBoxShape.init(rawValue:)) ?? .circle
             return GeneratedUpdate.component
         case (.props, "changeAction"):
             guard ["CheckBox", "Slider", "Tabs", "Switch"].contains(component) else { return nil }
@@ -1354,11 +1396,11 @@ struct GeneratedNodeProperties {
             return GeneratedUpdate.componentAndAppearance
         case (.props, "axis"):
             guard ["Divider"].contains(component) else { return nil }
-            axis = value.text ?? "horizontal"
+            axis = value.text.flatMap(Orientation.init(rawValue:)) ?? .horizontal
             return GeneratedUpdate.component
         case (.props, "dividerOrientation"):
             guard ["Divider"].contains(component) else { return nil }
-            dividerOrientation = value.text ?? "horizontal"
+            dividerOrientation = value.text.flatMap(Orientation.init(rawValue:)) ?? .horizontal
             return GeneratedUpdate.component
         case (.props, "changeEndAction"):
             guard ["Slider"].contains(component) else { return nil }

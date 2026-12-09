@@ -11,7 +11,7 @@ public final class NativeImageView: UIView {
     private var currentURL: String?
     private var currentPlaceholder: String?
     private var generation = 0
-    private var fit = "fill"
+    private var fit: ImageFit = .fill
     public private(set) var image: UIImage? {
         didSet {
             contentImageView.image = image
@@ -45,13 +45,15 @@ public final class NativeImageView: UIView {
     }
 
     public func configure(_ node: TemplateRenderSnapshot.Node) {
-        configure(url: node.url, placeholder: node.placeholder, description: node.description, fit: node.fit)
+        configure(
+            url: node.url, placeholder: node.placeholder, description: node.description,
+            fit: node.fit.flatMap(ImageFit.init(rawValue:)) ?? .fill)
     }
 
-    private func configure(url: String?, placeholder: String?, description: String?, fit: String?) {
+    private func configure(url: String?, placeholder: String?, description: String?, fit: ImageFit) {
         isAccessibilityElement = !(description ?? "").isEmpty
         accessibilityLabel = description
-        self.fit = fit ?? "fill"
+        self.fit = fit
         updateContentMode()
         guard currentURL != url || currentPlaceholder != placeholder else { return }
         generation += 1
@@ -92,15 +94,15 @@ public final class NativeImageView: UIView {
 
     private func updateContentMode() {
         switch fit {
-        case "contain": contentImageView.contentMode = .scaleAspectFit
-        case "cover": contentImageView.contentMode = .scaleAspectFill
-        case "none": contentImageView.contentMode = .center
-        case "scaleDown":
+        case .contain: contentImageView.contentMode = .scaleAspectFit
+        case .cover: contentImageView.contentMode = .scaleAspectFill
+        case .none: contentImageView.contentMode = .center
+        case .scaleDown:
             contentImageView.contentMode =
                 (image?.size.width ?? 0) <= contentImageView.bounds.width
                     && (image?.size.height ?? 0) <= contentImageView.bounds.height
                 ? .center : .scaleAspectFit
-        default: contentImageView.contentMode = .scaleToFill
+        case .fill: contentImageView.contentMode = .scaleToFill
         }
     }
 
@@ -117,7 +119,7 @@ public final class NativeImageView: UIView {
         contentMask.frame = contentImageView.bounds
         contentMask.path = contentClipPath
         contentImageView.layer.mask = contentMask
-        if fit == "scaleDown" { updateContentMode() }
+        if fit == .scaleDown { updateContentMode() }
     }
 
     public override func didMoveToWindow() {
@@ -128,7 +130,7 @@ public final class NativeImageView: UIView {
     func resetForReuse() {
         onLoad = nil
         onError = nil
-        fit = "fill"
+        fit = .fill
         borderInsets = .zero
         contentClipPath = nil
         contentMask.path = nil

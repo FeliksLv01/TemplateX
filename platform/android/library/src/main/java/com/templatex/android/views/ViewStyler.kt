@@ -6,16 +6,18 @@ import android.view.View
 import android.widget.Button
 import kotlin.math.roundToInt
 
+private enum class DisplayMode(val wireName: String) { FLEX("flex"), NONE("none") }
+
 internal class ViewStyler(private val density: Float) {
     private fun dp(value: Double) = (value * density).roundToInt()
 
     fun apply(ui: Component, view: View) {
         val node = ui.node
-        (ui.mountView ?: view).visibility = if (node.typed.display == "none") View.GONE else View.VISIBLE
+        (ui.mountView ?: view).visibility = if (node.typed.display == DisplayMode.NONE.wireName) View.GONE else View.VISIBLE
         (ui.mountView ?: view).alpha = node.typed.opacity.toFloat()
-        val radius = if (node.type == "Card") 12f else if (node.type == "Button") 10f else 0f
-        val clipsContent = node.typed.overflow == "hidden"
-        ui.border.configure(node.typed, radius, node.type == "Card")
+        val radius = if (node.componentType == ComponentType.CARD) 12f else if (node.componentType == ComponentType.BUTTON) 10f else 0f
+        val clipsContent = node.typed.overflow == Overflow.HIDDEN
+        ui.border.configure(node.typed, radius, node.componentType == ComponentType.CARD)
         ui.mountView?.configure(node.typed, ui.border)
         if (view is NativeCardView) {
             view.setContentColor(if (node.typed.backgroundColor.isNotEmpty()) txColor(node.typed.backgroundColor) else Color.WHITE)
@@ -25,7 +27,7 @@ internal class ViewStyler(private val density: Float) {
         }
         val background = node.typed.backgroundColor
         val color = if (background.isNotEmpty()) txColor(background)
-                    else if (node.type == "Divider") txColor(node.typed.dividerColor)
+                    else if (node.componentType == ComponentType.DIVIDER) txColor(node.typed.dividerColor)
                     else if (view is Button) 0xff245d4c.toInt() else Color.TRANSPARENT
         view.background = GradientDrawable().apply {
             setColor(color)

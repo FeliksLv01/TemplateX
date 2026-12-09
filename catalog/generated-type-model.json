@@ -252,7 +252,7 @@
           "type": "number"
         },
         "overflow": {
-          "type": "string"
+          "type": "enum:Overflow"
         },
         "position": {
           "type": "string"
@@ -312,7 +312,7 @@
           "type": "boolean"
         },
         "shape": {
-          "type": "string"
+          "type": "enum:CheckBoxShape"
         },
         "description": {
           "type": "string"
@@ -332,10 +332,10 @@
     "dividerInput": {
       "props": {
         "axis": {
-          "type": "string"
+          "type": "enum:Orientation"
         },
         "orientation": {
-          "type": "string"
+          "type": "enum:Orientation"
         },
         "thickness": {
           "type": "number"
@@ -357,7 +357,7 @@
           "type": "string"
         },
         "fit": {
-          "type": "string"
+          "type": "enum:ImageFit"
         },
         "loadAction": {
           "type": "string"
@@ -379,7 +379,7 @@
           "type": "string"
         },
         "textAlign": {
-          "type": "string"
+          "type": "enum:TextAlign"
         },
         "letterSpacing": {
           "type": "number"
@@ -392,7 +392,7 @@
           "type": "array"
         },
         "orientation": {
-          "type": "string"
+          "type": "enum:Orientation"
         },
         "scrollBarEnable": {
           "type": "boolean"
@@ -405,7 +405,7 @@
     "listRender": {
       "props": {
         "orientation": {
-          "type": "string"
+          "type": "enum:Orientation"
         },
         "scrollBarEnable": {
           "type": "boolean"
@@ -425,7 +425,7 @@
     "scrollInput": {
       "props": {
         "orientation": {
-          "type": "string"
+          "type": "enum:Orientation"
         },
         "scrollBarEnable": {
           "type": "boolean"
@@ -568,7 +568,7 @@
     "textDetail": {
       "style": {
         "textAlign": {
-          "type": "string"
+          "type": "enum:TextAlign"
         },
         "lineHeight": {
           "type": "number"
@@ -600,6 +600,32 @@
         }
       }
     }
+  },
+  "enums": {
+    "Orientation": [
+      "vertical",
+      "horizontal"
+    ],
+    "Overflow": [
+      "hidden",
+      "visible"
+    ],
+    "CheckBoxShape": [
+      "circle",
+      "square"
+    ],
+    "ImageFit": [
+      "fill",
+      "contain",
+      "cover",
+      "none",
+      "scaleDown"
+    ],
+    "TextAlign": [
+      "left",
+      "center",
+      "right"
+    ]
   },
   "componentFieldOrder": {
     "Button": [
@@ -1325,18 +1351,18 @@
     "catalog/components/view.ts": "dd41b15c27030c7558c045c49acfcfd9c5da3dd7485260f804c1af9a7846b199",
     "catalog/shared/badgeInput.ts": "13d3b188bec79c6985476f417241b3fa2d053e101262985a5f4dace2c350aa67",
     "catalog/shared/border.ts": "b4766095231d5eeb4333046eb4521968131d3843268459df0c45cf987005a8c2",
-    "catalog/shared/box.ts": "212d692b970a3a687cace37fadd4bbf923f135e4b5d6c796a5e4ef49243a7a93",
+    "catalog/shared/box.ts": "e1515f8e377682cfb049ce594cb02e3e8667a4fa297931d4a3ee15b927221117",
     "catalog/shared/buttonInput.ts": "f12682b676a774ab86e7e79fba2dbeff42b80af84e0101072a4285aa84776a9b",
     "catalog/shared/checkBoxAppearance.ts": "f8a19797a3bbfc3dac82ca60a6e10af7a232a4908d26f17f2f0fec97ee79d2b2",
-    "catalog/shared/checkBoxInput.ts": "3b1e972ecb15b79389e0e11abb2d07ff0aa66b458c3ff923cd1fd9bec4c40098",
+    "catalog/shared/checkBoxInput.ts": "35a18102d80cfff14c15b41c684fbd88847ab48fa06bc822143454cba0587465",
     "catalog/shared/containerAppearance.ts": "8083a6d8a2588d8fad3347ffbdbd6a79ad5b15509b3d9685afc34b70e04b58e7",
-    "catalog/shared/dividerInput.ts": "fee97bc0ea9c7447a6e1da9e094abef2012c58486696107b85fe1a1084d41660",
-    "catalog/shared/imageInput.ts": "f1f3b877027bb64961e1c670e011a27ea7c0a1ad831ce68baf39b20ed26ba73f",
-    "catalog/shared/inputText.ts": "88b1a22fc5811aa87373686bc198757b282e7818eba645aa6451b983c8f9f383",
+    "catalog/shared/dividerInput.ts": "8d40d1932d0471a1ca3753f07f39380f088dae83bbcb5b029a9ea116cf780adb",
+    "catalog/shared/imageInput.ts": "1d14743ff7e6028febab40ec4b42cb54dd1b1745fc197fddc97882c3e613f0fd",
+    "catalog/shared/inputText.ts": "4efc8ee65d635560c310ea86b5f4e076c77bdf5b923654a1f6e71b5c84b2d434",
     "catalog/shared/listInput.ts": "ac77f041f460a0f7b9d92f380cb69249ad9c4550113ce33b1cf7a4d5bcaa5983",
-    "catalog/shared/listRender.ts": "18868e1d68a736353876fb5219a7af013e2c83b3301951869f4a120e51691456",
+    "catalog/shared/listRender.ts": "1320f3a250da7aaffdbaa9be9dad8524963afcf4a3e255263860cf662fd8a11f",
     "catalog/shared/richTextContent.ts": "c2cd3baa7a65449cb2882a01f9bbc9e82f68c0325798f88525f270c3b5cb0c7c",
-    "catalog/shared/scrollInput.ts": "44dc794031b82f55b2f0730e8a138b827a3d633aaaf6644dde23a44f09d2310b",
+    "catalog/shared/scrollInput.ts": "54a6aad7e25b0b9f438eb611353775624b9b8596c6a85a4a72754d64dbf01de5",
     "catalog/shared/shadow.ts": "440f73608e08213988b80eb1fb8854808b4e1550fc2f0f25cca6af751ae29ac6",
     "catalog/shared/sliderAppearance.ts": "2e954dea212324d0ba70cff3011ce5edc850c97c0e40641902f4bdb4a0f6e38a",
     "catalog/shared/sliderInput.ts": "ad83e3dbadaf2ef973dcba68cbd6f9f1e887477abd0fb611966d0ba9755f64b4",
@@ -1347,18 +1373,18 @@
     "catalog/shared/textBase.ts": "f3fadf927fa58751f68a9b10bfb1895e6d701851debdc020be3c8c20c985616e",
     "catalog/shared/textColor.ts": "6338d0cde5eeb60a4337fef16e90b59d54b4026c40dcbd9e1cf00e8f4d311f14",
     "catalog/shared/textContent.ts": "9440adccad6cec9513bb723c80777d39dbdb2ef8613ed97d3d095f002b5b458e",
-    "catalog/shared/textDetail.ts": "8ac9b01480aebd070f1c7b454d9d1979e34a34748d8d5e7afb00e82dc707b12e",
+    "catalog/shared/textDetail.ts": "528e95132723eeb73705f57294bc5b3c95398738767848ee554df447e6d93ce9",
     "catalog/shared/textFieldInput.ts": "bb5e0a8cbe6e5d62834258472dc86031ad8f1160162d214a22eb87b7c16d8a52",
-    "catalog/shared/types.ts": "1dc10b54851d3c19c5d11de581b383c872d17204bec1aa263c0e7b07110d9d02",
+    "catalog/shared/types.ts": "69817112d971408957beb486bbf74d18bc14617cc51851b3119bfd4ace0c2edd",
     "catalog/tsconfig.json": "3fd84810b4955f7bbd0fe2edff5cf964ca325c20b46bd7157c1d19cf2715cc7e",
-    "tools/codegen/generate.cjs": "ac2e92e7eed5a17a72e3d4de390a2006181d787f7f4a2dc4d79f0080907d6365",
+    "tools/codegen/generate.cjs": "81e4d9f342d27be48fd41c1c7a59a6cbe10db732dc2ecf3d5a45a7dcf8770260",
     "tools/codegen/kotlin.mustache": "6af691eee89a82ad8626948e1c550dd659a0fcb7fdd417df50c7248f2d32b33e",
     "tools/codegen/package-lock.json": "370d558778cd8811db08132d5a81f323ffa526d75d0ee4c426f6b440df99c2ba",
     "tools/codegen/package.json": "16c99956682817fa904461aa71b8e9fa9e926a9ba801454a5811ccc0a572c712",
     "tools/codegen/swift.mustache": "f9f6f655c2c7829036a6a9e153f913255ec00b01cbed5cd1f74e8d9e5c02b5a9"
   },
   "nativeOutputs": {
-    "platform/ios/generated/GeneratedComponentTypes.swift": "504ddcdebffb544b313415693257783478b9750f365bd7404bf6ab1f5d41db1c",
-    "platform/android/library/src/main/java/com/templatex/android/generated/GeneratedComponentTypes.kt": "5c9746924fc8184661d3af0dc174820a5884a6e4d1bac601d2151fe0fedde272"
+    "platform/ios/generated/GeneratedComponentTypes.swift": "c46d26f814d2edc992518fa367f10da5407dab8884b6711f4410b68e0517f018",
+    "platform/android/library/src/main/java/com/templatex/android/generated/GeneratedComponentTypes.kt": "3387a0bd3a2db7f622bc4bde4d89bbbed65dcd24287a2947e483c070d4e04944"
   }
 }

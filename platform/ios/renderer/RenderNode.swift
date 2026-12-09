@@ -9,7 +9,10 @@ struct ListItem: Equatable {
     let fullSpan: Bool
 }
 
+enum InternalProperty: String { case longPressAction, virtualList, listItems }
+
 final class RenderNode {
+    let componentType: ComponentType?
     let id: String
     let type: String
     var props: [String: TemplateJSONValue] = [:]
@@ -26,6 +29,7 @@ final class RenderNode {
     init(_ id: String, _ type: String) {
         self.id = id
         self.type = type
+        componentType = ComponentType(rawValue: type)
     }
 
     @discardableResult
@@ -35,10 +39,10 @@ final class RenderNode {
         if retainRaw {
             if domain == .props { props[name] = input.json } else { style[name] = input.json }
         }
-        if type == "List" && domain == .props {
-            if name == "virtualList" {
+        if componentType == .list && domain == .props {
+            if name == InternalProperty.virtualList.rawValue {
                 virtualList = input.boolean ?? false
-            } else if name == "listItems" {
+            } else if name == InternalProperty.listItems.rawValue {
                 if case .array(let rows)? = input.json {
                     listItems = rows.compactMap { row -> ListItem? in
                         guard case .object(let fields) = row,

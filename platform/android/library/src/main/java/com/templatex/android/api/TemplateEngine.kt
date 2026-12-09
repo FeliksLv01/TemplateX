@@ -23,11 +23,11 @@ class TemplateEngine(context: Context, private val debugSnapshots: Boolean = fal
             setLogSink(callback?.let { LogSink(it) })
         @JvmStatic private fun measure(runtime: TemplateEngine?, text: ByteArray, size: Float, weight: Int,
             lines: Int, align: Int, lineHeight: Float, spacing: Float, width: Float, mode: Int, rich: Boolean): FloatArray {
-            val alignment = when (align) { 1 -> "center"; 2 -> "right"; else -> "left" }
+            val alignment = when (align) { 1 -> TextAlign.CENTER; 2 -> TextAlign.RIGHT; else -> TextAlign.LEFT }
             if (rich) return (runtime?.textMeasurer ?: NativeTextMeasurer.standard).measureRich(
                 TextSpec(text.toString(Charsets.UTF_8),size.toDouble(),weight,lines,alignment,lineHeight.toDouble(),spacing.toDouble(),""),width,mode)
             return (runtime?.textMeasurer ?: NativeTextMeasurer.standard).measure(
-                text.toString(Charsets.UTF_8), size, weight, lines, alignment, lineHeight, spacing, width, mode)
+                text.toString(Charsets.UTF_8), size, weight, lines, alignment.wireName, lineHeight, spacing, width, mode)
         }
         @JvmStatic private external fun create(runtime: TemplateEngine, debugSnapshots: Boolean, standardDensity: Boolean): Long
         @JvmStatic private external fun destroy(handle: Long)

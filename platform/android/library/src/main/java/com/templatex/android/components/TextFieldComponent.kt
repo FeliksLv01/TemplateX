@@ -93,7 +93,7 @@ internal class SingleLineInput(context: Context) : EditText(context) {
         if (typeface != nextTypeface) typeface = nextTypeface
         setTextColor(if (p.color.isEmpty()) Color.BLACK else txColor(p.color))
         setHintTextColor(Color.GRAY)
-        gravity = Gravity.CENTER_VERTICAL or when (p.textAlign) { "center" -> Gravity.CENTER_HORIZONTAL; "right" -> Gravity.RIGHT; else -> Gravity.LEFT }
+        gravity = Gravity.CENTER_VERTICAL or when (p.textAlign) { TextAlign.CENTER -> Gravity.CENTER_HORIZONTAL; TextAlign.RIGHT -> Gravity.RIGHT; TextAlign.LEFT -> Gravity.LEFT }
         letterSpacing = (p.letterSpacing / p.fontSize).toFloat()
         val padding = (p.padding * density).roundToInt()
         setPadding(padding + border[3].roundToInt(), padding + border[0].roundToInt(), padding + border[1].roundToInt(), padding + border[2].roundToInt())

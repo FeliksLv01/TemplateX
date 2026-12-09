@@ -3,7 +3,7 @@ import UIKit
 @MainActor
 final class ListComponent: Component {
     var isVirtual: Bool { node.virtualList }
-    var isHorizontal: Bool { node.typed.listProperties.orientation == "horizontal" }
+    var isHorizontal: Bool { node.typed.listProperties.orientation == .horizontal }
     var spanCount: Int { max(1, Int(node.typed.listProperties.spanCount)) }
     var isWaterfall: Bool { !isHorizontal && spanCount > 1 }
     var cellView: ((String) throws -> UIView)?
@@ -36,7 +36,7 @@ final class ListComponent: Component {
     private lazy var coordinator = ListCoordinator(self)
     fileprivate var displayedItems: [ListItem] = []
     fileprivate var availableChildren = Set<String>()
-    private var previousOrientation = "vertical"
+    private var previousOrientation: Orientation = .vertical
     private var previousSpanCount = 1
     private var previousCrossSize: CGFloat = 0
 

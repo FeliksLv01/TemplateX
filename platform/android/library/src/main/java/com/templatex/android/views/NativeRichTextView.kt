@@ -17,12 +17,25 @@ import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 
+internal enum class RichSpanKind { TEXT, IMAGE }
+internal enum class SpanAlignment(val wireName: String) {
+    BASELINE("baseline"), TOP("top"), CENTER("center"), BOTTOM("bottom");
+
+    companion object {
+        private val byName = entries.associateBy { it.wireName }
+        fun decode(name: String) = byName[name] ?: BASELINE
+    }
+}
+
 data class RichSpan(
     val text: String, val url: String?, val width: Double, val height: Double,
     val align: String, val left: Double, val right: Double, val action: String?,
     val color: String?, val background: String?, val radius: Double, val size: Double?,
     val weight: Int?, val italic: Boolean, val underline: Boolean, val strike: Boolean
-)
+) {
+    internal val kind = if (url == null) RichSpanKind.TEXT else RichSpanKind.IMAGE
+    internal val verticalAlignment = SpanAlignment.decode(align)
+}
 
 internal fun parseRichSpans(value: Any?): List<RichSpan>? {
     val array = value as? JSONArray ?: return null
@@ -43,11 +56,11 @@ private class InlineImage(val span: RichSpan, density: Float) : ReplacementSpan(
     private val height = ceil(span.height * density).toInt()
     private val left = ceil(span.left * density).toInt()
     private val right = ceil(span.right * density).toInt()
-    private fun top(paint: Paint): Int = when (span.align) {
-        "center" -> (paint.fontMetricsInt.ascent + paint.fontMetricsInt.descent - height) / 2
-        "top" -> paint.fontMetricsInt.ascent
-        "bottom" -> paint.fontMetricsInt.descent - height
-        else -> -height
+    private fun top(paint: Paint): Int = when (span.verticalAlignment) {
+        SpanAlignment.CENTER -> (paint.fontMetricsInt.ascent + paint.fontMetricsInt.descent - height) / 2
+        SpanAlignment.TOP -> paint.fontMetricsInt.ascent
+        SpanAlignment.BOTTOM -> paint.fontMetricsInt.descent - height
+        SpanAlignment.BASELINE -> -height
     }
     override fun getSize(paint: Paint, text: CharSequence, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int {
         fm?.apply {
@@ -102,10 +115,10 @@ internal fun richContent(spans: List<RichSpan>, density: Float): SpannableString
     val content = SpannableStringBuilder()
     for (span in spans) {
         val start = content.length
-        content.append(if (span.url == null) span.text else "\uFFFC")
+        content.append(if (span.kind == RichSpanKind.TEXT) span.text else "\uFFFC")
         if (content.length == start) continue
         fun add(attribute: Any) = content.setSpan(attribute, start, content.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        if (span.url != null) add(InlineImage(span, density)) else {
+        if (span.kind == RichSpanKind.IMAGE) add(InlineImage(span, density)) else {
             span.color?.let { add(ForegroundColorSpan(txColor(it))) }
             span.size?.let { add(AbsoluteSizeSpan(ceil(it * density).toInt())) }
             if (span.weight != null || span.italic)

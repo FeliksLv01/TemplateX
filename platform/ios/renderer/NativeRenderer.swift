@@ -297,12 +297,11 @@ public final class NativeRenderer: NSObject {
             let update = node.applyProperty(
                 domain, name: name, input: input, retainRaw: retainsSnapshotProperties || components.supports(node.type)
             )
-            if domain == .props && name == "longPressAction" {
+            if domain == .props && name == InternalProperty.longPressAction.rawValue {
                 node.longPressEvent = input.text ?? ""
                 mark(target, .event)
-            } else if node.type != "View" && node.type != "Row" && node.type != "Column"
-                && node.type != "List" && node.type != "Card" && node.type != "Text" && node.type != "RichText"
-                && node.type != "Image" && node.type != "Button"
+            } else if ![.view, .row, .column, .list, .card, .text, .richText, .image, .button].contains(
+                node.componentType)
                 && !(target is ControlComponent) && !(target is DividerComponent)
             {
                 mark(target, [.content, .appearance])

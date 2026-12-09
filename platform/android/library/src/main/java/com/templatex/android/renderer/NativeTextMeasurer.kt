@@ -14,6 +14,15 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
 
+private enum class MeasureField(val wireName: String) {
+    TEXT("text"), FONT_SIZE("fontSize"), FONT_WEIGHT("fontWeight"), MAX_LINES("maxLines"), TEXT_ALIGN("textAlign"), LINE_HEIGHT("lineHeight"), LETTER_SPACING("letterSpacing");
+
+    companion object {
+        private val byName = entries.associateBy { it.wireName }
+        fun decode(name: String) = byName[name]
+    }
+}
+
 class NativeTextMeasurer private constructor(private val density: Float) {
     constructor(context: Context) : this(context.resources.displayMetrics.density)
 
@@ -59,9 +68,9 @@ class NativeTextMeasurer private constructor(private val density: Float) {
         return StaticLayout.Builder.obtain(text, 0, text.length, paint, max(1, pixels))
             .setIncludePad(false)
             .setAlignment(when (spec.textAlign) {
-                "center" -> Layout.Alignment.ALIGN_CENTER
-                "right" -> Layout.Alignment.ALIGN_OPPOSITE
-                else -> Layout.Alignment.ALIGN_NORMAL
+                TextAlign.CENTER -> Layout.Alignment.ALIGN_CENTER
+                TextAlign.RIGHT -> Layout.Alignment.ALIGN_OPPOSITE
+                TextAlign.LEFT -> Layout.Alignment.ALIGN_NORMAL
             })
             .setLineSpacing(if (spec.lineHeight > 0)
                 spec.lineHeight.toFloat() * density - paint.fontSpacing else 0f, 1f)
@@ -88,7 +97,8 @@ class NativeTextMeasurer private constructor(private val density: Float) {
 
     fun measure(text: String, fontSize: Float, fontWeight: Int, maxLines: Int, textAlign: String,
         lineHeight: Float, letterSpacing: Float, width: Float, widthMode: Int): FloatArray =
-        measure(TextSpec(text, fontSize.toDouble(), fontWeight, maxLines, textAlign,
+        measure(TextSpec(text, fontSize.toDouble(), fontWeight, maxLines,
+            TextAlign.fromWireName(textAlign) ?: TextAlign.LEFT,
             lineHeight.toDouble(), letterSpacing.toDouble(), ""), width, widthMode)
 
     /** Compatibility for clients that still own a serialized text specification. */
@@ -99,20 +109,20 @@ class NativeTextMeasurer private constructor(private val density: Float) {
         var size: Double? = null
         var weight: Int? = null
         var lines: Int? = null
-        var align = "left"
+        var align = TextAlign.LEFT
         var lineHeight = 0.0
         var spacing = 0.0
         JsonReader(json.inputStream().reader(Charsets.UTF_8)).use { reader ->
             reader.beginObject()
-            while (reader.hasNext()) when (reader.nextName()) {
-                "text" -> text = reader.nextString()
-                "fontSize" -> size = reader.nextDouble()
-                "fontWeight" -> weight = reader.nextInt()
-                "maxLines" -> lines = reader.nextInt()
-                "textAlign" -> align = reader.nextString()
-                "lineHeight" -> lineHeight = reader.nextDouble()
-                "letterSpacing" -> spacing = reader.nextDouble()
-                else -> reader.skipValue()
+            while (reader.hasNext()) when (MeasureField.decode(reader.nextName())) {
+                MeasureField.TEXT -> text = reader.nextString()
+                MeasureField.FONT_SIZE -> size = reader.nextDouble()
+                MeasureField.FONT_WEIGHT -> weight = reader.nextInt()
+                MeasureField.MAX_LINES -> lines = reader.nextInt()
+                MeasureField.TEXT_ALIGN -> align = TextAlign.fromWireName(reader.nextString()) ?: TextAlign.LEFT
+                MeasureField.LINE_HEIGHT -> lineHeight = reader.nextDouble()
+                MeasureField.LETTER_SPACING -> spacing = reader.nextDouble()
+                null -> reader.skipValue()
             }
             reader.endObject()
         }

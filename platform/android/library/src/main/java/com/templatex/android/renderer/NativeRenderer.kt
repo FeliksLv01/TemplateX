@@ -162,11 +162,11 @@ class NativeRenderer(private val host: FrameLayout, private val runtime: Templat
             uis[id] = Component.create(RenderNode(id, type), density)
             changed.add(id)
         }
-        override fun property(id: String, domain: String, name: String, value: Any?) {
+        override fun property(id: String, domain: RenderDomain, name: String, value: Any?) {
             val node = platformUI(id).node
             val remove = value == null
             val update = node.applyProperty(domain, name, remove, value)
-            if (domain == "props" && name == "longPressAction" &&
+            if (domain == RenderDomain.PROPS && name == InternalProperty.LONG_PRESS_ACTION &&
                 (!runtime.components.supports(node.type) || GeneratedCatalogManifest.value(node.type) != null)) {
                 node.longPressEvent = value as? String ?: ""
                 eventChanged.add(id)
@@ -298,7 +298,7 @@ class NativeRenderer(private val host: FrameLayout, private val runtime: Templat
         val view = ui.view
         if (view != null) interaction.detach(view)
         ui.release()
-        if (view == null || ui.node.type !in pooledTypes) return
+        if (view == null || ui.node.componentType !in pooledTypes) return
         view.contentDescription = null
         view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
         view.isPressed = false
@@ -317,7 +317,7 @@ class NativeRenderer(private val host: FrameLayout, private val runtime: Templat
     }
 
     private companion object {
-        val pooledTypes = setOf("View", "Row", "Column", "Text", "Image", "Card")
+        val pooledTypes = setOf(ComponentType.VIEW, ComponentType.ROW, ComponentType.COLUMN, ComponentType.TEXT, ComponentType.IMAGE, ComponentType.CARD)
     }
 
     override fun close() {

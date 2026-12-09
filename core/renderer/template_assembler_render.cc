@@ -47,7 +47,8 @@ std::string TemplateAssembler::RenderTree() const {
       writer.Key("maxLines");
       writer.Int(entry.max_lines);
       writer.Key("textAlign");
-      writer.String(entry.text_align.data(), entry.text_align.size());
+      const auto align_name = EnumName(entry.text_align);
+      writer.String(align_name.data(), align_name.size());
       writer.Key("lineHeight");
       writer.Double(entry.line_height);
       writer.Key("letterSpacing");
@@ -58,7 +59,8 @@ std::string TemplateAssembler::RenderTree() const {
         writer.Key("description");
         writer.String(entry.description.data(), entry.description.size());
         writer.Key("fit");
-        writer.String(entry.fit.data(), entry.fit.size());
+        const auto fit_name = EnumName(entry.fit);
+        writer.String(fit_name.data(), fit_name.size());
         writer.Key("placeholder");
         writer.String(entry.placeholder.data(), entry.placeholder.size());
       }
@@ -106,7 +108,8 @@ std::string TemplateAssembler::RenderTree() const {
         WriteJsonValue(writer, value);
       }
       writer.Key("overflow");
-      writer.String(entry.overflow.data(), entry.overflow.size());
+      const auto overflow_name = EnumName(entry.overflow);
+      writer.String(overflow_name.data(), overflow_name.size());
       writer.Key("flexGrow");
       writer.Double(style.flex_grow);
       writer.Key("flexShrink");

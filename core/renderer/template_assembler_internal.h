@@ -11,7 +11,23 @@
 #include "core/renderer/template_assembler.h"
 #include "core/state/state_store.h"
 
+namespace templatex {
+enum class SchemaType : uint8_t { kString, kNumber, kBoolean, kObject, kArray };
+template <>
+struct EnumNames<SchemaType> {
+  static constexpr std::array<std::string_view, 5> kNames = {"string", "number", "boolean",
+                                                             "object", "array"};
+};
+enum class BuiltinAction : uint8_t { kSetState, kEditList };
+template <>
+struct EnumNames<BuiltinAction> {
+  static constexpr std::array<std::string_view, 2> kNames = {"setState", "editList"};
+};
+}  // namespace templatex
+
 namespace templatex::assembler_internal {
+inline constexpr char kCompositeType[] = "Component";
+inline constexpr char kDataRoot[] = "data";
 
 template <class Map>
 const typename Map::mapped_type* Find(const Map& map, std::string_view key) {
@@ -42,6 +58,7 @@ struct CustomDefinition {
 
 struct EventBinding {
   std::string name;
+  std::optional<EventName> builtin_name;
   std::string target_id;
   const IRListener* listener;
   const IRListener* capture;

@@ -1,6 +1,12 @@
 export type Float64 = number;
 export type Int32 = number;
 export type InputArray = unknown[];
+/** Closed string vocabularies become native enums. Values are the JSON wire names. */
+export type Orientation = 'vertical' | 'horizontal';
+export type Overflow = 'hidden' | 'visible';
+export type CheckBoxShape = 'circle' | 'square';
+export type ImageFit = 'fill' | 'contain' | 'cover' | 'none' | 'scaleDown';
+export type TextAlign = 'left' | 'center' | 'right';
 export interface RadiusLength {
   value: number;
   percent: boolean;

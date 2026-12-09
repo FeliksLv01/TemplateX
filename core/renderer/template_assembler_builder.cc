@@ -20,11 +20,11 @@ std::shared_ptr<Element> TemplateAssembler::Impl::Build(
     Fail(def.error);
   }
   const auto& type_name = def.type_name;
-  if (type_name == "Component" &&
+  if (type_name == kCompositeType &&
       (def.children || def.cells || def.template_node || !def.events.empty())) {
     Fail("unsupported component field");
   }
-  if (type_name != "Component" && def.component) {
+  if (type_name != kCompositeType && def.component) {
     Fail("unsupported field: component");
   }
   const auto& local = def.id;
@@ -32,7 +32,7 @@ std::shared_ptr<Element> TemplateAssembler::Impl::Build(
     Fail("node id must be nonempty and contain no slash");
   }
 
-  if (type_name == "Component") {
+  if (type_name == kCompositeType) {
     auto name = def.component.value_or("");
     if (!composites || name.empty()) {
       Fail("component reference requires template.components");
@@ -185,7 +185,7 @@ std::shared_ptr<Element> TemplateAssembler::Impl::Build(
   node.layout.flex_shrink = 0;
   node.layout.flex_direction =
       node.type == ComponentType::kRow || ((list || node.type == ComponentType::kScroll) &&
-                                           entry.list_orientation == "horizontal")
+                                           entry.orientation == Orientation::kHorizontal)
           ? FlexDirection::kRow
           : FlexDirection::kColumn;
   if (node.type == ComponentType::kDivider) {
@@ -228,7 +228,8 @@ std::shared_ptr<Element> TemplateAssembler::Impl::Build(
     }
   }
   for (const auto& [name, handlers] : def.events) {
-    bool gesture = IsGestureEvent(name);
+    const auto event_name = ParseEnum<EventName>(name);
+    bool gesture = IsGestureEvent(event_name);
     bool custom_event = is_custom && custom->second.events.contains(name);
     if (!FindEvent(node.type, name) && !(gesture && is_custom) && !custom_event) {
       Fail(node.id + ".events." + name + " is unsupported");
@@ -236,23 +237,23 @@ std::shared_ptr<Element> TemplateAssembler::Impl::Build(
     if (!handlers.error.empty()) {
       Fail(handlers.error);
     }
-    const auto key = name == "press" ? node.id : node.id + "/" + name + "/";
+    const auto key = event_name == EventName::kPress ? node.id : node.id + "/" + name + "/";
     auto old = previous.find(key);
     auto handle = old == previous.end()
                       ? std::to_string(instance) + ":" + std::to_string(++sequence)
                       : old->second;
-    if (name == "press") {
+    if (event_name == EventName::kPress) {
       entry.action = handle;
-    } else if (name == "longPress") {
+    } else if (event_name == EventName::kLongPress) {
       entry.long_press_action = handle;
     } else if (!is_custom) {
-      if (name == "change") {
+      if (event_name == EventName::kChange) {
         entry.change_action = handle;
-      } else if (name == "changeEnd") {
+      } else if (event_name == EventName::kChangeEnd) {
         entry.MutableControls().change_end_action = handle;
-      } else if (name == "input") {
+      } else if (event_name == EventName::kInput) {
         entry.input_action = handle;
-      } else if (name == "load") {
+      } else if (event_name == EventName::kLoad) {
         entry.load_action = handle;
       } else {
         entry.error_action = handle;
@@ -260,6 +261,7 @@ std::shared_ptr<Element> TemplateAssembler::Impl::Build(
     }
     out.handles.emplace(key, handle);
     EventBinding event{name,
+                       event_name,
                        node.id,
                        &handlers.target,
                        handlers.capture ? &*handlers.capture : nullptr,
@@ -292,7 +294,7 @@ std::shared_ptr<Element> TemplateAssembler::Impl::Build(
       auto ref = Find(props, "items")->expression();
       if (!component_props && ref) {
         const auto& path = expressions.expressions.at(ref->index)->StaticMemberPath();
-        if (path.size() == 2 && path.front() == "data") {
+        if (path.size() == 2 && path.front() == kDataRoot) {
           list_model->field = path[1];
         }
       }

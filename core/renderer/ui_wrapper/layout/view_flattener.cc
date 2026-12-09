@@ -59,12 +59,12 @@ const Value::Object& CreationDefaults(ComponentType type, PropertyDomain domain)
   // Native generated painters initialize these same resolved values.
   static const auto defaults = [] {
     std::map<ComponentType, std::pair<Value::Object, Value::Object>> result;
-    for (auto t : {ComponentType::kView, ComponentType::kRow, ComponentType::kColumn,
-                   ComponentType::kList, ComponentType::kScroll, ComponentType::kCard,
-                   ComponentType::kImage, ComponentType::kText, ComponentType::kRichText,
-                   ComponentType::kSlider, ComponentType::kSwitch, ComponentType::kDivider,
-                   ComponentType::kTabs, ComponentType::kButton, ComponentType::kCheckBox,
-                   ComponentType::kTextField}) {
+    for (auto t :
+         {ComponentType::kView, ComponentType::kRow, ComponentType::kColumn, ComponentType::kList,
+          ComponentType::kScroll, ComponentType::kCard, ComponentType::kImage, ComponentType::kText,
+          ComponentType::kRichText, ComponentType::kSlider, ComponentType::kSwitch,
+          ComponentType::kDivider, ComponentType::kTabs, ComponentType::kButton,
+          ComponentType::kCheckBox, ComponentType::kTextField}) {
       ElementData data;
       data.type = t;
       result.emplace(t, std::make_pair(data.Props(), data.Style()));
@@ -136,14 +136,16 @@ void KeepOrderedEdges(size_t parent, const FlattenedNode& next_parent,
 }
 }  // namespace
 
-void RecordPaintProperty(LayoutNode& node, const SetProperty& property) {
+void RecordPaintProperty(LayoutNode& node, const SetProperty& property,
+                         const PropertyDefinition* definition) {
   const auto& name = property.name;
   if (property.domain == PropertyDomain::kStyle && HasNativePainter(node.data.type)) {
     static const std::set<std::string_view> layout_only = {
         "width",     "height",      "minWidth",      "maxWidth", "minHeight",
         "maxHeight", "aspectRatio", "flexDirection", "flexGrow", "flexShrink",
         "position",  "top",         "right",         "bottom",   "left"};
-    if (layout_only.contains(name) || (name == "gap" && node.data.type != ComponentType::kList)) {
+    if (layout_only.contains(name) || (definition && definition->id == PropertyId::kGap &&
+                                       node.data.type != ComponentType::kList)) {
       return;
     }
   }
@@ -185,7 +187,7 @@ FlattenedTree FlattenViews(const LayoutNodes& nodes, const std::string& root,
                   bounds.right <= own.right + kEpsilon && bounds.bottom <= own.bottom + kEpsilon;
     // Native hit testing also consults ancestor bounds for visible overflow.
     if (!required && CanFlatten(data) && inside &&
-        (data.overflow == "visible" || !bounds.casts_shadow)) {
+        (data.overflow == Overflow::kVisible || !bounds.casts_shadow)) {
       flatten[index] = true;
     }
     return bounds;

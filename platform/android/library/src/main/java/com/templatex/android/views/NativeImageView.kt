@@ -16,7 +16,7 @@ class NativeImageView(context: Context, private val loader: TemplateImageLoader)
     private var placeholderTask: TemplateImageLoadTask? = null
     private var currentPlaceholder: String? = null
     private var generation = 0
-    private var fit = "fill"
+    private var fit = ImageFit.FILL
 
     internal fun configure(parameters: GeneratedImageProperties, targetWidth: Int, targetHeight: Int) {
         configure(parameters.url, parameters.placeholder, parameters.description, parameters.fit, targetWidth, targetHeight)
@@ -24,10 +24,10 @@ class NativeImageView(context: Context, private val loader: TemplateImageLoader)
 
     fun configure(node: JSONObject) {
         configure(node.optString("url", ""), node.optString("placeholder", ""),
-            node.optString("description", ""), node.optString("fit", "fill"))
+            node.optString("description", ""), ImageFit.fromWireName(node.optString("fit", "fill")) ?: ImageFit.FILL)
     }
 
-    private fun configure(url: String, placeholder: String, description: String, fit: String,
+    private fun configure(url: String, placeholder: String, description: String, fit: ImageFit,
                           targetWidth: Int = width, targetHeight: Int = height) {
         contentDescription = description
         this.fit = fit
@@ -42,10 +42,10 @@ class NativeImageView(context: Context, private val loader: TemplateImageLoader)
         setImageDrawable(null)
         currentUrl = url
         currentPlaceholder = placeholder
-        if (placeholder.isNotEmpty()) placeholderTask = loader.load(TemplateImageRequest(placeholder, targetWidth, targetHeight, fit)) { drawable ->
+        if (placeholder.isNotEmpty()) placeholderTask = loader.load(TemplateImageRequest(placeholder, targetWidth, targetHeight, fit.wireName)) { drawable ->
             if (generation == requestGeneration && this.drawable == null) setImageDrawable(drawable)
         }
-        if (url.isNotEmpty()) task = loader.load(TemplateImageRequest(url, targetWidth, targetHeight, fit, placeholder.ifEmpty { null })) { drawable ->
+        if (url.isNotEmpty()) task = loader.load(TemplateImageRequest(url, targetWidth, targetHeight, fit.wireName, placeholder.ifEmpty { null })) { drawable ->
             if (generation == requestGeneration) {
                 if (drawable != null) {
                     setImageDrawable(drawable)
@@ -60,18 +60,18 @@ class NativeImageView(context: Context, private val loader: TemplateImageLoader)
 
     private fun updateScaleType() {
         scaleType = when (fit) {
-            "contain" -> ScaleType.FIT_CENTER
-            "cover" -> ScaleType.CENTER_CROP
-            "none" -> ScaleType.CENTER
-            "scaleDown" -> if ((drawable?.intrinsicWidth ?: 0) <= width &&
+            ImageFit.CONTAIN -> ScaleType.FIT_CENTER
+            ImageFit.COVER -> ScaleType.CENTER_CROP
+            ImageFit.NONE -> ScaleType.CENTER
+            ImageFit.SCALE_DOWN -> if ((drawable?.intrinsicWidth ?: 0) <= width &&
                 (drawable?.intrinsicHeight ?: 0) <= height) ScaleType.CENTER else ScaleType.FIT_CENTER
-            else -> ScaleType.FIT_XY
+            ImageFit.FILL -> ScaleType.FIT_XY
         }
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        if (fit == "scaleDown") updateScaleType()
+        if (fit == ImageFit.SCALE_DOWN) updateScaleType()
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -89,7 +89,7 @@ class NativeImageView(context: Context, private val loader: TemplateImageLoader)
         placeholderTask = null
         currentUrl = null
         currentPlaceholder = null
-        fit = "fill"
+        fit = ImageFit.FILL
         updateScaleType()
         setImageDrawable(null)
     }

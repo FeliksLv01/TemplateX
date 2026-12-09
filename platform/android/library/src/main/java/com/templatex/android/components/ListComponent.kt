@@ -10,7 +10,7 @@ import kotlin.math.roundToInt
 
 internal class ListComponent(node: RenderNode, border: BorderDrawable, private val density: Float) : Component(node, border) {
     val isVirtual: Boolean get() = node.virtualList
-    private val isHorizontal: Boolean get() = node.typed.listProperties.orientation == "horizontal"
+    private val isHorizontal: Boolean get() = node.typed.listProperties.orientation == Orientation.HORIZONTAL
     var cellView: ((String) -> View?)? = null
     var cellHeight: ((String) -> Double)? = null
     var cellWidth: ((String) -> Double)? = null
@@ -18,7 +18,7 @@ internal class ListComponent(node: RenderNode, border: BorderDrawable, private v
     private val items: List<ListItem> get() = node.listItems
     private var previousItems: List<ListItem> = emptyList()
     private var availableChildren: Set<String> = emptySet()
-    private var previousOrientation = "vertical"
+    private var previousOrientation = Orientation.VERTICAL
     private var previousCrossSize = 0.0
     private val measuredSizes = linkedMapOf<String, Pair<Double, Double>>()
     private var itemPositions: Map<String, Int> = emptyMap()

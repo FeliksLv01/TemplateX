@@ -5,7 +5,7 @@ struct TextSpec: Equatable {
     let fontSize: CGFloat
     let fontWeight: Int
     let maxLines: Int
-    let textAlign: String?
+    let textAlign: TextAlign
     let lineHeight: CGFloat?
     let letterSpacing: CGFloat?
     let color: String?
@@ -49,7 +49,7 @@ final class NativeTextLayout {
     init(spec: TextSpec, width: CGFloat) {
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineBreakMode = .byWordWrapping
-        paragraph.alignment = spec.textAlign == "center" ? .center : spec.textAlign == "right" ? .right : .left
+        paragraph.alignment = spec.textAlign == .center ? .center : spec.textAlign == .right ? .right : .left
         if let lineHeight = spec.lineHeight, lineHeight > 0 {
             paragraph.minimumLineHeight = lineHeight
             paragraph.maximumLineHeight = lineHeight
@@ -135,7 +135,7 @@ public final class NativeTextView: UIView {
             spec: TextSpec(
                 text: node.text, fontSize: node.fontSize,
                 fontWeight: node.fontWeight, maxLines: node.maxLines,
-                textAlign: node.textAlign, lineHeight: node.lineHeight,
+                textAlign: node.textAlign.flatMap(TextAlign.init(rawValue:)) ?? .left, lineHeight: node.lineHeight,
                 letterSpacing: node.letterSpacing, color: node.color),
             width: bounds.width - 2 * node.padding - border.left - border.right)
         textInset = CGPoint(x: node.padding + border.left, y: node.padding + border.top)

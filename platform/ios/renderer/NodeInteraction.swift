@@ -25,7 +25,7 @@ final class NodeInteraction: NSObject, UIGestureRecognizerDelegate {
 
     func attach(_ view: UIView, to node: RenderNode) {
         owners[ObjectIdentifier(view)] = node.id
-        if node.type == "CheckBox" { return }
+        if node.componentType == .checkBox { return }
         if let button = view as? UIButton {
             let id = node.id
             button.addAction(
@@ -52,7 +52,7 @@ final class NodeInteraction: NSObject, UIGestureRecognizerDelegate {
         }
         if let tap = taps[key] {
             tap.isEnabled = !node.event.isEmpty
-        } else if !node.event.isEmpty, node.type != "CheckBox", !(view is UIButton) {
+        } else if !node.event.isEmpty, node.componentType != .checkBox, !(view is UIButton) {
             let tap = UITapGestureRecognizer(target: self, action: #selector(handleTap(_:)))
             tap.cancelsTouchesInView = false
             tap.delegate = self
@@ -99,8 +99,8 @@ final class NodeInteraction: NSObject, UIGestureRecognizerDelegate {
             if let childID = owners[ObjectIdentifier(view)], let child = lookup(childID),
                 hold
                     ? !child.longPressEvent.isEmpty
-                    : (!child.event.isEmpty || ["CheckBox", "Switch", "Slider"].contains(child.type)
-                        || (child.type == "Button" && !requiresEventHandle))
+                    : (!child.event.isEmpty || [.checkBox, .switch, .slider].contains(child.componentType)
+                        || (child.componentType == .button && !requiresEventHandle))
             {
                 return false
             }

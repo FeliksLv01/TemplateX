@@ -34,9 +34,10 @@ void TemplateAssembler::Impl::ExecuteActions(const std::vector<IRAction>& steps,
       Fail("params must evaluate to object");
     }
     auto type = std::get_if<std::string>(&step.type);
-    if (type && *type == "setState") {
+    const auto action = type ? ParseEnum<BuiltinAction>(*type) : std::nullopt;
+    if (action == BuiltinAction::kSetState) {
       PatchValues(value);
-    } else if (type && *type == "editList") {
+    } else if (action == BuiltinAction::kEditList) {
       EditList(value);
     } else {
       // TXB1 also encoded expression-shaped action names as ordinals. The host
@@ -123,7 +124,8 @@ std::string TemplateAssembler::Dispatch(std::string_view handle, std::string_vie
       Fail("event payload must be object");
     }
     const auto target_binding = i->second;
-    const bool gesture = IsGestureEvent(target_binding.name);
+    const auto event_name = target_binding.builtin_name;
+    const bool gesture = IsGestureEvent(event_name);
     auto* target = impl_->elements.Find(target_binding.target_id);
     if (!target) {
       Fail("event target missing");
@@ -132,7 +134,7 @@ std::string TemplateAssembler::Dispatch(std::string_view handle, std::string_vie
       Fail("event target is disabled");
     }
     if (target->type == ComponentType::kSlider &&
-        (target_binding.name == "change" || target_binding.name == "changeEnd")) {
+        (event_name == EventName::kChange || event_name == EventName::kChangeEnd)) {
       if (target->disabled) {
         Fail("slider is disabled");
       }
@@ -140,12 +142,12 @@ std::string TemplateAssembler::Dispatch(std::string_view handle, std::string_vie
       if (!value || !value->Is<double>() || !std::isfinite(*value->As<double>())) {
         Fail("slider payload.value must be a number");
       }
-    } else if (target->type == ComponentType::kTabs && target_binding.name == "change") {
+    } else if (target->type == ComponentType::kTabs && event_name == EventName::kChange) {
       auto index = Field(event_payload, "index");
       if (!index || !index->Is<double>() || !std::isfinite(*index->As<double>())) {
         Fail("tabs payload.index must be a number");
       }
-    } else if (target->type != ComponentType::kCustom && target_binding.name == "change") {
+    } else if (target->type != ComponentType::kCustom && event_name == EventName::kChange) {
       if (target->disabled) {
         Fail("change target is disabled");
       }
@@ -158,11 +160,11 @@ std::string TemplateAssembler::Dispatch(std::string_view handle, std::string_vie
         Fail("change payload.indeterminate must be boolean");
       }
     }
-    if (target->type != ComponentType::kCustom && target_binding.name == "input" &&
+    if (target->type != ComponentType::kCustom && event_name == EventName::kInput &&
         (target->disabled || target->read_only)) {
       Fail("input target is disabled or read-only");
     }
-    if (target->type != ComponentType::kCustom && target_binding.name == "input") {
+    if (target->type != ComponentType::kCustom && event_name == EventName::kInput) {
       auto value = Field(event_payload, "value");
       if (!value || !value->Is<std::string>()) {
         Fail("input payload.value must be string");
@@ -170,14 +172,14 @@ std::string TemplateAssembler::Dispatch(std::string_view handle, std::string_vie
     }
     std::vector<std::string> path;
     for (auto* node = target; node; node = node->parent) {
-      if ((gesture || target_binding.name == "input" || target_binding.name == "change" ||
-           target_binding.name == "changeEnd") &&
+      if ((gesture || event_name == EventName::kInput || event_name == EventName::kChange ||
+           event_name == EventName::kChangeEnd) &&
           node->layout.display_none) {
         Fail("event target is hidden");
       }
       if (gesture && !node->disabled) {
-        path.emplace_back(target_binding.name == "press" ? node->action
-                                                         : std::string(node->long_press_action));
+        path.emplace_back(event_name == EventName::kPress ? node->action
+                                                          : std::string(node->long_press_action));
       } else {
         path.emplace_back();
       }

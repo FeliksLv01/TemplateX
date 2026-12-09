@@ -6,7 +6,14 @@ import org.json.JSONArray
 internal data class ListItem(val id: String, val key: String, val type: String,
                                val estimatedHeight: Double, val estimatedWidth: Double)
 
+internal object InternalProperty {
+    const val VIRTUAL_LIST = "virtualList"
+    const val LIST_ITEMS = "listItems"
+    const val LONG_PRESS_ACTION = "longPressAction"
+}
+
 internal class RenderNode(val id: String, val type: String) {
+    val componentType = ComponentType.fromWireName(type)
     val props = JSONObject()
     val style = JSONObject()
     var event = ""
@@ -21,17 +28,16 @@ internal class RenderNode(val id: String, val type: String) {
     var virtualList = false
     var listItems: List<ListItem> = emptyList()
 
-    fun applyProperty(domain: String, name: String, remove: Boolean, value: Any?): GeneratedUpdate? {
+    fun applyProperty(domain: RenderDomain, name: String, remove: Boolean, value: Any?): GeneratedUpdate? {
         val values = when (domain) {
-            "props" -> props
-            "style" -> style
-            else -> error("Unknown property domain")
+            RenderDomain.PROPS -> props
+            RenderDomain.STYLE -> style
         }
         if (remove) values.remove(name) else values.put(name, value)
-        if (type == "List" && domain == "props") {
+        if (componentType == ComponentType.LIST && domain == RenderDomain.PROPS) {
             when (name) {
-                "virtualList" -> virtualList = !remove && value == true
-                "listItems" -> listItems = (value as? JSONArray)?.let { rows ->
+                InternalProperty.VIRTUAL_LIST -> virtualList = !remove && value == true
+                InternalProperty.LIST_ITEMS -> listItems = (value as? JSONArray)?.let { rows ->
                     (0 until rows.length()).map { index ->
                         val row = rows.getJSONObject(index)
                         ListItem(row.getString("id"), row.getString("key"), row.getString("type"),
@@ -40,7 +46,7 @@ internal class RenderNode(val id: String, val type: String) {
                 } ?: emptyList()
             }
         }
-        return typed.apply(type, domain, name, if (remove) null else value)
+        return typed.apply(type, domain.wireName, name, if (remove) null else value)
     }
 
     fun componentInput(): JSONObject = JSONObject()

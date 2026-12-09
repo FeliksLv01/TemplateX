@@ -47,7 +47,7 @@ final class ScrollComponent: Component {
     }
 
     private func shouldRecognizeSimultaneously(with other: UIGestureRecognizer) -> Bool {
-        guard node.typed.scrollProperties.orientation != "horizontal",
+        guard node.typed.scrollProperties.orientation != .horizontal,
             let inner = nestedTabs?.activeChildScrollView,
             other.view === inner
         else { return false }
@@ -59,7 +59,7 @@ final class ScrollComponent: Component {
     }
 
     fileprivate func handleOuterDidScroll() {
-        guard !isAdjustingOffset, node.typed.scrollProperties.orientation != "horizontal",
+        guard !isAdjustingOffset, node.typed.scrollProperties.orientation != .horizontal,
             let inner = nestedTabs?.activeChildScrollView
         else { return }
         let critical = criticalOffsetY
@@ -76,7 +76,7 @@ final class ScrollComponent: Component {
     }
 
     func handleInnerDidScroll(_ inner: UIScrollView) {
-        guard !isAdjustingOffset, node.typed.scrollProperties.orientation != "horizontal",
+        guard !isAdjustingOffset, node.typed.scrollProperties.orientation != .horizontal,
             inner === nestedTabs?.activeChildScrollView
         else { return }
         let critical = criticalOffsetY
@@ -109,7 +109,7 @@ final class ScrollComponent: Component {
     }
 
     override func updateComponent(components: TemplateComponentRegistry) {
-        let horizontal = node.typed.scrollProperties.orientation == "horizontal"
+        let horizontal = node.typed.scrollProperties.orientation == .horizontal
         let frames = childFrames?() ?? []
         let extent = frames.reduce(CGSize.zero) { size, frame in
             CGSize(width: max(size.width, frame.maxX), height: max(size.height, frame.maxY))

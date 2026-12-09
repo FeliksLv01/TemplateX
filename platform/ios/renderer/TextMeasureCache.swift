@@ -83,7 +83,7 @@ final class TextMeasureCache {
             fontSize: CGFloat(key.fontSize), fontWeight: Int(key.fontWeight),
             maxLines: Int(key.maxLines),
             textAlign: key.alignment == TXTextCenter.rawValue
-                ? "center" : key.alignment == TXTextRight.rawValue ? "right" : "left",
+                ? .center : key.alignment == TXTextRight.rawValue ? .right : .left,
             lineHeight: CGFloat(key.lineHeight), letterSpacing: CGFloat(key.letterSpacing), color: nil)
         let width = key.widthMode == 0 ? 1_000_000 : CGFloat(Float(bitPattern: key.width))
         let size = NativeTextLayout(spec: spec, width: width).size
@@ -116,7 +116,7 @@ let txMeasureText: TXTypedTextMeasurer = { _, request, width, mode, height, heig
         guard let spans = try? JSONDecoder().decode([RichSpan].self, from: Data(bytes)) else { return }
         let content = RichContent(
             spans: spans, size: CGFloat(spec.font_size), weight: Int(spec.font_weight), color: "",
-            align: spec.text_align == 1 ? "center" : spec.text_align == 2 ? "right" : "left",
+            align: spec.text_align == 1 ? .center : spec.text_align == 2 ? .right : .left,
             lineHeight: CGFloat(spec.line_height), spacing: CGFloat(spec.letter_spacing), maxLines: Int(spec.max_lines))
         let measured = content.measure(width: mode == 0 ? 1_000_000 : CGFloat(width))
         outWidth.pointee = Float(measured.width)

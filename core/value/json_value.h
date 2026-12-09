@@ -7,6 +7,7 @@
 #include <rapidjson/stringbuffer.h>
 #include <rapidjson/writer.h>
 
+#include "core/base/string_enum.h"
 #include "core/value/value.h"
 
 namespace templatex {
@@ -79,6 +80,9 @@ void WriteJsonField(Writer& w, std::string_view key, const T& value) {
     w.Uint64(value);
   } else if constexpr (std::is_floating_point_v<T>) {
     w.Double(value);
+  } else if constexpr (NamedEnum<T>) {
+    const std::string_view text = EnumName(value);
+    w.String(text.empty() ? "" : text.data(), text.size());
   } else {
     const std::string_view text = value;
     w.String(text.empty() ? "" : text.data(), text.size());

@@ -9,7 +9,7 @@ struct GeneratedButtonProperties {
     let color: String
     let padding: CGFloat
     let gap: CGFloat
-    let overflow: String
+    let overflow: Overflow
     let position: String
     let top: CGFloat?
     let right: CGFloat?
@@ -44,7 +44,7 @@ struct GeneratedButtonProperties {
 struct GeneratedCardProperties {
     let padding: CGFloat
     let gap: CGFloat
-    let overflow: String
+    let overflow: Overflow
     let position: String
     let top: CGFloat?
     let right: CGFloat?
@@ -80,7 +80,7 @@ struct GeneratedCatalogBadgeProperties {
     let label: String
     let padding: CGFloat
     let gap: CGFloat
-    let overflow: String
+    let overflow: Overflow
     let position: String
     let top: CGFloat?
     let right: CGFloat?
@@ -119,7 +119,7 @@ public struct CatalogBadgeProps {
 struct GeneratedCatalogContainerProperties {
     let padding: CGFloat
     let gap: CGFloat
-    let overflow: String
+    let overflow: Overflow
     let position: String
     let top: CGFloat?
     let right: CGFloat?
@@ -158,7 +158,7 @@ struct GeneratedCheckBoxProperties {
     let checked: Bool
     let indeterminate: Bool
     let disabled: Bool
-    let shape: String
+    let shape: CheckBoxShape
     let description: String
     let changeAction: String
     let checkedColor: String
@@ -167,7 +167,7 @@ struct GeneratedCheckBoxProperties {
     let disabledFillColor: String
     let padding: CGFloat
     let gap: CGFloat
-    let overflow: String
+    let overflow: Overflow
     let position: String
     let top: CGFloat?
     let right: CGFloat?
@@ -202,7 +202,7 @@ struct GeneratedCheckBoxProperties {
 struct GeneratedColumnProperties {
     let padding: CGFloat
     let gap: CGFloat
-    let overflow: String
+    let overflow: Overflow
     let position: String
     let top: CGFloat?
     let right: CGFloat?
@@ -235,13 +235,13 @@ struct GeneratedColumnProperties {
 }
 
 struct GeneratedDividerProperties {
-    let axis: String
-    let orientation: String
+    let axis: Orientation
+    let orientation: Orientation
     let thickness: CGFloat
     let color: String
     let padding: CGFloat
     let gap: CGFloat
-    let overflow: String
+    let overflow: Overflow
     let position: String
     let top: CGFloat?
     let right: CGFloat?
@@ -277,12 +277,12 @@ struct GeneratedImageProperties {
     let url: String
     let placeholder: String
     let description: String
-    let fit: String
+    let fit: ImageFit
     let loadAction: String
     let errorAction: String
     let padding: CGFloat
     let gap: CGFloat
-    let overflow: String
+    let overflow: Overflow
     let position: String
     let top: CGFloat?
     let right: CGFloat?
@@ -315,12 +315,12 @@ struct GeneratedImageProperties {
 }
 
 struct GeneratedListProperties {
-    let orientation: String
+    let orientation: Orientation
     let scrollBarEnable: Bool
     let spanCount: Int
     let padding: CGFloat
     let gap: CGFloat
-    let overflow: String
+    let overflow: Overflow
     let position: String
     let top: CGFloat?
     let right: CGFloat?
@@ -357,13 +357,13 @@ struct GeneratedRichTextProperties {
     let fontSize: CGFloat
     let fontWeight: Int
     let maxLines: Int
-    let textAlign: String
+    let textAlign: TextAlign
     let lineHeight: CGFloat
     let letterSpacing: CGFloat
     let color: String
     let padding: CGFloat
     let gap: CGFloat
-    let overflow: String
+    let overflow: Overflow
     let position: String
     let top: CGFloat?
     let right: CGFloat?
@@ -398,7 +398,7 @@ struct GeneratedRichTextProperties {
 struct GeneratedRowProperties {
     let padding: CGFloat
     let gap: CGFloat
-    let overflow: String
+    let overflow: Overflow
     let position: String
     let top: CGFloat?
     let right: CGFloat?
@@ -431,11 +431,11 @@ struct GeneratedRowProperties {
 }
 
 struct GeneratedScrollProperties {
-    let orientation: String
+    let orientation: Orientation
     let scrollBarEnable: Bool
     let padding: CGFloat
     let gap: CGFloat
-    let overflow: String
+    let overflow: Overflow
     let position: String
     let top: CGFloat?
     let right: CGFloat?
@@ -481,7 +481,7 @@ struct GeneratedSliderProperties {
     let thumbColor: String
     let padding: CGFloat
     let gap: CGFloat
-    let overflow: String
+    let overflow: Overflow
     let position: String
     let top: CGFloat?
     let right: CGFloat?
@@ -523,7 +523,7 @@ struct GeneratedSwitchProperties {
     let thumbColor: String
     let padding: CGFloat
     let gap: CGFloat
-    let overflow: String
+    let overflow: Overflow
     let position: String
     let top: CGFloat?
     let right: CGFloat?
@@ -565,7 +565,7 @@ struct GeneratedTabsProperties {
     let inactiveTextColor: String
     let padding: CGFloat
     let gap: CGFloat
-    let overflow: String
+    let overflow: Overflow
     let position: String
     let top: CGFloat?
     let right: CGFloat?
@@ -602,13 +602,13 @@ struct GeneratedTextProperties {
     let fontSize: CGFloat
     let fontWeight: Int
     let maxLines: Int
-    let textAlign: String
+    let textAlign: TextAlign
     let lineHeight: CGFloat
     let letterSpacing: CGFloat
     let color: String
     let padding: CGFloat
     let gap: CGFloat
-    let overflow: String
+    let overflow: Overflow
     let position: String
     let top: CGFloat?
     let right: CGFloat?
@@ -649,11 +649,11 @@ struct GeneratedTextFieldProperties {
     let fontSize: CGFloat
     let fontWeight: Int
     let color: String
-    let textAlign: String
+    let textAlign: TextAlign
     let letterSpacing: CGFloat
     let padding: CGFloat
     let gap: CGFloat
-    let overflow: String
+    let overflow: Overflow
     let position: String
     let top: CGFloat?
     let right: CGFloat?
@@ -688,7 +688,7 @@ struct GeneratedTextFieldProperties {
 struct GeneratedViewProperties {
     let padding: CGFloat
     let gap: CGFloat
-    let overflow: String
+    let overflow: Overflow
     let position: String
     let top: CGFloat?
     let right: CGFloat?
@@ -718,4 +718,33 @@ struct GeneratedViewProperties {
     let borderBottomStyle: String?
     let borderLeftStyle: String?
     let boxShadow: [ShadowLayer]?
+}
+
+enum Orientation: String, CaseIterable {
+    case vertical
+    case horizontal
+}
+
+enum Overflow: String, CaseIterable {
+    case hidden
+    case visible
+}
+
+enum CheckBoxShape: String, CaseIterable {
+    case circle
+    case square
+}
+
+enum ImageFit: String, CaseIterable {
+    case fill
+    case contain
+    case cover
+    case none
+    case scaleDown
+}
+
+enum TextAlign: String, CaseIterable {
+    case left
+    case center
+    case right
 }

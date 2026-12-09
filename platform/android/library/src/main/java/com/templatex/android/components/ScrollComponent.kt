@@ -14,7 +14,7 @@ internal class ScrollComponent(node: RenderNode, border: BorderDrawable) : Compo
     override val childContainer: ViewGroup? get() = content
 
     override fun makeView(context: Context, runtime: TemplateEngine, imageLoader: TemplateImageLoader): View =
-        ClipFrameLayout(context).also { rebuild(it, node.typed.scrollProperties.orientation == "horizontal") }
+        ClipFrameLayout(context).also { rebuild(it, node.typed.scrollProperties.orientation == Orientation.HORIZONTAL) }
 
     private fun rebuild(host: FrameLayout, direction: Boolean) {
         val oldContent = content
@@ -38,7 +38,7 @@ internal class ScrollComponent(node: RenderNode, border: BorderDrawable) : Compo
 
     override fun updateComponent(runtime: TemplateEngine) {
         val host = view as? FrameLayout ?: return
-        val direction = node.typed.scrollProperties.orientation == "horizontal"
+        val direction = node.typed.scrollProperties.orientation == Orientation.HORIZONTAL
         if (horizontal != direction) rebuild(host, direction)
         val enabled = node.typed.scrollProperties.scrollBarEnable
         scroller?.isHorizontalScrollBarEnabled = enabled && direction

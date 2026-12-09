@@ -109,7 +109,7 @@ Value TemplateAssembler::Impl::Resolve(Binding binding, const Value& context,
   if (binding.property && binding.property->id == PropertyId::kItems && !component_props) {
     if (auto ref = binding.source->expression()) {
       const auto& path = expressions.expressions.at(ref->index)->StaticMemberPath();
-      if (path.size() == 2 && path.front() == "data") {
+      if (path.size() == 2 && path.front() == kDataRoot) {
         const auto& data = *context.As<Value::Object>()->at("data").As<Value::Object>();
         auto it = data.find(path[1]);
         if (it == data.end()) {
@@ -275,7 +275,8 @@ std::string TemplateAssembler::UpdateTheme(std::string_view input) {
   try {
     auto next = ParseInput(input);
     Keys(next, {"color", "font"});
-    for (const auto* group : {"color", "font"}) {
+    constexpr const char* kColorGroup = "color";
+    for (const char* group : {kColorGroup, "font"}) {
       auto entry = Field(next, group);
       auto entries = entry ? entry->As<Value::Object>() : nullptr;
       if (!entries || entries->size() > 256) {
@@ -285,7 +286,7 @@ std::string TemplateAssembler::UpdateTheme(std::string_view input) {
         if (name.empty() || name.size() > 64) {
           Fail("invalid theme token name");
         }
-        if (std::string_view(group) == "color") {
+        if (std::string_view(group) == kColorGroup) {
           auto property = FindProperty(ComponentType::kText, PropertyDomain::kStyle, "color");
           std::string error;
           if (!ValidateProperty(*property, token, &error)) {

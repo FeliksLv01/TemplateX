@@ -16,7 +16,7 @@ internal class NodeInteraction(private val runtime: TemplateEngine, private val 
     }
 
     fun update(node: RenderNode, view: View) {
-        if (node.type == "CheckBox") return
+        if (node.componentType == ComponentType.CHECK_BOX) return
         if (node.longPressEvent.isNotEmpty()) {
             if (longPressViews[view] != node.id) {
                 val id = node.id
@@ -32,7 +32,7 @@ internal class NodeInteraction(private val runtime: TemplateEngine, private val 
                 longPressViews[view] = id
             }
         } else detach(view)
-        val clickable = node.event.isNotEmpty() || (node.type == "Button" && onAction != null)
+        val clickable = node.event.isNotEmpty() || (node.componentType == ComponentType.BUTTON && onAction != null)
         view.setOnClickListener(if (clickable) View.OnClickListener { clicked ->
             val current = nodeFor(node.id)
             if (active() && current != null && viewFor(node.id) === clicked && clicked.isEnabled && clicked.isClickable) {

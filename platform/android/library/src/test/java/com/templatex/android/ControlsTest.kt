@@ -19,7 +19,7 @@ class ControlsTest {
     @Test fun typedControlsRestoreDefaultsAndPreserveFractionalValues() {
         val properties = GeneratedNodeProperties()
         properties.apply("Divider", "props", "orientation", "vertical")
-        assertEquals("vertical", properties.dividerProperties.orientation)
+        assertEquals(Orientation.VERTICAL, properties.dividerProperties.orientation)
         properties.apply("Divider", "props", "color", null)
         assertEquals("#E5E5E5", properties.dividerProperties.color)
         properties.apply("Switch", "props", "checked", true)

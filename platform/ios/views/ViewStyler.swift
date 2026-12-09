@@ -1,19 +1,21 @@
 import UIKit
 
+private enum DisplayMode: String { case flex, none }
+
 @MainActor
 final class ViewStyler {
     func apply(_ ui: Component, to view: UIView) {
         let node = ui.node
-        view.isHidden = node.typed.display == "none"
+        view.isHidden = node.typed.display == DisplayMode.none.rawValue
         view.layer.opacity = Float(node.typed.opacity)
         let backgroundView = (view as? NativeCardView)?.contentView ?? view
         if let color = UIColor(templateXHex: node.typed.backgroundColor) {
             backgroundView.backgroundColor = color
-        } else if node.type == "Divider" {
+        } else if node.componentType == .divider {
             backgroundView.backgroundColor = UIColor(templateXHex: node.typed.dividerColor)
-        } else if node.type == "Card" {
+        } else if node.componentType == .card {
             backgroundView.backgroundColor = .white
-        } else if node.type == "Button" {
+        } else if node.componentType == .button {
             backgroundView.backgroundColor = UIColor(red: 0x24 / 255, green: 0x5d / 255, blue: 0x4c / 255, alpha: 1)
         } else {
             backgroundView.backgroundColor = .clear
@@ -21,8 +23,8 @@ final class ViewStyler {
 
         let radius =
             node.typed.borderRadius?.first?.horizontal.resolve(view.bounds.width)
-            ?? (node.type == "Card" ? 12 : node.type == "Button" ? 10 : 0)
-        let clipsContent = node.typed.overflow != "visible"
+            ?? (node.componentType == .card ? 12 : node.componentType == .button ? 10 : 0)
+        let clipsContent = node.typed.overflow != .visible
         if let card = view as? NativeCardView {
             card.configure(radius: radius, clipsContent: clipsContent)
         } else {
@@ -33,7 +35,7 @@ final class ViewStyler {
         let paintView = (view as? NativeCardView)?.contentView ?? view
         ui.border.update(
             view: paintView, style: node.typed, defaultRadius: radius,
-            defaultBorder: node.type == "Card", clipsContent: clipsContent)
+            defaultBorder: node.componentType == .card, clipsContent: clipsContent)
         if let image = view as? NativeImageView {
             let insets = ui.border.contentInsets(style: node.typed)
             image.configureBorder(

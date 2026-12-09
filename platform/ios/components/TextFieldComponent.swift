@@ -73,7 +73,8 @@ final class SingleLineInput: UITextField, UITextFieldDelegate {
         }
         let nextFont = UIFont.systemFont(ofSize: p.fontSize, weight: .templateX(p.fontWeight))
         let color = UIColor(templateXHex: p.color) ?? .black
-        let alignment: NSTextAlignment = p.textAlign == "center" ? .center : p.textAlign == "right" ? .right : .left
+        let alignment: NSTextAlignment =
+            p.textAlign == .center ? .center : p.textAlign == .right ? .right : .left
         // Avoid rewriting attributed text on value echoes: that would clear marked text/selection.
         if font != nextFont || textColor != color || textAlignment != alignment
             || (defaultTextAttributes[.kern] as? CGFloat ?? 0) != p.letterSpacing

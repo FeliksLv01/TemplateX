@@ -2,6 +2,38 @@ package com.templatex.android
 
 enum class GeneratedUpdate { NONE, COMPONENT, APPEARANCE, INTERACTION, COMPONENT_AND_APPEARANCE }
 
+internal enum class ComponentType(val wireName: String) {
+    VIEW("View"),
+    ROW("Row"),
+    COLUMN("Column"),
+    TEXT("Text"),
+    BUTTON("Button"),
+    IMAGE("Image"),
+    CARD("Card"),
+    LIST("List"),
+    SCROLL("Scroll"),
+    CATALOG_BADGE("CatalogBadge"),
+    CATALOG_CONTAINER("CatalogContainer"),
+    AUDIO_PLAYER("AudioPlayer"),
+    CHECK_BOX("CheckBox"),
+    CHOICE_PICKER("ChoicePicker"),
+    DATE_TIME_INPUT("DateTimeInput"),
+    DIVIDER("Divider"),
+    ICON("Icon"),
+    MODAL("Modal"),
+    SLIDER("Slider"),
+    TABS("Tabs"),
+    TEXT_FIELD("TextField"),
+    VIDEO("Video"),
+    RICH_TEXT("RichText"),
+    SWITCH("Switch");
+
+    companion object {
+        private val byName = entries.associateBy { it.wireName }
+        fun fromWireName(name: String?): ComponentType? = byName[name]
+    }
+}
+
 private fun propertySlot(component: String, domain: String, name: String) = when ("$component:$domain:$name") {
     "Divider:props:color" -> "props:dividerColor"
     "Divider:props:orientation" -> "props:dividerOrientation"
@@ -28,7 +60,7 @@ class GeneratedNodeProperties {
         private set
     var opacity: Double = 1.0
         private set
-    var overflow: String = "hidden"
+    var overflow: Overflow = Overflow.HIDDEN
         private set
     var backgroundColor: String = ""
         private set
@@ -63,14 +95,39 @@ class GeneratedNodeProperties {
     var borderLeftColor: String? = null
         private set
     var borderStyle: List<String>? = null
+        private set(value) {
+            field = value
+            decodedBorderStyle = value?.map(BorderStyle::decode)
+        }
+    internal var decodedBorderStyle: List<BorderStyle>? = null
         private set
     var borderTopStyle: String? = null
+        private set(value) {
+            field = value
+            decodedBorderTopStyle = value?.let(BorderStyle::decode)
+        }
+    internal var decodedBorderTopStyle: BorderStyle? = null
         private set
     var borderRightStyle: String? = null
+        private set(value) {
+            field = value
+            decodedBorderRightStyle = value?.let(BorderStyle::decode)
+        }
+    internal var decodedBorderRightStyle: BorderStyle? = null
         private set
     var borderBottomStyle: String? = null
+        private set(value) {
+            field = value
+            decodedBorderBottomStyle = value?.let(BorderStyle::decode)
+        }
+    internal var decodedBorderBottomStyle: BorderStyle? = null
         private set
     var borderLeftStyle: String? = null
+        private set(value) {
+            field = value
+            decodedBorderLeftStyle = value?.let(BorderStyle::decode)
+        }
+    internal var decodedBorderLeftStyle: BorderStyle? = null
         private set
     var boxShadow: List<ShadowLayer>? = null
         private set
@@ -82,7 +139,7 @@ class GeneratedNodeProperties {
         private set
     var maxLines: Int = 0
         private set
-    var textAlign: String = "left"
+    var textAlign: TextAlign = TextAlign.LEFT
         private set
     var lineHeight: Double = 0.0
         private set
@@ -98,7 +155,7 @@ class GeneratedNodeProperties {
         private set
     var description: String = ""
         private set
-    var fit: String = "fill"
+    var fit: ImageFit = ImageFit.FILL
         private set
     var loadAction: String = ""
         private set
@@ -106,7 +163,7 @@ class GeneratedNodeProperties {
         private set
     var scrollBarEnable: Boolean = true
         private set
-    var orientation: String = "vertical"
+    var orientation: Orientation = Orientation.VERTICAL
         private set
     var spanCount: Int = 1
         private set
@@ -116,7 +173,7 @@ class GeneratedNodeProperties {
         private set
     var indeterminate: Boolean = false
         private set
-    var shape: String = "circle"
+    var shape: CheckBoxShape = CheckBoxShape.CIRCLE
         private set
     var changeAction: String = ""
         private set
@@ -132,9 +189,9 @@ class GeneratedNodeProperties {
         private set
     var dividerColor: String = "#E5E5E5"
         private set
-    var axis: String = "horizontal"
+    var axis: Orientation = Orientation.HORIZONTAL
         private set
-    var dividerOrientation: String = "horizontal"
+    var dividerOrientation: Orientation = Orientation.HORIZONTAL
         private set
     var changeEndAction: String = ""
         private set
@@ -918,7 +975,7 @@ class GeneratedNodeProperties {
         "style:left" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "Tabs", "TextField", "RichText", "Switch")) { left = parseOptionalNumber(value); GeneratedUpdate.NONE } else null
         "style:display" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "Tabs", "TextField", "RichText", "Switch")) { display = (value as? String) ?: "flex"; GeneratedUpdate.APPEARANCE } else null
         "style:opacity" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "Tabs", "TextField", "RichText", "Switch")) { opacity = (value as? Number)?.toDouble() ?: 1.0; GeneratedUpdate.APPEARANCE } else null
-        "style:overflow" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "Tabs", "TextField", "RichText", "Switch")) { overflow = (value as? String) ?: "hidden"; GeneratedUpdate.APPEARANCE } else null
+        "style:overflow" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "Tabs", "TextField", "RichText", "Switch")) { overflow = Overflow.fromWireName(value as? String) ?: Overflow.HIDDEN; GeneratedUpdate.APPEARANCE } else null
         "style:backgroundColor" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "Tabs", "TextField", "RichText", "Switch")) { backgroundColor = (value as? String) ?: ""; GeneratedUpdate.APPEARANCE } else null
         "style:borderRadius" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "Tabs", "TextField", "RichText", "Switch")) { borderRadius = parseCornerRadii(value); GeneratedUpdate.APPEARANCE } else null
         "style:borderTopLeftRadius" -> if (component in setOf("View", "Row", "Column", "Text", "Button", "Image", "Card", "List", "Scroll", "CatalogBadge", "CatalogContainer", "CheckBox", "Divider", "Slider", "Tabs", "TextField", "RichText", "Switch")) { borderTopLeftRadius = parseCornerRadius(value); GeneratedUpdate.APPEARANCE } else null
@@ -945,7 +1002,7 @@ class GeneratedNodeProperties {
         "style:fontSize" -> if (component in setOf("Text", "Button", "TextField", "RichText")) { fontSize = (value as? Number)?.toDouble() ?: 15.0; GeneratedUpdate.COMPONENT } else null
         "style:fontWeight" -> if (component in setOf("Text", "Button", "TextField", "RichText")) { fontWeight = (value as? Number)?.toInt() ?: 400; GeneratedUpdate.COMPONENT } else null
         "style:maxLines" -> if (component in setOf("Text", "Button", "RichText")) { maxLines = (value as? Number)?.toInt() ?: 0; GeneratedUpdate.COMPONENT } else null
-        "style:textAlign" -> if (component in setOf("Text", "TextField", "RichText")) { textAlign = (value as? String) ?: "left"; GeneratedUpdate.COMPONENT } else null
+        "style:textAlign" -> if (component in setOf("Text", "TextField", "RichText")) { textAlign = TextAlign.fromWireName(value as? String) ?: TextAlign.LEFT; GeneratedUpdate.COMPONENT } else null
         "style:lineHeight" -> if (component in setOf("Text", "RichText")) { lineHeight = (value as? Number)?.toDouble() ?: 0.0; GeneratedUpdate.COMPONENT } else null
         "style:letterSpacing" -> if (component in setOf("Text", "TextField", "RichText")) { letterSpacing = (value as? Number)?.toDouble() ?: 0.0; GeneratedUpdate.COMPONENT } else null
         "style:color" -> if (component in setOf("Text", "Button", "TextField", "RichText")) { color = (value as? String) ?: ""; GeneratedUpdate.COMPONENT } else null
@@ -953,16 +1010,16 @@ class GeneratedNodeProperties {
         "props:url" -> if (component in setOf("Image")) { url = (value as? String) ?: ""; GeneratedUpdate.COMPONENT } else null
         "props:placeholder" -> if (component in setOf("Image", "TextField")) { placeholder = (value as? String) ?: ""; GeneratedUpdate.COMPONENT } else null
         "props:description" -> if (component in setOf("Image", "CheckBox", "Slider", "Switch")) { description = (value as? String) ?: ""; GeneratedUpdate.COMPONENT } else null
-        "props:fit" -> if (component in setOf("Image")) { fit = (value as? String) ?: "fill"; GeneratedUpdate.COMPONENT } else null
+        "props:fit" -> if (component in setOf("Image")) { fit = ImageFit.fromWireName(value as? String) ?: ImageFit.FILL; GeneratedUpdate.COMPONENT } else null
         "props:loadAction" -> if (component in setOf("Image")) { loadAction = (value as? String) ?: ""; GeneratedUpdate.NONE } else null
         "props:errorAction" -> if (component in setOf("Image")) { errorAction = (value as? String) ?: ""; GeneratedUpdate.NONE } else null
         "props:scrollBarEnable" -> if (component in setOf("List", "Scroll")) { scrollBarEnable = (value as? Boolean) ?: true; GeneratedUpdate.COMPONENT } else null
-        "props:orientation" -> if (component in setOf("List", "Scroll")) { orientation = (value as? String) ?: "vertical"; GeneratedUpdate.COMPONENT } else null
+        "props:orientation" -> if (component in setOf("List", "Scroll")) { orientation = Orientation.fromWireName(value as? String) ?: Orientation.VERTICAL; GeneratedUpdate.COMPONENT } else null
         "props:spanCount" -> if (component in setOf("List")) { spanCount = (value as? Number)?.toInt() ?: 1; GeneratedUpdate.COMPONENT } else null
         "props:label" -> if (component in setOf("CatalogBadge")) { label = (value as? String) ?: ""; GeneratedUpdate.COMPONENT } else null
         "props:checked" -> if (component in setOf("CheckBox", "Switch")) { checked = (value as? Boolean) ?: false; GeneratedUpdate.COMPONENT } else null
         "props:indeterminate" -> if (component in setOf("CheckBox")) { indeterminate = (value as? Boolean) ?: false; GeneratedUpdate.COMPONENT } else null
-        "props:shape" -> if (component in setOf("CheckBox")) { shape = (value as? String) ?: "circle"; GeneratedUpdate.COMPONENT } else null
+        "props:shape" -> if (component in setOf("CheckBox")) { shape = CheckBoxShape.fromWireName(value as? String) ?: CheckBoxShape.CIRCLE; GeneratedUpdate.COMPONENT } else null
         "props:changeAction" -> if (component in setOf("CheckBox", "Slider", "Tabs", "Switch")) { changeAction = (value as? String) ?: ""; GeneratedUpdate.COMPONENT } else null
         "style:checkedColor" -> if (component in setOf("CheckBox")) { checkedColor = (value as? String) ?: "#3077F1"; GeneratedUpdate.COMPONENT } else null
         "style:uncheckedBorderColor" -> if (component in setOf("CheckBox")) { uncheckedBorderColor = (value as? String) ?: "#CCCCCC"; GeneratedUpdate.COMPONENT } else null
@@ -970,8 +1027,8 @@ class GeneratedNodeProperties {
         "style:disabledFillColor" -> if (component in setOf("CheckBox")) { disabledFillColor = (value as? String) ?: "#F2F2F2"; GeneratedUpdate.COMPONENT } else null
         "props:thickness" -> if (component in setOf("Divider")) { thickness = (value as? Number)?.toDouble() ?: 1.0; GeneratedUpdate.COMPONENT } else null
         "props:dividerColor" -> if (component in setOf("Divider")) { dividerColor = (value as? String) ?: "#E5E5E5"; GeneratedUpdate.COMPONENT_AND_APPEARANCE } else null
-        "props:axis" -> if (component in setOf("Divider")) { axis = (value as? String) ?: "horizontal"; GeneratedUpdate.COMPONENT } else null
-        "props:dividerOrientation" -> if (component in setOf("Divider")) { dividerOrientation = (value as? String) ?: "horizontal"; GeneratedUpdate.COMPONENT } else null
+        "props:axis" -> if (component in setOf("Divider")) { axis = Orientation.fromWireName(value as? String) ?: Orientation.HORIZONTAL; GeneratedUpdate.COMPONENT } else null
+        "props:dividerOrientation" -> if (component in setOf("Divider")) { dividerOrientation = Orientation.fromWireName(value as? String) ?: Orientation.HORIZONTAL; GeneratedUpdate.COMPONENT } else null
         "props:changeEndAction" -> if (component in setOf("Slider")) { changeEndAction = (value as? String) ?: ""; GeneratedUpdate.COMPONENT } else null
         "props:step" -> if (component in setOf("Slider")) { step = parseOptionalNumber(value); GeneratedUpdate.COMPONENT } else null
         "props:max" -> if (component in setOf("Slider")) { max = (value as? Number)?.toDouble() ?: 100.0; GeneratedUpdate.COMPONENT } else null

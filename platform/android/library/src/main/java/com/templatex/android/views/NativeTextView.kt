@@ -7,13 +7,14 @@ import android.view.View
 import org.json.JSONObject
 
 internal data class TextSpec(val text: String, val fontSize: Double, val fontWeight: Int, val maxLines: Int,
-    val textAlign: String, val lineHeight: Double, val letterSpacing: Double, val color: String) {
+    val textAlign: TextAlign, val lineHeight: Double, val letterSpacing: Double, val color: String) {
     companion object {
         fun from(parameters: GeneratedTextProperties) = TextSpec(
             parameters.text, parameters.fontSize, parameters.fontWeight, parameters.maxLines,
             parameters.textAlign, parameters.lineHeight, parameters.letterSpacing, parameters.color)
         fun from(json: JSONObject) = TextSpec(json.getString("text"), json.getDouble("fontSize"),
-            json.getInt("fontWeight"), json.getInt("maxLines"), json.optString("textAlign", "left"),
+            json.getInt("fontWeight"), json.getInt("maxLines"),
+            TextAlign.fromWireName(json.optString("textAlign", "left")) ?: TextAlign.LEFT,
             json.optDouble("lineHeight", 0.0), json.optDouble("letterSpacing", 0.0), json.optString("color", ""))
     }
 }

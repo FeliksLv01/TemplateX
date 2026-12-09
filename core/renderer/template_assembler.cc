@@ -9,6 +9,12 @@ using namespace assembler_internal;
 
 namespace {
 std::atomic<uint64_t> next_instance{0};
+
+void ValidateSchemaType(const std::string& type, const char* error_prefix) {
+  if (!ParseEnum<SchemaType>(type)) {
+    Fail(error_prefix + type);
+  }
+}
 }  // namespace
 
 TemplateAssembler::Impl::Impl() : instance(++next_instance) {}
@@ -21,7 +27,7 @@ void TemplateAssembler::Impl::ValidateComponents(const DecodedTemplate& ir) cons
     Fail("template.components must be object (max 64)");
   }
   for (const auto& [name, component] : components) {
-    if (!ValidTypeName(name) || name == "Component" || FindComponent(name) ||
+    if (!ValidTypeName(name) || name == kCompositeType || FindComponent(name) ||
         IsCatalogPlatformComponent(name) || custom_components.contains(name)) {
       Fail("invalid composite component name: " + name);
     }
@@ -35,10 +41,7 @@ void TemplateAssembler::Impl::ValidateComponents(const DecodedTemplate& ir) cons
       if (!ValidTypeName(key)) {
         Fail("invalid component prop definition");
       }
-      if (type != "string" && type != "number" && type != "boolean" && type != "object" &&
-          type != "array") {
-        Fail("unsupported component prop type: " + type);
-      }
+      ValidateSchemaType(type, "unsupported component prop type: ");
     }
   }
 }
@@ -78,7 +81,7 @@ std::string TemplateAssembler::Impl::Install(TemplateAssembler& owner, DecodedTe
   if (first_load && initial_root_list_count && root->virtual_list && !root->list_items.empty()) {
     // Speculative work. A failing cell remains lazy: the normal viewport
     // request reports its error without turning a valid list load into a failure.
-    const bool horizontal = root->list_orientation == "horizontal";
+    const bool horizontal = root->orientation == Orientation::kHorizontal;
     const auto extent = horizontal ? root->layout.width : root->layout.height;
     if (extent && *extent > 0) {
       const auto limit = std::min(initial_root_list_count, root->list_items.size());
@@ -153,7 +156,7 @@ std::string TemplateAssembler::RegisterComponent(std::string_view input) {
     Keys(manifest, {"name", "props", "children", "events"});
     auto field = Field(manifest, "name");
     auto name = std::string(field ? field->AsString().value_or("") : "");
-    if (!ValidTypeName(name) || name == "Component") {
+    if (!ValidTypeName(name) || name == kCompositeType) {
       Fail("invalid custom component name");
     }
     if (FindComponent(name) || impl_->custom_components.contains(name)) {
@@ -198,10 +201,7 @@ std::string TemplateAssembler::RegisterComponent(std::string_view input) {
         Fail("invalid custom prop definition");
       }
       const auto& type = *value.As<std::string>();
-      if (type != "string" && type != "number" && type != "boolean" && type != "object" &&
-          type != "array") {
-        Fail("unsupported custom prop type: " + type);
-      }
+      ValidateSchemaType(type, "unsupported custom prop type: ");
       if (catalog_component) {
         auto expected = CatalogPlatformPropType(name, key);
         if (!expected || *expected != type) {

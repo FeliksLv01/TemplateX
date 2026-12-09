@@ -261,7 +261,7 @@ int main() {
   const auto horizontal_source = load_fixture("horizontal-list.json");
   assert(horizontal.Load(horizontal_source) == "{}");
   auto* horizontal_list = horizontal.FindElement("feed");
-  assert(horizontal_list && horizontal_list->list_orientation == "horizontal");
+  assert(horizontal_list && horizontal_list->orientation == templatex::Orientation::kHorizontal);
   assert(horizontal_list->layout.flex_direction == templatex::FlexDirection::kRow);
   const auto horizontal_window = horizontal.SetListWindow("feed", 0, 16);
   if (horizontal_window != "{}") {

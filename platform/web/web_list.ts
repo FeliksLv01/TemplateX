@@ -63,7 +63,9 @@ export class WebList {
     gap: number,
   ) {
     const metadataChanged = items !== this.items;
-    const anchor = metadataChanged ? (this.savedAnchor ?? this.anchor()) : this.anchor();
+    // Removing the previous window can clamp the DOM offset before this update runs.
+    const windowChanged = first !== this.first || count !== this.count;
+    const anchor = (metadataChanged || windowChanged ? this.savedAnchor : undefined) ?? this.anchor();
     const crossSize = horizontal ? this.host.clientHeight : this.host.clientWidth;
     const dimensionsChanged = horizontal !== this.horizontal || crossSize !== this.crossSize;
     const orientationChanged = horizontal !== this.horizontal;

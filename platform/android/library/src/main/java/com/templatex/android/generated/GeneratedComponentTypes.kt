@@ -9,7 +9,7 @@ data class GeneratedButtonProperties(
     val color: String,
     val padding: Double,
     val gap: Double,
-    val overflow: String,
+    val overflow: Overflow,
     val position: String,
     val top: Double?,
     val right: Double?,
@@ -43,7 +43,7 @@ data class GeneratedButtonProperties(
 data class GeneratedCardProperties(
     val padding: Double,
     val gap: Double,
-    val overflow: String,
+    val overflow: Overflow,
     val position: String,
     val top: Double?,
     val right: Double?,
@@ -78,7 +78,7 @@ data class GeneratedCatalogBadgeProperties(
     val label: String,
     val padding: Double,
     val gap: Double,
-    val overflow: String,
+    val overflow: Overflow,
     val position: String,
     val top: Double?,
     val right: Double?,
@@ -115,7 +115,7 @@ data class CatalogBadgeProps(
 data class GeneratedCatalogContainerProperties(
     val padding: Double,
     val gap: Double,
-    val overflow: String,
+    val overflow: Overflow,
     val position: String,
     val top: Double?,
     val right: Double?,
@@ -151,7 +151,7 @@ data class GeneratedCheckBoxProperties(
     val checked: Boolean,
     val indeterminate: Boolean,
     val disabled: Boolean,
-    val shape: String,
+    val shape: CheckBoxShape,
     val description: String,
     val changeAction: String,
     val checkedColor: String,
@@ -160,7 +160,7 @@ data class GeneratedCheckBoxProperties(
     val disabledFillColor: String,
     val padding: Double,
     val gap: Double,
-    val overflow: String,
+    val overflow: Overflow,
     val position: String,
     val top: Double?,
     val right: Double?,
@@ -194,7 +194,7 @@ data class GeneratedCheckBoxProperties(
 data class GeneratedColumnProperties(
     val padding: Double,
     val gap: Double,
-    val overflow: String,
+    val overflow: Overflow,
     val position: String,
     val top: Double?,
     val right: Double?,
@@ -226,13 +226,13 @@ data class GeneratedColumnProperties(
     val boxShadow: List<ShadowLayer>?
 )
 data class GeneratedDividerProperties(
-    val axis: String,
-    val orientation: String,
+    val axis: Orientation,
+    val orientation: Orientation,
     val thickness: Double,
     val color: String,
     val padding: Double,
     val gap: Double,
-    val overflow: String,
+    val overflow: Overflow,
     val position: String,
     val top: Double?,
     val right: Double?,
@@ -267,12 +267,12 @@ data class GeneratedImageProperties(
     val url: String,
     val placeholder: String,
     val description: String,
-    val fit: String,
+    val fit: ImageFit,
     val loadAction: String,
     val errorAction: String,
     val padding: Double,
     val gap: Double,
-    val overflow: String,
+    val overflow: Overflow,
     val position: String,
     val top: Double?,
     val right: Double?,
@@ -304,12 +304,12 @@ data class GeneratedImageProperties(
     val boxShadow: List<ShadowLayer>?
 )
 data class GeneratedListProperties(
-    val orientation: String,
+    val orientation: Orientation,
     val scrollBarEnable: Boolean,
     val spanCount: Int,
     val padding: Double,
     val gap: Double,
-    val overflow: String,
+    val overflow: Overflow,
     val position: String,
     val top: Double?,
     val right: Double?,
@@ -345,13 +345,13 @@ data class GeneratedRichTextProperties(
     val fontSize: Double,
     val fontWeight: Int,
     val maxLines: Int,
-    val textAlign: String,
+    val textAlign: TextAlign,
     val lineHeight: Double,
     val letterSpacing: Double,
     val color: String,
     val padding: Double,
     val gap: Double,
-    val overflow: String,
+    val overflow: Overflow,
     val position: String,
     val top: Double?,
     val right: Double?,
@@ -385,7 +385,7 @@ data class GeneratedRichTextProperties(
 data class GeneratedRowProperties(
     val padding: Double,
     val gap: Double,
-    val overflow: String,
+    val overflow: Overflow,
     val position: String,
     val top: Double?,
     val right: Double?,
@@ -417,11 +417,11 @@ data class GeneratedRowProperties(
     val boxShadow: List<ShadowLayer>?
 )
 data class GeneratedScrollProperties(
-    val orientation: String,
+    val orientation: Orientation,
     val scrollBarEnable: Boolean,
     val padding: Double,
     val gap: Double,
-    val overflow: String,
+    val overflow: Overflow,
     val position: String,
     val top: Double?,
     val right: Double?,
@@ -466,7 +466,7 @@ data class GeneratedSliderProperties(
     val thumbColor: String,
     val padding: Double,
     val gap: Double,
-    val overflow: String,
+    val overflow: Overflow,
     val position: String,
     val top: Double?,
     val right: Double?,
@@ -507,7 +507,7 @@ data class GeneratedSwitchProperties(
     val thumbColor: String,
     val padding: Double,
     val gap: Double,
-    val overflow: String,
+    val overflow: Overflow,
     val position: String,
     val top: Double?,
     val right: Double?,
@@ -548,7 +548,7 @@ data class GeneratedTabsProperties(
     val inactiveTextColor: String,
     val padding: Double,
     val gap: Double,
-    val overflow: String,
+    val overflow: Overflow,
     val position: String,
     val top: Double?,
     val right: Double?,
@@ -584,13 +584,13 @@ data class GeneratedTextProperties(
     val fontSize: Double,
     val fontWeight: Int,
     val maxLines: Int,
-    val textAlign: String,
+    val textAlign: TextAlign,
     val lineHeight: Double,
     val letterSpacing: Double,
     val color: String,
     val padding: Double,
     val gap: Double,
-    val overflow: String,
+    val overflow: Overflow,
     val position: String,
     val top: Double?,
     val right: Double?,
@@ -630,11 +630,11 @@ data class GeneratedTextFieldProperties(
     val fontSize: Double,
     val fontWeight: Int,
     val color: String,
-    val textAlign: String,
+    val textAlign: TextAlign,
     val letterSpacing: Double,
     val padding: Double,
     val gap: Double,
-    val overflow: String,
+    val overflow: Overflow,
     val position: String,
     val top: Double?,
     val right: Double?,
@@ -668,7 +668,7 @@ data class GeneratedTextFieldProperties(
 data class GeneratedViewProperties(
     val padding: Double,
     val gap: Double,
-    val overflow: String,
+    val overflow: Overflow,
     val position: String,
     val top: Double?,
     val right: Double?,
@@ -699,3 +699,57 @@ data class GeneratedViewProperties(
     val borderLeftStyle: String?,
     val boxShadow: List<ShadowLayer>?
 )
+
+enum class Orientation(val wireName: String) {
+    VERTICAL("vertical"),
+    HORIZONTAL("horizontal"),
+    ;
+
+    companion object {
+        fun fromWireName(name: String?): Orientation? = values().firstOrNull { it.wireName == name }
+    }
+}
+
+enum class Overflow(val wireName: String) {
+    HIDDEN("hidden"),
+    VISIBLE("visible"),
+    ;
+
+    companion object {
+        fun fromWireName(name: String?): Overflow? = values().firstOrNull { it.wireName == name }
+    }
+}
+
+enum class CheckBoxShape(val wireName: String) {
+    CIRCLE("circle"),
+    SQUARE("square"),
+    ;
+
+    companion object {
+        fun fromWireName(name: String?): CheckBoxShape? = values().firstOrNull { it.wireName == name }
+    }
+}
+
+enum class ImageFit(val wireName: String) {
+    FILL("fill"),
+    CONTAIN("contain"),
+    COVER("cover"),
+    NONE("none"),
+    SCALE_DOWN("scaleDown"),
+    ;
+
+    companion object {
+        fun fromWireName(name: String?): ImageFit? = values().firstOrNull { it.wireName == name }
+    }
+}
+
+enum class TextAlign(val wireName: String) {
+    LEFT("left"),
+    CENTER("center"),
+    RIGHT("right"),
+    ;
+
+    companion object {
+        fun fromWireName(name: String?): TextAlign? = values().firstOrNull { it.wireName == name }
+    }
+}

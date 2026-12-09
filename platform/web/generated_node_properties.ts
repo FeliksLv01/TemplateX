@@ -10,6 +10,7 @@ import {
   type CornerRadius,
   type ShadowLayer,
 } from './appearance_values';
+import type { Orientation, Overflow, CheckBoxShape, ImageFit, TextAlign } from '../../catalog/shared/types';
 
 export type GeneratedUpdate = 'none' | 'component' | 'appearance' | 'interaction' | 'componentAndAppearance';
 function propertySlot(component: string, domain: string, name: string) {
@@ -76,7 +77,7 @@ export interface GeneratedNodeProperties {
   left: number | null;
   display: string;
   opacity: number;
-  overflow: string;
+  overflow: Overflow;
   backgroundColor: string;
   borderRadius: CornerRadius[] | null;
   borderTopLeftRadius: CornerRadius | null;
@@ -103,7 +104,7 @@ export interface GeneratedNodeProperties {
   fontSize: number;
   fontWeight: number;
   maxLines: number;
-  textAlign: string;
+  textAlign: TextAlign;
   lineHeight: number;
   letterSpacing: number;
   color: string;
@@ -111,16 +112,16 @@ export interface GeneratedNodeProperties {
   url: string;
   placeholder: string;
   description: string;
-  fit: string;
+  fit: ImageFit;
   loadAction: string;
   errorAction: string;
   scrollBarEnable: boolean;
-  orientation: string;
+  orientation: Orientation;
   spanCount: number;
   label: string;
   checked: boolean;
   indeterminate: boolean;
-  shape: string;
+  shape: CheckBoxShape;
   changeAction: string;
   checkedColor: string;
   uncheckedBorderColor: string;
@@ -128,8 +129,8 @@ export interface GeneratedNodeProperties {
   disabledFillColor: string;
   thickness: number;
   dividerColor: string;
-  axis: string;
-  dividerOrientation: string;
+  axis: Orientation;
+  dividerOrientation: Orientation;
   changeEndAction: string;
   step: number | null;
   max: number;
@@ -2207,7 +2208,10 @@ export function applyGeneratedNodeProperty(
       )
         return null;
       return {
-        properties: { ...current, overflow: typeof value === 'string' ? (value as string) : 'hidden' },
+        properties: {
+          ...current,
+          overflow: typeof value === 'string' && ['hidden', 'visible'].includes(value) ? (value as Overflow) : 'hidden',
+        },
         update: 'appearance',
       };
     case 'style:backgroundColor':
@@ -2823,7 +2827,11 @@ export function applyGeneratedNodeProperty(
     case 'style:textAlign':
       if (!['Text', 'TextField', 'RichText'].includes(component)) return null;
       return {
-        properties: { ...current, textAlign: typeof value === 'string' ? (value as string) : 'left' },
+        properties: {
+          ...current,
+          textAlign:
+            typeof value === 'string' && ['left', 'center', 'right'].includes(value) ? (value as TextAlign) : 'left',
+        },
         update: 'component',
       };
     case 'style:lineHeight':
@@ -2877,7 +2885,13 @@ export function applyGeneratedNodeProperty(
     case 'props:fit':
       if (!['Image'].includes(component)) return null;
       return {
-        properties: { ...current, fit: typeof value === 'string' ? (value as string) : 'fill' },
+        properties: {
+          ...current,
+          fit:
+            typeof value === 'string' && ['fill', 'contain', 'cover', 'none', 'scaleDown'].includes(value)
+              ? (value as ImageFit)
+              : 'fill',
+        },
         update: 'component',
       };
     case 'props:loadAction':
@@ -2901,7 +2915,13 @@ export function applyGeneratedNodeProperty(
     case 'props:orientation':
       if (!['List', 'Scroll'].includes(component)) return null;
       return {
-        properties: { ...current, orientation: typeof value === 'string' ? (value as string) : 'vertical' },
+        properties: {
+          ...current,
+          orientation:
+            typeof value === 'string' && ['vertical', 'horizontal'].includes(value)
+              ? (value as Orientation)
+              : 'vertical',
+        },
         update: 'component',
       };
     case 'props:spanCount':
@@ -2934,7 +2954,11 @@ export function applyGeneratedNodeProperty(
     case 'props:shape':
       if (!['CheckBox'].includes(component)) return null;
       return {
-        properties: { ...current, shape: typeof value === 'string' ? (value as string) : 'circle' },
+        properties: {
+          ...current,
+          shape:
+            typeof value === 'string' && ['circle', 'square'].includes(value) ? (value as CheckBoxShape) : 'circle',
+        },
         update: 'component',
       };
     case 'props:changeAction':
@@ -2985,13 +3009,25 @@ export function applyGeneratedNodeProperty(
     case 'props:axis':
       if (!['Divider'].includes(component)) return null;
       return {
-        properties: { ...current, axis: typeof value === 'string' ? (value as string) : 'horizontal' },
+        properties: {
+          ...current,
+          axis:
+            typeof value === 'string' && ['vertical', 'horizontal'].includes(value)
+              ? (value as Orientation)
+              : 'horizontal',
+        },
         update: 'component',
       };
     case 'props:dividerOrientation':
       if (!['Divider'].includes(component)) return null;
       return {
-        properties: { ...current, dividerOrientation: typeof value === 'string' ? (value as string) : 'horizontal' },
+        properties: {
+          ...current,
+          dividerOrientation:
+            typeof value === 'string' && ['vertical', 'horizontal'].includes(value)
+              ? (value as Orientation)
+              : 'horizontal',
+        },
         update: 'component',
       };
     case 'props:changeEndAction':

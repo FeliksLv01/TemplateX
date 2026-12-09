@@ -6,13 +6,19 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
+
+#include "core/base/string_enum.h"
 
 namespace templatex {
 
 enum class ComponentType : uint8_t {
 #include "core/component/generated_component_types.inc"
 };
+
+// Closed property vocabularies generated from catalog/shared/types.ts.
+#include "core/component/generated_enums.inc"
 
 enum class MeasureMode { kUndefined = 0, kExactly = 1, kAtMost = 2 };
 
@@ -26,6 +32,11 @@ using MeasureFunction = std::function<MeasuredSize(float, MeasureMode, float, Me
 enum class FlexDirection {
   kColumn,
   kRow,
+};
+
+template <>
+struct EnumNames<FlexDirection> {
+  static constexpr std::array<std::string_view, 2> kNames = {"column", "row"};
 };
 
 struct LayoutStyle final {

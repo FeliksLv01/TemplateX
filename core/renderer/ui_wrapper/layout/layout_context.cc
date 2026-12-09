@@ -113,9 +113,9 @@ Status PrepareTextMeasure(const ElementData& data, ComponentNode& node, TXTypedT
   }
   if (typed) {
     const bool field = data.type == ComponentType::kTextField;
-    const uint8_t alignment = data.text_align == "center"  ? TXTextCenter
-                              : data.text_align == "right" ? TXTextRight
-                                                           : TXTextLeft;
+    const uint8_t alignment = data.text_align == TextAlign::kCenter  ? TXTextCenter
+                              : data.text_align == TextAlign::kRight ? TXTextRight
+                                                                     : TXTextLeft;
     const bool rich = data.type == ComponentType::kRichText;
     text_input = std::make_shared<TextMeasureInput>(
         TextMeasureInput{rich    ? EncodeRichSpansJson(data)
@@ -153,7 +153,7 @@ Status PrepareLayoutNode(YogaLayoutEngine& engine, const painting::LayoutNodes& 
       node.layout.absolute = true;
       node.layout.inset = {bar_h, 0.0f, 0.0f, 0.0f};
     } else if (parent_data.type == ComponentType::kList && parent_data.span_count > 1 &&
-               parent_data.list_orientation == "vertical" && !node.layout.width) {
+               parent_data.orientation == Orientation::kVertical && !node.layout.width) {
       node.layout.width = ComputeWaterfallWidth(parent_data, id, requested_width);
     }
   }
@@ -263,12 +263,12 @@ Status LayoutContext::Apply(const MutationBatch& mutations) {
                      if (!status.ok()) {
                        return status;
                      }
-                     if (impl_->collect_painting) {
-                       painting::RecordPaintProperty(*node, op);
-                     }
                      const auto* property = FindProperty(node->data.type, op.domain, op.name);
+                     if (impl_->collect_painting) {
+                       painting::RecordPaintProperty(*node, op, property);
+                     }
                      if ((property && AffectsLayout(property->scope)) ||
-                         (op.domain == PropertyDomain::kStyle && op.name == "flexDirection")) {
+                         FindInternalProperty(op.domain, op.name) == InternalProperty::kFlexDirection) {
                        needs_layout = true;
                        dirty.insert(op.id);
                      }
