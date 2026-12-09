@@ -255,7 +255,10 @@ export class TemplateAssembler {
   private root: TreeNode | null = null;
   private themeReferences = new Map<string, ThemeReference>();
   private compiled = new Map<string, ReturnType<typeof compileExpression>>();
-  private customs = new Map<string, { props: Record<string, string>; children: boolean; catalog: boolean }>();
+  private customs = new Map<
+    string,
+    { props: Record<string, string>; events: Set<string>; children: boolean; catalog: boolean }
+  >();
   private events = new Map<string, EventBinding>();
   private handles = new Map<string, string>();
   private sequence = 0;
@@ -269,7 +272,7 @@ export class TemplateAssembler {
   register(manifest: unknown) {
     if (this.definition) throw Error('register components before load');
     if (!object(manifest)) throw Error('expected object');
-    allowed(manifest, ['name', 'props', 'children']);
+    allowed(manifest, ['name', 'props', 'children', 'events']);
     const name = manifest.name;
     if (
       typeof name !== 'string' ||
@@ -287,7 +290,6 @@ export class TemplateAssembler {
     const expected = catalog?.props;
     if (catalog && (manifest.children ?? false) !== catalog.children)
       throw Error(`catalog component children mismatch: ${name}`);
-    if (!catalog && manifest.children) throw Error('dynamic custom components cannot have children');
     if (
       expected &&
       (Object.keys(expected).length !== Object.keys(manifest.props).length ||
@@ -297,9 +299,19 @@ export class TemplateAssembler {
     for (const [key, type] of Object.entries(manifest.props))
       if (!validName(key) || !['string', 'number', 'boolean', 'object', 'array'].includes(type as string))
         throw Error('invalid custom prop definition');
+    const events = new Set<string>();
+    if (manifest.events !== undefined) {
+      if (!Array.isArray(manifest.events) || manifest.events.length > 32)
+        throw Error('custom component events must be array (max 32)');
+      for (const entry of manifest.events) {
+        if (typeof entry !== 'string' || !validName(entry)) throw Error('invalid custom event name');
+        events.add(entry);
+      }
+    }
     this.customs.set(name, {
       props: manifest.props as Record<string, string>,
-      children: catalog?.children ?? false,
+      events,
+      children: catalog ? catalog.children : !!manifest.children,
       catalog: !!catalog,
     });
   }
@@ -559,7 +571,17 @@ export class TemplateAssembler {
   }
   dispatch(handle: string, payload: unknown = {}, hostAction?: (action: HostAction) => void): Mutation[] {
     if (!this.root) throw Error('no template loaded');
-    const binding = this.events.get(handle);
+    let resolvedHandle = handle;
+    if (handle.startsWith('custom:')) {
+      const rest = handle.slice(7);
+      const colon = rest.lastIndexOf(':');
+      if (colon <= 0 || colon + 1 >= rest.length) throw Error('invalid custom event handle');
+      const key = `${rest.slice(0, colon)}#${rest.slice(colon + 1)}`;
+      const found = this.handles.get(key);
+      if (!found) return [];
+      resolvedHandle = found;
+    }
+    const binding = this.events.get(resolvedHandle);
     if (!binding) throw Error('stale, disabled or unknown event handle');
     if (!object(payload)) throw Error('event payload must be object');
     const path: TreeNode[] = [];
@@ -962,30 +984,27 @@ export class TemplateAssembler {
           style[key] = value;
         }
       }
-      if (
-        this.customs.has(type) &&
-        !this.customs.get(type)?.children &&
-        style.height === undefined &&
-        style.aspectRatio === undefined
-      )
-        throw Error(`${id} custom component requires style.height or style.aspectRatio`);
       let event = '';
       if (def.events !== undefined) {
         if (!object(def.events)) throw Error('expected object');
-        allowed(def.events, ['press', 'load', 'error', 'input', 'change', 'changeEnd']);
-        for (const name of ['press', 'load', 'error', 'input', 'change', 'changeEnd']) {
+        const customDef = this.customs.get(type);
+        const allowedEvents = customDef
+          ? ['press', ...customDef.events]
+          : ['press', 'load', 'error', 'input', 'change', 'changeEnd'];
+        allowed(def.events, allowedEvents);
+        for (const name of Object.keys(def.events)) {
           const action = def.events[name];
           if (!action) continue;
-          if (
-            (['CheckBox', 'Switch', 'Slider'].includes(type) && !['change', 'changeEnd'].includes(name)) ||
-            (name === 'change' && !['CheckBox', 'Switch', 'Slider', 'Tabs'].includes(type)) ||
-            (name === 'changeEnd' && type !== 'Slider')
-          )
-            throw Error(`${id}.events.${name} is unsupported`);
-          if ((name === 'input' && type !== 'TextField') || (['load', 'error'].includes(name) && type !== 'Image'))
-            throw Error(`${id}.events.${name} is unsupported`);
-          if (this.customs.has(type) && !this.customs.get(type)?.catalog)
-            throw Error(`${id}.events.${name} is unsupported`);
+          if (!customDef) {
+            if (
+              (['CheckBox', 'Switch', 'Slider'].includes(type) && !['change', 'changeEnd'].includes(name)) ||
+              (name === 'change' && !['CheckBox', 'Switch', 'Slider', 'Tabs'].includes(type)) ||
+              (name === 'changeEnd' && type !== 'Slider')
+            )
+              throw Error(`${id}.events.${name} is unsupported`);
+            if ((name === 'input' && type !== 'TextField') || (['load', 'error'].includes(name) && type !== 'Image'))
+              throw Error(`${id}.events.${name} is unsupported`);
+          }
           if (!object(action)) throw Error('expected object');
           allowed(
             action,
@@ -1020,7 +1039,7 @@ export class TemplateAssembler {
           };
           if (!props.disabled || name !== 'press') this.events.set(handle, binding);
           if (name === 'press') event = handle;
-          else
+          else if (!customDef)
             props[
               name === 'changeEnd'
                 ? 'changeEndAction'

@@ -3,7 +3,10 @@ import type { ComponentType } from 'react';
 import { TemplateEngine, type RenderNode, type NodeStore } from './template_engine';
 import { ComponentRegistry } from './component_registry';
 
-export type CustomRenderer = ComponentType<{ node: RenderNode }>;
+export type CustomRenderer = ComponentType<{
+  node: RenderNode;
+  emitEvent?: (name: string, payload?: Record<string, unknown>) => void;
+}>;
 
 // Internal assembly; application hosts use TemplateView.
 export class TemplateRender {
@@ -44,7 +47,7 @@ export class TemplateRender {
       },
     );
     try {
-      this.registry = registry?.fork(this.engine) ?? new ComponentRegistry<CustomRenderer>();
+      this.registry = (registry ?? new ComponentRegistry<CustomRenderer>()).fork(this.engine, ServiceCenter.components);
       if (startupError) throw new Error(startupError);
       starting = false;
     } catch (failure) {

@@ -2,12 +2,26 @@ package com.templatex.android
 
 import android.content.Context
 import android.view.View
+import android.view.ViewGroup
 import org.json.JSONObject
 
-class TemplateComponentRegistry(private val runtime: TemplateEngine) {
+class TemplateComponentRegistry(private val runtime: TemplateEngine? = null) {
     interface Factory {
         fun create(context: Context, node: JSONObject): View
         fun update(view: View, node: JSONObject)
+
+        fun update(
+            view: View,
+            node: JSONObject,
+            changedProps: Set<String>,
+            emitEvent: (String, JSONObject) -> Unit,
+        ) {
+            update(view, node)
+        }
+
+        fun destroy(view: View) {}
+
+        fun childContainer(view: View): ViewGroup? = view as? ViewGroup
     }
 
     interface CatalogFactory {
@@ -17,12 +31,14 @@ class TemplateComponentRegistry(private val runtime: TemplateEngine) {
 
     private val factories = mutableMapOf<String, Factory>()
     private val catalogFactories = mutableMapOf<String, CatalogFactory>()
+    private val manifests = linkedMapOf<String, String>()
 
     fun register(manifest: String, factory: Factory) {
         val name = JSONObject(manifest).getString("name")
         require(name.isNotEmpty() && name !in factories) { "Invalid or duplicate custom component name" }
         factories[name] = factory
-        runtime.registerComponent(manifest)
+        manifests[name] = manifest
+        runtime?.registerComponent(manifest)
     }
 
     fun registerCatalog(name: String, factory: Factory) {
@@ -35,8 +51,21 @@ class TemplateComponentRegistry(private val runtime: TemplateEngine) {
         val manifest = GeneratedCatalogManifest.value(name)
             ?: error("Unknown catalog platform component: $name")
         require(name !in catalogFactories && name !in factories) { "Duplicate catalog platform component: $name" }
-        runtime.registerComponent(manifest)
+        manifests[name] = manifest
+        runtime?.registerComponent(manifest)
         catalogFactories[name] = factory
+    }
+
+    internal fun installInto(target: TemplateComponentRegistry) {
+        for ((name, manifest) in manifests) {
+            if (target.supports(name)) continue
+            val catalogFactory = catalogFactories[name]
+            if (catalogFactory != null) {
+                target.registerCatalog(name, catalogFactory)
+            } else {
+                factories[name]?.let { target.register(manifest, it) }
+            }
+        }
     }
 
     fun supports(type: String): Boolean = factories.containsKey(type) || catalogFactories.containsKey(type)
@@ -50,10 +79,24 @@ class TemplateComponentRegistry(private val runtime: TemplateEngine) {
         else create(context, node.componentInput())
     }
 
-    internal fun update(view: View, node: RenderNode) {
+    internal fun update(
+        view: View,
+        node: RenderNode,
+        changedProps: Set<String> = emptySet(),
+        emitEvent: (String, JSONObject) -> Unit = { _, _ -> },
+    ) {
         val props = txCatalogProps(node.type, node.typed)
         if (props != null && catalogFactories[node.type] != null) {
             catalogFactories.getValue(node.type).update(view, props)
-        } else update(view, node.componentInput())
+        } else {
+            factories[node.type]?.update(view, node.componentInput(), changedProps, emitEvent)
+        }
     }
+
+    internal fun destroy(view: View, type: String) {
+        factories[type]?.destroy(view)
+    }
+
+    internal fun childContainer(view: View, type: String): ViewGroup? =
+        factories[type]?.childContainer(view) ?: (view as? ViewGroup)
 }

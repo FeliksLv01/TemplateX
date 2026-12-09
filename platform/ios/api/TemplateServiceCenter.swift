@@ -29,8 +29,17 @@ public final class TemplateServiceCenter {
     public private(set) var imageLoader: (any TemplateImageLoader)?
     public private(set) var logger: (any TemplateLogService)?
     public private(set) var monitor: (any TemplateMonitorService)?
+    public private(set) var components = TemplateComponentRegistry()
 
     public func register(imageLoader: (any TemplateImageLoader)?) { self.imageLoader = imageLoader }
+
+    public func register(component manifest: String, factory: TemplateComponentRegistry.Factory) throws {
+        try components.register(manifest, factory: factory)
+    }
+
+    public func register(components: TemplateComponentRegistry) {
+        self.components = components
+    }
 
     @discardableResult
     public func register(logger: (any TemplateLogService)?) -> Bool {
@@ -50,6 +59,7 @@ public final class TemplateServiceCenter {
     public func reset() {
         imageLoader = nil
         monitor = nil
+        components = TemplateComponentRegistry()
         register(logger: nil)
     }
 }

@@ -1,6 +1,6 @@
 import Foundation
 
-public enum TemplateJSONValue: Decodable {
+public enum TemplateJSONValue: Decodable, Equatable {
     case string(String)
     case number(Double)
     case boolean(Bool)

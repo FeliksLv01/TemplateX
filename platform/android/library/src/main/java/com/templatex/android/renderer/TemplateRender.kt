@@ -46,6 +46,7 @@ internal class TemplateRender(host: FrameLayout, imageLoader: TemplateImageLoade
     }
 
     init {
+        TemplateServiceCenter.components.installInto(engine.components)
         engine.onParcel = { operations ->
             if (!isClosed) {
                 renderer.apply(operations)

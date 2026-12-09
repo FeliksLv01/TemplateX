@@ -99,7 +99,22 @@ std::string TemplateAssembler::Dispatch(std::string_view handle, std::string_vie
       *host_actions = std::move(batch);
       return "{}";
     }
-    auto i = impl_->current.events.find(std::string(handle));
+    std::string resolved_handle(handle);
+    if (handle.starts_with("custom:")) {
+      auto rest = handle.substr(7);
+      auto colon = rest.rfind(':');
+      if (colon == std::string_view::npos || colon == 0 || colon + 1 >= rest.size()) {
+        Fail("invalid custom event handle");
+      }
+      const auto key =
+          std::string(rest.substr(0, colon)) + "/" + std::string(rest.substr(colon + 1)) + "/";
+      auto found = impl_->current.handles.find(key);
+      if (found == impl_->current.handles.end()) {
+        return "{}";
+      }
+      resolved_handle = found->second;
+    }
+    auto i = impl_->current.events.find(resolved_handle);
     if (i == impl_->current.events.end()) {
       Fail("stale, disabled or unknown event handle");
     }
@@ -130,7 +145,7 @@ std::string TemplateAssembler::Dispatch(std::string_view handle, std::string_vie
       if (!index || !index->Is<double>() || !std::isfinite(*index->As<double>())) {
         Fail("tabs payload.index must be a number");
       }
-    } else if (target_binding.name == "change") {
+    } else if (target->type != ComponentType::kCustom && target_binding.name == "change") {
       if (target->disabled) {
         Fail("change target is disabled");
       }
@@ -143,10 +158,11 @@ std::string TemplateAssembler::Dispatch(std::string_view handle, std::string_vie
         Fail("change payload.indeterminate must be boolean");
       }
     }
-    if (target_binding.name == "input" && (target->disabled || target->read_only)) {
+    if (target->type != ComponentType::kCustom && target_binding.name == "input" &&
+        (target->disabled || target->read_only)) {
       Fail("input target is disabled or read-only");
     }
-    if (target_binding.name == "input") {
+    if (target->type != ComponentType::kCustom && target_binding.name == "input") {
       auto value = Field(event_payload, "value");
       if (!value || !value->Is<std::string>()) {
         Fail("input payload.value must be string");
@@ -221,7 +237,7 @@ std::string TemplateAssembler::Dispatch(std::string_view handle, std::string_vie
         stopped = invoke(path[n], false, "bubble");
       }
     } else {
-      invoke(std::string(handle), false, "target");
+      invoke(resolved_handle, false, "target");
     }
     flush();
     if (!actions.empty()) {

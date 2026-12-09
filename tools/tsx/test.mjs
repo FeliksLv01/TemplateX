@@ -90,7 +90,67 @@ try {
   reject('return <Text style={{ fontSze: 18 }} />;', /error TS.*fontSze/);
   reject('return <Text text={`¥${data.price}`} />;', /must be strings/);
   reject('return <Text text={fetch("x")} />;', /negative\.tsx:3:\d+: Unsupported call fetch/, ['--no-typecheck']);
-  console.log('TSX examples, native binaries, lowering assertions and negative diagnostics passed.');
+
+  // External native component declaration via .d.ts + --emit-manifest + TXB1 compilation.
+  const externalDts = join(temp, 'native-components.d.ts');
+  writeFileSync(
+    externalDts,
+    [
+      "import type { BaseStyle, Element, EventConfig, GestureConfig } from 'templatex';",
+      'export declare function VideoPlayer(props: {',
+      '  id?: string;',
+      '  src: string;',
+      '  muted?: boolean;',
+      '  style?: BaseStyle;',
+      '  onEnded?: EventConfig;',
+      '  onPress?: GestureConfig;',
+      '  children?: Element;',
+      '}): Element;',
+    ].join('\n') + '\n',
+  );
+  const externalTsx = join(temp, 'video-card.tsx');
+  writeFileSync(
+    externalTsx,
+    [
+      "import { Props, Text, View, set } from 'templatex';",
+      "import { VideoPlayer } from './native-components';",
+      'export default function VideoCard({ data }: Props<{ url: string; muted: boolean; status: string }>) {',
+      '  return (',
+      '    <View id="root">',
+      '      <VideoPlayer',
+      '        id="player"',
+      '        src={data.url}',
+      '        muted={data.muted}',
+      '        style={{ flexGrow: 1 }}',
+      '        onEnded={set({ status: "done" })}',
+      '      >',
+      '        <Text id="overlay" text={data.status} />',
+      '      </VideoPlayer>',
+      '    </View>',
+      '  );',
+      '}',
+    ].join('\n') + '\n',
+  );
+  const externalJson = join(temp, 'video-card.json');
+  const externalTxb = join(temp, 'video-card.txb');
+  const externalManifest = join(temp, 'video-card.manifest.json');
+  execFileSync(
+    process.execPath,
+    [cli, externalTsx, '-o', externalJson, '--txb', externalTxb, '--emit-manifest', externalManifest],
+    { stdio: 'inherit' },
+  );
+  const parsedExternal = JSON.parse(readFileSync(externalJson, 'utf8'));
+  const playerNode = parsedExternal.template.root.children[0];
+  assert.equal(playerNode.type, 'VideoPlayer');
+  assert.equal(playerNode.props.src, '${data.url}');
+  assert.equal(playerNode.events.ended.action, 'set');
+  assert.equal(playerNode.children.length, 1);
+  const manifests = JSON.parse(readFileSync(externalManifest, 'utf8'));
+  assert.deepEqual(manifests, [
+    { name: 'VideoPlayer', props: { src: 'string', muted: 'boolean' }, children: true, events: ['ended'] },
+  ]);
+
+  console.log('TSX examples, external .d.ts components, native binaries, lowering assertions and negative diagnostics passed.');
 } finally {
   rmSync(temp, { recursive: true, force: true });
 }

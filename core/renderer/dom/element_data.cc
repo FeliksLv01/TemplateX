@@ -468,8 +468,7 @@ Value::Object ElementData::Style() const { return Snapshot(*this, PropertyDomain
 
 Status ElementData::ApplyProperty(PropertyDomain domain, std::string_view name,
                                   const std::optional<Value>& value) {
-  if (domain == PropertyDomain::kProps && name == "longPressAction" &&
-      (type != ComponentType::kCustom || IsCatalogPlatformComponent(custom_type))) {
+  if (domain == PropertyDomain::kProps && name == "longPressAction") {
     if (value && !value->Is<std::string>()) {
       return Status::InvalidArgument("invalid long press handle");
     }

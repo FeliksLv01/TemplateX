@@ -7,6 +7,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.widget.Button
 import org.json.JSONObject
 import kotlin.math.roundToInt
@@ -158,11 +159,57 @@ private class CardComponent(node: RenderNode, border: BorderDrawable) : Componen
     override fun makeView(context: Context, runtime: TemplateEngine, imageLoader: TemplateImageLoader): View = NativeCardView(context)
 }
 
-private class CustomComponent(node: RenderNode, border: BorderDrawable) : Component(node, border) {
-    override fun makeView(context: Context, runtime: TemplateEngine, imageLoader: TemplateImageLoader): View =
-        runtime.components.create(context, node) ?: error("Missing native component: ${node.type}")
+internal class CustomComponent(node: RenderNode, border: BorderDrawable) : Component(node, border) {
+    var onCustomEvent: ((String, JSONObject) -> Unit)? = null
+
+    private var previousProps = mutableMapOf<String, Any?>()
+    private var components: TemplateComponentRegistry? = null
+
+    override val childContainer: ViewGroup?
+        get() = view?.let { components?.childContainer(it, node.type) } ?: (view as? ViewGroup)
+
+    override fun makeView(context: Context, runtime: TemplateEngine, imageLoader: TemplateImageLoader): View {
+        components = runtime.components
+        previousProps = snapshotProps(node.props)
+        return runtime.components.create(context, node) ?: error("Missing native component: ${node.type}")
+    }
 
     override fun updateComponent(runtime: TemplateEngine) {
-        view?.let { runtime.components.update(it, node) }
+        val currentView = view ?: return
+        components = runtime.components
+        val currentProps = snapshotProps(node.props)
+        val changedProps = diffProps(previousProps, currentProps)
+        previousProps = currentProps
+        runtime.components.update(currentView, node, changedProps) { eventName, payload ->
+            onCustomEvent?.invoke(eventName, payload)
+        }
+    }
+
+    override fun release() {
+        view?.let { components?.destroy(it, node.type) }
+        onCustomEvent = null
+        previousProps.clear()
+        super.release()
+    }
+
+    private fun snapshotProps(source: JSONObject): MutableMap<String, Any?> {
+        val copy = mutableMapOf<String, Any?>()
+        val keys = source.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            copy[key] = source.opt(key)
+        }
+        return copy
+    }
+
+    private fun diffProps(previous: Map<String, Any?>, current: Map<String, Any?>): Set<String> {
+        val changed = mutableSetOf<String>()
+        for ((key, value) in current) {
+            if (previous[key]?.toString() != value?.toString()) changed.add(key)
+        }
+        for (key in previous.keys) {
+            if (key !in current) changed.add(key)
+        }
+        return changed
     }
 }

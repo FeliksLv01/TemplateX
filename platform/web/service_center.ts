@@ -1,4 +1,5 @@
 import { browserImageLoader, type ImageLoader } from './image_loader';
+import { ComponentRegistry, type ComponentManifest } from './component_registry';
 import type { LogLevel } from './template_engine';
 
 export interface LogService {
@@ -21,6 +22,7 @@ export const ServiceCenter = {
   imageLoader: browserImageLoader,
   logger: null as LogService | null,
   monitor: null as MonitorService | null,
+  components: new ComponentRegistry<any>(),
   registerImageLoader(loader: ImageLoader | null) {
     this.imageLoader = loader ?? browserImageLoader;
   },
@@ -30,10 +32,17 @@ export const ServiceCenter = {
   registerMonitor(monitor: MonitorService | null) {
     this.monitor = monitor;
   },
+  registerComponent<Renderer>(manifest: ComponentManifest, renderer: Renderer) {
+    this.components.define(manifest, renderer);
+  },
+  registerComponents<Renderer>(registry: ComponentRegistry<Renderer>) {
+    this.components = registry;
+  },
   reset() {
     this.imageLoader = browserImageLoader;
     this.logger = null;
     this.monitor = null;
+    this.components = new ComponentRegistry<any>();
   },
 };
 

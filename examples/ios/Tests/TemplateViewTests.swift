@@ -626,4 +626,82 @@ extension TemplateViewTests {
         await committed(view) { secondTab.sendActions(for: .touchUpInside) }
         XCTAssertEqual(pager.contentOffset.x, 390, accuracy: 1)
     }
+
+    @MainActor
+    func testExternalComponentGlobalRegistryEventsChildrenAndDestroy() async throws {
+        let center = TemplateServiceCenter.shared
+        defer { center.reset() }
+
+        final class MockPlayerView: UIView {
+            let overlayContainer = UIView()
+            var emitEvent: (@MainActor (String, [String: Any]) -> Void)?
+            var updateLog: [Set<String>] = []
+            var destroyed = false
+
+            override init(frame: CGRect) {
+                super.init(frame: frame)
+                addSubview(overlayContainer)
+            }
+            required init?(coder: NSCoder) { fatalError() }
+        }
+
+        var createdPlayer: MockPlayerView?
+        let manifest =
+            #"{"name":"VideoPlayer","props":{"src":"string","muted":"boolean"},"children":true,"events":["ended","progress"]}"#
+        try center.register(
+            component: manifest,
+            factory: TemplateComponentRegistry.Factory(
+                create: { input in
+                    let player = MockPlayerView()
+                    player.emitEvent = input.emitEvent
+                    createdPlayer = player
+                    return player
+                },
+                update: { view, input in
+                    guard let player = view as? MockPlayerView else { return }
+                    player.emitEvent = input.emitEvent
+                    player.updateLog.append(input.changedProps)
+                },
+                destroy: { view in
+                    (view as? MockPlayerView)?.destroyed = true
+                },
+                childContainer: { view in
+                    (view as? MockPlayerView)?.overlayContainer ?? view
+                }))
+
+        let view = TemplateView(frame: CGRect(x: 0, y: 0, width: 320, height: 200), imageLoader: ViewImageLoader())
+        var errors: [String] = []
+        view.onError = { errors.append($0) }
+
+        let template = #"""
+            {"template":{"root":{"id":"root","type":"Column","style":{"height":200},"children":[
+              {"id":"player","type":"VideoPlayer","props":{"src":"${data.url}","muted":"${data.muted}"},
+               "style":{"flexGrow":1},
+               "events":{"ended":{"action":"set","params":{"status":"${event.payload.reason}"}}},
+               "children":[{"id":"badge","type":"Text","props":{"text":"${data.status}"}}]}
+            ]}},"data":{"url":"https://example.com/a.mp4","muted":false,"status":"playing"}}
+            """#
+
+        await committed(view) { view.loadTemplate(template) }
+        let player = try XCTUnwrap(createdPlayer)
+        let badge = try XCTUnwrap(view.view(for: "badge"))
+        XCTAssertTrue(badge.superview === player.overlayContainer)
+        XCTAssertEqual(errors, [])
+
+        await committed(view) { view.updateData(#"{"muted":true}"#) }
+        XCTAssertEqual(player.updateLog.last, ["muted"])
+
+        // Unbound declared event ("progress") is safely ignored without errors.
+        player.emitEvent?("progress", ["seconds": 5])
+
+        // Bound custom event ("ended") updates template state via event.payload.
+        await committed(view, when: { view.view(for: "badge")?.accessibilityLabel == "eof" }) {
+            player.emitEvent?("ended", ["reason": "eof"])
+        }
+        XCTAssertEqual(view.view(for: "badge")?.accessibilityLabel, "eof")
+        XCTAssertEqual(errors, [])
+
+        view.close()
+        XCTAssertTrue(player.destroyed)
+    }
 }

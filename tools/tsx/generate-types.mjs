@@ -17,7 +17,7 @@ declare module 'templatex/jsx-runtime' {
   }
 }
 declare module 'templatex' {
-  type Element = import('templatex/jsx-runtime').JSX.Element;
+  export type Element = import('templatex/jsx-runtime').JSX.Element;
   type RichSpan = ${shared.slice(richSpan.start, richSpan.end)};
   type Sides<T> = T | readonly [T] | readonly [T, T] | readonly [T, T, T] | readonly [T, T, T, T];
   type RadiusLength = number | \`\${number}%\`;
@@ -28,7 +28,7 @@ declare module 'templatex' {
   type Patch = Record<string, unknown>;
   export interface ActionSpec { type: string; params?: Patch; when?: boolean }
   export type EventConfig = { action: 'set'; params: Patch; actions?: never } | { actions: readonly ActionSpec[]; action?: never; params?: never };
-  type GestureConfig = EventConfig & { stopPropagation?: boolean };
+  export type GestureConfig = EventConfig & { stopPropagation?: boolean };
   export function set(patch: Patch): { action: 'set'; params: Patch };
   export const event: { payload: Record<string, unknown>; target: string; currentTarget: string; phase: string; type: string };
   export function len(value: string | object): number;
@@ -48,7 +48,7 @@ const common = Object.fromEntries(
     [...catalog.values()].every((entry) => entry.style[key] === type),
   ),
 );
-output += '  interface BaseStyle {\n' + fields(common, 4) + '  }\n';
+output += '  export interface BaseStyle {\n' + fields(common, 4) + '  }\n';
 for (const [name, entry] of catalog) {
   const style = Object.fromEntries(Object.entries(entry.style).filter(([key]) => !(key in common)));
   const props = { id: 'string', ...entry.props, ...entry.events };

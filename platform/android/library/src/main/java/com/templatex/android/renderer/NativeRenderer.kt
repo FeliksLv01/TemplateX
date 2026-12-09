@@ -81,6 +81,16 @@ class NativeRenderer(private val host: FrameLayout, private val runtime: Templat
                 }.onFailure { runtime.onError?.invoke(it.toString()) }
             }
         }
+        if (ui is CustomComponent) {
+            val id = ui.node.id
+            ui.onCustomEvent = { eventName, payload ->
+                if (!closed && !runtime.isClosed && uis[id] === ui && eventName.isNotEmpty()) {
+                    runCatching {
+                        runtime.dispatch("custom:$id:$eventName", payload.toString())
+                    }.onFailure { runtime.onError?.invoke(it.toString()) }
+                }
+            }
+        }
         if (ui is ImageComponent) {
             val id = ui.node.id
             ui.onLoad = { url, width, height ->

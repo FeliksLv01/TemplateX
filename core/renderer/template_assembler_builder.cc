@@ -227,15 +227,10 @@ std::shared_ptr<Element> TemplateAssembler::Impl::Build(
       Fail(node.id + ".style." + name + " " + status.message());
     }
   }
-  if (is_custom && !custom->second.can_have_children && !node.layout.height &&
-      !node.layout.aspect_ratio) {
-    Fail(node.id + " custom component requires style.height or style.aspectRatio");
-  }
-
   for (const auto& [name, handlers] : def.events) {
     bool gesture = IsGestureEvent(name);
-    if (!FindEvent(node.type, name) &&
-        !(gesture && is_custom && custom->second.catalog_component)) {
+    bool custom_event = is_custom && custom->second.events.contains(name);
+    if (!FindEvent(node.type, name) && !(gesture && is_custom) && !custom_event) {
       Fail(node.id + ".events." + name + " is unsupported");
     }
     if (!handlers.error.empty()) {
@@ -250,16 +245,18 @@ std::shared_ptr<Element> TemplateAssembler::Impl::Build(
       entry.action = handle;
     } else if (name == "longPress") {
       entry.long_press_action = handle;
-    } else if (name == "change") {
-      entry.change_action = handle;
-    } else if (name == "changeEnd") {
-      entry.MutableControls().change_end_action = handle;
-    } else if (name == "input") {
-      entry.input_action = handle;
-    } else if (name == "load") {
-      entry.load_action = handle;
-    } else {
-      entry.error_action = handle;
+    } else if (!is_custom) {
+      if (name == "change") {
+        entry.change_action = handle;
+      } else if (name == "changeEnd") {
+        entry.MutableControls().change_end_action = handle;
+      } else if (name == "input") {
+        entry.input_action = handle;
+      } else if (name == "load") {
+        entry.load_action = handle;
+      } else {
+        entry.error_action = handle;
+      }
     }
     out.handles.emplace(key, handle);
     EventBinding event{name,

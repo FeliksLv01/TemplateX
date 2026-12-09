@@ -35,6 +35,7 @@ struct Failure {
 
 struct CustomDefinition {
   std::map<std::string, std::string, std::less<>> props;
+  std::set<std::string, std::less<>> events;
   bool can_have_children = false;
   bool catalog_component = false;
 };

@@ -116,6 +116,22 @@ public final class NativeRenderer: NSObject {
                 self.dispatch(id, "span:" + id, payload)
             }
         }
+        if let custom = ui as? CustomComponent {
+            let id = ui.node.id
+            custom.onCustomEvent = { [weak self, weak custom] eventName, payload in
+                guard let self, !self.closed, let custom, self.uis[id] === custom, !eventName.isEmpty else { return }
+                let jsonPayload: String
+                if JSONSerialization.isValidJSONObject(payload),
+                    let data = try? JSONSerialization.data(withJSONObject: payload),
+                    let encoded = String(data: data, encoding: .utf8)
+                {
+                    jsonPayload = encoded
+                } else {
+                    jsonPayload = "{}"
+                }
+                self.dispatch(id, "custom:\(id):\(eventName)", jsonPayload)
+            }
+        }
         interaction.attach(view, to: ui.node)
         if let control = ui as? ControlComponent {
             let id = ui.node.id
@@ -281,9 +297,7 @@ public final class NativeRenderer: NSObject {
             let update = node.applyProperty(
                 domain, name: name, input: input, retainRaw: retainsSnapshotProperties || components.supports(node.type)
             )
-            if domain == .props && name == "longPressAction"
-                && (!components.supports(node.type) || GeneratedCatalogManifest.value(for: node.type) != nil)
-            {
+            if domain == .props && name == "longPressAction" {
                 node.longPressEvent = input.text ?? ""
                 mark(target, .event)
             } else if node.type != "View" && node.type != "Row" && node.type != "Column"

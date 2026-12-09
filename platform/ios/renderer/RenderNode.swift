@@ -87,9 +87,16 @@ final class RenderNode {
     }
 
     var componentInput: TemplateComponentInput {
+        makeComponentInput()
+    }
+
+    func makeComponentInput(
+        changedProps: Set<String> = [],
+        emitEvent: @escaping @MainActor (String, [String: Any]) -> Void = { _, _ in }
+    ) -> TemplateComponentInput {
         TemplateComponentInput(
-            id: id, type: type, props: props, style: style, frame: frame, event: event,
-            catalogProps: txCatalogProps(type, typed))
+            id: id, type: type, props: props, changedProps: changedProps, style: style, frame: frame, event: event,
+            catalogProps: txCatalogProps(type, typed), emitEvent: emitEvent)
     }
 
     func debugSnapshot() -> TemplateRenderSnapshot.Node {

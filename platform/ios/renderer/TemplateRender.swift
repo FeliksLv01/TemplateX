@@ -57,6 +57,7 @@ final class TemplateRender {
         let engine = TemplateEngine()
         self.engine = engine
         self.components = components ?? TemplateComponentRegistry()
+        self.components.install(into: engine, inheriting: TemplateServiceCenter.shared.components)
         renderer = NativeRenderer(host: host, engine: engine, imageLoader: imageLoader, components: self.components)
         renderer.retainsSnapshotProperties = false
         engine.renderBatches(with: renderer) { [weak self] in

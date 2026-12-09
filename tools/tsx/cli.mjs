@@ -6,7 +6,7 @@ import { parseArgs } from 'node:util';
 import { compile } from './src/compiler.mjs';
 
 const here = import.meta.dirname;
-function check(input, temp) {
+function check(input, temp, rootDir = resolve(input, '..')) {
   const project = join(temp, 'tsconfig.json');
   writeFileSync(
     project,
@@ -14,7 +14,7 @@ function check(input, temp) {
       extends: join(here, 'tsconfig.json'),
       files: [join(here, 'types/templatex.d.ts'), input],
       include: [],
-      compilerOptions: { rootDir: resolve(input, '..') },
+      compilerOptions: { rootDir },
     }),
   );
   execFileSync(join(here, 'node_modules/.bin/tsc'), ['-p', project, '--pretty', 'false'], { stdio: 'inherit' });
@@ -26,26 +26,36 @@ function run() {
     options: {
       output: { type: 'string', short: 'o' },
       txb: { type: 'string' },
+      'emit-manifest': { type: 'string' },
       compiler: { type: 'string' },
       'no-typecheck': { type: 'boolean' },
     },
   });
   if (positionals.length !== 1 || !values.output || (values.compiler && !values.txb)) {
     throw Error(
-      'Usage: node cli.mjs <input.tsx> -o <output.json> [--txb <output.txb>] [--compiler <path>] [--no-typecheck]',
+      'Usage: node cli.mjs <input.tsx> -o <output.json> [--txb <output.txb>] [--emit-manifest <manifest.json>] [--compiler <path>] [--no-typecheck]',
     );
   }
   const input = resolve(positionals[0]);
-  const paths = [input, values.output, ...(values.txb ? [values.txb] : [])].map((p) => resolve(p));
+  const paths = [
+    input,
+    values.output,
+    ...(values.txb ? [values.txb] : []),
+    ...(values['emit-manifest'] ? [values['emit-manifest']] : []),
+  ].map((p) => resolve(p));
   if (new Set(paths).size !== paths.length) throw Error('Input and output paths must be distinct');
   const temp = mkdtempSync(join(tmpdir(), 'templatex-tsx-'));
   try {
     if (!values['no-typecheck']) check(input, temp);
     let source = readFileSync(input, 'utf8');
     const checks = new Map();
+    let externalManifests = [];
     const compiled = compile(source, input, {
       interpolation(n) {
         checks.set(n.start, n.end);
+      },
+      onExternalManifests(manifests) {
+        externalManifests = manifests;
       },
     });
     // Core concat accepts strings only. Check each dynamic substitution in its lexical scope.
@@ -73,6 +83,9 @@ function run() {
         [staged, values.txb],
         { stdio: 'inherit' },
       );
+    }
+    if (values['emit-manifest']) {
+      writeFileSync(values['emit-manifest'], JSON.stringify(externalManifests, null, 2) + '\n');
     }
     writeFileSync(values.output, json);
   } finally {

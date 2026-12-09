@@ -269,9 +269,18 @@ static IRNode ParseNode(const J& value, const ExpressionIndices& indices) {
       }
     }
     if (auto events = JsonField(value, "events")) {
-      Keys(*events, {"press", "longPress", "load", "error", "input", "change", "changeEnd"});
+      if (!events->IsObject()) {
+        Fail("expected object");
+      }
+      const bool builtin = FindComponent(n.type_name) != nullptr;
+      if (builtin) {
+        Keys(*events, {"press", "longPress", "load", "error", "input", "change", "changeEnd"});
+      }
       for (auto& m : events->GetObject()) {
         auto name = JsonString(m.name);
+        if (!builtin && !ValidTypeName(name)) {
+          Fail("unsupported field: " + name);
+        }
         IREvent event;
         event.target = ReadListener(m.value, IsGestureEvent(name), true, indices);
         if (auto capture = JsonField(m.value, "capture")) {

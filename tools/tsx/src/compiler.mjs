@@ -1,8 +1,13 @@
 import { parseSync } from 'oxc-parser';
 import { catalog } from './catalog.mjs';
 import { Binding, builtins, condition, evaluate, keyOf, object, serialize, unwrap } from './expressions.mjs';
+import { loadExternalModule } from './external.mjs';
 
-export function compile(source, file = 'template.tsx', { interpolation = () => {} } = {}) {
+export function compile(
+  source,
+  file = 'template.tsx',
+  { interpolation = () => {}, onExternalManifests = () => {} } = {},
+) {
   const fail = (node, message) => {
     const lines = source.slice(0, node?.start ?? 0).split(/\r\n|[\r\n]/);
     throw Error(file + ':' + lines.length + ':' + (lines.at(-1).length + 1) + ': ' + message);
@@ -12,7 +17,8 @@ export function compile(source, file = 'template.tsx', { interpolation = () => {
   const globals = new Map(),
     functions = new Map(),
     types = new Map(),
-    tags = new Map();
+    tags = new Map(),
+    externals = new Map();
   const components = Object.create(null),
     reserved = new Set(),
     anonymous = [];
@@ -31,19 +37,43 @@ export function compile(source, file = 'template.tsx', { interpolation = () => {
     switch (n.type) {
       case 'EmptyStatement':
         break;
-      case 'ImportDeclaration':
-        if (n.source.value !== 'templatex' || !n.specifiers.length)
-          fail(n, 'Only named templatex imports are supported');
-        for (const s of n.specifiers) {
-          if (s.type !== 'ImportSpecifier') fail(s, 'Expected a named import');
-          const name = s.imported.name;
-          if (catalog.has(name)) tags.set(s.local.name, name);
-          else if (name === 'event' || name === 'set' || builtins.has(name)) {
-            if (s.local.name !== name) fail(s, 'Use the original helper name ' + name);
-          } else if (!['Props', 'Theme', 'ActionSpec', 'EventConfig'].includes(name))
-            fail(s, 'Unknown templatex import ' + name);
+      case 'ImportDeclaration': {
+        const importSource = n.source.value;
+        if (!n.specifiers.length) fail(n, 'Expected named imports');
+
+        if (importSource === 'templatex') {
+          for (const s of n.specifiers) {
+            if (s.type !== 'ImportSpecifier') fail(s, 'Expected a named import');
+            const name = s.imported.name;
+            if (catalog.has(name)) tags.set(s.local.name, name);
+            else if (name === 'event' || name === 'set' || builtins.has(name)) {
+              if (s.local.name !== name) fail(s, 'Use the original helper name ' + name);
+            } else if (
+              !['Props', 'Theme', 'ActionSpec', 'EventConfig', 'GestureConfig', 'BaseStyle', 'Element'].includes(name)
+            ) {
+              fail(s, 'Unknown templatex import ' + name);
+            }
+          }
+          break;
         }
-        break;
+
+        if (importSource.startsWith('./') || importSource.startsWith('../')) {
+          if (n.importKind === 'type') break;
+          const { exported } = loadExternalModule(importSource, file, fail, n);
+          for (const s of n.specifiers) {
+            if (s.type !== 'ImportSpecifier') fail(s, 'Expected a named import for external component');
+            if (s.importKind === 'type') continue;
+            const importedName = s.imported.name;
+            const entry = exported.get(importedName);
+            if (!entry) fail(s, `Unknown external component ${importedName} in ${importSource}`);
+            tags.set(s.local.name, importedName);
+            externals.set(importedName, entry);
+          }
+          break;
+        }
+
+        fail(n, 'Only templatex or relative .d.ts component imports are supported');
+      }
       case 'TSInterfaceDeclaration':
       case 'TSTypeAliasDeclaration':
         types.set(n.id.name, n);
@@ -155,7 +185,7 @@ export function compile(source, file = 'template.tsx', { interpolation = () => {
       tag = opening.name.name;
     const name = tags.get(tag) ?? tag;
     const composite = Object.hasOwn(components, name);
-    const entry = catalog.get(name);
+    const entry = catalog.get(name) ?? externals.get(name);
     if (!entry && !composite) fail(opening, 'Unknown component ' + tag);
     const result = composite ? { type: 'Component', component: name } : { type: name };
     const attributes = new Set();
@@ -267,6 +297,9 @@ export function compile(source, file = 'template.tsx', { interpolation = () => {
   for (const node of anonymous) {
     while (reserved.has('n' + nextId)) nextId++;
     node.id = 'n' + nextId++;
+  }
+  if (externals.size) {
+    onExternalManifests([...externals.values()].map((entry) => entry.manifest));
   }
   return { template: serialize(template), data: {} };
 }

@@ -150,7 +150,7 @@ std::string TemplateAssembler::RegisterComponent(std::string_view input) {
       Fail("register components before load");
     }
     auto manifest = ParseInput(input);
-    Keys(manifest, {"name", "props", "children"});
+    Keys(manifest, {"name", "props", "children", "events"});
     auto field = Field(manifest, "name");
     auto name = std::string(field ? field->AsString().value_or("") : "");
     if (!ValidTypeName(name) || name == "Component") {
@@ -173,15 +173,26 @@ std::string TemplateAssembler::RegisterComponent(std::string_view input) {
     if (catalog_component && can_have_children != CatalogPlatformChildren(name)) {
       Fail("catalog component child contract mismatch: " + name);
     }
-    if (!catalog_component && can_have_children) {
-      Fail("custom component children require a catalog entry");
-    }
     if (catalog_component && props->size() != CatalogPlatformPropCount(name)) {
       Fail("catalog component prop signature mismatch: " + name);
     }
     CustomDefinition definition;
     definition.can_have_children = can_have_children;
     definition.catalog_component = catalog_component;
+    if (auto events_field = Field(manifest, "events")) {
+      auto events_array = events_field->As<Value::Array>();
+      if (!events_array || events_array->size() > 32) {
+        Fail("custom component events must be array (max 32)");
+      }
+      for (const auto& entry : *events_array) {
+        const auto* event_name = entry.As<std::string>();
+        if (!event_name || event_name->empty() || event_name->size() > 64 ||
+            !ValidTypeName(*event_name)) {
+          Fail("invalid custom event name");
+        }
+        definition.events.emplace(*event_name);
+      }
+    }
     for (const auto& [key, value] : *props) {
       if (key.empty() || key.size() > 64 || !value.Is<std::string>()) {
         Fail("invalid custom prop definition");

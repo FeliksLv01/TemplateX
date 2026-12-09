@@ -35,7 +35,9 @@ import {
 } from './generated_node_properties';
 import { generatedComponent } from './generated_components';
 
-type Registry = ComponentRegistry<ComponentType<{ node: RenderNode }>>;
+type Registry = ComponentRegistry<
+  ComponentType<{ node: RenderNode; emitEvent?: (name: string, payload?: Record<string, unknown>) => void }>
+>;
 type RendererProps = {
   imageLoader?: ImageLoader;
   store: NodeStore;
@@ -144,13 +146,14 @@ const Paint = memo(function Paint({
   const paintedStyle = useRef(new Set<string>());
   action.current = onAction;
   const Custom = registry.get(data.type);
+  const isCustomContainer = !!Custom && registry.isContainer(data.type);
   const customMount = useMemo(() => document.createElement('div'), [host]);
   useLayoutEffect(() => {
-    if (!Custom || !isContainer(data.type)) return;
+    if (!Custom || (!isContainer(data.type) && !isCustomContainer)) return;
     customMount.style.display = 'contents';
     host.appendChild(customMount);
     return () => customMount.remove();
-  }, [Custom, data.type, host, customMount]);
+  }, [Custom, data.type, host, customMount, isCustomContainer]);
   useLayoutEffect(() => {
     host.dataset.id = data.id;
     host.className =
@@ -420,8 +423,17 @@ const Paint = memo(function Paint({
   if (data.type === 'RichText')
     return createPortal(<RichText spans={data.typed.spans ?? []} onAction={onAction} />, host);
   return createPortal(
-    Custom ? <Custom node={spec} /> : isContainer(data.type) ? null : spec.text,
-    Custom && isContainer(data.type) ? customMount : host,
+    Custom ? (
+      <Custom
+        node={spec}
+        emitEvent={(eventName, payload) => {
+          if (store.get(data.id) === node && eventName) action.current(`custom:${data.id}:${eventName}`, payload ?? {});
+        }}
+      />
+    ) : isContainer(data.type) ? null : (
+      spec.text
+    ),
+    Custom && (isContainer(data.type) || isCustomContainer) ? customMount : host,
   );
 });
 

@@ -136,17 +136,61 @@ private final class CardComponent: Component {
 }
 
 @MainActor
-private final class CustomComponent: Component {
+final class CustomComponent: Component {
+    var onCustomEvent: (@MainActor (String, [String: Any]) -> Void)?
+
+    private var previousProps: [String: TemplateJSONValue] = [:]
+    private weak var registry: TemplateComponentRegistry?
+
+    override var childContainer: UIView? {
+        guard let view else { return nil }
+        return registry?.childContainer(for: node.type, view: view) ?? view
+    }
+
     override func makeView(imageLoader: TemplateImageLoader, components: TemplateComponentRegistry) throws -> UIView {
-        guard let view = components.create(node.componentInput) else {
+        registry = components
+        let initialKeys = Set(node.props.keys)
+        let input = node.makeComponentInput(changedProps: initialKeys, emitEvent: dispatchEvent)
+        guard let view = components.create(input) else {
             throw NativeRenderer.Failure(message: "Missing native component: \(node.type)")
         }
+        previousProps = node.props
         return view
     }
 
     override func updateComponent(components: TemplateComponentRegistry) {
         guard let view else { return }
-        components.update(view, node: node.componentInput)
+        registry = components
+        let changed = diffProps(previous: previousProps, current: node.props)
+        previousProps = node.props
+        let input = node.makeComponentInput(changedProps: changed, emitEvent: dispatchEvent)
+        components.update(view, node: input)
+    }
+
+    override func release() {
+        if let view {
+            registry?.destroy(view, type: node.type)
+        }
+        onCustomEvent = nil
+        previousProps.removeAll()
+        super.release()
+    }
+
+    private func dispatchEvent(_ name: String, _ payload: [String: Any]) {
+        onCustomEvent?(name, payload)
+    }
+
+    private func diffProps(
+        previous: [String: TemplateJSONValue], current: [String: TemplateJSONValue]
+    ) -> Set<String> {
+        var changed: Set<String> = []
+        for (key, value) in current where previous[key] != value {
+            changed.insert(key)
+        }
+        for key in previous.keys where current[key] == nil {
+            changed.insert(key)
+        }
+        return changed
     }
 }
 

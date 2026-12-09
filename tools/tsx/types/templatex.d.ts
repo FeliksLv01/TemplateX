@@ -8,7 +8,7 @@ declare module 'templatex/jsx-runtime' {
   }
 }
 declare module 'templatex' {
-  type Element = import('templatex/jsx-runtime').JSX.Element;
+  export type Element = import('templatex/jsx-runtime').JSX.Element;
   type RichSpan = | {
       type: 'text';
       text: string;
@@ -41,7 +41,7 @@ declare module 'templatex' {
   type Patch = Record<string, unknown>;
   export interface ActionSpec { type: string; params?: Patch; when?: boolean }
   export type EventConfig = { action: 'set'; params: Patch; actions?: never } | { actions: readonly ActionSpec[]; action?: never; params?: never };
-  type GestureConfig = EventConfig & { stopPropagation?: boolean };
+  export type GestureConfig = EventConfig & { stopPropagation?: boolean };
   export function set(patch: Patch): { action: 'set'; params: Patch };
   export const event: { payload: Record<string, unknown>; target: string; currentTarget: string; phase: string; type: string };
   export function len(value: string | object): number;
@@ -51,7 +51,7 @@ declare module 'templatex' {
   export function max(first: number, ...rest: number[]): number;
   type Cells<T> = { [K in (T & { type: string })["type"]]: Render<T & { type: K }> };
   type Render<T> = (item: T, index: number) => Element;
-  interface BaseStyle {
+  export interface BaseStyle {
     display?: 'flex' | 'none';
     position?: 'relative' | 'absolute';
     top?: number;

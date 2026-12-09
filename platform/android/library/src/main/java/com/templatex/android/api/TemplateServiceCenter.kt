@@ -28,8 +28,18 @@ object TemplateServiceCenter {
         private set
     @Volatile var monitor: TemplateMonitorService? = null
         private set
+    @Volatile var components: TemplateComponentRegistry = TemplateComponentRegistry()
+        private set
 
     fun registerImageLoader(loader: TemplateImageLoader?) { imageLoader = loader }
+
+    fun registerComponent(manifest: String, factory: TemplateComponentRegistry.Factory) {
+        components.register(manifest, factory)
+    }
+
+    fun registerComponents(registry: TemplateComponentRegistry) {
+        components = registry
+    }
 
     @Synchronized fun registerLogger(logger: TemplateLogService?): Boolean {
         if (!TemplateLogging.setLogCallback(logger?.let { it::log })) return false
@@ -42,6 +52,7 @@ object TemplateServiceCenter {
     @Synchronized fun reset() {
         imageLoader = null
         monitor = null
+        components = TemplateComponentRegistry()
         registerLogger(null)
     }
 }
