@@ -1,29 +1,33 @@
 # Public API naming and platform boundaries
 
-The common application contract is loadTemplate / updateData / close, with instance-owned state, host-supplied resources and recoverable input errors. Common responsibilities do not require identical names or representations across languages. Native types use the established TX prefix. Web uses ES module exports and semantic names; a host can alias imports when necessary.
+The native `api/` directories group host entry points. The public `NativeRenderer` lives in `renderer/`. Swift clients import `TemplateX`, and Android clients use `com.templatex.android` across all five source directories.
+
+The common application contract is loadTemplate / updateData / close, with instance-owned state, host-supplied resources and recoverable input errors. Common responsibilities do not require identical names or representations across languages. Native host APIs use Template-prefixed names. Renderer, component and view helpers use unprefixed names, including the public NativeRenderer. Web uses ES module exports and semantic names; a host can alias imports when necessary.
 
 | Responsibility | iOS (module TemplateX) | Android (com.templatex.android) | Web package entry |
 | --- | --- | --- | --- |
-| Application view | TXView | TXView | TemplateView / TemplateViewHandle |
-| Internal assembly | TXTemplateRender | TXTemplateRender | TemplateRender (not exported) |
-| Low-level engine | TXTemplateEngine | TXTemplateEngine | TemplateEngine |
-| Renderer | TXNativeRenderer | TXNativeRenderer | DOMRenderer |
-| Custom registration | TXNativeComponentRegistry | TXNativeComponentRegistry | ComponentRegistry |
-| Theme configuration | TXConfiguration | TXConfiguration | Configuration |
-| Theme values/provider | TXThemeFont / TXThemeTokens / TXThemeTokenProvider | TXThemeFont / TXThemeTokens / TXThemeTokenProvider | ThemeFont / ThemeTokens / ThemeTokenProvider |
-| Host services | TXServiceCenter.shared | TXServiceCenter | ServiceCenter |
-| Telemetry | TXMonitorService | TXMonitorService | MonitorService |
-| Host logger | TXLogService / TXConsoleLogService | TXLogService / TXLogcatLogService | LogService / consoleLogService |
-| Image boundary | TXImageRequest / TXImageLoader / TXImageLoadTask | TXImageRequest / TXImageLoader / TXImageLoadTask | ImageLoader / ImageRequestOptions / browserImageLoader |
-| Logging | TXLogging / TXLogLevel | TXLogging / TXLogLevel | TemplateEngine.setLogCallback / LogCallback / LogLevel |
-| Diagnostic values | TXRenderSnapshot / TXJSONValue | JSONObject | RenderSnapshot / RenderNode / JSONValue |
-| Optional A2UI path | TXA2UIEngine | TXA2UIEngine | A2UIAdapter |
+| Application view | TemplateView | TemplateView | TemplateView / TemplateViewHandle |
+| Headless prefetch | TemplatePrefetcher | TemplatePrefetcher | — |
+| Host action | TemplateActionEvent | TemplateActionEvent | — |
+| Internal assembly | TemplateRender | TemplateRender | TemplateRender (not exported) |
+| Low-level engine | TemplateEngine | TemplateEngine | TemplateEngine |
+| Renderer | NativeRenderer | NativeRenderer | DOMRenderer |
+| Custom registration | TemplateComponentRegistry | TemplateComponentRegistry | ComponentRegistry |
+| Theme configuration | TemplateConfiguration | TemplateConfiguration | Configuration |
+| Theme values/provider | TemplateThemeFont / TemplateThemeTokens / TemplateThemeTokenProvider | TemplateThemeFont / TemplateThemeTokens / TemplateThemeTokenProvider | ThemeFont / ThemeTokens / ThemeTokenProvider |
+| Host services | TemplateServiceCenter.shared | TemplateServiceCenter | ServiceCenter |
+| Telemetry | TemplateMonitorService | TemplateMonitorService | MonitorService |
+| Host logger | TemplateLogService / TemplateConsoleLogService | TemplateLogService / TemplateLogcatLogService | LogService / consoleLogService |
+| Image boundary | TemplateImageRequest / TemplateImageLoader / TemplateImageLoadTask | TemplateImageRequest / TemplateImageLoader / TemplateImageLoadTask | ImageLoader / ImageRequestOptions / browserImageLoader |
+| Logging | TemplateLogging / TemplateLogLevel | TemplateLogging / TemplateLogLevel | TemplateEngine.setLogCallback / LogCallback / LogLevel |
+| Diagnostic values | TemplateRenderSnapshot / TemplateJSONValue | JSONObject | RenderSnapshot / RenderNode / JSONValue |
+| Optional A2UI path | TemplateA2UIEngine | TemplateA2UIEngine | A2UIAdapter |
 
 ## Registering host services
 
-Register the image loader, logger and monitor at application startup. A view-specific image loader takes precedence over the registered one. Native views resolve their loader at construction and complete missing images with nil/null when no loader is registered. Web defaults to browserImageLoader and passes fit and placeholder hints as an optional third load argument. Native TXImageRequest carries an optional target size (UIKit points or Android pixels, zero on Android when unknown), fit/content mode and placeholder. The request overload delegates to the original URL method for existing loaders. TemplateX defines only the host service interfaces and does not bundle concrete third-party image library implementations; hosts implement `TXImageLoader` (or `ImageLoader`) against their own image stack (for example SDWebImage, Kingfisher, Glide, or Coil) — see the demo implementations in `examples/ios/TXSDWebImageLoader.swift` and `examples/android/app/src/main/java/com/templatex/demo/GlideImageLoader.kt`.
+Register the image loader, logger and monitor at application startup. A view-specific image loader takes precedence over the registered one. Native views resolve their loader at construction and complete missing images with nil/null when no loader is registered. Web defaults to browserImageLoader and passes fit and placeholder hints as an optional third load argument. Native TemplateImageRequest carries an optional target size (UIKit points or Android pixels, zero on Android when unknown), fit/content mode and placeholder. The request overload delegates to the original URL method for existing loaders. TemplateX defines only the host service interfaces and does not bundle concrete third-party image library implementations; hosts implement `TemplateImageLoader` (or `ImageLoader`) against their own image stack (for example SDWebImage, Kingfisher, Glide, or Coil) — see the demo implementations in `examples/ios/SDWebImageLoader.swift` and `examples/android/app/src/main/java/com/templatex/demo/GlideImageLoader.kt`.
 
-Native logger registration returns the result from TXLogging and preserves the previous service on failure. Web engines use the global logger until setLogCallback installs an instance override. Passing null restores fallback. Call reset() to clear the host services and restore platform defaults.
+Native logger registration returns the result from TemplateLogging and preserves the previous service on failure. Web engines use the global logger until setLogCallback installs an instance override. Passing null restores fallback. Call reset() to clear the host services and restore platform defaults.
 
 View telemetry reports elapsed milliseconds from submission to the render batch callback. A coalesced batch can report both template.load and template.update, once per kind. The interval excludes waiting for an initial native viewport. Render failures use the render domain and also reach the existing error callback. Browser layout and image download time are outside the measurement.
 
@@ -37,11 +41,11 @@ The service lookup follows Lynx’s Android `platform/android/service_api/src/ma
 - Native logging is process-wide. Web logging supports an engine-scoped override of the host default. Its string-literal levels correspond to the native warning/error enum values.
 - Native image tasks expose cancel(); the browser loader returns a cancellation closure associated with an HTMLImageElement. Native resources remain host-injected; browser loading retains its existing default adapter.
 - Native A2UI entries assemble message processing with an engine. The Web A2UIAdapter converts supported complete messages into template input; host delivery/application remains explicit. A converter is not renamed to Engine merely to match another platform.
-- The synchronous iOS regression engine remains Testing SPI. Shared snapshot and JSON types live in TXRenderSnapshot.swift and TXJSONValue.swift, independent of that testing implementation.
+- The synchronous iOS regression engine remains Testing SPI. Shared snapshot and JSON types live in TemplateRenderSnapshot.swift and TemplateJSONValue.swift, independent of that testing implementation.
 
 ## Files and distribution
 
-Native handwritten public types use corresponding TX-prefixed filenames, including TXConfiguration, TXImageLoader, TXLogging, TXNativeRenderer and the native View helpers. Closely related declarations may share the primary owner's file (theme values with configuration, image task with loader). Swift's text view owns its private text layout helper; Android's reusable TXNativeTextMeasurer has its own file. Generated Catalog types remain in their existing generated files.
+Native filenames match their primary type, such as TemplateConfiguration in api/ and NativeRenderer in renderer/. Closely related declarations may share the primary owner's file (theme values with configuration, image task with loader). Swift's text view owns its private text layout helper; Android's reusable NativeTextMeasurer has its own file. Generated Catalog types remain in their existing generated files.
 
 Web files use snake case and match their primary role: template_view.tsx, template_render.ts, template_engine.ts, dom_renderer.tsx, component_registry.ts, configuration.ts, image_loader.ts and node_store.ts. platform/web/index.ts is the source and package entry; internal assembly is not exported. Lower-camel helper functions such as compileExpression follow JavaScript convention.
 
@@ -60,7 +64,7 @@ This pass changes naming, source ownership and an Android logging facade. It doe
 
 ## iOS keyed list edits
 
-`TXView.applyListEdit(_:)` and `TXTemplateEngine.applyListEdit(_:)` accept a JSON edit against a top-level data array. Each row must have a unique, nonempty string key. Replacement supplies the complete new row. Insertion can specify the key to insert before, or omit it to append.
+`TemplateView.applyListEdit(_:)` and `TemplateEngine.applyListEdit(_:)` accept a JSON edit against a top-level data array. Each row must have a unique, nonempty string key. Replacement supplies the complete new row. Insertion can specify the key to insert before, or omit it to append.
 
 ```swift
 view.applyListEdit(#"{"field":"rows","replace":{"key":"a","type":"article","title":"Edited"}}"#)
@@ -71,7 +75,7 @@ Edits are ordered with data patches, including while a view is waiting for its f
 
 ### Apple headless prefetch
 
-Call `TXTemplatePrefetcher.prefetch(key:json:width:initialListCount:completion:)` before creating a
+Call `TemplatePrefetcher.prefetch(key:json:width:initialListCount:completion:)` before creating a
 view. Completion runs on the main thread and reports whether the result entered the cache. Omitting
 the key enables content-based lookup. Load the same JSON with `view.loadTemplate(json, prefetchKey: key)`.
 A matching first load applies the prepared native batch before returning, including the rendered size.
@@ -79,18 +83,18 @@ Different widths, theme snapshots, JSON, previous loads, buffered data updates o
 asynchronous load path. The prepared initial list window defaults to 16 rows and the mounted list
 continues to adjust its window normally.
 
-The batch overload accepts an array of `TXTemplatePrefetcher.Request` and returns success flags in
+The batch overload accepts an array of `TemplatePrefetcher.Request` and returns success flags in
 input order. It schedules the first 20 requests. Remaining entries report false. Each completed
 entry can be consumed once. The process-wide cache holds the 20 most recently prepared entries.
 Use `cancel(key:)` for an explicit key or `clear()` for all entries and outstanding reservations.
 
 ## Native binary templates
 
-The host compiler and native runtime support TXB1. C++ callers can use `CompileTemplateToBinary`, `CompileTemplateToBinaryCached`, `TemplateAssembler::LoadBinary` and `Shell::LoadBinary`. At the C boundary pass a pointer and byte count to `TemplateXLoadBinary`; compiler output is borrowed from the engine. Swift exposes compilation through `TXTemplateEngine.compileTemplateToBinary(_:cacheDirectory:)` and loading through `TXView.loadBinaryTemplate(_:data:prefetchKey:)`. Binary prefetch accepts the same bytes, data, width and key as the eventual mount. See the [wire and cache details](../core/binary/README.md).
+The host compiler and native runtime support TXB1. C++ callers can use `CompileTemplateToBinary`, `CompileTemplateToBinaryCached`, `TemplateAssembler::LoadBinary` and `Shell::LoadBinary`. At the C boundary pass a pointer and byte count to `TemplateXLoadBinary`; compiler output is borrowed from the engine. Swift exposes compilation through `TemplateEngine.compileTemplateToBinary(_:cacheDirectory:)` and loading through `TemplateView.loadBinaryTemplate(_:data:prefetchKey:)`. Binary prefetch accepts the same bytes, data, width and key as the eventual mount. See the [wire and cache details](../core/binary/README.md).
 
 ### Android prefetch and binary loading
 
-Submit `TXTemplatePrefetcher.prefetch(key, json, width)` or
+Submit `TemplatePrefetcher.prefetch(key, json, width)` or
 `prefetch(key, txbBytes, dataJson, width)` on the main thread. The completion
 receives a Boolean on the main thread. The list overload accepts mixed
 `Request.Json` and `Request.Binary` entries, processes the first 20 on one
@@ -98,8 +102,8 @@ background executor, and returns flags in input order. Each request can set
 `initialListCount` (default 16). Use a nonempty key, `cancel(key)` to invalidate
 one reservation, or `clear()` to discard all pending and ready entries.
 
-Use `TXView.loadTemplate(json, prefetchKey)` or
-`TXView.loadBinaryTemplate(txbBytes, dataJson, prefetchKey)` to consume a matching
+Use `TemplateView.loadTemplate(json, prefetchKey)` or
+`TemplateView.loadBinaryTemplate(txbBytes, dataJson, prefetchKey)` to consume a matching
 first load. The engine also accepts an explicit logical width. A hit mounts
 synchronously once the width is known. Differences in content, business data,
 width, theme, or measurement policy fall back to ordinary loading. Preparation

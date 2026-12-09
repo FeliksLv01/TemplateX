@@ -19,20 +19,20 @@ OUTPUTS = {
     "core_components": ROOT / "core/component/generated_components.inc",
     "core_platform_components": ROOT / "core/component/generated_platform_components.inc",
     "core_types": ROOT / "core/component/generated_component_types.inc",
-    "swift": ROOT / "platform/apple/swift/TXGeneratedNodeProperties.swift",
-    "kotlin": ROOT / "platform/android/library/src/main/java/com/templatex/android/TXGeneratedNodeProperties.kt",
+    "swift": ROOT / "platform/ios/generated/GeneratedNodeProperties.swift",
+    "kotlin": ROOT / "platform/android/library/src/main/java/com/templatex/android/generated/GeneratedNodeProperties.kt",
     "typescript": ROOT / "platform/web/generated_node_properties.ts",
     "typescript_components": ROOT / "platform/web/generated_components.ts",
 }
 SPECIAL_TYPES = {
-    "richSpans": ("[TXRichSpan]?", "List<TXRichSpan>?", "RichSpans|null", "parseRichSpans"),
-    "cornerRadius": ("TXCornerRadius?", "TXCornerRadius?", "CornerRadius|null", "parseCornerRadius"),
-    "cornerRadii": ("[TXCornerRadius]?", "List<TXCornerRadius>?", "CornerRadius[]|null", "parseCornerRadii"),
+    "richSpans": ("[RichSpan]?", "List<RichSpan>?", "RichSpans|null", "parseRichSpans"),
+    "cornerRadius": ("CornerRadius?", "CornerRadius?", "CornerRadius|null", "parseCornerRadius"),
+    "cornerRadii": ("[CornerRadius]?", "List<CornerRadius>?", "CornerRadius[]|null", "parseCornerRadii"),
     "edgeNumbers": ("[CGFloat]?", "List<Double>?", "number[]|null", "parseEdgeNumbers"),
     "edgeStrings": ("[String]?", "List<String>?", "string[]|null", "parseEdgeStrings"),
     "optionalNumber": ("CGFloat?", "Double?", "number|null", "parseOptionalNumber"),
     "optionalString": ("String?", "String?", "string|null", "parseOptionalString"),
-    "shadowLayers": ("[TXShadowLayer]?", "List<TXShadowLayer>?", "ShadowLayer[]|null", "parseShadowLayers"),
+    "shadowLayers": ("[ShadowLayer]?", "List<ShadowLayer>?", "ShadowLayer[]|null", "parseShadowLayers"),
 }
 KINDS = {"string", "boolean", "number", "integer", "array", *SPECIAL_TYPES}
 UPDATES = {"none", "component", "appearance", "interaction", "componentAndAppearance"}
@@ -322,24 +322,24 @@ def core(properties, components):
 
 
 def swift(properties, catalog_components):
-    lines = ["import CoreGraphics", "", "enum TXGeneratedUpdate {", "    case none, component, appearance, interaction, componentAndAppearance", "}", ""]
+    lines = ["import CoreGraphics", "", "enum GeneratedUpdate {", "    case none, component, appearance, interaction, componentAndAppearance", "}", ""]
     types = {"string": "String", "boolean": "Bool", "number": "CGFloat", "integer": "Int"}
     types.update({kind: values[0] for kind, values in SPECIAL_TYPES.items()})
-    lines += ["private func txPropertySlot(_ component: String, _ domain: TXRenderOperation.Domain, _ name: String) -> String {",
+    lines += ["private func txPropertySlot(_ component: String, _ domain: RenderOperation.Domain, _ name: String) -> String {",
               "    switch (component, domain, name) {"]
     for component, domain, wire, slot in scoped_slots(properties):
         lines.append(f'    case ("{component}", .{domain}, "{wire}"): return "{slot}"')
     lines += ["    default: return name", "    }", "}", ""]
-    lines.append("struct TXGeneratedNodeProperties {")
+    lines.append("struct GeneratedNodeProperties {")
     for prop in properties:
         lines.append(f'    private(set) var {prop["name"]}: {types[prop["type"]]} = {default_literal(prop, "swift")}')
     for component, fields in component_fields(properties).items():
-        lines += ["", f"    var {component[0].lower() + component[1:]}Properties: TXGenerated{component}Properties {{", f"        TXGenerated{component}Properties("]
+        lines += ["", f"    var {component[0].lower() + component[1:]}Properties: Generated{component}Properties {{", f"        Generated{component}Properties("]
         for index, prop in enumerate(fields):
             suffix = "," if index < len(fields) - 1 else ""
             lines.append(f'            {WIRE_NAMES.get(prop["name"], prop["name"])}: {prop["name"]}{suffix}')
         lines += ["        )", "    }"]
-    lines += ["", "    mutating func apply(_ component: String, domain: TXRenderOperation.Domain, name: String, value: TXPropertyInput)", "        -> TXGeneratedUpdate?", "    {", "        let slot = txPropertySlot(component, domain, name)", "        switch (domain, slot) {"]
+    lines += ["", "    mutating func apply(_ component: String, domain: RenderOperation.Domain, name: String, value: PropertyInput)", "        -> GeneratedUpdate?", "    {", "        let slot = txPropertySlot(component, domain, name)", "        switch (domain, slot) {"]
     for prop in properties:
         name, kind = prop["name"], prop["type"]
         lines.append(f'        case (.{prop["domain"]}, "{name}"):')
@@ -375,50 +375,50 @@ def swift(properties, catalog_components):
                 converted += ".map { CGFloat($0) }"
             target = "self.value" if name == "value" else name
             lines.append(f'            {target} = {converted} ?? {default_literal(prop, "swift")}')
-        lines.append(f'            return TXGeneratedUpdate.{prop["update"]}')
+        lines.append(f'            return GeneratedUpdate.{prop["update"]}')
     lines += ["        default: return nil", "        }", "    }", "}", ""]
-    lines += ["enum TXGeneratedCatalogManifest {", "    static func value(for name: String) -> String? {", "        switch name {"]
+    lines += ["enum GeneratedCatalogManifest {", "    static func value(for name: String) -> String? {", "        switch name {"]
     for name, entry in catalog_components.items():
         if entry.get("support") == "platform":
             lines.append(f'        case "{name}": return {json.dumps(platform_manifest(name, properties, catalog_components))}')
     lines += ["        default: return nil", "        }", "    }", "}", ""]
     names = [name for name, entry in catalog_components.items() if entry.get("support") == "platform"]
     for name in names:
-        lines.append(f"extension TX{name}Props {{")
-        lines += ["", "    init(_ source: TXGeneratedNodeProperties) {"]
+        lines.append(f"extension {name}Props {{")
+        lines += ["", "    init(_ source: GeneratedNodeProperties) {"]
         for prop in platform_fields(name, properties):
             lines.append(f'        {prop["name"]} = source.{prop["name"]}')
         lines += ["    }", "}", ""]
-    lines.append("public enum TXCatalogProps {")
+    lines.append("public enum CatalogProps {")
     for name in names:
-        lines.append(f"    case {name[0].lower() + name[1:]}(TX{name}Props)")
-    lines += ["}", "", "func txCatalogProps(_ name: String, _ source: TXGeneratedNodeProperties) -> TXCatalogProps? {",
+        lines.append(f"    case {name[0].lower() + name[1:]}({name}Props)")
+    lines += ["}", "", "func txCatalogProps(_ name: String, _ source: GeneratedNodeProperties) -> CatalogProps? {",
               "    switch name {"]
     for name in names:
-        lines.append(f'    case "{name}": return .{name[0].lower() + name[1:]}(TX{name}Props(source))')
+        lines.append(f'    case "{name}": return .{name[0].lower() + name[1:]}({name}Props(source))')
     lines += ["    default: return nil", "    }", "}", ""]
     return "\n".join(lines)
 
 
 def kotlin(properties, catalog_components):
-    lines = ["package com.templatex.android", "", "enum class TXGeneratedUpdate { NONE, COMPONENT, APPEARANCE, INTERACTION, COMPONENT_AND_APPEARANCE }", ""]
+    lines = ["package com.templatex.android", "", "enum class GeneratedUpdate { NONE, COMPONENT, APPEARANCE, INTERACTION, COMPONENT_AND_APPEARANCE }", ""]
     types = {"string": "String", "boolean": "Boolean", "number": "Double", "integer": "Int"}
     types.update({kind: values[1] for kind, values in SPECIAL_TYPES.items()})
     lines += ['private fun propertySlot(component: String, domain: String, name: String) = when ("$component:$domain:$name") {']
     for component, domain, wire, slot in scoped_slots(properties):
         lines.append(f'    "{component}:{domain}:{wire}" -> "{domain}:{slot}"')
     lines += ['    else -> "$domain:$name"', "}", ""]
-    lines.append("class TXGeneratedNodeProperties {")
+    lines.append("class GeneratedNodeProperties {")
     for prop in properties:
         lines += [f'    var {prop["name"]}: {types[prop["type"]]} = {default_literal(prop, "kotlin")}', "        private set"]
     for component, fields in component_fields(properties).items():
         name = component[0].lower() + component[1:]
-        lines += ["", f"    val {name}Properties: TXGenerated{component}Properties", f"        get() = TXGenerated{component}Properties("]
+        lines += ["", f"    val {name}Properties: Generated{component}Properties", f"        get() = Generated{component}Properties("]
         for index, prop in enumerate(fields):
             suffix = "," if index < len(fields) - 1 else ""
             lines.append(f'            {WIRE_NAMES.get(prop["name"], prop["name"])} = {prop["name"]}{suffix}')
         lines.append("        )")
-    lines += ["", "    fun apply(component: String, domain: String, name: String, value: Any?): TXGeneratedUpdate? = when (propertySlot(component, domain, name)) {"]
+    lines += ["", "    fun apply(component: String, domain: String, name: String, value: Any?): GeneratedUpdate? = when (propertySlot(component, domain, name)) {"]
     for prop in properties:
         name, kind = prop["name"], prop["type"]
         conversion = {
@@ -430,19 +430,19 @@ def kotlin(properties, catalog_components):
         components = ", ".join(literal(value, "kotlin") for value in prop["components"])
         update = "COMPONENT_AND_APPEARANCE" if prop["update"] == "componentAndAppearance" else prop["update"].upper()
         target = 'this.value' if name == 'value' else name
-        lines.append(f'        "{prop["domain"]}:{name}" -> if (component in setOf({components})) {{ {target} = {conversion}; TXGeneratedUpdate.{update} }} else null')
+        lines.append(f'        "{prop["domain"]}:{name}" -> if (component in setOf({components})) {{ {target} = {conversion}; GeneratedUpdate.{update} }} else null')
     lines += ["        else -> null", "    }", "}", ""]
-    lines += ["internal object TXGeneratedCatalogManifest {", "    fun value(name: String): String? = when (name) {"]
+    lines += ["internal object GeneratedCatalogManifest {", "    fun value(name: String): String? = when (name) {"]
     for name, entry in catalog_components.items():
         if entry.get("support") == "platform":
             lines.append(f'        "{name}" -> {json.dumps(platform_manifest(name, properties, catalog_components))}')
     lines += ["        else -> null", "    }", "}", ""]
     names = [name for name, entry in catalog_components.items() if entry.get("support") == "platform"]
-    lines += ["sealed interface TXCatalogProps", ""]
-    lines += ["internal fun txCatalogProps(name: String, source: TXGeneratedNodeProperties): TXCatalogProps? = when (name) {"]
+    lines += ["sealed interface CatalogProps", ""]
+    lines += ["internal fun txCatalogProps(name: String, source: GeneratedNodeProperties): CatalogProps? = when (name) {"]
     for name in names:
         args = ", ".join(f'{prop["name"]} = source.{prop["name"]}' for prop in platform_fields(name, properties))
-        lines.append(f'    "{name}" -> TX{name}Props({args})')
+        lines.append(f'    "{name}" -> {name}Props({args})')
     lines += ["    else -> null", "}", ""]
     return "\n".join(lines)
 

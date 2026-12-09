@@ -1351,14 +1351,14 @@
     "catalog/shared/textFieldInput.ts": "bb5e0a8cbe6e5d62834258472dc86031ad8f1160162d214a22eb87b7c16d8a52",
     "catalog/shared/types.ts": "1dc10b54851d3c19c5d11de581b383c872d17204bec1aa263c0e7b07110d9d02",
     "catalog/tsconfig.json": "3fd84810b4955f7bbd0fe2edff5cf964ca325c20b46bd7157c1d19cf2715cc7e",
-    "tools/codegen/generate.cjs": "f9ffd097830668733efaf5a4a88a87a278413752b5ba273ef83729d7b0224c04",
-    "tools/codegen/kotlin.mustache": "46b2a3b70c8f5bad3b27bcdc7234a64c0d91107283a25669730f9266f44dc2bd",
+    "tools/codegen/generate.cjs": "ac2e92e7eed5a17a72e3d4de390a2006181d787f7f4a2dc4d79f0080907d6365",
+    "tools/codegen/kotlin.mustache": "6af691eee89a82ad8626948e1c550dd659a0fcb7fdd417df50c7248f2d32b33e",
     "tools/codegen/package-lock.json": "370d558778cd8811db08132d5a81f323ffa526d75d0ee4c426f6b440df99c2ba",
     "tools/codegen/package.json": "16c99956682817fa904461aa71b8e9fa9e926a9ba801454a5811ccc0a572c712",
-    "tools/codegen/swift.mustache": "c94675fe6fbbdbf6cb7710be61e97fb152a06f83bb472f822fa1d8acce3241e3"
+    "tools/codegen/swift.mustache": "f9f6f655c2c7829036a6a9e153f913255ec00b01cbed5cd1f74e8d9e5c02b5a9"
   },
   "nativeOutputs": {
-    "platform/apple/swift/TXGeneratedComponentTypes.swift": "27b34ac828b255251cf4b3ed0c74be8b498cb9005008cdbdfd55f6a44a17aee4",
-    "platform/android/library/src/main/java/com/templatex/android/TXGeneratedComponentTypes.kt": "c00036502384f6478681c759421fc0c9f75c68f9db34f25eac71b4a3b499ad1f"
+    "platform/ios/generated/GeneratedComponentTypes.swift": "504ddcdebffb544b313415693257783478b9750f365bd7404bf6ab1f5d41db1c",
+    "platform/android/library/src/main/java/com/templatex/android/generated/GeneratedComponentTypes.kt": "5c9746924fc8184661d3af0dc174820a5884a6e4d1bac601d2151fe0fedde272"
   }
 }

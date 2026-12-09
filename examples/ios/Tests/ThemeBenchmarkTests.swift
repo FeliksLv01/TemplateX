@@ -5,19 +5,19 @@ import XCTest
 @testable import TemplateXDemo
 
 @MainActor
-private final class BenchmarkImageLoader: TXImageLoader {
-    func load(_ url: String, completion: @escaping @MainActor (UIImage?) -> Void) -> TXImageLoadTask? { nil }
+private final class BenchmarkImageLoader: TemplateImageLoader {
+    func load(_ url: String, completion: @escaping @MainActor (UIImage?) -> Void) -> TemplateImageLoadTask? { nil }
 }
 
 final class ThemeBenchmarkTests: XCTestCase {
     @MainActor
     func testThemeViewBenchmark() async throws {
         let provider = ExampleThemeTokenProvider.shared
-        let old = TXConfiguration.themeTokenProvider
-        defer { try? TXConfiguration.configure(themeTokenProvider: old) }
+        let old = TemplateConfiguration.themeTokenProvider
+        defer { try? TemplateConfiguration.configure(themeTokenProvider: old) }
         provider.isDark = true
         provider.scale = 1.25
-        try TXConfiguration.configure(themeTokenProvider: provider)
+        try TemplateConfiguration.configure(themeTokenProvider: provider)
         let url = try XCTUnwrap(Bundle.main.url(forResource: "theme", withExtension: "json"))
         let input = String(
             decoding: try JSONSerialization.data(
@@ -48,7 +48,7 @@ final class ThemeBenchmarkTests: XCTestCase {
                 ? [("expression", input), ("literal", literal)] : [("literal", literal), ("expression", input)])
             {
                 let begin = now()
-                let instance = TXSynchronousTemplateEngine()
+                let instance = TemplateSynchronousEngine()
                 try instance.load(source)
                 record("load_" + name, now() - begin, i)
                 let renderBegin = now()
@@ -57,8 +57,8 @@ final class ThemeBenchmarkTests: XCTestCase {
                 record("measure_layout_snapshot_" + name, now() - renderBegin, i)
                 let host = UIView(frame: CGRect(x: 0, y: 0, width: 390, height: 1400))
                 let start = now()
-                let engine = TXTemplateEngine()
-                let renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: BenchmarkImageLoader())
+                let engine = TemplateEngine()
+                let renderer = NativeRenderer(host: host, engine: engine, imageLoader: BenchmarkImageLoader())
                 let done = expectation(description: name)
                 engine.onError = {
                     XCTFail($0)
@@ -79,9 +79,9 @@ final class ThemeBenchmarkTests: XCTestCase {
                 renderer.close()
             }
         }
-        let engine = TXTemplateEngine()
+        let engine = TemplateEngine()
         let host = UIView(frame: CGRect(x: 0, y: 0, width: 390, height: 1400))
-        let renderer = TXNativeRenderer(host: host, engine: engine, imageLoader: BenchmarkImageLoader())
+        let renderer = NativeRenderer(host: host, engine: engine, imageLoader: BenchmarkImageLoader())
         defer {
             engine.close()
             renderer.close()
@@ -110,7 +110,7 @@ final class ThemeBenchmarkTests: XCTestCase {
                     done.fulfill()
                 }
                 if name == "color" { provider.isDark.toggle() } else { provider.scale = provider.scale == 1 ? 1.25 : 1 }
-                try TXConfiguration.refreshTheme()
+                try TemplateConfiguration.refreshTheme()
                 await fulfillment(of: [done], timeout: 10)
             }
         }

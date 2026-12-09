@@ -91,6 +91,8 @@ std::string TemplateAssembler::Impl::Install(TemplateAssembler& owner, DecodedTe
       }
       // Keep one adjacent cell ready until UIKit supplies the measured viewport.
       initial_root_list_count = std::min(limit, visible + 1);
+    } else {
+      initial_root_list_count = std::min<size_t>(initial_root_list_count, 5);
     }
     owner.SetListWindow(root->id, 0, initial_root_list_count);
   }

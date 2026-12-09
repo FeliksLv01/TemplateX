@@ -3,11 +3,11 @@ package com.templatex.demo
 import android.view.View
 import android.widget.FrameLayout
 import androidx.test.platform.app.InstrumentationRegistry
-import com.templatex.android.TXImageLoader
-import com.templatex.android.TXImageLoadTask
-import com.templatex.android.TXNativeRenderer
-import com.templatex.android.TXTemplateEngine
-import com.templatex.android.TXConfiguration
+import com.templatex.android.TemplateImageLoader
+import com.templatex.android.TemplateImageLoadTask
+import com.templatex.android.NativeRenderer
+import com.templatex.android.TemplateEngine
+import com.templatex.android.TemplateConfiguration
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -36,11 +36,11 @@ class ThemeBenchmarkTest {
         val literal = resolve(JSONObject(input)).toString().toByteArray()
         val expression = input.toByteArray()
         val failure = AtomicReference<String>()
-        val loader = object : TXImageLoader { override fun load(url: String, completion: (android.graphics.drawable.Drawable?) -> Unit): TXImageLoadTask? = null }
+        val loader = object : TemplateImageLoader { override fun load(url: String, completion: (android.graphics.drawable.Drawable?) -> Unit): TemplateImageLoadTask? = null }
         instrumentation.runOnMainSync {
             ExampleThemeTokenProvider.initialize(context.assets)
             ExampleThemeTokenProvider.isDark = true; ExampleThemeTokenProvider.scale = 1.25f
-            TXConfiguration.configure(ExampleThemeTokenProvider)
+            TemplateConfiguration.configure(ExampleThemeTokenProvider)
         }
         fun layout(host: FrameLayout) {
             val width = (390 * context.resources.displayMetrics.density).toInt()
@@ -51,13 +51,13 @@ class ThemeBenchmarkTest {
             val modes = if (i % 2 == 0) listOf("expression" to expression, "literal" to literal) else listOf("literal" to literal, "expression" to expression)
             for ((name, source) in modes) {
                 val done = CountDownLatch(1)
-                lateinit var runtime: TXTemplateEngine
-                lateinit var renderer: TXNativeRenderer
+                lateinit var runtime: TemplateEngine
+                lateinit var renderer: NativeRenderer
                 instrumentation.runOnMainSync {
                     val start = now()
                     val host = FrameLayout(context)
-                    runtime = TXTemplateEngine(context)
-                    renderer = TXNativeRenderer(host, runtime, loader)
+                    runtime = TemplateEngine(context)
+                    renderer = NativeRenderer(host, runtime, loader)
                     runtime.onError = { failure.set(it); done.countDown() }
                     runtime.onBatch = {
                         val apply = now(); renderer.apply(it); layout(host)
@@ -71,12 +71,12 @@ class ThemeBenchmarkTest {
                 instrumentation.runOnMainSync { assertNotNull(renderer.viewForId("theme-title")); runtime.close(); renderer.close() }
             }
         }
-        lateinit var runtime: TXTemplateEngine
-        lateinit var renderer: TXNativeRenderer
+        lateinit var runtime: TemplateEngine
+        lateinit var renderer: NativeRenderer
         lateinit var host: FrameLayout
         var done = CountDownLatch(1)
         instrumentation.runOnMainSync {
-            host = FrameLayout(context); runtime = TXTemplateEngine(context); renderer = TXNativeRenderer(host, runtime, loader)
+            host = FrameLayout(context); runtime = TemplateEngine(context); renderer = NativeRenderer(host, runtime, loader)
             runtime.onError = { failure.set(it); done.countDown() }
             runtime.onBatch = { renderer.apply(it); layout(host); done.countDown() }
             runtime.load(expression, 390f)
@@ -94,7 +94,7 @@ class ThemeBenchmarkTest {
                         done.countDown()
                     }
                     if (name == "color") ExampleThemeTokenProvider.isDark = !ExampleThemeTokenProvider.isDark else ExampleThemeTokenProvider.scale = if (ExampleThemeTokenProvider.scale == 1f) 1.25f else 1f
-                    TXConfiguration.refreshTheme()
+                    TemplateConfiguration.refreshTheme()
                 }
                 assertTrue(done.await(10, TimeUnit.SECONDS)); assertNull(failure.get())
             }

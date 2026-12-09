@@ -5,18 +5,18 @@ import XCTest
 @testable import TemplateXDemo
 
 @MainActor
-private final class TestImageTask: TXImageLoadTask {
+private final class TestImageTask: TemplateImageLoadTask {
     var cancelled = false
     func cancel() { cancelled = true }
 }
 
 @MainActor
-private final class TestImageLoader: TXImageLoader {
+private final class TestImageLoader: TemplateImageLoader {
     var urls: [String] = []
     var tasks: [TestImageTask] = []
     var completions: [@MainActor (UIImage?) -> Void] = []
 
-    func load(_ url: String, completion: @escaping @MainActor (UIImage?) -> Void) -> TXImageLoadTask? {
+    func load(_ url: String, completion: @escaping @MainActor (UIImage?) -> Void) -> TemplateImageLoadTask? {
         urls.append(url)
         completions.append(completion)
         let task = TestImageTask()
@@ -27,39 +27,74 @@ private final class TestImageLoader: TXImageLoader {
 
 final class TemplateEngineTests: XCTestCase {
     @MainActor
-    func testMusicHomeRendersBundledTemplateAndSelectsTrack() throws {
-        let url = try XCTUnwrap(Bundle.main.url(forResource: "music-home", withExtension: "json"))
-        let engine = TXSynchronousTemplateEngine()
-        try engine.load(String(contentsOf: url, encoding: .utf8))
-        try engine.setListWindow("fresh", first: 0, count: 1)
-        let initial = try engine.render(width: 320)
-        XCTAssertGreaterThan(initial.height, 0)
-        let track = try XCTUnwrap(initial.nodes.first { $0.id == "fresh/1/column/cell/third/root" })
-        try engine.dispatch(track.action)
-        let selected = try engine.render(width: 320)
-        XCTAssertEqual(selected.nodes.first { $0.id == "selectedTitle" }?.text, "Ferry Bell in Ochre")
-        XCTAssertEqual(selected.nodes.first { $0.id == "selectedSubtitle" }?.text, "Ochre Jetty")
-        XCTAssertEqual(selected.nodes.first { $0.id == "toggle" }?.text, "Pause")
+    func testMusicHomeRendersBundledTemplateAndSelectsTrack() async throws {
+        let templateURL = try XCTUnwrap(Bundle.main.url(forResource: "music-home", withExtension: "txb"))
+        let dataURL = try XCTUnwrap(Bundle.main.url(forResource: "music-home.data", withExtension: "json"))
+        let template = try Data(contentsOf: templateURL)
+        let data = try String(contentsOf: dataURL, encoding: .utf8)
+        let engine = TemplateEngine(debugSnapshots: true)
+        defer { engine.close() }
+        engine.onError = { XCTFail($0) }
+        let tracks = "discover/fresh/trackSection/cell/items"
+        let player = "discover/player/player/cell/"
+        let loaded = expectation(description: "Track window rendered")
+        var snapshot: TemplateRenderSnapshot?
+        engine.onSnapshot = { value in
+            guard snapshot == nil, value.nodes.contains(where: { $0.id == tracks + "/1/column/cell/third/root" }) else {
+                return
+            }
+            snapshot = value
+            loaded.fulfill()
+        }
+        engine.loadBinaryTemplate(template, data: data, width: 390)
+        engine.setListWindow("discover", first: 0, count: 4)
+        engine.setListWindow(tracks, first: 0, count: 1)
+        await fulfillment(of: [loaded], timeout: 5)
+        let initial = try XCTUnwrap(snapshot)
+        XCTAssertEqual(initial.nodes.first { $0.id == "tabs" }?.type, "Tabs")
+        XCTAssertEqual(
+            initial.nodes.filter { ["discover", "playlists", "releases", "radio"].contains($0.id) }.map(\.type),
+            Array(repeating: "List", count: 4))
+        XCTAssertEqual(initial.nodes.first { $0.id == tracks }?.type, "List")
+        let track = try XCTUnwrap(initial.nodes.first { $0.id == tracks + "/1/column/cell/third/root" })
+        let cover = try XCTUnwrap(initial.nodes.first { $0.id == tracks + "/1/column/cell/third/cover" }?.url)
+        let updated = expectation(description: "Track selected")
+        snapshot = nil
+        engine.onSnapshot = { value in
+            guard snapshot == nil,
+                value.nodes.first(where: { $0.id == player + "selectedTitle" })?.text == "Ferry Bell in Ochre"
+            else { return }
+            snapshot = value
+            updated.fulfill()
+        }
+        engine.dispatch(track.action)
+        await fulfillment(of: [updated], timeout: 5)
+        let selected = try XCTUnwrap(snapshot)
+        XCTAssertEqual(selected.nodes.first { $0.id == player + "selectedTitle" }?.text, "Ferry Bell in Ochre")
+        XCTAssertEqual(selected.nodes.first { $0.id == player + "selectedSubtitle" }?.text, "Ochre Jetty")
+        XCTAssertEqual(selected.nodes.first { $0.id == player + "selectedCover" }?.url, cover)
+        XCTAssertEqual(selected.nodes.first { $0.id == tracks + "/1/column/cell/third/status" }?.text, "播放中")
+        XCTAssertEqual(selected.nodes.first { $0.id == player + "toggle" }?.text, "Pause")
     }
 
     @MainActor
     func testGlobalHiThemeRetainsStateAndRemeasuresFonts() throws {
-        let old = TXConfiguration.themeTokenProvider
-        defer { try? TXConfiguration.configure(themeTokenProvider: old) }
+        let old = TemplateConfiguration.themeTokenProvider
+        defer { try? TemplateConfiguration.configure(themeTokenProvider: old) }
         let provider = ExampleThemeTokenProvider.shared
         provider.isDark = false
         provider.scale = 1
-        try TXConfiguration.configure(themeTokenProvider: provider)
+        try TemplateConfiguration.configure(themeTokenProvider: provider)
         let url = try XCTUnwrap(Bundle.main.url(forResource: "theme", withExtension: "json"))
         let input = try String(contentsOf: url, encoding: .utf8)
-        let first = TXSynchronousTemplateEngine()
-        let second = TXSynchronousTemplateEngine()
+        let first = TemplateSynchronousEngine()
+        let second = TemplateSynchronousEngine()
         try first.load(input)
         try second.load(input)
         try first.updateData(#"{"clicks":3}"#)
         let light = try first.render(width: 320)
         provider.isDark = true
-        try TXConfiguration.refreshTheme()
+        try TemplateConfiguration.refreshTheme()
         let dark = try first.render(width: 320)
         let other = try second.render(width: 320)
         XCTAssertNotEqual(
@@ -69,7 +104,7 @@ final class TemplateEngineTests: XCTestCase {
         XCTAssertEqual(dark.nodes.first { $0.id == "theme-counter" }?.text, "已点击，状态保留")
         XCTAssertEqual(light.height, dark.height)
         provider.scale = 1.25
-        try TXConfiguration.refreshTheme()
+        try TemplateConfiguration.refreshTheme()
         let large = try first.render(width: 320)
         XCTAssertGreaterThan(large.height, dark.height)
         XCTAssertEqual(large.nodes.first { $0.id == "theme-title" }?.fontSize, 30)
@@ -80,7 +115,7 @@ final class TemplateEngineTests: XCTestCase {
     @MainActor
     func testTypedListSelectsReusableCellComponents() throws {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "typed-list", withExtension: "json"))
-        let engine = TXSynchronousTemplateEngine()
+        let engine = TemplateSynchronousEngine()
         try engine.load(String(contentsOf: url, encoding: .utf8))
         let initial = try engine.render(width: 390)
         XCTAssertNil(initial.nodes.first { $0.id == "feed/a/title/cell/root" })
@@ -97,7 +132,7 @@ final class TemplateEngineTests: XCTestCase {
     @MainActor
     func testA2UIDocumentEngineUpdatesAndClickTimeContext() async throws {
         let updated = expectation(description: "A2UI data update")
-        let engine = TXA2UIEngine(debugSnapshots: true)
+        let engine = TemplateA2UIEngine(debugSnapshots: true)
         engine.onError = { XCTFail($0) }
         engine.onSnapshot = { snapshot in
             if snapshot.nodes.first(where: { $0.id == "title" })?.text == "iOS A2UI" {
@@ -125,7 +160,7 @@ final class TemplateEngineTests: XCTestCase {
 
     @MainActor
     func testReusableCompositionScopeAndNestedInputs() throws {
-        let engine = TXSynchronousTemplateEngine()
+        let engine = TemplateSynchronousEngine()
         try engine.load(
             #"{"template":{"components":{"Label":{"props":{"value":"string"},"root":{"id":"root","type":"Text","props":{"text":"${props.value}"},"style":{"height":20}}}},"root":{"id":"page","type":"Column","children":[{"id":"left","type":"Component","component":"Label","props":{"value":"${data.left}"}},{"id":"right","type":"Component","component":"Label","props":{"value":"${data.right}"}}]}},"data":{"left":"One","right":"Two"}}"#
         )
@@ -140,7 +175,7 @@ final class TemplateEngineTests: XCTestCase {
 
     @MainActor
     func testBusinessComponentRegistrationAndTypedProps() throws {
-        let engine = TXSynchronousTemplateEngine()
+        let engine = TemplateSynchronousEngine()
         try engine.registerComponent(#"{"name":"BusinessBadge","props":{"label":"string","count":"number"}}"#)
         try engine.load(
             #"{"template":{"root":{"id":"badge","type":"BusinessBadge","props":{"label":"${data.label}","count":2},"style":{"height":24}}},"data":{"label":"Draft"}}"#
@@ -164,7 +199,7 @@ final class TemplateEngineTests: XCTestCase {
 
     @MainActor
     func testCardSingleChildLayout() throws {
-        let engine = TXSynchronousTemplateEngine()
+        let engine = TemplateSynchronousEngine()
         try engine.load(
             #"{"template":{"root":{"id":"surface","type":"Card","children":[{"id":"body","type":"View","style":{"height":20}}]}},"data":{}}"#
         )
@@ -173,7 +208,7 @@ final class TemplateEngineTests: XCTestCase {
         XCTAssertEqual(snapshot.nodes.first?.type, "Card")
         XCTAssertEqual(snapshot.nodes.first?.padding, 16)
         XCTAssertEqual(snapshot.nodes.last?.x, 16)
-        let view = TXNativeCardView(frame: .zero)
+        let view = NativeCardView(frame: .zero)
         XCTAssertEqual(view.layer.cornerRadius, 12)
         XCTAssertEqual(view.layer.borderWidth, 0, "Border painting belongs to the generic renderer")
         XCTAssertThrowsError(
@@ -182,12 +217,12 @@ final class TemplateEngineTests: XCTestCase {
 
     @MainActor
     func testImageAspectRatioAndPlatformLoaderCancellation() throws {
-        let engine = TXSynchronousTemplateEngine()
+        let engine = TemplateSynchronousEngine()
         try engine.load(
             #"{"template":{"root":{"id":"image","type":"Image","props":{"url":"${data.url}","description":"Cover","fit":"contain"},"style":{"aspectRatio":2}}},"data":{"url":"https://example.com/old.png"}}"#
         )
         let loader = TestImageLoader()
-        let view = TXNativeImageView(loader: loader)
+        let view = NativeImageView(loader: loader)
         let initial = try XCTUnwrap(engine.render(width: 200).nodes.first)
         XCTAssertEqual(initial.height, 100)
         view.configure(initial)
@@ -205,9 +240,9 @@ final class TemplateEngineTests: XCTestCase {
 
     @MainActor
     func testNativeBatchOwnsNestedValuesAfterClose() async {
-        let engine = TXTemplateEngine()
+        let engine = TemplateEngine()
         let received = expectation(description: "typed payload")
-        var retained: TXJSONValue?
+        var retained: TemplateJSONValue?
         engine.onError = { XCTFail($0) }
         engine.onBatch = { operations in
             for case .property(_, .props, "payload", let value) in operations {
@@ -232,7 +267,7 @@ final class TemplateEngineTests: XCTestCase {
     func testAsyncShellEventOrderAndCallbackClose() async throws {
         let loaded = expectation(description: "initial snapshot")
         let updated = expectation(description: "updated snapshot")
-        let engine = TXTemplateEngine(debugSnapshots: true)
+        let engine = TemplateEngine(debugSnapshots: true)
         var handle = ""
         engine.onError = { XCTFail($0) }
         engine.onSnapshot = { snapshot in
@@ -265,7 +300,7 @@ final class TemplateEngineTests: XCTestCase {
         let unexpected = expectation(description: "callback after close")
         unexpected.isInverted = true
         for _ in 0..<30 {
-            let engine = TXTemplateEngine(debugSnapshots: true)
+            let engine = TemplateEngine(debugSnapshots: true)
             engine.onSnapshot = { _ in unexpected.fulfill() }
             engine.load(
                 #"{"template":{"root":{"id":"text","type":"Text","props":{"text":"hello"}}},"data":{}}"#, width: 390)
@@ -278,7 +313,7 @@ final class TemplateEngineTests: XCTestCase {
     func testAsyncOperationErrorSurvivesSnapshotCoalescing() async {
         let loaded = expectation(description: "initial snapshot")
         let failed = expectation(description: "operation error")
-        let engine = TXTemplateEngine(debugSnapshots: true)
+        let engine = TemplateEngine(debugSnapshots: true)
         var didLoad = false
         engine.onSnapshot = { snapshot in
             if snapshot.revision == 1 && !didLoad {
@@ -301,7 +336,7 @@ final class TemplateEngineTests: XCTestCase {
 
     @MainActor
     func testNativeTextMeasurementRespondsToWidthAndMaxLines() throws {
-        let engine = TXSynchronousTemplateEngine()
+        let engine = TemplateSynchronousEngine()
         try engine.load(
             #"""
             {"template":{"root":{"id":"text","type":"Text","props":{"text":"这是一段用于验证原生文字排版的长文本，宽度变窄后应当增加行数，不能再使用固定的文本高度。"},"style":{"fontSize":20,"maxLines":"${data.lines}"}}},"data":{"lines":0}}
@@ -317,7 +352,7 @@ final class TemplateEngineTests: XCTestCase {
 
     @MainActor
     func testSharedAspectRatioAndAutoDimensions() throws {
-        let engine = TXSynchronousTemplateEngine()
+        let engine = TemplateSynchronousEngine()
         try engine.load(
             #"""
             {"template":{"root":{"id":"root","type":"View","style":{"width":200,"height":300},"children":[
@@ -342,7 +377,7 @@ final class TemplateEngineTests: XCTestCase {
 
     @MainActor
     func testSwiftCxxLateEventAndRollback() throws {
-        let engine = TXSynchronousTemplateEngine()
+        let engine = TemplateSynchronousEngine()
         try engine.load(
             #"""
             {"template":{"root":{"id":"root","type":"Column","children":[
@@ -373,7 +408,7 @@ final class TemplateEngineTests: XCTestCase {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "card", withExtension: "json"))
         let json = try String(contentsOf: url, encoding: .utf8)
         for _ in 0..<10 {
-            let engine = TXSynchronousTemplateEngine()
+            let engine = TemplateSynchronousEngine()
             try engine.load(json)
             let initial = try engine.render(width: 390)
             XCTAssertEqual(initial.nodes.count, 22)
@@ -392,7 +427,7 @@ final class TemplateEngineTests: XCTestCase {
             XCTAssertLessThan(refreshed.height, initial.height)
             try engine.load(json)
             XCTAssertThrowsError(try engine.dispatch(edit))
-            let other = TXSynchronousTemplateEngine()
+            let other = TemplateSynchronousEngine()
             try other.load(json)
             let newHandle = try XCTUnwrap(try engine.render(width: 390).nodes.first { $0.id == "edit" }?.action)
             XCTAssertThrowsError(try other.dispatch(newHandle))
@@ -411,11 +446,11 @@ extension TemplateEngineTests {
         func measure(_ text: String, _ style: [String: Any]) throws -> (CGFloat, Int) {
             let node: [String: Any] = ["id": "probe", "type": "Text", "props": ["text": text], "style": style]
             let data = try JSONSerialization.data(withJSONObject: ["template": ["root": node], "data": [:]])
-            let engine = TXSynchronousTemplateEngine()
+            let engine = TemplateSynchronousEngine()
             try engine.load(String(decoding: data, as: UTF8.self))
-            let before = TXSynchronousTemplateEngine.textMeasurementCacheHits
+            let before = TemplateSynchronousEngine.textMeasurementCacheHits
             let height = try engine.render(width: 193).height
-            return (height, TXSynchronousTemplateEngine.textMeasurementCacheHits - before)
+            return (height, TemplateSynchronousEngine.textMeasurementCacheHits - before)
         }
         // Each new engine performs Yoga measurement with an undefined height.
         // Repeating a key hits even when its first layout needed multiple measurements.
@@ -441,16 +476,16 @@ extension TemplateEngineTests {
     func testGlobalTextMeasureCacheSharesSizesAcrossEnginesAndSeparatesInputs() throws {
         let text = String(repeating: "Measured text with spaces ", count: 16)
         func measure(_ width: CGFloat, _ font: Int) throws -> CGFloat {
-            let engine = TXSynchronousTemplateEngine()
+            let engine = TemplateSynchronousEngine()
             try engine.load(
                 #"{"template":{"root":{"id":"t","type":"Text","props":{"text":"\#(text)"},"style":{"fontSize":\#(font)}}},"data":{}}"#
             )
             return try engine.render(width: width).height
         }
         let narrow = try measure(180, 16)
-        let hits = TXSynchronousTemplateEngine.textMeasurementCacheHits
+        let hits = TemplateSynchronousEngine.textMeasurementCacheHits
         XCTAssertEqual(try measure(180, 16), narrow)
-        XCTAssertGreaterThan(TXSynchronousTemplateEngine.textMeasurementCacheHits, hits)
+        XCTAssertGreaterThan(TemplateSynchronousEngine.textMeasurementCacheHits, hits)
         XCTAssertLessThan(try measure(350, 16), narrow)
         XCTAssertGreaterThan(try measure(180, 28), narrow)
     }

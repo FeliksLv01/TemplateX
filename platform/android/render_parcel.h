@@ -10,7 +10,7 @@
 #include "core/renderer/render_batch.h"
 
 namespace templatex::android {
-// Private JNI wire format. TXRenderParcel.kt reads the same tags and little-endian fields.
+// Private JNI wire format. RenderParcel.kt reads the same tags and little-endian fields.
 class RenderParcel {
  public:
   explicit RenderParcel(const RenderBatch& batch) {

@@ -2,6 +2,41 @@ import XCTest
 
 final class ListInteractionTests: XCTestCase {
     @MainActor
+    func testMusicHomeNestedSwipes() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--music-home-demo"]
+        app.launch()
+        let albums = "discover/recommended/playlistSection/cell/items"
+        let list = app.collectionViews[albums]
+        XCTAssertTrue(list.waitForExistence(timeout: 5))
+        let first = app.descendants(matching: .any)[albums + "/1/playlist/cell/title"].firstMatch
+        XCTAssertTrue(first.isHittable)
+        let initialX = first.frame.minX
+        list.swipeLeft()
+        XCTAssertTrue(list.isHittable)
+        XCTAssertTrue(!first.isHittable || first.frame.minX < initialX)
+        let hero = app.buttons["discover/hero/hero/cell/heroPlay"]
+        let banner = app.descendants(matching: .any)["discover/hero/hero/cell/heroTitle"].firstMatch
+        XCTAssertTrue(hero.isHittable)
+        banner.swipeLeft()
+        let next = app.buttons["playlists/player/player/cell/toggle"]
+        XCTAssertTrue(next.waitForExistence(timeout: 5))
+        XCTAssertTrue(next.isHittable)
+        XCTAssertFalse(hero.isHittable)
+        for (outgoing, incoming) in [("playlists", "releases"), ("releases", "radio")] {
+            let page = app.collectionViews[outgoing]
+            let player = app.buttons["\(outgoing)/player/player/cell/toggle"]
+            let y = (player.frame.midY - page.frame.minY) / page.frame.height
+            let start = page.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: y))
+            let end = page.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: y))
+            start.press(forDuration: 0.05, thenDragTo: end)
+            let nextPlayer = app.buttons["\(incoming)/player/player/cell/toggle"]
+            XCTAssertTrue(nextPlayer.waitForExistence(timeout: 5))
+            XCTAssertTrue(nextPlayer.isHittable)
+        }
+    }
+
+    @MainActor
     func testExampleThemeChangesPreserveCounterAndRelayout() {
         let app = XCUIApplication()
         app.launchArguments = ["--theme-demo"]

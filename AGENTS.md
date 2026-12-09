@@ -13,11 +13,19 @@
 - Mobile uses the pinned native Yoga version. Web uses the TypeScript template and expression runtime plus browser CSS Flexbox; the default demo does not load WASM. Keep the supported JSON style semantics aligned through shared fixtures and record platform measurement/layout differences; do not claim pixel-identical frames.
 - Define component types in `catalog/components/*.ts` and reusable fields in `catalog/shared/*.ts`. These declarations contain types only. `tools/codegen` uses pinned ts-gyb and thin templates to generate Swift/Kotlin types; Web imports the TS declarations. Defaults, applicability, child capability, and update effects belong to `tools/codegen/runtime_policy.py`, not to the type contract. Run `npm ci --prefix tools/codegen` and `npm ci --prefix examples/web`, then `python3 tools/generate_component_properties.py`. Native build checks use `--check --native-check` without npm and verify checked-in input/output hashes. Do not edit generated outputs. Core layout/measurement and special component semantics remain explicit implementations.
 - `tools/tsx` provides a standalone compile-time TSX → TemplateX JSON/TXB compiler using TypeScript 7.0 (`tsc`) and `oxc-parser` (keep its `package.json` isolated from `tools/codegen` so `ts-gyb` stays on its pinned TypeScript version). TSX is strictly compile-time static lowering with zero mobile JS runtime. After any `catalog/` or built-in property change, regenerate JSX declarations via `npm run generate-types --prefix tools/tsx` and verify `node tools/tsx/test.mjs`.
+- Keep native sources in matching `api`, `renderer`, `components`, `views`, and `generated` directories. Use Template-prefixed host API names and unprefixed implementation names such as NativeRenderer. Preserve the Android package across these directories.
 - iOS uses Swift + UIKit and Swift/C++ interoperability. SceneDelegate owns the window. New Swift files have no file-header comments; prefer lazy properties with configuration closures for UI objects. Format Swift with Xcode's `swift-format` using the repository `.swift-format` configuration (120-column line length, 4-space indentation).
 - Web TypeScript uses repository `.prettierrc.json`. Run `npm run format` and `npm run format:check` from `examples/web`; build/test gates check both handwritten and contract-generated TypeScript.
-- Android first-party app, library, and test sources use Kotlin only; do not add Java source files. JNI C++ and third-party/generated code are outside this rule. Native methods belong to the platform library TXTemplateEngine, not to the demo Activity.
+- Android first-party app, library, and test sources use Kotlin only; do not add Java source files. JNI C++ and third-party/generated code are outside this rule. Native methods belong to the platform library TemplateEngine, not to the demo Activity.
 - Scheduling follows Lynx Shell/Actor/TaskRunner layering without a JS thread on mobile. Web runs the TypeScript runtime on the browser event loop. Teardown tasks must still run after close.
 - Prefer batched platform calls over per-node or per-property language-boundary calls.
+
+## Code readability
+
+- Write one statement per line. Avoid semicolon-joined statements and nested ternaries.
+- Aim for methods of 40 lines or fewer. Extract named helpers for distinct phases and separate phases with blank lines.
+- Use descriptive names such as `tabBar`, `pagerView`, `collectionView`, and `nextItems`.
+- Prefer explicit early returns and small enums or value types over tangled flags and dense expression chains.
 
 ## Lynx implementation reference
 

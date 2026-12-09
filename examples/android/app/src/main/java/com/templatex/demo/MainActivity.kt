@@ -12,17 +12,19 @@ import android.widget.ScrollView
 import android.widget.TextView
 import org.json.JSONObject
 import kotlin.math.roundToInt
-import com.templatex.android.TXView
+import com.templatex.android.TemplateView
 
 class MainActivity : Activity() {
     private var template: ByteArray? = null
+    private var viewportHeight = 0
     private var sampleName = "card.json"
+    private val isFullPage get() = sampleName == "music-home.txb"
     private val imageLoader by lazy { GlideImageLoader(this) }
-    private val card by lazy { TXView(this, imageLoader).apply { background = background(Color.WHITE, 20) } }
+    private val card by lazy { TemplateView(this, imageLoader) }
     private val status by lazy {
         TextView(this).apply {
             textSize = 12f
-            setTextColor(0xff657970.toInt())
+            setTextColor(0xff6b7280.toInt())
             gravity = Gravity.CENTER
             setPadding(0, dp(20), 0, dp(20))
         }
@@ -30,11 +32,11 @@ class MainActivity : Activity() {
     private val expressions by lazy {
         TextView(this).apply {
             textSize = 13f
-            setTextColor(0xff173b36.toInt())
+            setTextColor(0xff18191c.toInt())
             typeface = Typeface.MONOSPACE
             setTextIsSelectable(true)
             setPadding(dp(16), dp(16), dp(16), dp(16))
-            background = background(0xffe9eee9.toInt(), 12)
+            background = background(0xffffffff.toInt(), 12)
         }
     }
 
@@ -46,117 +48,58 @@ class MainActivity : Activity() {
     }
 
     private fun updatePreviewHostAppearance() {
-        card.background = if (sampleName == "rounded-card.json" || sampleName == "border-radius.json" || sampleName == "shadow-layers.json") null else background(Color.WHITE, 20)
+        card.background = when (sampleName) {
+            "music-home.txb", "rounded-card.json", "border-radius.json", "shadow-layers.json" -> null
+            else -> background(Color.WHITE, 20)
+        }
         card.clipChildren = false
         card.clipToPadding = false
     }
 
+    private fun sampleStatus() = when (sampleName) {
+        "check-box.json" -> "点击切换勾选，或尝试外部全选和禁用。"
+        "text-field.json" -> "输入内容后，可在下方查看当前值；也可以尝试清空、禁用和只读。"
+        "card.json" -> "Engine/Layout → 增量 UI 操作 · 刷新使用本地模拟数据"
+        "theme.json" -> "Example · 全局主题配置 · 切换保留交互状态"
+        "rounded-card.json" -> "圆角裁剪内容 · 阴影保留在卡片外侧"
+        "border-radius.json" -> "View / Text / Image · 四边与四角"
+        "shadow-layers.json" -> "View / Image · 多层外阴影与内阴影"
+        "music-home.txb" -> ""
+        "scroll.json" -> "独立 Scroll · 固定视口内的横向与纵向滚动"
+        "rich-list.json" -> "复杂 cell · 远端图片、点击、嵌套、边框与阴影"
+        "horizontal-list.json" -> "横向列表 · 图片、点击与复用"
+        "list-stress.json", "typed-list.json", "virtual-list.json" -> "按 type 复用子组件 · 按需创建与相邻预载"
+        else -> "远程图片 · HTTPS 加载与动态替换"
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        sampleName = intent.getStringExtra("sample") ?: if (intent.getBooleanExtra("shadowDemo", false)) "shadow-layers.json"
-                     else if (intent.getBooleanExtra("borderDemo", false)) "border-radius.json"
-                     else if (intent.getBooleanExtra("roundingDemo", false)) "rounded-card.json"
-                     else if (intent.getBooleanExtra("imageDemo", false)) "view-text-image.json" else "card.json"
+        sampleName = intent.getStringExtra("sample") ?: when {
+            intent.getBooleanExtra("shadowDemo", false) -> "shadow-layers.json"
+            intent.getBooleanExtra("borderDemo", false) -> "border-radius.json"
+            intent.getBooleanExtra("roundingDemo", false) -> "rounded-card.json"
+            intent.getBooleanExtra("imageDemo", false) -> "view-text-image.json"
+            else -> "card.json"
+        }
+
         ExampleThemeTokenProvider.initialize(assets)
-        com.templatex.android.TXConfiguration.configure(ExampleThemeTokenProvider)
+        com.templatex.android.TemplateConfiguration.configure(ExampleThemeTokenProvider)
         card.apply {
             onRendered = { _ ->
-                if (sampleName == "check-box.json") {
-                    status.text = "点击切换勾选，或尝试外部全选和禁用。"
-                    expressions.text = ""
-                } else if (sampleName == "text-field.json") {
-                    status.text = "输入内容后，可在下方查看当前值；也可以尝试清空、禁用和只读。"
-                    expressions.text = ""
-                } else if (sampleName == "card.json") {
-                    status.text = "Engine/Layout → 增量 UI 操作 · 刷新使用本地模拟数据"
-                    showExpressions()
-                } else if (sampleName == "theme.json") {
-                    status.text = "Example · 全局主题配置 · 切换保留交互状态"
-                    expressions.text = ""
-                } else if (sampleName == "rounded-card.json") {
-                    status.text = "圆角裁剪内容 · 阴影保留在卡片外侧"
-                    expressions.text = ""
-                } else if (sampleName == "border-radius.json") {
-                    status.text = "View / Text / Image · 四边与四角"
-                    expressions.text = ""
-                } else if (sampleName == "shadow-layers.json") {
-                    status.text = "View / Image · 多层外阴影与内阴影"
-                    expressions.text = ""
-                } else if (sampleName in listOf("music-home.json", "scroll.json", "list-stress.json", "typed-list.json", "virtual-list.json", "rich-list.json", "horizontal-list.json")) {
-                    status.text = when (sampleName) {
-                        "music-home.json" -> "点选歌单或曲目，切换播放状态"
-                        "scroll.json" -> "独立 Scroll · 固定视口内的横向与纵向滚动"
-                        "rich-list.json" -> "复杂 cell · 远端图片、点击、嵌套、边框与阴影"
-                        "horizontal-list.json" -> "横向列表 · 图片、点击与复用"
-                        else -> "按 type 复用子组件 · 按需创建与相邻预载"
-                    }
-                    expressions.text = ""
-                } else {
-                    status.text = "远程图片 · HTTPS 加载与动态替换"
-                    expressions.text = ""
-                }
+                status.text = sampleStatus()
+                if (sampleName == "card.json") showExpressions() else expressions.text = ""
             }
             onError = { status.text = it }
         }
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(0xffeef2ef.toInt())
+            setBackgroundColor(if (isFullPage) Color.WHITE else 0xfff5f6f8.toInt())
         }
-        val bar = LinearLayout(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(20), dp(10), dp(20), dp(10))
-        }
-        bar.addView(Button(this).apply {
-            text = "返回"
-            setOnClickListener { finish() }
-        })
-        bar.addView(TextView(this).apply {
-            text = DemoListActivity.samples.firstOrNull { it.file == sampleName }?.title ?: "TemplateX"
-            textSize = 20f
-            setTextColor(0xff173b36.toInt())
-        }, LinearLayout.LayoutParams(0, dp(48), 1f))
-        bar.addView(Button(this).apply {
-            text = "重置"
-            setOnClickListener { reset() }
-        })
-        page.addView(bar)
-        if (sampleName == "theme.json") {
-            page.addView(LinearLayout(this).apply {
-                addView(Button(this@MainActivity).apply {
-                    text = "深浅色"
-                    setOnClickListener {
-                        ExampleThemeTokenProvider.isDark = !ExampleThemeTokenProvider.isDark
-                        com.templatex.android.TXConfiguration.refreshTheme()
-                    }
-                })
-                addView(Button(this@MainActivity).apply {
-                    text = "字号"
-                    setOnClickListener {
-                        ExampleThemeTokenProvider.scale = if (ExampleThemeTokenProvider.scale == 1f) 1.25f else 1f
-                        com.templatex.android.TXConfiguration.refreshTheme()
-                    }
-                })
-            })
-        }
-        val body = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            clipChildren = false
-            clipToPadding = false
-            setPadding(dp(16), dp(16), dp(16), dp(24))
-            addView(card, LinearLayout.LayoutParams(-1, -2))
-            addView(status)
-            addView(expressions, LinearLayout.LayoutParams(-1, -2))
-        }
-        if (sampleName in listOf("music-home.json", "scroll.json", "list-stress.json", "typed-list.json", "virtual-list.json", "rich-list.json", "horizontal-list.json")) {
-            page.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
-        } else {
-            page.addView(ScrollView(this).apply {
-                clipChildren = false
-                clipToPadding = false
-                addView(body)
-            }, LinearLayout.LayoutParams(-1, 0, 1f))
-        }
+        page.addView(createNavigationBar())
+        if (sampleName == "theme.json") addThemeControls(page)
+        addPreview(page)
         setContentView(page)
+
         try {
             title = DemoListActivity.samples.firstOrNull { it.file == sampleName }?.title ?: "TemplateX"
             updatePreviewHostAppearance()
@@ -165,9 +108,85 @@ class MainActivity : Activity() {
         } catch (error: Exception) { status.text = error.toString() }
     }
 
+    private fun createNavigationBar(): LinearLayout {
+        val navigationBar = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(20), dp(10), dp(20), dp(10))
+        }
+        navigationBar.addView(Button(this).apply {
+            text = "返回"
+            setOnClickListener { finish() }
+        })
+        navigationBar.addView(TextView(this).apply {
+            text = DemoListActivity.samples.firstOrNull { it.file == sampleName }?.title ?: "TemplateX"
+            textSize = 20f
+            setTextColor(0xff18191c.toInt())
+        }, LinearLayout.LayoutParams(0, dp(48), 1f))
+        navigationBar.addView(Button(this).apply {
+            text = "重置"
+            setOnClickListener { reset() }
+        })
+        return navigationBar
+    }
+
+    private fun addThemeControls(page: LinearLayout) {
+        page.addView(LinearLayout(this).apply {
+            addView(Button(this@MainActivity).apply {
+                text = "深浅色"
+                setOnClickListener {
+                    ExampleThemeTokenProvider.isDark = !ExampleThemeTokenProvider.isDark
+                    com.templatex.android.TemplateConfiguration.refreshTheme()
+                }
+            })
+            addView(Button(this@MainActivity).apply {
+                text = "字号"
+                setOnClickListener {
+                    ExampleThemeTokenProvider.scale = if (ExampleThemeTokenProvider.scale == 1f) 1.25f else 1f
+                    com.templatex.android.TemplateConfiguration.refreshTheme()
+                }
+            })
+        })
+    }
+
+    private fun addPreview(page: LinearLayout) {
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            clipChildren = false
+            clipToPadding = false
+            if (!isFullPage) setPadding(dp(16), dp(16), dp(16), dp(24))
+            addView(card, LinearLayout.LayoutParams(-1, -2))
+            addView(status)
+            if (!isFullPage) addView(expressions, LinearLayout.LayoutParams(-1, -2))
+        }
+        if (sampleName in listOf("music-home.txb", "scroll.json", "list-stress.json", "typed-list.json", "virtual-list.json", "rich-list.json", "horizontal-list.json")) {
+            page.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
+        } else {
+            page.addView(ScrollView(this).apply {
+                clipChildren = false
+                clipToPadding = false
+                addView(body)
+            }, LinearLayout.LayoutParams(-1, 0, 1f))
+        }
+        if (isFullPage) body.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
+            val height = ((bottom - top) / resources.displayMetrics.density).roundToInt()
+            if (height > 0 && height != viewportHeight) {
+                viewportHeight = height
+                card.updateData(JSONObject().put("viewportHeight", height).toString())
+            }
+        }
+    }
+
     private fun reset() {
-        val json = template ?: return
-        try { card.loadTemplate(json) } catch (error: Exception) { status.text = error.toString() }
+        val bytes = template ?: return
+        try {
+            if (sampleName == "music-home.txb") {
+                val data = assets.open("music-home.data.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
+                card.loadBinaryTemplate(bytes, data)
+            } else {
+                card.loadTemplate(bytes)
+            }
+            if (isFullPage && viewportHeight > 0) card.updateData(JSONObject().put("viewportHeight", viewportHeight).toString())
+        } catch (error: Exception) { status.text = error.toString() }
     }
 
     private fun showExpressions() {

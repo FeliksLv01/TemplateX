@@ -5,13 +5,13 @@ import android.content.Intent
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Test
 import org.junit.Assert.*
-import com.templatex.android.TXTemplateEngine
-import com.templatex.android.TXImageLoader
-import com.templatex.android.TXImageLoadTask
-import com.templatex.android.TXNativeImageView
-import com.templatex.android.TXNativeCardView
-import com.templatex.android.TXBorderDrawable
-import com.templatex.android.TXGeneratedNodeProperties
+import com.templatex.android.TemplateEngine
+import com.templatex.android.TemplateImageLoader
+import com.templatex.android.TemplateImageLoadTask
+import com.templatex.android.NativeImageView
+import com.templatex.android.NativeCardView
+import com.templatex.android.BorderDrawable
+import com.templatex.android.GeneratedNodeProperties
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import java.util.concurrent.CountDownLatch
@@ -231,7 +231,7 @@ class TemplateEngineTest {
                     val first = manager.findFirstVisibleItemPosition()
                     val last = manager.findLastVisibleItemPosition()
                     val complete = first >= 0 && (first..last).all { index ->
-                        manager.findViewByPosition(index)?.let { row -> findView(row) { it is com.templatex.android.TXNativeTextView || it is android.widget.TextView } } != null
+                        manager.findViewByPosition(index)?.let { row -> findView(row) { it is com.templatex.android.NativeTextView || it is android.widget.TextView } } != null
                     }
                     complete
                 }
@@ -251,7 +251,7 @@ class TemplateEngineTest {
                         // heights arrive; inspect the actual viewport rather than the target.
                         val complete = first >= 0 && (first..last).all { index ->
                             val row = manager.findViewByPosition(index)
-                            row != null && findView(row) { it is com.templatex.android.TXNativeTextView || it is android.widget.TextView } != null
+                            row != null && findView(row) { it is com.templatex.android.NativeTextView || it is android.widget.TextView } != null
                         }
                         complete
                     }
@@ -266,21 +266,21 @@ class TemplateEngineTest {
         val failure = AtomicReference<String>()
         val completions = mutableListOf<(Drawable?) -> Unit>()
         var cancelled = false
-        var runtime: TXTemplateEngine? = null
-        var renderer: com.templatex.android.TXNativeRenderer? = null
+        var runtime: TemplateEngine? = null
+        var renderer: com.templatex.android.NativeRenderer? = null
         val source = instrumentation.targetContext.assets.open("rich-list.json").use { it.readBytes() }
         instrumentation.runOnMainSync {
             val host = android.widget.FrameLayout(instrumentation.targetContext)
-            runtime = TXTemplateEngine(instrumentation.targetContext).apply {
+            runtime = TemplateEngine(instrumentation.targetContext).apply {
                 onError = { failure.set(it); ready.countDown(); recycled.countDown() }
             }
-            val loader = object : TXImageLoader {
-                override fun load(url: String, completion: (Drawable?) -> Unit): TXImageLoadTask {
+            val loader = object : TemplateImageLoader {
+                override fun load(url: String, completion: (Drawable?) -> Unit): TemplateImageLoadTask {
                     completions.add(completion)
-                    return TXImageLoadTask { cancelled = true }
+                    return TemplateImageLoadTask { cancelled = true }
                 }
             }
-            renderer = com.templatex.android.TXNativeRenderer(host, runtime!!, loader)
+            renderer = com.templatex.android.NativeRenderer(host, runtime!!, loader)
             runtime!!.onBatch = { batch ->
                 renderer!!.apply(batch)
                 if (renderer!!.resolvedNode("feed/0/photo/cell/image") != null) ready.countDown()
@@ -291,14 +291,14 @@ class TemplateEngineTest {
         try {
             assertTrue(ready.await(5, TimeUnit.SECONDS))
             assertNull(failure.get())
-            lateinit var image: TXNativeImageView
+            lateinit var image: NativeImageView
             instrumentation.runOnMainSync {
                 val recycler = renderer!!.viewForId("feed") as androidx.recyclerview.widget.RecyclerView
                 @Suppress("UNCHECKED_CAST")
                 val adapter = recycler.adapter as androidx.recyclerview.widget.RecyclerView.Adapter<androidx.recyclerview.widget.RecyclerView.ViewHolder>
                 val holder = adapter.createViewHolder(recycler, adapter.getItemViewType(0))
                 adapter.bindViewHolder(holder, 0)
-                image = renderer!!.viewForId("feed/0/photo/cell/image") as TXNativeImageView
+                image = renderer!!.viewForId("feed/0/photo/cell/image") as NativeImageView
                 assertEquals(1, completions.size)
                 adapter.onViewRecycled(holder)
                 assertSame(image, renderer!!.viewForId("feed/0/photo/cell/image"))
@@ -323,17 +323,17 @@ class TemplateEngineTest {
         val visible = CountDownLatch(1)
         val farVisible = CountDownLatch(1)
         val failure = AtomicReference<String>()
-        var runtime: TXTemplateEngine? = null
-        var renderer: com.templatex.android.TXNativeRenderer? = null
+        var runtime: TemplateEngine? = null
+        var renderer: com.templatex.android.NativeRenderer? = null
         val rows = (0 until 50).joinToString(",") { """{"key":"$it","type":"title","title":"Item $it"}""" }
         val json = """{"template":{"components":{"Cell":{"props":{"title":"string"},"root":{"id":"root","type":"Text","props":{"text":"${'$'}{props.title}"},"style":{"height":44}}}},"root":{"id":"feed","type":"List","props":{"items":"${'$'}{data.rows}"},"style":{"height":120},"cells":{"title":{"component":"Cell","props":{"title":"${'$'}{item.title}"}}}}},"data":{"rows":[$rows]}}"""
         instrumentation.runOnMainSync {
             val host = android.widget.FrameLayout(instrumentation.targetContext)
-            runtime = TXTemplateEngine(instrumentation.targetContext).apply {
+            runtime = TemplateEngine(instrumentation.targetContext).apply {
                 onError = { failure.set(it); mounted.countDown() }
             }
-            renderer = com.templatex.android.TXNativeRenderer(host, runtime!!, object : TXImageLoader {
-                override fun load(url: String, completion: (Drawable?) -> Unit) = TXImageLoadTask {}
+            renderer = com.templatex.android.NativeRenderer(host, runtime!!, object : TemplateImageLoader {
+                override fun load(url: String, completion: (Drawable?) -> Unit) = TemplateImageLoadTask {}
             })
             runtime!!.onBatch = { batch ->
                 renderer!!.apply(batch)
@@ -385,11 +385,11 @@ class TemplateEngineTest {
     @Test fun testTypedListSelectsReusableCellComponents() {
         val loaded = CountDownLatch(1)
         val failure = AtomicReference<String>()
-        var runtime: TXTemplateEngine? = null
+        var runtime: TemplateEngine? = null
         var requested = false
         val json = instrumentation.targetContext.assets.open("typed-list.json").use { it.readBytes() }
         instrumentation.runOnMainSync {
-            runtime = TXTemplateEngine(instrumentation.targetContext, debugSnapshots = true).apply {
+            runtime = TemplateEngine(instrumentation.targetContext, debugSnapshots = true).apply {
                 onError = { failure.set(it); loaded.countDown() }
                 onSnapshot = { snapshot ->
                     val nodes = snapshot.getJSONArray("nodes")
@@ -418,16 +418,16 @@ class TemplateEngineTest {
         {"id":"button","type":"Button","props":{"text":"edit"},"events":{"press":{"action":"set","params":{"title":"${'$'}{concat(data.title,event.payload.suffix)}"}}}}
         ]}},"data":{"title":"initial"}}"""
 
-    private fun typedStyle(json: String): TXGeneratedNodeProperties {
+    private fun typedStyle(json: String): GeneratedNodeProperties {
         val source = JSONObject(json)
-        return TXGeneratedNodeProperties().also { properties ->
+        return GeneratedNodeProperties().also { properties ->
             source.keys().forEach { name -> properties.apply("View", "style", name, source.get(name)) }
         }
     }
 
     @Test fun testBorderSideColorsAndIndependentCornerRadius() {
         instrumentation.runOnMainSync {
-            val border = TXBorderDrawable(1f)
+            val border = BorderDrawable(1f)
             border.configure(typedStyle("""{"borderWidth":[4,4,4,8],"borderColor":["#0000ff","#00ff00","#0000ff","#ff0000"],
                 "borderTopLeftRadius":["20%","20%"],"borderTopRightRadius":0,"borderBottomRightRadius":0,"borderBottomLeftRadius":0}"""))
             border.setBounds(0, 0, 100, 100)
@@ -444,11 +444,11 @@ class TemplateEngineTest {
         instrumentation.runOnMainSync {
             val context = instrumentation.targetContext
             val density = context.resources.displayMetrics.density
-            val border = TXBorderDrawable(density)
+            val border = BorderDrawable(density)
             val style = typedStyle("""{"borderRadius":10,"boxShadow":[[0,0,0,5,0,"#ff0000ff"],[0,0,0,4,1,"#0000ffff"]]}""")
             border.configure(style)
             val host = android.widget.FrameLayout(context).apply { clipChildren = false; clipToPadding = false }
-            val shadow = com.templatex.android.TXShadowFrameLayout(context)
+            val shadow = com.templatex.android.ShadowFrameLayout(context)
             shadow.setContent(android.view.View(context))
             shadow.configure(style, border)
             val px = (100 * density).toInt()
@@ -472,10 +472,10 @@ class TemplateEngineTest {
         val edited = CountDownLatch(1)
         val failure = AtomicReference<String>()
         var action = ""
-        var runtime: TXTemplateEngine? = null
+        var runtime: TemplateEngine? = null
         val json = instrumentation.targetContext.assets.open("card.json").use { it.readBytes() }
         instrumentation.runOnMainSync {
-            runtime = TXTemplateEngine(instrumentation.targetContext, debugSnapshots = true).apply {
+            runtime = TemplateEngine(instrumentation.targetContext, debugSnapshots = true).apply {
                 onError = { failure.set(it); loaded.countDown(); edited.countDown() }
                 onSnapshot = { snapshot ->
                     val nodes = snapshot.getJSONArray("nodes")
@@ -509,9 +509,9 @@ class TemplateEngineTest {
     @Test fun testReusableCompositionInstances() {
         val committed = CountDownLatch(1)
         val failure = AtomicReference<String>()
-        var runtime: TXTemplateEngine? = null
+        var runtime: TemplateEngine? = null
         instrumentation.runOnMainSync {
-            runtime = TXTemplateEngine(instrumentation.targetContext, debugSnapshots = true).apply {
+            runtime = TemplateEngine(instrumentation.targetContext, debugSnapshots = true).apply {
                 onError = { failure.set(it); committed.countDown() }
                 onSnapshot = { snapshot ->
                     val nodes = snapshot.getJSONArray("nodes")
@@ -535,10 +535,10 @@ class TemplateEngineTest {
         val initial = CountDownLatch(1)
         val updated = CountDownLatch(1)
         val failure = AtomicReference<String>()
-        var runtime: TXTemplateEngine? = null
+        var runtime: TemplateEngine? = null
         instrumentation.runOnMainSync {
-            runtime = TXTemplateEngine(instrumentation.targetContext, debugSnapshots = true).apply {
-                components.register("""{"name":"BusinessBadge","props":{"label":"string"}}""", object : com.templatex.android.TXNativeComponentRegistry.Factory {
+            runtime = TemplateEngine(instrumentation.targetContext, debugSnapshots = true).apply {
+                components.register("""{"name":"BusinessBadge","props":{"label":"string"}}""", object : com.templatex.android.TemplateComponentRegistry.Factory {
                     override fun create(context: android.content.Context, node: JSONObject) = android.widget.TextView(context)
                     override fun update(view: android.view.View, node: JSONObject) {
                         (view as android.widget.TextView).text = node.getJSONObject("props").getString("label")
@@ -571,10 +571,10 @@ class TemplateEngineTest {
     @Test fun testCardSingleChildLayout() {
         val committed = CountDownLatch(1)
         val failure = AtomicReference<String>()
-        var runtime: TXTemplateEngine? = null
+        var runtime: TemplateEngine? = null
         instrumentation.runOnMainSync {
-            assertNotNull(TXNativeCardView(instrumentation.targetContext).contentView.background)
-            runtime = TXTemplateEngine(instrumentation.targetContext, debugSnapshots = true).apply {
+            assertNotNull(NativeCardView(instrumentation.targetContext).contentView.background)
+            runtime = TemplateEngine(instrumentation.targetContext, debugSnapshots = true).apply {
                 onError = { failure.set(it); committed.countDown() }
                 onSnapshot = { snapshot ->
                     val nodes = snapshot.getJSONArray("nodes")
@@ -596,15 +596,15 @@ class TemplateEngineTest {
         val mounted = CountDownLatch(1)
         val updated = CountDownLatch(1)
         val failure = AtomicReference<String>()
-        var runtime: TXTemplateEngine? = null
-        var renderer: com.templatex.android.TXNativeRenderer? = null
+        var runtime: TemplateEngine? = null
+        var renderer: com.templatex.android.NativeRenderer? = null
         instrumentation.runOnMainSync {
             val host = android.widget.FrameLayout(instrumentation.targetContext)
-            runtime = TXTemplateEngine(instrumentation.targetContext).apply {
+            runtime = TemplateEngine(instrumentation.targetContext).apply {
                 onError = { failure.set(it); mounted.countDown(); updated.countDown() }
             }
-            renderer = com.templatex.android.TXNativeRenderer(host, runtime!!, object : TXImageLoader {
-                override fun load(url: String, completion: (Drawable?) -> Unit) = TXImageLoadTask {}
+            renderer = com.templatex.android.NativeRenderer(host, runtime!!, object : TemplateImageLoader {
+                override fun load(url: String, completion: (Drawable?) -> Unit) = TemplateImageLoadTask {}
             })
             runtime!!.onBatch = { batch ->
                 renderer!!.apply(batch)
@@ -620,20 +620,20 @@ class TemplateEngineTest {
             assertTrue(mounted.await(5, TimeUnit.SECONDS))
             assertNull(failure.get())
             instrumentation.runOnMainSync {
-                val card = renderer!!.viewForId("card") as TXNativeCardView
+                val card = renderer!!.viewForId("card") as NativeCardView
                 val body = renderer!!.viewForId("body") as android.widget.FrameLayout
                 assertSame(card.contentView, body.parent.parent)
                 assertTrue(card.contentView.clipsContent)
                 assertFalse(card.clipChildren)
                 assertEquals(0f, card.elevation)
                 assertEquals(android.view.View.LAYER_TYPE_NONE, card.getChildAt(0).layerType)
-                assertTrue((body as com.templatex.android.TXClipFrameLayout).clipsContent)
+                assertTrue((body as com.templatex.android.ClipFrameLayout).clipsContent)
             }
             instrumentation.runOnMainSync { runtime!!.updateData("""{"radius":8,"overflow":"visible"}""") }
             assertTrue(updated.await(5, TimeUnit.SECONDS))
             assertNull(failure.get())
             instrumentation.runOnMainSync {
-                val card = renderer!!.viewForId("card") as TXNativeCardView
+                val card = renderer!!.viewForId("card") as NativeCardView
                 assertFalse(card.contentView.clipsContent)
                 assertEquals(0f, card.elevation)
             }
@@ -649,7 +649,7 @@ class TemplateEngineTest {
                 clipChildren = false
                 clipToPadding = false
             }
-            host.addView(TXNativeCardView(context), android.widget.FrameLayout.LayoutParams(px(120), px(80)).apply {
+            host.addView(NativeCardView(context), android.widget.FrameLayout.LayoutParams(px(120), px(80)).apply {
                 leftMargin = px(30)
                 topMargin = px(30)
             })
@@ -672,17 +672,17 @@ class TemplateEngineTest {
         val failure = AtomicReference<String>()
         val completions = mutableListOf<(Drawable?) -> Unit>()
         var cancelled = false
-        val loader = object : TXImageLoader {
-            override fun load(url: String, completion: (Drawable?) -> Unit): TXImageLoadTask {
+        val loader = object : TemplateImageLoader {
+            override fun load(url: String, completion: (Drawable?) -> Unit): TemplateImageLoadTask {
                 completions.add(completion)
-                return TXImageLoadTask { if (url.endsWith("old.png")) cancelled = true }
+                return TemplateImageLoadTask { if (url.endsWith("old.png")) cancelled = true }
             }
         }
-        var runtime: TXTemplateEngine? = null
-        lateinit var view: TXNativeImageView
+        var runtime: TemplateEngine? = null
+        lateinit var view: NativeImageView
         instrumentation.runOnMainSync {
-            view = TXNativeImageView(instrumentation.targetContext, loader)
-            runtime = TXTemplateEngine(instrumentation.targetContext, debugSnapshots = true).apply {
+            view = NativeImageView(instrumentation.targetContext, loader)
+            runtime = TemplateEngine(instrumentation.targetContext, debugSnapshots = true).apply {
                 onError = { failure.set(it); loaded.countDown(); updated.countDown() }
                 onSnapshot = { snapshot ->
                     val node = snapshot.getJSONArray("nodes").getJSONObject(0)
@@ -716,9 +716,9 @@ class TemplateEngineTest {
         val failure = AtomicReference<String>()
         var first: JSONObject? = null
         var second: JSONObject? = null
-        var runtime: TXTemplateEngine? = null
+        var runtime: TemplateEngine? = null
         instrumentation.runOnMainSync {
-            runtime = TXTemplateEngine(instrumentation.targetContext, debugSnapshots = true).apply {
+            runtime = TemplateEngine(instrumentation.targetContext, debugSnapshots = true).apply {
                 onError = { failure.set(it); initial.countDown(); updated.countDown() }
                 onSnapshot = { snapshot ->
                     when (snapshot.getLong("revision")) {
@@ -755,10 +755,10 @@ class TemplateEngineTest {
         val first = CountDownLatch(1)
         val final = CountDownLatch(1)
         val failure = AtomicReference<String>()
-        var runtime: TXTemplateEngine? = null
+        var runtime: TemplateEngine? = null
         var event = ""
         instrumentation.runOnMainSync {
-            runtime = TXTemplateEngine(instrumentation.targetContext, debugSnapshots = true).apply {
+            runtime = TemplateEngine(instrumentation.targetContext, debugSnapshots = true).apply {
                 onError = { failure.set(it); first.countDown(); final.countDown() }
                 onSnapshot = { snapshot ->
                     if (Looper.myLooper() != Looper.getMainLooper()) failure.set("callback is not on UI")
@@ -794,7 +794,7 @@ class TemplateEngineTest {
         val failure = AtomicReference<String>()
         instrumentation.runOnMainSync {
             repeat(40) {
-                TXTemplateEngine(instrumentation.targetContext, debugSnapshots = true).apply {
+                TemplateEngine(instrumentation.targetContext, debugSnapshots = true).apply {
                     onSnapshot = { failure.set("callback after close") }
                     load(input.toByteArray(), 320f)
                     updateData("""{"title":"cancelled"}""")
@@ -887,7 +887,7 @@ class TemplateEngineTest {
                 override fun run() {
                     val root = activity.window.decorView
                     val list = find(root) { it is androidx.recyclerview.widget.RecyclerView } as? androidx.recyclerview.widget.RecyclerView
-                    val image = find(root) { it is TXNativeImageView }
+                    val image = find(root) { it is NativeImageView }
                     val button = find(root) { it is android.widget.Button && it.text == "点击 cell" }
                     if (list?.adapter?.itemCount == 24 && image != null && button != null) buttonReady.countDown()
                     else if (android.os.SystemClock.uptimeMillis() < deadline) handler.postDelayed(this, 50)
@@ -956,9 +956,9 @@ class TemplateEngineTest {
         val loaded = CountDownLatch(1)
         val failed = CountDownLatch(1)
         val message = AtomicReference<String>()
-        var runtime: TXTemplateEngine? = null
+        var runtime: TemplateEngine? = null
         instrumentation.runOnMainSync {
-            runtime = TXTemplateEngine(instrumentation.targetContext, debugSnapshots = true).apply {
+            runtime = TemplateEngine(instrumentation.targetContext, debugSnapshots = true).apply {
                 onSnapshot = { loaded.countDown() }
                 onError = { message.set(it); failed.countDown() }
                 load(input.toByteArray(), 390f)

@@ -7,15 +7,15 @@ import com.bumptech.glide.Glide
 import com.bumptech.glide.RequestManager
 import com.bumptech.glide.request.target.CustomTarget
 import com.bumptech.glide.request.transition.Transition
-import com.templatex.android.TXImageLoader
-import com.templatex.android.TXImageLoadTask
+import com.templatex.android.TemplateImageLoader
+import com.templatex.android.TemplateImageLoadTask
 
-class GlideImageLoader(context: Context) : TXImageLoader, AutoCloseable {
+class GlideImageLoader(context: Context) : TemplateImageLoader, AutoCloseable {
     private val manager: RequestManager = Glide.with(context.applicationContext)
     private val targets = mutableSetOf<CustomTarget<Drawable>>()
     private var closed = false
 
-    override fun load(url: String, completion: (Drawable?) -> Unit): TXImageLoadTask? {
+    override fun load(url: String, completion: (Drawable?) -> Unit): TemplateImageLoadTask? {
         check(Looper.myLooper() == Looper.getMainLooper())
         check(!closed)
         val assetName = url.removePrefix("asset://")
@@ -40,7 +40,7 @@ class GlideImageLoader(context: Context) : TXImageLoader, AutoCloseable {
         }
         targets.add(target)
         manager.asDrawable().load(if (isAsset) "file:///android_asset/$assetName" else url).into(target)
-        return TXImageLoadTask {
+        return TemplateImageLoadTask {
             check(Looper.myLooper() == Looper.getMainLooper())
             cancelled = true
             targets.remove(target)

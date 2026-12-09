@@ -3,7 +3,7 @@
 Build the host preset and run `out/cmake/host/bin/templatex_compiler input.json output.txb`. The compiler accepts either the template definition or the existing load envelope. Only the definition goes into the binary. Pass the business data object separately at load time.
 
 ```swift
-let bytes = try TXTemplateEngine.compileTemplateToBinary(definition, cacheDirectory: cacheDirectory)
+let bytes = try TemplateEngine.compileTemplateToBinary(definition, cacheDirectory: cacheDirectory)
 view.loadBinaryTemplate(bytes, data: dataJSON, prefetchKey: key)
 ```
 
@@ -11,7 +11,7 @@ The cache directory is optional. Each cache file contains an eight-byte little-e
 
 ## Wire conventions
 
-The 16-byte header and nine-byte directory entries follow the [pipeline design](../../docs/v2-pipeline-architecture.md). The catalog fingerprint is the first eight hexadecimal digits of SHA-256 of the checked-in type model, encoded as a little-endian integer. All fixed-width fields are little-endian. Variable-width unsigned integers use base-128 groups, least significant group first. The v1 AST encoder sets header flags to zero.
+The 16-byte header and nine-byte directory entries follow the [pipeline design](../../docs/v2-pipeline-architecture.md). The catalog fingerprint is the first eight hexadecimal digits of SHA-256 of the checked-in type model, encoded as a little-endian integer. The models produced by the native source-directory move and native API rename retain their previous wire ID (`0x7b0bfd02`) so existing TXB1 files and caches remain readable. All fixed-width fields are little-endian. Variable-width unsigned integers use base-128 groups, least significant group first. The v1 AST encoder sets header flags to zero.
 
 - The string section contains a count, one more offset than there are strings, and concatenated UTF-8. The decoder copies referenced strings by length into the owned template IR. The caller may release the binary immediately after decoding.
 - The node section contains a four-byte count and 34-byte preorder records. Prototype IDs are zero-based ordinals. A parent of `0xffffffff` starts a root. The three ranges count records in the static, binding and event sections. Node flag bits 0 through 3 identify an inline list template, an explicit children array, a cell entry and a cells dictionary.

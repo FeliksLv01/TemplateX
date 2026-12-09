@@ -1,11 +1,11 @@
 package com.templatex.android
 
 {{#.}}
-{{#members.length}}data class TX{{moduleName}}(
+{{#members.length}}data class {{moduleName}}(
 {{#members}}
     val {{name}}: {{{type}}}{{^last}},{{/last}}
 {{/members}}
-){{#customTags.catalogProps}} : TXCatalogProps{{/customTags.catalogProps}}
-{{/members.length}}{{^members.length}}class TX{{moduleName}}{{#customTags.catalogProps}} : TXCatalogProps{{/customTags.catalogProps}}
+){{#customTags.catalogProps}} : CatalogProps{{/customTags.catalogProps}}
+{{/members.length}}{{^members.length}}class {{moduleName}}{{#customTags.catalogProps}} : CatalogProps{{/customTags.catalogProps}}
 {{/members.length}}
 {{/.}}

@@ -2,6 +2,7 @@ package com.templatex.demo
 
 import android.app.Activity
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.os.Bundle
 import android.view.Gravity
@@ -16,7 +17,7 @@ class DemoListActivity : Activity() {
 
     companion object {
         val samples = listOf(
-            Sample("music-home.json", "音乐发现", "横向歌单、三行曲目与播放栏"),
+            Sample("music-home.txb", "音乐发现", "横向歌单、三行曲目与播放栏"),
             Sample("check-box.json", "CheckBox · 圆形与方形", "勾选、半选、禁用与状态同步"),
             Sample("text-field.json", "单行输入", "状态同步、中文输入与外部赋值"),
             Sample("card.json", "Daily Brief", "状态、表达式与事件更新"),
@@ -41,13 +42,13 @@ class DemoListActivity : Activity() {
         super.onCreate(savedInstanceState)
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(0xffeef2ef.toInt())
+            setBackgroundColor(0xfff5f6f8.toInt())
             setPadding(dp(16), dp(16), dp(16), dp(16))
         }
         page.addView(TextView(this).apply {
             text = "TemplateX 示例"
             textSize = 24f
-            setTextColor(0xff173b36.toInt())
+            setTextColor(0xff18191c.toInt())
             setPadding(dp(8), dp(8), dp(8), dp(16))
         })
         val rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -56,6 +57,8 @@ class DemoListActivity : Activity() {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(12), dp(8), dp(12), dp(8))
                 addView(Button(this@DemoListActivity).apply {
+                    backgroundTintList = ColorStateList.valueOf(Color.WHITE)
+                    setTextColor(0xff18191c.toInt())
                     text = sample.title
                     isAllCaps = false
                     gravity = Gravity.CENTER_VERTICAL
@@ -66,7 +69,7 @@ class DemoListActivity : Activity() {
                 addView(TextView(this@DemoListActivity).apply {
                     text = sample.detail
                     textSize = 13f
-                    setTextColor(Color.DKGRAY)
+                    setTextColor(0xff6b7280.toInt())
                     setPadding(dp(12), 0, 0, dp(8))
                 })
             })

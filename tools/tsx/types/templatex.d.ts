@@ -49,6 +49,7 @@ declare module 'templatex' {
   export function abs(value: number): number;
   export function min(first: number, ...rest: number[]): number;
   export function max(first: number, ...rest: number[]): number;
+  type Cells<T> = { [K in (T & { type: string })["type"]]: Render<T & { type: K }> };
   type Render<T> = (item: T, index: number) => Element;
   interface BaseStyle {
     display?: 'flex' | 'none';
@@ -192,7 +193,7 @@ declare module 'templatex' {
     onLongPressCapture?: GestureConfig;
     onLongPress?: GestureConfig;
     style?: BaseStyle;
-  } & ({ items: readonly (T & { id: string })[]; children: Render<T>; cells?: never } | { items: readonly (T & { key: string; type: string })[]; cells: Record<string, Render<T>>; children?: never })): Element;
+  } & ({ items: readonly (T & { id: string })[]; children: Render<T>; cells?: never } | { items: readonly (T & { key: string; type: string })[]; cells: Cells<NoInfer<T>>; children?: never })): Element;
   export function Scroll(props: {
     id?: string;
     scrollBarEnable?: boolean;

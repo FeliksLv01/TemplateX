@@ -13,10 +13,10 @@ TemplateX 是一个基于 **C++20 核心** 的跨平台动态 UI 引擎（覆盖
 | **路径级局部刷新** | `DependencyIndex` 记录每个绑定读取的精确数据路径；`updateData` 仅重算受影响节点，通过 `UpdateScope` 区分 `kPaint / kMeasure / kLayout / kStructure`；未变化节点由 `FlattenedDiff` O(1) 跳过，原地保留原生 `View`（图片不闪动）。 |
 | **O(1) 虚拟长列表** | `List`（`cells` 模式）按可见视口按需构建窗口；`StateStore::EditRow` 与 `applyListEdit` 维护 `key -> index` 哈希索引，单行替换 O(1) 就地更新并仅重算目标行，头部插入自动保持滚动锚点与原 Cell 身份。 |
 | **C++ View Flattening** | 在 Yoga 布局完成后自动压平无背景/边框/圆角/阴影/事件/禁用的纯布局容器（`View`/`Row`/`Column`），带越界裁剪、阴影裁剪、虚列表行根与滚动内容根保护；典型卡片减少 23%–47% 平台视图、减少 77%–87% 渲染指令。 |
-| **零拷贝平台桥接** | **iOS**：直接消费借用 C++ `TXAppleOp[]` / `TXAppleValue[]` 直写 UIKit；**Android**：通过 `DirectByteBuffer`（`TXRenderParcel`）+ 缓存 JNI `jclass/jmethodID` 一次回调交付整批操作，主线程零 JSON 编解码。 |
+| **零拷贝平台桥接** | **iOS**：直接消费借用 C++ `TXAppleOp[]` / `TXAppleValue[]` 直写 UIKit；**Android**：通过 `DirectByteBuffer`（`RenderParcel`）+ 缓存 JNI `jclass/jmethodID` 一次回调交付整批操作，主线程零 JSON 编解码。 |
 | **强类型文本测量 + LRU** | C++ 通过纯 C 结构体 `TXTextMeasureSpec` 直传文本与排版参数；iOS（零拷贝哈希 + `memcmp`）与 Android（`StaticLayout` 复用）均内置线程安全 512 项 LRU 缓存。 |
 | **组件级 View 复用池** | iOS 与 Android 均对高频原生组件（容器、文本、图片、Card）维护每类上限 32 个的回收池，回收前完整重置视觉、内容、手势与无障碍状态。 |
-| **无视图异步预取** | `TXTemplatePrefetcher` 在独立后台串行队列（单批上限 20 项、20 项有界 LRU 缓存）提前完成解析、绑定、布局、展平与首帧批次；上屏时 `TXView` 主线程零等待同步消费。 |
+| **无视图异步预取** | `TemplatePrefetcher` 在独立后台串行队列（单批上限 20 项、20 项有界 LRU 缓存）提前完成解析、绑定、布局、展平与首帧批次；上屏时 `TemplateView` 主线程零等待同步消费。 |
 | **宿主队列注入** | iOS Engine/Layout 轮转复用 2 条 `.userInitiated` 串行 GCD 队列（每任务独立 `@autoreleasepool`）；Android 共用 1 条显示优先级 `HandlerThread`（常驻 JVM，零反复 JNI attach/detach）。 |
 
 ---
@@ -70,7 +70,7 @@ change events, including a slider's completion event.
   }
   ```
   - 内置 `setState` 与 `editList` 在链内顺次立即生效，后续步骤可直接读到更新后的 `data`；
-  - 所有非内置 `type`（如 `openUrl`、`track`、`toast`、或可选的宿主 `script` 插件）按序打包为 `TXActionEvent` 在主线程回调给宿主 `onAction` / `registerActionHandler`。
+  - 所有非内置 `type`（如 `openUrl`、`track`、`toast`、或可选的宿主 `script` 插件）按序打包为 `TemplateActionEvent` 在主线程回调给宿主 `onAction` / `registerActionHandler`。
 
 ---
 
@@ -80,10 +80,10 @@ change events, including a slider's completion event.
 
 ```swift
 // 1. 可选：数据到达后无视图后台预取
-TXTemplatePrefetcher.prefetch(key: "feed-1", json: templateJSON, width: 375)
+TemplatePrefetcher.prefetch(key: "feed-1", json: templateJSON, width: 375)
 
 // 2. 创建视图并注册宿主动作处理器
-let view = TXView(frame: CGRect(x: 0, y: 0, width: 375, height: 600), imageLoader: loader)
+let view = TemplateView(frame: CGRect(x: 0, y: 0, width: 375, height: 600), imageLoader: loader)
 view.registerActionHandler("openUrl") { event in
     // event.type, event.paramsJSON, event.targetID, event.eventType
 }
@@ -101,10 +101,10 @@ view.applyListEdit(#"{"field":"rows","replace":{"key":"k8","type":"card","title"
 
 ```kotlin
 // 1. 可选：后台预取
-TXTemplatePrefetcher.prefetch(key = "feed-1", json = templateJson, width = 375f)
+TemplatePrefetcher.prefetch(key = "feed-1", json = templateJson, width = 375f)
 
 // 2. 挂载视图与注册 Action 处理器
-val view = TXView(context, imageLoader = loader)
+val view = TemplateView(context, imageLoader = loader)
 view.registerActionHandler("openUrl") { event ->
     // event.type, event.paramsJson, event.targetId, event.eventType
 }

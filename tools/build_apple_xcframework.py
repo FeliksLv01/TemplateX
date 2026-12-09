@@ -48,7 +48,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="templatex-apple-") as temp:
         staging = Path(temp)
         headers = staging / "Headers"
-        files = ["platform/apple/templatex_swift.h", "core/layout/text_measure.h",
+        files = ["platform/ios/templatex_swift.h", "core/layout/text_measure.h",
                  "platform/common/templatex_c_api.h", "platform/common/templatex_export.h",
                  "platform/common/templatex_logging.h"]
         for name in files:
@@ -57,12 +57,13 @@ def main():
             shutil.copy2(ROOT / name, destination)
         (headers / "module.modulemap").write_text(
             'module TemplateXCore { requires cplusplus\n'
-            '  header "platform/apple/templatex_swift.h"\n  export *\n}\n')
+            '  header "platform/ios/templatex_swift.h"\n  export *\n}\n')
         spec = {
             "name": "TemplateXSDK", "options": {"deploymentTarget": {"iOS": "15.0"}},
             "targets": {"TemplateX": {
                 "type": "framework", "platform": "iOS",
-                "sources": [{"path": str(ROOT / "platform/apple/swift")}],
+                "sources": [{"path": str(ROOT / "platform/ios" / layer)}
+                            for layer in ("api", "renderer", "components", "views", "generated")],
                 "settings": {"base": {
                     "PRODUCT_BUNDLE_IDENTIFIER": "com.templatex.sdk",
                     "MACH_O_TYPE": "staticlib", "DEFINES_MODULE": "YES",
@@ -98,9 +99,9 @@ def main():
             interface = framework / "Modules/TemplateX.swiftmodule" / f"{triple}.swiftinterface"
             if any(f"import {name}" in interface.read_text() for name in ("TemplateXCore", "CxxStdlib")):
                 raise RuntimeError("The public Swift interface exposes a private C++ module")
-            if "TXSynchronousTemplateEngine" in interface.read_text():
+            if "TemplateSynchronousEngine" in interface.read_text():
                 raise RuntimeError("The public Swift interface exposes the synchronous testing engine")
-            if "class TXView" not in interface.read_text() or "class TXTemplateRender" in interface.read_text():
+            if "class TemplateView" not in interface.read_text() or "class TemplateRender" in interface.read_text():
                 raise RuntimeError("The public Swift view boundary is incorrect")
             sdk_path = subprocess.check_output(["xcrun", "--sdk", sdk, "--show-sdk-path"], text=True).strip()
             # Swift/C++ archive builds can skip automatic interface verification.
@@ -138,7 +139,7 @@ def main():
             "modules": ["TemplateX"], "linkage": "static",
             "validation": {"publicInterface": True, "isolatedSwiftConsumer": True,
                            "consumerCxxInteropRequired": False, "synchronousEngine": "Testing SPI",
-                           "applicationEntry": "TXView"},
+                           "applicationEntry": "TemplateView"},
             "xcode": subprocess.check_output(["xcodebuild", "-version"], text=True).strip(),
         }, indent=2) + "\n")
     print(f"iOS binary SDK exported to {output}")
@@ -154,13 +155,13 @@ def validate_consumer(framework, sdk_path, simulator, staging):
         binary_module.unlink()
     source = consumer / "Consumer.swift"
     source.write_text('import TemplateX\nimport UIKit\n'
-                      '@MainActor private struct ConsumerTheme: TXThemeTokenProvider {\n'
-                      '  func snapshot() throws -> TXThemeTokens { TXThemeTokens(font: ["body": TXThemeFont(fontSize: 14)]) }\n}\n'
-                      '@MainActor public func makeView(loader: TXImageLoader) -> TXView {\n'
-                      '  try? TXConfiguration.configure(themeTokenProvider: ConsumerTheme())\n'
-                      '  _ = TXLogging.setLogCallback(nil)\n'
-                      '  let _: TXLogLevel = .warning\n'
-                      '  let view = TXView(frame: CGRect(x: 0, y: 0, width: 320, height: 100), imageLoader: loader)\n'
+                      '@MainActor private struct ConsumerTheme: TemplateThemeTokenProvider {\n'
+                      '  func snapshot() throws -> TemplateThemeTokens { TemplateThemeTokens(font: ["body": TemplateThemeFont(fontSize: 14)]) }\n}\n'
+                      '@MainActor public func makeView(loader: TemplateImageLoader) -> TemplateView {\n'
+                      '  try? TemplateConfiguration.configure(themeTokenProvider: ConsumerTheme())\n'
+                      '  _ = TemplateLogging.setLogCallback(nil)\n'
+                      '  let _: TemplateLogLevel = .warning\n'
+                      '  let view = TemplateView(frame: CGRect(x: 0, y: 0, width: 320, height: 100), imageLoader: loader)\n'
                       '  view.loadTemplate(#"{"template":{"root":{"id":"root","type":"Text","props":{"text":"Sample"}}},"data":{}}"#)\n'
                       '  view.updateData("{}")\n'
                       '  return view\n}\n')

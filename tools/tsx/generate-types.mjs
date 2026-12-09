@@ -36,6 +36,7 @@ declare module 'templatex' {
   export function abs(value: number): number;
   export function min(first: number, ...rest: number[]): number;
   export function max(first: number, ...rest: number[]): number;
+  type Cells<T> = { [K in (T & { type: string })["type"]]: Render<T & { type: K }> };
   type Render<T> = (item: T, index: number) => Element;
 `;
 const fields = (group, spaces) =>
@@ -73,7 +74,7 @@ for (const [name, entry] of catalog) {
     '    style?: BaseStyle' + (Object.keys(style).length ? ' & {\n' + fields(style, 6) + '    }' : '') + ';\n  }';
   if (list)
     output +=
-      ' & ({ items: readonly (T & { id: string })[]; children: Render<T>; cells?: never } | { items: readonly (T & { key: string; type: string })[]; cells: Record<string, Render<T>>; children?: never })';
+      ' & ({ items: readonly (T & { id: string })[]; children: Render<T>; cells?: never } | { items: readonly (T & { key: string; type: string })[]; cells: Cells<NoInfer<T>>; children?: never })';
   output += '): Element;\n';
 }
 output += '}\n';

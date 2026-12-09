@@ -3,19 +3,19 @@
 TemplateX exposes one host-owned `themeTokenProvider` per native process or Web JS realm. Register it before creating engines. `snapshot()` returns immutable values: `color` maps token names to `#RRGGBB` or `#RRGGBBAA`; `font` maps names to `{fontSize, fontWeight, lineHeight?}`. Each group allows at most 256 tokens, names have a 64-character limit (Core counts UTF-8 bytes). Font size is 1–256 logical units, weight is a multiple of 100 from 100–900, and optional line height is 0–512. This slice uses system fonts; font families, downloadable fonts and asynchronous font readiness are not implemented.
 
 ```swift
-try TXConfiguration.configure(themeTokenProvider: hiProvider)
+try TemplateConfiguration.configure(themeTokenProvider: hiProvider)
 // After the host changes appearance or its font scale:
-try TXConfiguration.refreshTheme()
+try TemplateConfiguration.refreshTheme()
 ```
 
 ```kotlin
-TXConfiguration.configure(hiProvider)
-TXConfiguration.refreshTheme() // Main thread
+TemplateConfiguration.configure(hiProvider)
+TemplateConfiguration.refreshTheme() // Main thread
 ```
 
 ```ts
-TXConfiguration.configure({ themeTokenProvider: hiProvider });
-TXConfiguration.refreshTheme();
+TemplateConfiguration.configure({ themeTokenProvider: hiProvider });
+TemplateConfiguration.refreshTheme();
 ```
 
 Swift configuration is `@MainActor`; Android configuration requires the main thread. Web/Electron configuration is local to each renderer realm: the host must forward changes through its existing IPC mechanism. No native UI objects or business theme SDK dependencies cross into Core. Hosts resolve dynamic UIColor, Android resources or CSS variables into snapshot values before returning them.
@@ -42,7 +42,7 @@ Reference: Lynx `core/renderer/css/css_variable_handler.cc::GetCSSVariableByRule
 
 ## Example theme and host adapters
 
-The shared `examples/shared/example-theme.json` contains synthetic light/dark colors and typography for the standalone demos. It is authored for this repository and does not extract resources from a host application. The theme fixture demonstrates semantic colors, state retention, dark/light switching and font scaling on all three platforms. Host applications may supply their own `TXThemeTokenProvider` through the public API.
+The shared `examples/shared/example-theme.json` contains synthetic light/dark colors and typography for the standalone demos. It is authored for this repository and does not extract resources from a host application. The theme fixture demonstrates semantic colors, state retention, dark/light switching and font scaling on all three platforms. Host applications may supply their own `TemplateThemeTokenProvider` through the public API.
 
 ## Reference design
 

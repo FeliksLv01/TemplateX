@@ -7,7 +7,7 @@ The public document remains JSON. Type contracts are split TypeScript declaratio
 - `shared/listInput.ts`: input-only List input (`items`); `listRender.ts` owns renderer orientation.
 - `../tools/codegen/runtime_policy.py`: implementation metadata such as defaults, update effects, child capability, and Core applicability. These are not type declarations.
 
-Web imports the declarations directly. Pinned ts-gyb 0.12.3 parses them and the thin Mustache templates generate `TXGeneratedComponentTypes.swift` and `TXGeneratedComponentTypes.kt`. Python generates the existing decoding/default/update adapters and Core support tables from the type model plus implementation policy. Painters continue consuming typed values; JSON is decoded at the mutation boundary.
+Web imports the declarations directly. Pinned ts-gyb 0.12.3 parses them and the thin Mustache templates generate `GeneratedComponentTypes.swift` and `GeneratedComponentTypes.kt`. Python generates the existing decoding/default/update adapters and Core support tables from the type model plus implementation policy. Painters continue consuming typed values; JSON is decoded at the mutation boundary.
 
 When a JSON field has different types or defaults across components, `SCOPED_FIELDS` in the runtime policy gives each affected shared interface its own storage slot. For example, the generated node adapter stores numeric `Slider.value` separately from string `TextField.value`. Both component declarations and mutation batches retain the name `value`.
 

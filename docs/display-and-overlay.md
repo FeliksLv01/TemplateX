@@ -35,7 +35,7 @@ Types are authored in `catalog/shared/box.ts`; defaults/platform update effects 
 
 Web `template_assembler.ts` validates display and rejects press dispatch from hidden ancestors. `dom_renderer.tsx` preserves CSS display-none even on Text, whose internal text formatter also sets display. The browser owns layout/painting/accessibility pruning; DOM hosts remain mounted.
 
-iOS `TXViewStyler` applies the typed display to `UIView.isHidden`; `TXShadowPainter` removes and suppresses sibling outer-shadow layers while hidden. Android `TXViewStyler` sets GONE/VISIBLE on the mount wrapper, covering both component content and its shadow. Neither platform decodes raw JSON style dictionaries during painting. Core press dispatch also rejects hidden target/ancestor paths; resource load/error events remain allowed.
+iOS `ViewStyler` applies the typed display to `UIView.isHidden`; `ShadowPainter` removes and suppresses sibling outer-shadow layers while hidden. Android `ViewStyler` sets GONE/VISIBLE on the mount wrapper, covering both component content and its shadow. Neither platform decodes raw JSON style dictionaries during painting. Core press dispatch also rejects hidden target/ancestor paths; resource load/error events remain allowed.
 
 TemplateX uses Yoga plus per-node native views rather than Lynx's fragment display-list renderer, so explicit native hiding is required even with zero geometry (especially for overflow and outer shadows). Full Lynx CSS modes, flattening and stacking-context machinery are outside this slice. iOS outer-shadow opacity follows the view's alpha, but separate sibling shadows are not a full compositing-group implementation.
 

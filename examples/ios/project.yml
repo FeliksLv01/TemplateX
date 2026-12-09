@@ -14,7 +14,11 @@ targets:
     type: framework
     platform: iOS
     sources:
-      - path: ../../platform/apple/swift
+      - path: ../../platform/ios/api
+      - path: ../../platform/ios/renderer
+      - path: ../../platform/ios/components
+      - path: ../../platform/ios/views
+      - path: ../../platform/ios/generated
     dependencies:
       - package: RichTextView
         product: RichTextView
@@ -26,7 +30,7 @@ targets:
         SWIFT_OBJC_INTEROP_MODE: objcxx
         BUILD_LIBRARY_FOR_DISTRIBUTION: YES
         CLANG_CXX_LANGUAGE_STANDARD: c++20
-        SWIFT_INCLUDE_PATHS: '$(SRCROOT)/../../platform/apple'
+        SWIFT_INCLUDE_PATHS: '$(SRCROOT)/../../platform/ios'
         HEADER_SEARCH_PATHS: '$(SRCROOT)/../..'
         OTHER_LDFLAGS[sdk=iphonesimulator*]: '-lc++ -force_load "$(SRCROOT)/../../out/cmake/ios/lib/libTemplateX.a"'
         OTHER_LDFLAGS[sdk=iphoneos*]: '-lc++ -force_load "$(SRCROOT)/../../out/cmake/ios-device/lib/libTemplateX.a"'
@@ -37,13 +41,15 @@ targets:
       - path: App.swift
       - path: DemoListController.swift
       - path: ExampleThemeTokenProvider.swift
-      - path: ../shared/music-home.json
+      - path: ../shared/music-home.txb
+        buildPhase: resources
+      - path: ../shared/music-home.data.json
         buildPhase: resources
       - path: ../shared/theme.json
         buildPhase: resources
       - path: ../shared/example-theme.json
         buildPhase: resources
-      - path: TXSDWebImageLoader.swift
+      - path: SDWebImageLoader.swift
       - path: ../shared/controls.json
         buildPhase: resources
       - path: ../shared/check-box.json

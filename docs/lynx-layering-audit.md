@@ -2,7 +2,7 @@
 
 ## Web Button alignment correction (2026-10-07)
 
-The Web `Paint` component reused `textStyle()` for Button and Text, which assigned a left-aligned Button title. Catalog `textDetail.textAlign` applies to Text, while Button uses `textBase` and has no public alignment override. The Web renderer now applies centered Button titles, matching `TXButtonUI`'s Android `Gravity.CENTER` and iOS UIButton behavior. Text alignment is unchanged; no Core or generated contract change is needed. Renderer regression assertions cover both defaults. Reference paths: Lynx `core/renderer/css/parser/enum_handler.cc` (`ToTextAlignType`), Darwin `LynxBaseTextShadowNode.m` (alignment conversion), and `LynxTextRenderer.m` (paragraph layout and painting). This is a component-specific native button default, not a change to Lynx-style generic text alignment. Mobile code was inspected; this change is Web-only and does not claim new mobile device validation.
+The Web `Paint` component reused `textStyle()` for Button and Text, which assigned a left-aligned Button title. Catalog `textDetail.textAlign` applies to Text, while Button uses `textBase` and has no public alignment override. The Web renderer now applies centered Button titles, matching `ButtonComponent`'s Android `Gravity.CENTER` and iOS UIButton behavior. Text alignment is unchanged; no Core or generated contract change is needed. Renderer regression assertions cover both defaults. Reference paths: Lynx `core/renderer/css/parser/enum_handler.cc` (`ToTextAlignType`), Darwin `LynxBaseTextShadowNode.m` (alignment conversion), and `LynxTextRenderer.m` (paragraph layout and painting). This is a component-specific native button default, not a change to Lynx-style generic text alignment. Mobile code was inspected; this change is Web-only and does not claim new mobile device validation.
 
 ## Baseline and scope
 
@@ -29,8 +29,8 @@ of equivalent rendering.
    bypass Yoga. `Shell` passes the `RenderBatch` through `PaintingContext`.
 4. iOS `DocumentEngine`/`AsyncDocumentEngine` and Android `Runtime` decode the
    batch and call their `NativeRenderer`. The renderer owns identity, hierarchy,
-   root attachment, frame assignment, and teardown. `TXPlatformUI` owns native
-   view creation and component updates, while `TXViewStyler` and painters draw
+   root attachment, frame assignment, and teardown. `Component` owns native
+   view creation and component updates, while `ViewStyler` and painters draw
    shared appearance. Web `template_assembler.ts` evaluates JSON and expressions
    in TypeScript; `template_engine.ts` batches mutations into `NodeStore`, and
    `dom_renderer.tsx` owns DOM hosts, maps style to CSS, and
@@ -42,15 +42,15 @@ of equivalent rendering.
 | Element state and invalidation | `core/renderer/dom/element.cc`, `core/renderer/dom/fiber/fiber_element.cc`: persistent Element identity and separate style/attribute/event dirtiness. | `Element` retains identity and scopes but had over-broad paint marking; narrowed in this pass. |
 | Layout | `core/renderer/ui_wrapper/layout/layout_node.cc`, `layout_context.cc`: layout node dirtiness and separately prepared layout input. | `LayoutContext` retains records and prepares dirty nodes for Yoga; mobile's Yoga is intentional instead of Lynx Starlight. |
 | Painting operations | `core/renderer/dom/element_manager.cc`, `core/renderer/ui_wrapper/painting/ios/painting_context_darwin.mm`, `android/painting_context_android.cc`: queue native create/update/layout/remove work. | `MutationBatch` is ordered and owns its values; `PaintingContext` forwards a batch. TemplateX operations are fewer and keep names for JSON interoperability. |
-| Platform UI | `platform/darwin/ios/lynx/ui/LynxUI.m`, `ui/image/LynxUIImage.mm`; `platform/android/lynx_android/src/main/java/com/lynx/tasm/behavior/ui/LynxUI.java`, `ui/image/UIImage.java`, `ui/text/UIText.java`: platform UI and component-specific setters/resources. | `TXPlatformUI` now owns native component state and creation. Shared appearance is separate, while some image callbacks still originate in Renderer and native property routing is still broad. |
+| Platform UI | `platform/darwin/ios/lynx/ui/LynxUI.m`, `ui/image/LynxUIImage.mm`; `platform/android/lynx_android/src/main/java/com/lynx/tasm/behavior/ui/LynxUI.java`, `ui/image/UIImage.java`, `ui/text/UIText.java`: platform UI and component-specific setters/resources. | `Component` now owns native component state and creation. Shared appearance is separate, while some image callbacks still originate in Renderer and native property routing is still broad. |
 | Web | No directly equivalent Lynx DOM renderer in this checkout. | `NodeStore` retains atomic JSON mutations; React owns contents and DOM/CSS owns layout. Compare only common update concepts, not source parity. |
 
 ## Concrete issues and target ownership
 
 | Priority | Current issue | Target owner and boundary | Lynx reference |
 | --- | --- | --- | --- |
-| P1 | iOS/Android platform components re-read string keys from generic `props`/`style` on every update. `TXRenderNode` keeps dictionaries/JSONObjects; Text, Image and Button decode them again. | Decode known properties when applying `SetProperty`; retain typed component state in the platform node. Keep raw maps only for custom component input and paint features still requiring structured values. Component UI consumes typed state. | `core/renderer/dom/element.cc` (attribute/style dirtiness), `core/renderer/dom/fiber/text_element.cc`, `image_element.cc`; `platform/darwin/ios/lynx/ui/LynxUI.m`, `ui/image/LynxUIImage.mm`; `platform/android/lynx_android/src/main/java/com/lynx/tasm/behavior/ui/LynxUI.java` |
-| P1 | Both native renderers collect one `changed` set and call event, component and full visual styling after any property, event or frame change. Android also schedules repaint for every layout operation. | Renderer routes changes by concern; `TXPlatformUI` retains state and applies component, interaction and appearance changes separately. Layout operations set frames and trigger size-dependent drawing only when dimensions change. | `core/renderer/dom/element.cc` dirty bits and layout update; `core/renderer/ui_wrapper/painting/ios/painting_context_darwin.mm`, `android/painting_context_android.cc` |
+| P1 | iOS/Android platform components re-read string keys from generic `props`/`style` on every update. `RenderNode` keeps dictionaries/JSONObjects; Text, Image and Button decode them again. | Decode known properties when applying `SetProperty`; retain typed component state in the platform node. Keep raw maps only for custom component input and paint features still requiring structured values. Component UI consumes typed state. | `core/renderer/dom/element.cc` (attribute/style dirtiness), `core/renderer/dom/fiber/text_element.cc`, `image_element.cc`; `platform/darwin/ios/lynx/ui/LynxUI.m`, `ui/image/LynxUIImage.mm`; `platform/android/lynx_android/src/main/java/com/lynx/tasm/behavior/ui/LynxUI.java` |
+| P1 | Both native renderers collect one `changed` set and call event, component and full visual styling after any property, event or frame change. Android also schedules repaint for every layout operation. | Renderer routes changes by concern; `Component` retains state and applies component, interaction and appearance changes separately. Layout operations set frames and trigger size-dependent drawing only when dimensions change. | `core/renderer/dom/element.cc` dirty bits and layout update; `core/renderer/ui_wrapper/painting/ios/painting_context_darwin.mm`, `android/painting_context_android.cc` |
 | P1 | Shared border/shadow/clip logic is in platform stylers and component UI still partly lives in Renderer (image event handle lookup, Button enablement). | Put component content, resource lifecycle and component events in component UI; keep common appearance in reusable painter/styler; Renderer owns only batch ordering and hierarchy. | `platform/darwin/ios/lynx/ui/LynxUI.m`, `ui/image/LynxUIImage.mm`; `platform/android/lynx_android/src/main/java/com/lynx/tasm/behavior/ui/LynxUI.java` and image UI |
 | P2 | Core `Element` marks paint on every unequal resolved data object, including event/layout-only changes. Painting mutations and layout invalidation are distinct, but this dirty bit overstates work. | `Element` marks scopes from the changed typed fields; `ElementManager` emits only changed mutations. | `core/renderer/dom/element.cc` dirty flags; `core/renderer/ui_wrapper/layout/layout_node.cc` |
 | P2 | Web `Paint` clears and rebuilds `cssText` for any store notification, even if only an event handle changed. | `NodeStore` retains concern-specific changes; DOM host applies changed style/content/event separately. | No directly equivalent Lynx Web renderer exists in this checkout. Compare Lynx's Element dirty scopes and native painting operation separation conceptually; TemplateX uses React/DOM and browser layout. |
@@ -130,8 +130,8 @@ test behavior. Keep these as explicit follow-up evidence, not build claims.
   use those dedicated types; their image callbacks read the generated handles.
 - The same catalog now includes border, corner radius and shadow fields. Its
   platform projections decode structured JSON once at mutation application.
-  iOS `TXBorderPainter`/`TXShadowPainter`, Android `TXBorderDrawable`/
-  `TXShadowFrameLayout`, and Web `border_style.ts` consume typed values instead
+  iOS `BorderPainter`/`ShadowPainter`, Android `BorderDrawable`/
+  `ShadowFrameLayout`, and Web `border_style.ts` consume typed values instead
   of repeatedly looking up those string keys while painting. Border width and
   style updates are routed to both component content and appearance because
   they change native text/image insets as well as the border.

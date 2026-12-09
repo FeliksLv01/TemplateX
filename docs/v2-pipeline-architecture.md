@@ -15,14 +15,14 @@ JSON 输入
   → ElementData::Props()/Style() 把强类型字段重新装箱回动态 Value::Object
   → 拆成大量 SetProperty{std::string id, PropertyDomain, std::string name, optional<Value>}
   → 打包为 TXAppleOp[] / TXAppleValue[]（全字符串）
-  → Swift TXNativeBatch 二次拷贝为 String + TXJSONValue + [TXRenderOperation]
-  → TXNativeRenderer 拿 String 查字典、塞 4 个 Set<String>，再解析回强类型属性
+  → Swift NativeBatch 二次拷贝为 String + TemplateJSONValue + [RenderOperation]
+  → NativeRenderer 拿 String 查字典、塞 4 个 Set<String>，再解析回强类型属性
   → 1:1 创建所有 UIView（含纯排版的 View/Row/Column）+ 主线程 TextKit 排版绘制
 ```
 
 核心问题（与是否为 List 无关，所有模板类型都会触发）：
 
-1. **四次拆装箱与字符串往返**：`core/component/property_catalog.h` 已经定义了 `ComponentType` 和 `PropertyId : uint8_t`，但在 `ElementData → Mutation → TXAppleOp → TXRenderNode` 边界上又被重新退化成了字符串与动态 JSON 值。
+1. **四次拆装箱与字符串往返**：`core/component/property_catalog.h` 已经定义了 `ComponentType` 和 `PropertyId : uint8_t`，但在 `ElementData → Mutation → TXAppleOp → RenderNode` 边界上又被重新退化成了字符串与动态 JSON 值。
 2. **模板编译与业务数据强耦合**：每次 `Load` 同时解析模板结构与业务数据，既无法跨实例复用编译结果，也导致大业务数据（如 1,000 行）撞上模板 `BudgetError: string bytes`。
 3. **无 View Flattening（视图展平）**：纯布局容器（`View`/`Row`/`Column`）1:1 生成真实平台视图，直接推高 `UIView` 创建数、样式指令数与主线程长尾（模拟机首屏长尾 > 20 ms）。
 4. **粗粒度状态更新**：`UpdateData` / `ApplyListEdit` 在数组更新时仍存在 O(N) 扫描、整份 `Value::Array` 深拷贝与整字段 `PatchValues`。
@@ -170,7 +170,7 @@ struct ElementCore {
   （以及批级 `SetRoot(NodeHandle)` / `SetRootSize(w, h)`）
 - **Diff 算法**：在 `FlattenedTree` 的子节点列表上先执行**首尾双指针快速匹配**，中间未匹配段按 `NodeHandle / reuse_key` 查表生成 `Move / Insert / Remove`。
 - **零拷贝跨语言边界**：
-  - **Apple（Swift/C++ Interop）**：C++ 回调传入只读的 `TXBatchView`（连续 `TXOp[]` + 强类型 `TXPropEntry[]` + `const uint8_t* string_arena`），Swift 渲染器直接按 `NodeHandle` 下标访问数组槽位（`slots[Int(handle)]`），直接 `switch prop.id` 写入 UIKit 视图，**不再构造 `[TXRenderOperation]` 和 `TXJSONValue`**，不再维护 4 个 `Set<String>`。
+  - **Apple（Swift/C++ Interop）**：C++ 回调传入只读的 `TXBatchView`（连续 `TXOp[]` + 强类型 `TXPropEntry[]` + `const uint8_t* string_arena`），Swift 渲染器直接按 `NodeHandle` 下标访问数组槽位（`slots[Int(handle)]`），直接 `switch prop.id` 写入 UIKit 视图，**不再构造 `[RenderOperation]` 和 `TemplateJSONValue`**，不再维护 4 个 `Set<String>`。
   - **Android（JNI）**：同一份连续内存直接通过单个 `DirectByteBuffer` 跨 JNI 传递，Kotlin 端一次读取整批。
   - **Web**：TypeScript 侧共享同一套 `ComponentID` / `PropID` 契约，保持三端语义一致。
 
@@ -201,4 +201,4 @@ struct ElementCore {
 | **Phase 1：数据分离与窄节点** | `CompiledTemplate` 与 `SharedData` 拆分；`NodeHandle(uint32_t)`；瘦身 `ElementCore` + `ComponentPayload`；O(1) keyed list 状态更新；拆分模板/数据预算 | 1,000 行列表不再触发 `BudgetError`；单行更新 Core 耗时与总行数解耦（O(1)） | 全量 Core CTest + iOS/Android/Web 既有测试 100% 通过 |
 | **Phase 2：`.txb` 编解码与本地缓存** | 实现 `.txb` 编译器、加载器、离线 CLI 与客户端 JSON→`.txb` 落盘缓存（含 `catalog_hash` 自动降级） | 二次加载 0 JSON 解析、0 expression 编译；二进制往返语义 100% 等价 | 新增 `.txb` 往返/损坏/版本不匹配降级单测 |
 | **Phase 3：C++ View Flattening + 5 指令 Diff** | 接入 `ViewFlattener` 与 `FlattenedDiff`；消除默认值下发；将碎 `SetProperty` 合并为节点级更新 | 典型复杂卡片 `UIView` 数下降 ≥ 40%，首屏渲染指令数下降 ≥ 65% | 越界裁剪、圆角、阴影、透明度叠加、点击命中、无障碍像素与行为回归全过 |
-| **Phase 4：零拷贝边界 + 平台绘制/并发** | Apple `TXBatchView` 零拷贝消费（移除 `TXJSONValue` 中转）；组件 `UIView` 复用池；CoreText 全局测量 LRU；Engine/Layout 队列解耦 | 首屏 P50 < 2.0 ms、P95 < 5.0 ms、消除 20 ms+ 单帧长尾，滚动稳帧 | 模拟器 + 真机长尾与连续滚动验证通过 |
+| **Phase 4：零拷贝边界 + 平台绘制/并发** | Apple `TXBatchView` 零拷贝消费（移除 `TemplateJSONValue` 中转）；组件 `UIView` 复用池；CoreText 全局测量 LRU；Engine/Layout 队列解耦 | 首屏 P50 < 2.0 ms、P95 < 5.0 ms、消除 20 ms+ 单帧长尾，滚动稳帧 | 模拟器 + 真机长尾与连续滚动验证通过 |

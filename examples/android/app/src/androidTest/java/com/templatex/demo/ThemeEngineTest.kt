@@ -1,8 +1,8 @@
 package com.templatex.demo
 
 import androidx.test.platform.app.InstrumentationRegistry
-import com.templatex.android.TXTemplateEngine
-import com.templatex.android.TXConfiguration
+import com.templatex.android.TemplateEngine
+import com.templatex.android.TemplateConfiguration
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -19,15 +19,15 @@ class ThemeEngineTest {
             typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, 400, false)
         }
         val input = """{"text":"MMMM","fontSize":24,"fontWeight":400,"maxLines":0}""".toByteArray()
-        val measured = com.templatex.android.TXNativeTextMeasurer(context).measure(input, 320f, 1, 0f, 0)
+        val measured = com.templatex.android.NativeTextMeasurer(context).measure(input, 320f, 1, 0f, 0)
         val expected = kotlin.math.ceil(paint.measureText("MMMM")) / density
         assertEquals(expected, measured[0], 1f / density)
     }
 
     @Test fun globalThemeUpdatesLiveInstancesAndRetainsData() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
-        lateinit var first: TXTemplateEngine
-        lateinit var second: TXTemplateEngine
+        lateinit var first: TemplateEngine
+        lateinit var second: TemplateEngine
         var done = CountDownLatch(2)
         val error = AtomicReference<String>()
         val snapshots = mutableMapOf<Int, JSONObject>()
@@ -46,9 +46,9 @@ class ThemeEngineTest {
             ExampleThemeTokenProvider.initialize(instrumentation.targetContext.assets)
             ExampleThemeTokenProvider.isDark = false
             ExampleThemeTokenProvider.scale = 1f
-            TXConfiguration.configure(ExampleThemeTokenProvider)
-            first = TXTemplateEngine(instrumentation.targetContext, true)
-            second = TXTemplateEngine(instrumentation.targetContext, true)
+            TemplateConfiguration.configure(ExampleThemeTokenProvider)
+            first = TemplateEngine(instrumentation.targetContext, true)
+            second = TemplateEngine(instrumentation.targetContext, true)
             listOf(first, second).forEachIndexed { index, engine ->
                 engine.onError = { error.set(it); done.countDown() }
                 engine.onSnapshot = { snapshots[index] = it; done.countDown() }
@@ -58,19 +58,19 @@ class ThemeEngineTest {
             submit { first.load(input, 320f); second.load(input, 320f) }
             val height = snapshots.getValue(0).getDouble("height")
             submit { first.updateData("""{"clicks":3}"""); second.updateData("""{"clicks":0}""") }
-            submit { ExampleThemeTokenProvider.isDark = true; TXConfiguration.refreshTheme() }
+            submit { ExampleThemeTokenProvider.isDark = true; TemplateConfiguration.refreshTheme() }
             assertEquals("#F9FAFB", node(snapshots.getValue(0), "theme-title").getString("color"))
             assertEquals(node(snapshots.getValue(0), "theme-title").getString("color"), node(snapshots.getValue(1), "theme-title").getString("color"))
             assertEquals("已点击，状态保留", node(snapshots.getValue(0), "theme-counter").getString("text"))
             assertEquals(height, snapshots.getValue(0).getDouble("height"), 0.01)
-            submit { ExampleThemeTokenProvider.scale = 1.25f; TXConfiguration.refreshTheme() }
+            submit { ExampleThemeTokenProvider.scale = 1.25f; TemplateConfiguration.refreshTheme() }
             assertTrue(snapshots.getValue(0).getDouble("height") > height)
             assertEquals(30.0, node(snapshots.getValue(0), "theme-title").getDouble("fontSize"), 0.01)
         } finally {
             instrumentation.runOnMainSync {
                 first.close(); second.close()
                 ExampleThemeTokenProvider.isDark = false; ExampleThemeTokenProvider.scale = 1f
-                TXConfiguration.refreshTheme()
+                TemplateConfiguration.refreshTheme()
             }
         }
     }

@@ -12,12 +12,26 @@
 
 **TemplateX** is a lightweight, cross-platform dynamic UI rendering engine built on a shared **C++20 core** with native renderers for **iOS (UIKit)**, **Android (Views/Kotlin)**, and **Web (TypeScript/DOM)**. Cards, feeds, dynamic pages, and A2UI surfaces are application scenarios built on top of one general-purpose runtime.
 
+On iOS and Android, mount templates with `TemplateView` or integrate directly with `TemplateEngine` and `NativeRenderer`. Swift clients import `TemplateX`. Kotlin clients import from `com.templatex.android`.
+
 - **Declarative TSX authoring (`tools/tsx`)**: [tools/tsx/README.md](tools/tsx/README.md)
 - **Full V2 capabilities & component reference**: [docs/capabilities.md](docs/capabilities.md)
 - **V2 pipeline & `.txb` architecture**: [docs/v2-pipeline-architecture.md](docs/v2-pipeline-architecture.md)
 - **Public API reference**: [docs/public-api.md](docs/public-api.md)
 - **AI Agent Skill**: [skills/templatex/SKILL.md](skills/templatex/SKILL.md)
 - **Development contract & gates**: [CONTRIBUTING.md](CONTRIBUTING.md)
+
+## Demo Preview
+
+<p align="center">
+  <img src="docs/assets/demo-music-home.png" width="340" alt="Music Home with a featured forest mix, a mini player, playlist covers, and fresh releases">
+</p>
+<p align="center">
+  The Music Home feed is authored in <a href="examples/shared/music-home.tsx"><code>examples/shared/music-home.tsx</code></a>.
+  <a href="tools/tsx">tools/tsx</a> compiles it into <a href="examples/shared/music-home.txb"><code>music-home.txb</code></a>
+  for iOS and Android (<code>loadBinaryTemplate</code>) and <a href="examples/shared/music-home.template.json"><code>music-home.template.json</code></a>
+  for Web. All three load the same <a href="examples/shared/music-home.data.json">business data</a>.
+</p>
 
 ## Highlights
 
@@ -27,9 +41,9 @@
 - **C++ View Flattening**: Automatically flattens pure layout containers (`View` / `Row` / `Column`) after Yoga layout with clip-overflow, shadow, scroll-root, and virtual-row guards—cutting 23%–47% of native views and 77%–87% of initial render operations.
 - **Zero-copy platform boundaries**:
   - **iOS**: Direct consumption of borrowed C++ `TXAppleOp[]`/`TXAppleValue[]` batches, typed `TXTextMeasureSpec` + zero-copy 512-entry LRU cache, per-component `UIView` recycle pool, and 2 shared `.userInitiated` serial GCD queues with per-work-item autorelease pools.
-  - **Android**: Little-endian `DirectByteBuffer` (`TXRenderParcel`) with cached JNI `jclass`/`jmethodID`, `StaticLayout` LRU cache + custom-drawn text/rich-text views, `View` recycle pool, and a shared display-priority `HandlerThread`.
-- **Headless async prefetch**: `TXTemplatePrefetcher` precomputes parsing, binding, layout, flattening, and initial batches off the main thread (bounded 20-item LRU) for synchronous zero-wait mount on screen.
-- **Action chains & host action bus**: Trigger-time expression evaluation for `press`, `longPress` (lazy-mounted), `input`, `change`, `changeEnd`, `load`, and `error`, with ordered `actions` chains (`when` guards, built-in `setState`/`editList`, and main-thread `TXActionEvent` callbacks to host handlers).
+  - **Android**: Little-endian `DirectByteBuffer` (`RenderParcel`) with cached JNI `jclass`/`jmethodID`, `StaticLayout` LRU cache + custom-drawn text/rich-text views, `View` recycle pool, and a shared display-priority `HandlerThread`.
+- **Headless async prefetch**: `TemplatePrefetcher` precomputes parsing, binding, layout, flattening, and initial batches off the main thread (bounded 20-item LRU) for synchronous zero-wait mount on screen.
+- **Action chains & host action bus**: Trigger-time expression evaluation for `press`, `longPress` (lazy-mounted), `input`, `change`, `changeEnd`, `load`, and `error`, with ordered `actions` chains (`when` guards, built-in `setState`/`editList`, and main-thread `TemplateActionEvent` callbacks to host handlers).
 - **16 built-in components + custom registration**: `View`, `Row`, `Column`, `Card`, `Scroll`, `List`, `Tabs`, `Text`, `RichText` (structured `spans`; iOS backed by [RichTextView](https://github.com/FeliksLv01/RichTextView), Android by `SpannableStringBuilder`/`StaticLayout`), `Image`, `Button`, `CheckBox`, `TextField`, `Divider`, `Switch`, `Slider`, plus dynamic host `registerComponent`.
 
 ## Performance Snapshot
@@ -66,8 +80,10 @@ TemplateX/
 │   └── value/              Typed Value model and boundary JSON helpers
 ├── platform/
 │   ├── common/             Stable C ABI (TemplateX*)
-│   ├── apple/              Swift/C++ interop facade, zero-copy batching, UIKit renderer & prefetcher
-│   ├── android/            Kotlin library, binary JNI parcel, HandlerThread runner & prefetcher
+│   ├── ios/                Swift/C++ bridge and UIKit library
+│   │   └── {api,renderer,components,views,generated}/
+│   ├── android/            Kotlin library and JNI bridge
+│   │   └── library/src/main/java/com/templatex/android/{api,renderer,components,views,generated}/
 │   └── web/                TypeScript template runtime and React/DOM renderer
 ├── skills/templatex/       AI Agent skill (SKILL.md)
 ├── third_party/yoga/       Pinned Yoga build configuration (private symbol prefixing)

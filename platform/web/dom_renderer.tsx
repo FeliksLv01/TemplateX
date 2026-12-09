@@ -3,6 +3,7 @@ import { WebCheckBox } from './web_check_box';
 import { checkBoxColors } from './check_box_spec';
 import { RichText } from './rich_text';
 import { WebTextField } from './web_text_field';
+import { WebTabs } from './web_tabs';
 import { WebList, type ListItem } from './web_list';
 import {
   Component,
@@ -30,6 +31,7 @@ import {
   selectTextProperties,
   selectScrollProperties,
   selectListProperties,
+  selectTabsProperties,
 } from './generated_node_properties';
 import { generatedComponent } from './generated_components';
 
@@ -188,6 +190,10 @@ const Paint = memo(function Paint({
       ...(data.parent && ['Scroll', 'List'].includes(store.get(data.parent)?.value.type ?? '')
         ? { flexShrink: 0 }
         : {}),
+      ...(data.type === 'Tabs' ? { flexDirection: 'column', overflow: 'hidden' } : {}),
+      ...(data.parent && store.get(data.parent)?.value.type === 'Tabs'
+        ? { flex: '0 0 100%', height: '100%', scrollSnapAlign: 'start' }
+        : {}),
       ...(data.type === 'Scroll'
         ? selectScrollProperties(data.typed).orientation === 'horizontal'
           ? { overflowX: 'auto', overflowY: 'hidden' }
@@ -195,8 +201,8 @@ const Paint = memo(function Paint({
         : {}),
       ...(data.type === 'List' && data.props.virtualList
         ? selectListProperties(data.typed).orientation === 'horizontal'
-          ? { overflowX: 'auto', overflowY: 'hidden' }
-          : { overflowY: 'auto' }
+          ? { overflowX: 'auto', overflowY: 'hidden', overscrollBehaviorX: 'contain' }
+          : { overflowY: 'auto', overflowX: 'hidden' }
         : {}),
       ...(data.type === 'RichText' || data.type === 'Text' || data.type === 'Button' ? textStyle(spec) : {}),
       ...(data.style.display === 'none' ? { display: 'none' } : {}),
@@ -263,7 +269,7 @@ const Paint = memo(function Paint({
       host.style.backgroundRepeat = 'no-repeat';
       host.style.backgroundSize = spec.fit === 'contain' ? 'contain' : 'cover';
     }
-  }, [data.style, data.id, data.type, data.typed, host]);
+  }, [data.style, data.id, data.type, data.parent, data.typed, host, store]);
   useLayoutEffect(() => {
     if (!list || !Array.isArray(data.props.listItems)) return;
     // New child portals paint in this commit. Update spacers after their styles
@@ -399,6 +405,18 @@ const Paint = memo(function Paint({
     data.type === 'TextField'
   )
     return null;
+  if (data.type === 'Tabs')
+    return createPortal(
+      <WebTabs
+        properties={selectTabsProperties(data.typed)}
+        pageCount={data.children.length}
+        onChange={(index) => {
+          const handle = node.value.typed.changeAction;
+          if (handle && store.get(data.id) === node) action.current(handle, { index });
+        }}
+      />,
+      host,
+    );
   if (data.type === 'RichText')
     return createPortal(<RichText spans={data.typed.spans ?? []} onAction={onAction} />, host);
   return createPortal(
@@ -452,7 +470,14 @@ function NodeRenderer({
       hosts.set(node, host);
     }
     if (node.value.type === 'List' && node.value.props.virtualList === true && !lists.has(node))
-      lists.set(node, new WebList(host, (first, count) => onListWindow?.(node.value.id, first, count)));
+      lists.set(
+        node,
+        new WebList(
+          host,
+          (first, count) => onListWindow?.(node.value.id, first, count),
+          store.get(node.value.parent ?? '')?.value.type === 'Tabs',
+        ),
+      );
     return { node, host, list: lists.get(node) };
   });
   useLayoutEffect(() => {
@@ -477,7 +502,10 @@ function NodeRenderer({
         if (data.type === 'List' && data.props.virtualList === true && Array.isArray(data.props.listItems)) {
           // The subscribed List component owns its mounted window.
         } else {
-          attach(host, data.children);
+          attach(
+            data.type === 'Tabs' ? host.querySelector<HTMLElement>(':scope > [data-tab-pager]')! : host,
+            data.children,
+          );
           if (data.type === 'Scroll') for (const id of data.children) hosts.get(store.get(id)!)!.style.flexShrink = '0';
         }
       }

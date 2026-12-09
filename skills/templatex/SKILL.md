@@ -1,6 +1,6 @@
 ---
 name: templatex
-description: Author, compile, integrate, and verify TemplateX cross-platform dynamic UI templates (JSON / .txb binary), expressions, action chains, O(1) virtual lists, and iOS/Android/Web SDKs. Use whenever creating or editing TemplateX templates, adding components/actions, compiling .txb binaries, or integrating TXView / TXTemplatePrefetcher.
+description: Author, compile, integrate, and verify TemplateX cross-platform dynamic UI templates (JSON / .txb binary), expressions, action chains, O(1) virtual lists, and iOS/Android/Web SDKs. Use whenever creating or editing TemplateX templates, adding components/actions, compiling .txb binaries, or integrating TemplateView / TemplatePrefetcher.
 ---
 
 # TemplateX Agent Skill
@@ -91,7 +91,7 @@ A TemplateX document has `template` (immutable structure + bindings) and `data` 
   - Built-in `setState`: merges `params` into `StateStore`; immediately visible to subsequent actions in the same chain.
   - Built-in `editList`: performs O(1) keyed row replace/insert.
   - Optional `when: "${...}"`: skips step when false.
-  - Any other `type` (e.g., `openUrl`, `track`, `toast`, or custom host capability): evaluated at trigger time and delivered in order on the main thread via `TXView.onAction` / `registerActionHandler`.
+  - Any other `type` (e.g., `openUrl`, `track`, `toast`, or custom host capability): evaluated at trigger time and delivered in order on the main thread via `TemplateView.onAction` / `registerActionHandler`.
 
 ## 4. Binary Templates (`.txb`) & Async Prefetch
 
@@ -101,10 +101,10 @@ A TemplateX document has `template` (immutable structure + bindings) and `data` 
   ./out/cmake/host/tools/compiler/templatex_compiler input.json output.txb
   ```
 - **iOS**:
-  - Prefetch off main thread before mount: `TXTemplatePrefetcher.prefetch(key:json:width:)` or `prefetchBinary(key:binary:data:width:)` (batch cap 20, LRU 20).
+  - Prefetch off main thread before mount: `TemplatePrefetcher.prefetch(key:json:width:)` or `prefetchBinary(key:binary:data:width:)` (batch cap 20, LRU 20).
   - Mount: `view.loadTemplate(json, prefetchKey: key)` or `view.loadBinaryTemplate(txbData, data: dataJSON, prefetchKey: key)`.
 - **Android**:
-  - Prefetch: `TXTemplatePrefetcher.prefetch(key, json, width)` or `prefetchBinary(...)`.
+  - Prefetch: `TemplatePrefetcher.prefetch(key, json, width)` or `prefetchBinary(...)`.
   - Mount: `view.loadTemplate(json, prefetchKey)` or `view.loadBinaryTemplate(txbBytes, dataJson, prefetchKey)`.
 
 ## 5. Verification Gates (When Modifying TemplateX Repo)

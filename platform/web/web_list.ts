@@ -17,14 +17,13 @@ export class WebList {
   private prefix = [0];
   private first = 0;
   private count = 16;
-  private requested = '';
   private frame = 0;
   private disposed = false;
-  private offset = 0;
-  private direction = 1;
   private crossSize = 0;
   private gap = 0;
   private savedAnchor: ReturnType<WebList['anchor']> | undefined;
+  private pageObserver?: IntersectionObserver;
+  private pageVisible = true;
   private readonly before = document.createElement('div');
   private readonly after = document.createElement('div');
   private readonly observer = new ResizeObserver(() => this.measure());
@@ -32,10 +31,24 @@ export class WebList {
   constructor(
     private readonly host: HTMLElement,
     private readonly request: (first: number, count: number) => void,
+    tabPage: boolean,
   ) {
     for (const spacer of [this.before, this.after]) {
       spacer.setAttribute('aria-hidden', 'true');
       spacer.style.flexShrink = '0';
+    }
+    if (tabPage) {
+      this.pageVisible = false;
+      this.pageObserver = new IntersectionObserver(
+        ([entry]) => {
+          this.pageVisible = entry.intersectionRect.width > 0 && entry.intersectionRect.height > 0;
+          // Release the old page before next-frame requests materialize the new one.
+          if (!this.pageVisible && this.count > 0 && !this.disposed) this.request(this.first, 0);
+          else this.schedule();
+        },
+        { threshold: [0, 0.01] },
+      );
+      this.pageObserver.observe(host);
     }
     host.addEventListener('scroll', this.onScroll, { passive: true });
     this.observer.observe(host);
@@ -56,6 +69,7 @@ export class WebList {
     const orientationChanged = horizontal !== this.horizontal;
     const gapChanged = gap !== this.gap;
     if (dimensionsChanged) this.lengths.clear();
+
     this.gap = gap;
     this.horizontal = horizontal;
     this.crossSize = crossSize;
@@ -63,16 +77,22 @@ export class WebList {
     this.children = children;
     this.first = first;
     this.count = count;
+
     if (metadataChanged) {
       this.itemPositions = new Map(items.map((item, index) => [item.id, index]));
-      for (const key of this.lengths.keys()) if (!this.itemPositions.has(key)) this.lengths.delete(key);
+      for (const key of this.lengths.keys()) {
+        if (!this.itemPositions.has(key)) this.lengths.delete(key);
+      }
     }
     if (metadataChanged || dimensionsChanged || gapChanged) this.rebuild();
     this.attach();
     if (orientationChanged) {
       this.host.scrollLeft = 0;
       this.host.scrollTop = 0;
-    } else this.restore(anchor);
+    } else {
+      this.restore(anchor);
+    }
+
     this.savedAnchor = this.anchor();
     this.observer.disconnect();
     this.observer.observe(this.host);
@@ -83,9 +103,10 @@ export class WebList {
   private get scrollOffset() {
     return this.horizontal ? this.host.scrollLeft : this.host.scrollTop;
   }
+
   private indexAt(offset: number) {
-    let low = 0,
-      high = this.items.length;
+    let low = 0;
+    let high = this.items.length;
     while (low < high) {
       const mid = (low + high) >>> 1;
       if (this.prefix[mid + 1] <= offset) low = mid + 1;
@@ -93,10 +114,12 @@ export class WebList {
     }
     return Math.min(low, Math.max(0, this.items.length - 1));
   }
+
   private anchor() {
     const index = this.indexAt(this.scrollOffset);
     return { id: this.items[index]?.id, distance: this.scrollOffset - (this.prefix[index] ?? 0), index };
   }
+
   private restore(anchor: ReturnType<WebList['anchor']>) {
     if (!anchor.id || !this.items.length) return;
     const index = this.itemPositions.get(anchor.id) ?? Math.min(anchor.index, this.items.length - 1);
@@ -104,6 +127,7 @@ export class WebList {
     if (this.horizontal) this.host.scrollLeft = offset;
     else this.host.scrollTop = offset;
   }
+
   private rebuild() {
     this.prefix = [0];
     for (const [index, item] of this.items.entries()) {
@@ -112,6 +136,7 @@ export class WebList {
       this.prefix.push(this.prefix.at(-1)! + (this.lengths.get(item.id) ?? Math.max(1, estimate || 44)) + gap);
     }
   }
+
   private attach() {
     const stop = Math.min(this.items.length, this.first + this.count);
     this.host.style.gap = '0px';
@@ -132,13 +157,17 @@ export class WebList {
     }
     this.before.style[axis] = `${this.prefix[Math.min(this.first, this.items.length)]}px`;
     this.after.style[axis] = `${this.prefix.at(-1)! - this.prefix[stop]}px`;
+
     const ordered = [this.before, ...visible, this.after];
     const keep = new Set(ordered);
-    for (const child of Array.from(this.host.children)) if (!keep.has(child as HTMLElement)) child.remove();
+    for (const child of Array.from(this.host.children)) {
+      if (!keep.has(child as HTMLElement)) child.remove();
+    }
     ordered.forEach((child, index) => {
       if (this.host.children.item(index) !== child) this.host.insertBefore(child, this.host.children.item(index));
     });
   }
+
   private measure() {
     if (this.disposed) return;
     const anchor = this.anchor();
@@ -160,13 +189,12 @@ export class WebList {
       this.schedule();
     }
   }
+
   private readonly onScroll = () => {
-    const offset = this.scrollOffset;
-    if (offset !== this.offset) this.direction = offset > this.offset ? 1 : -1;
-    this.offset = offset;
     this.savedAnchor = this.anchor();
     this.schedule();
   };
+
   private schedule() {
     if (this.frame || this.disposed) return;
     this.frame = requestAnimationFrame(() => {
@@ -174,17 +202,17 @@ export class WebList {
       if (!this.items.length) return;
       const first = this.indexAt(this.scrollOffset);
       const last = this.indexAt(this.scrollOffset + (this.horizontal ? this.host.clientWidth : this.host.clientHeight));
-      const count = Math.min(32, Math.max(16, last - first + 9));
-      const start = Math.max(0, this.direction > 0 ? first - 2 : last - count + 3);
-      const key = `${start}:${count}`;
-      if (key !== this.requested) {
-        this.requested = key;
-        this.request(start, count);
-      }
+      const visibleCount = last - first + 1;
+      const count = this.pageVisible ? Math.min(32, this.items.length, visibleCount + 4) : 0;
+      const leadingBuffer = Math.min(2, Math.max(0, count - visibleCount));
+      const start = Math.min(this.items.length - count, Math.max(0, first - leadingBuffer));
+      if (start !== this.first || count !== this.count) this.request(start, count);
     });
   }
+
   dispose() {
     this.disposed = true;
+    this.pageObserver?.disconnect();
     cancelAnimationFrame(this.frame);
     this.observer.disconnect();
     this.host.removeEventListener('scroll', this.onScroll);

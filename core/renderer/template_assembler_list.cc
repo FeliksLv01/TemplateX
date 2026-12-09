@@ -6,6 +6,21 @@ namespace templatex {
 
 using namespace assembler_internal;
 
+namespace {
+
+// Count only cheap cells toward the reuse pool. A virtual descendant may grow
+// independently, so its owning section must leave with the requested window.
+bool FitsReuseBudget(const Element& node, size_t& remaining) {
+  if (remaining == 0 || node.virtual_list) {
+    return false;
+  }
+  --remaining;
+  return std::all_of(node.children.begin(), node.children.end(),
+                     [&](const auto& child) { return FitsReuseBudget(*child, remaining); });
+}
+
+}  // namespace
+
 Value TemplateAssembler::Impl::ListMetadata(const std::string& list_id, const ListModel& model,
                                             const Value::Object& obj, const std::string& id) {
   if (id.empty() || id.find('/') != std::string::npos) {
@@ -285,15 +300,19 @@ std::string TemplateAssembler::SetListWindow(std::string_view list_id, size_t fi
           children.push_back(found->second);
         } else {
           missing.push_back(i);
+          children.push_back(nullptr);
         }
       }
-      // Active cells have priority; a total of 32 roots bounds retained Core,
-      // Yoga and native resource ownership independently of the item count.
+      // Bound offscreen ownership by actual subtree size, not just the number of cell roots.
+      size_t remaining = std::min<size_t>(16, count + 2);
       for (auto it = old_children.begin(); count != 0 && it != old_children.end(); ++it) {
-        if (retained.size() >= 32) {
+        if (remaining == 0 || retained.size() >= 32) {
           break;
         }
-        if (retained.insert((*it)->id).second) {
+        auto budget = remaining;
+        if (!retained.contains((*it)->id) && FitsReuseBudget(**it, budget)) {
+          remaining = budget;
+          retained.insert((*it)->id);
           children.push_back(*it);
         }
       }
@@ -315,19 +334,23 @@ std::string TemplateAssembler::SetListWindow(std::string_view list_id, size_t fi
         candidate.ids.insert(node.id);
         const auto& subtree = &node == target ? children : node.children;
         for (const auto& child : subtree) {
-          collect(*child);
+          if (child) {
+            collect(*child);
+          }
         }
       };
       collect(*impl_->elements.root());
       for (auto i : missing) {
-        children.push_back(impl_->BuildListCell(name, model, i, impl_->state.root(),
-                                                impl_->definition->bindings, candidate));
+        children[i - first] = impl_->BuildListCell(name, model, i, impl_->state.root(),
+                                                   impl_->definition->bindings, candidate);
       }
       const auto status = impl_->elements.ReplaceChildren(name, children);
       if (!status.ok()) {
         Fail(status.message());
       }
       candidate.ids.clear();
+      std::erase_if(impl_->list_windows,
+                    [&](const auto& entry) { return !candidate.lists.contains(entry.first); });
       impl_->current = std::move(candidate);
     } catch (...) {
       if (previous) {

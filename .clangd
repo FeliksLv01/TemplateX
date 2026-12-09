@@ -9,7 +9,7 @@ CompileFlags:
 
 ---
 If:
-  PathMatch: platform/apple/.*
+  PathMatch: platform/ios/.*
 CompileFlags:
   CompilationDatabase: out/cmake/ios
 

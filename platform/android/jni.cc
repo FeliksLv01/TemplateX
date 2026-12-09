@@ -261,8 +261,8 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void*) {
     env->DeleteLocalRef(local);
     return global;
   };
-  if (!(methods.engine = retain("com/templatex/android/TXTemplateEngine")) ||
-      !(methods.log = retain("com/templatex/android/TXTemplateEngine$LogSink")) ||
+  if (!(methods.engine = retain("com/templatex/android/TemplateEngine")) ||
+      !(methods.log = retain("com/templatex/android/TemplateEngine$LogSink")) ||
       !(methods.failure = retain("java/lang/IllegalStateException"))) {
     return JNI_ERR;
   }
@@ -273,9 +273,8 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void*) {
       !(methods.post_worker = method("postWorkerTask", "(J)Z")) ||
       !(methods.is_worker = method("isWorkerThread", "()Z")) ||
       !(methods.frame = method("postFrameTask", "(J)Z")) ||
-      !(methods.measure =
-            env->GetStaticMethodID(methods.engine, "measure",
-                                   "(Lcom/templatex/android/TXTemplateEngine;[BFIIIFFFIZ)[F")) ||
+      !(methods.measure = env->GetStaticMethodID(
+            methods.engine, "measure", "(Lcom/templatex/android/TemplateEngine;[BFIIIFFFIZ)[F")) ||
       !(methods.commit = method("commit", "(J[B[B)V")) ||
       !(methods.actions = method("actions", "([B)V")) ||
       !(methods.operation = method("operation", "(J[B)V")) ||
@@ -287,7 +286,7 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void*) {
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_templatex_android_TXTemplateEngine_setLogSink(JNIEnv* env, jclass, jobject object) {
+Java_com_templatex_android_TemplateEngine_setLogSink(JNIEnv* env, jclass, jobject object) {
   if (!object) {
     return TemplateXSetLogCallback(nullptr, nullptr, nullptr) != 0;
   }
@@ -304,7 +303,7 @@ Java_com_templatex_android_TXTemplateEngine_setLogSink(JNIEnv* env, jclass, jobj
   return TemplateXSetLogCallback(sink, LogSink::Emit, LogSink::Release) != 0;
 }
 
-extern "C" JNIEXPORT jlong JNICALL Java_com_templatex_android_TXTemplateEngine_create(
+extern "C" JNIEXPORT jlong JNICALL Java_com_templatex_android_TemplateEngine_create(
     JNIEnv* env, jclass, jobject runtime, jboolean debug_snapshots, jboolean standard_density) try {
   auto bridge = std::make_shared<Bridge>(env, runtime);
   if (!bridge->runtime) {
@@ -421,7 +420,7 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_templatex_android_TXTemplateEngine_c
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_templatex_android_TXTemplateEngine_runTask(JNIEnv* env, jclass, jlong pointer) try {
+Java_com_templatex_android_TemplateEngine_runTask(JNIEnv* env, jclass, jlong pointer) try {
   std::unique_ptr<templatex::Task> task(reinterpret_cast<templatex::Task*>(pointer));
   if (task) {
     (*task)();
@@ -430,22 +429,22 @@ Java_com_templatex_android_TXTemplateEngine_runTask(JNIEnv* env, jclass, jlong p
   ReportFailure(env);
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_com_templatex_android_TXTemplateEngine_destroy(JNIEnv*, jclass, jlong handle) {
+extern "C" JNIEXPORT void JNICALL Java_com_templatex_android_TemplateEngine_destroy(JNIEnv*, jclass,
+                                                                                    jlong handle) {
   delete Shell(handle);
 }
 
-extern "C" JNIEXPORT jlong JNICALL Java_com_templatex_android_TXTemplateEngine_a2uiCreate(JNIEnv*,
-                                                                                          jclass) {
+extern "C" JNIEXPORT jlong JNICALL Java_com_templatex_android_TemplateEngine_a2uiCreate(JNIEnv*,
+                                                                                        jclass) {
   return reinterpret_cast<jlong>(TemplateXA2UICreate());
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_templatex_android_TXTemplateEngine_a2uiDestroy(JNIEnv*, jclass, jlong handle) {
+Java_com_templatex_android_TemplateEngine_a2uiDestroy(JNIEnv*, jclass, jlong handle) {
   TemplateXA2UIDestroy(reinterpret_cast<TemplateXA2UIProcessor*>(handle));
 }
 
-extern "C" JNIEXPORT jbyteArray JNICALL Java_com_templatex_android_TXTemplateEngine_a2uiApply(
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_templatex_android_TemplateEngine_a2uiApply(
     JNIEnv* env, jclass, jlong handle, jbyteArray message) try {
   return Bytes(env, TemplateXA2UIApply(reinterpret_cast<TemplateXA2UIProcessor*>(handle),
                                        Read(env, message).c_str()));
@@ -454,7 +453,7 @@ extern "C" JNIEXPORT jbyteArray JNICALL Java_com_templatex_android_TXTemplateEng
   return nullptr;
 }
 
-extern "C" JNIEXPORT jbyteArray JNICALL Java_com_templatex_android_TXTemplateEngine_a2uiEvent(
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_templatex_android_TemplateEngine_a2uiEvent(
     JNIEnv* env, jclass, jlong handle, jbyteArray id) try {
   return Bytes(env, TemplateXA2UIEvent(reinterpret_cast<TemplateXA2UIProcessor*>(handle),
                                        Read(env, id).c_str()));
@@ -463,9 +462,9 @@ extern "C" JNIEXPORT jbyteArray JNICALL Java_com_templatex_android_TXTemplateEng
   return nullptr;
 }
 
-extern "C" JNIEXPORT void JNICALL Java_com_templatex_android_TXTemplateEngine_load(
-    JNIEnv* env, jclass, jlong handle, jbyteArray input, jbyteArray data, jfloat width,
-    jbyteArray key) try {
+extern "C" JNIEXPORT void JNICALL
+Java_com_templatex_android_TemplateEngine_load(JNIEnv* env, jclass, jlong handle, jbyteArray input,
+                                               jbyteArray data, jfloat width, jbyteArray key) try {
   auto bytes = Read(env, input);
   auto business = data ? Read(env, data) : std::string();
   if (key) {
@@ -483,35 +482,35 @@ extern "C" JNIEXPORT void JNICALL Java_com_templatex_android_TXTemplateEngine_lo
   ReportFailure(env);
 }
 
-extern "C" JNIEXPORT void JNICALL Java_com_templatex_android_TXTemplateEngine_registerComponent(
+extern "C" JNIEXPORT void JNICALL Java_com_templatex_android_TemplateEngine_registerComponent(
     JNIEnv* env, jclass, jlong handle, jbyteArray input) try {
   Shell(handle)->RegisterComponent(Read(env, input));
 } catch (...) {
   ReportFailure(env);
 }
 
-extern "C" JNIEXPORT void JNICALL Java_com_templatex_android_TXTemplateEngine_dispatch(
+extern "C" JNIEXPORT void JNICALL Java_com_templatex_android_TemplateEngine_dispatch(
     JNIEnv* env, jclass, jlong handle, jbyteArray event, jbyteArray payload) try {
   Shell(handle)->Dispatch(Read(env, event), Read(env, payload));
 } catch (...) {
   ReportFailure(env);
 }
 
-extern "C" JNIEXPORT void JNICALL Java_com_templatex_android_TXTemplateEngine_updateTheme(
+extern "C" JNIEXPORT void JNICALL Java_com_templatex_android_TemplateEngine_updateTheme(
     JNIEnv* env, jclass, jlong handle, jbyteArray input) try {
   Shell(handle)->UpdateTheme(Read(env, input));
 } catch (...) {
   ReportFailure(env);
 }
 
-extern "C" JNIEXPORT void JNICALL Java_com_templatex_android_TXTemplateEngine_update(
+extern "C" JNIEXPORT void JNICALL Java_com_templatex_android_TemplateEngine_update(
     JNIEnv* env, jclass, jlong handle, jbyteArray input) try {
   Shell(handle)->UpdateData(Read(env, input));
 } catch (...) {
   ReportFailure(env);
 }
 
-extern "C" JNIEXPORT void JNICALL Java_com_templatex_android_TXTemplateEngine_setListWindow(
+extern "C" JNIEXPORT void JNICALL Java_com_templatex_android_TemplateEngine_setListWindow(
     JNIEnv* env, jclass, jlong handle, jbyteArray id, jint first, jint count) try {
   if (first < 0 || count < 0) {
     return;
@@ -522,22 +521,22 @@ extern "C" JNIEXPORT void JNICALL Java_com_templatex_android_TXTemplateEngine_se
   ReportFailure(env);
 }
 
-extern "C" JNIEXPORT void JNICALL Java_com_templatex_android_TXTemplateEngine_resize(
+extern "C" JNIEXPORT void JNICALL Java_com_templatex_android_TemplateEngine_resize(
     JNIEnv* env, jclass, jlong handle, jfloat width) try {
   Shell(handle)->Resize(width);
 } catch (...) {
   ReportFailure(env);
 }
 
-extern "C" JNIEXPORT jlong JNICALL Java_com_templatex_android_TXTemplateEngine_reservePrefetch(
-    JNIEnv* env, jclass, jbyteArray key) try {
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_templatex_android_TemplateEngine_reservePrefetch(JNIEnv* env, jclass, jbyteArray key) try {
   return prefetches.Reserve(Read(env, key));
 } catch (...) {
   ReportFailure(env);
   return 0;
 }
 
-extern "C" JNIEXPORT jboolean JNICALL Java_com_templatex_android_TXTemplateEngine_preparePrefetch(
+extern "C" JNIEXPORT jboolean JNICALL Java_com_templatex_android_TemplateEngine_preparePrefetch(
     JNIEnv* env, jclass, jbyteArray key, jlong ticket, jbyteArray input, jbyteArray data,
     jfloat width, jint count, jbyteArray theme) try {
   if (count < 0) {
@@ -554,15 +553,15 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_templatex_android_TXTemplateEngin
   return false;
 }
 
-extern "C" JNIEXPORT void JNICALL Java_com_templatex_android_TXTemplateEngine_cancelPrefetch(
-    JNIEnv* env, jclass, jbyteArray key) try {
+extern "C" JNIEXPORT void JNICALL
+Java_com_templatex_android_TemplateEngine_cancelPrefetch(JNIEnv* env, jclass, jbyteArray key) try {
   prefetches.Cancel(Read(env, key));
 } catch (...) {
   ReportFailure(env);
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_templatex_android_TXTemplateEngine_clearPrefetch(JNIEnv* env, jclass) try {
+Java_com_templatex_android_TemplateEngine_clearPrefetch(JNIEnv* env, jclass) try {
   prefetches.Clear();
 } catch (...) {
   ReportFailure(env);

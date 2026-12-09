@@ -1,0 +1,1144 @@
+{
+  "recommended": [
+    {
+      "key": "1",
+      "type": "playlist",
+      "title": "Maps for a Paper Ferry",
+      "subtitle": "Paper Jetty Studio",
+      "cover": "https://picsum.photos/id/10/320/320"
+    },
+    {
+      "key": "2",
+      "type": "playlist",
+      "title": "The Copper Kite Index",
+      "subtitle": "Copperfold Circle",
+      "cover": "https://picsum.photos/id/29/320/320"
+    },
+    {
+      "key": "3",
+      "type": "playlist",
+      "title": "Pocketful of Reedlight",
+      "subtitle": "Reedlight Studio",
+      "cover": "https://picsum.photos/id/12/320/320"
+    },
+    {
+      "key": "4",
+      "type": "playlist",
+      "title": "A Lantern Atlas",
+      "subtitle": "Lantern Loom",
+      "cover": "https://picsum.photos/id/18/320/320"
+    },
+    {
+      "key": "5",
+      "type": "playlist",
+      "title": "风吹过旧渡口",
+      "subtitle": "海岸线编辑部",
+      "cover": "https://picsum.photos/id/28/320/320"
+    },
+    {
+      "key": "6",
+      "type": "playlist",
+      "title": "雾色山谷采样",
+      "subtitle": "雾岸采音社",
+      "cover": "https://picsum.photos/id/29/320/320"
+    },
+    {
+      "key": "7",
+      "type": "playlist",
+      "title": "雨后书店爵士",
+      "subtitle": "街角唱片行",
+      "cover": "https://picsum.photos/id/30/320/320"
+    },
+    {
+      "key": "8",
+      "type": "playlist",
+      "title": "城市黄昏漫步",
+      "subtitle": "晚风电台",
+      "cover": "https://picsum.photos/id/33/320/320"
+    },
+    {
+      "key": "9",
+      "type": "playlist",
+      "title": "午后手冲与合成器",
+      "subtitle": "慢拍小组",
+      "cover": "https://picsum.photos/id/34/320/320"
+    },
+    {
+      "key": "10",
+      "type": "playlist",
+      "title": "远山回声集",
+      "subtitle": "林间录音社",
+      "cover": "https://picsum.photos/id/35/320/320"
+    }
+  ],
+  "fresh": [
+    {
+      "key": "1",
+      "type": "column",
+      "first": {
+        "title": "Cobalt Fold at Noon",
+        "subtitle": "Cobalt Thimble",
+        "cover": "https://picsum.photos/id/14/320/320"
+      },
+      "second": {
+        "title": "A Thimble of Tide",
+        "subtitle": "Tidefold Trio",
+        "cover": "https://picsum.photos/id/16/320/320"
+      },
+      "third": {
+        "title": "Ferry Bell in Ochre",
+        "subtitle": "Ochre Jetty",
+        "cover": "https://picsum.photos/id/17/320/320"
+      }
+    },
+    {
+      "key": "2",
+      "type": "column",
+      "first": {
+        "title": "Reedlight Relay",
+        "subtitle": "Reedlight Studio",
+        "cover": "https://picsum.photos/id/19/320/320"
+      },
+      "second": {
+        "title": "Moss Dial Waltz",
+        "subtitle": "Moss Dial Duo",
+        "cover": "https://picsum.photos/id/27/320/320"
+      },
+      "third": {
+        "title": "Nine Paper Oars",
+        "subtitle": "Paper Jetty Studio",
+        "cover": "https://picsum.photos/id/28/320/320"
+      }
+    },
+    {
+      "key": "3",
+      "type": "column",
+      "first": {
+        "title": "青石板上的细雨",
+        "subtitle": "林屿",
+        "cover": "https://picsum.photos/id/40/320/320"
+      },
+      "second": {
+        "title": "半透明的夏天",
+        "subtitle": "白昼航线",
+        "cover": "https://picsum.photos/id/41/320/320"
+      },
+      "third": {
+        "title": "灯塔值班日记",
+        "subtitle": "潮汐乐队",
+        "cover": "https://picsum.photos/id/42/320/320"
+      }
+    },
+    {
+      "key": "4",
+      "type": "column",
+      "first": {
+        "title": "旧电车慢板",
+        "subtitle": "晚风三重奏",
+        "cover": "https://picsum.photos/id/43/320/320"
+      },
+      "second": {
+        "title": "云端明信片",
+        "subtitle": "松间工作室",
+        "cover": "https://picsum.photos/id/44/320/320"
+      },
+      "third": {
+        "title": "落日余温",
+        "subtitle": "海岸线小组",
+        "cover": "https://picsum.photos/id/45/320/320"
+      }
+    },
+    {
+      "key": "5",
+      "type": "column",
+      "first": {
+        "title": "玻璃温室午后",
+        "subtitle": "纸船乐队",
+        "cover": "https://picsum.photos/id/48/320/320"
+      },
+      "second": {
+        "title": "微风穿过站台",
+        "subtitle": "北岸采音",
+        "cover": "https://picsum.photos/id/49/320/320"
+      },
+      "third": {
+        "title": "星光与留白",
+        "subtitle": "夜航电台",
+        "cover": "https://picsum.photos/id/50/320/320"
+      }
+    }
+  ],
+  "focus": [
+    {
+      "key": "1",
+      "type": "playlist",
+      "title": "Glasshouse Semaphore",
+      "subtitle": "Glassfold Collective",
+      "cover": "https://picsum.photos/id/11/320/320"
+    },
+    {
+      "key": "2",
+      "type": "playlist",
+      "title": "Quiet Hours at Loom Pier",
+      "subtitle": "Loom Pier Studio",
+      "cover": "https://picsum.photos/id/35/320/320"
+    },
+    {
+      "key": "3",
+      "type": "playlist",
+      "title": "Notebook of Pale Reeds",
+      "subtitle": "Reedlight Studio",
+      "cover": "https://picsum.photos/id/36/320/320"
+    },
+    {
+      "key": "4",
+      "type": "playlist",
+      "title": "Silt and Spindle",
+      "subtitle": "Silt Loom Duo",
+      "cover": "https://picsum.photos/id/37/320/320"
+    },
+    {
+      "key": "5",
+      "type": "playlist",
+      "title": "深夜代码白噪音",
+      "subtitle": "静音实验室",
+      "cover": "https://picsum.photos/id/40/320/320"
+    },
+    {
+      "key": "6",
+      "type": "playlist",
+      "title": "图书馆窗边",
+      "subtitle": "纸页声景",
+      "cover": "https://picsum.photos/id/41/320/320"
+    },
+    {
+      "key": "7",
+      "type": "playlist",
+      "title": "晨雾钢琴独奏",
+      "subtitle": "北境琴房",
+      "cover": "https://picsum.photos/id/42/320/320"
+    },
+    {
+      "key": "8",
+      "type": "playlist",
+      "title": "雨滴敲打屋檐",
+      "subtitle": "天气录音室",
+      "cover": "https://picsum.photos/id/43/320/320"
+    },
+    {
+      "key": "9",
+      "type": "playlist",
+      "title": "极简弦乐冥想",
+      "subtitle": "留白乐团",
+      "cover": "https://picsum.photos/id/44/320/320"
+    },
+    {
+      "key": "10",
+      "type": "playlist",
+      "title": "咖啡馆低语",
+      "subtitle": "街角录音社",
+      "cover": "https://picsum.photos/id/45/320/320"
+    }
+  ],
+  "evening": [
+    {
+      "key": "1",
+      "type": "column",
+      "first": {
+        "title": "Plum Lantern Drift",
+        "subtitle": "Plum Loom Duo",
+        "cover": "https://picsum.photos/id/43/320/320"
+      },
+      "second": {
+        "title": "Indigo at Silt Pier",
+        "subtitle": "Silt Loom Duo",
+        "cover": "https://picsum.photos/id/49/320/320"
+      },
+      "third": {
+        "title": "Violet Thread Meter",
+        "subtitle": "Violet Meter Trio",
+        "cover": "https://picsum.photos/id/50/320/320"
+      }
+    },
+    {
+      "key": "2",
+      "type": "column",
+      "first": {
+        "title": "Cinder Ferry Notes",
+        "subtitle": "Cinderfold Studio",
+        "cover": "https://picsum.photos/id/54/320/320"
+      },
+      "second": {
+        "title": "Dusk on Graph Paper",
+        "subtitle": "Graphite Jetty",
+        "cover": "https://picsum.photos/id/55/320/320"
+      },
+      "third": {
+        "title": "Amber Spindle Echo",
+        "subtitle": "Amber Loom Duo",
+        "cover": "https://picsum.photos/id/56/320/320"
+      }
+    },
+    {
+      "key": "3",
+      "type": "column",
+      "first": {
+        "title": "晚风吹过天台",
+        "subtitle": "旧城乐队",
+        "cover": "https://picsum.photos/id/49/320/320"
+      },
+      "second": {
+        "title": "凌晨两点的地铁",
+        "subtitle": "夜行者",
+        "cover": "https://picsum.photos/id/50/320/320"
+      },
+      "third": {
+        "title": "港口灯火",
+        "subtitle": "远洋电台",
+        "cover": "https://picsum.photos/id/51/320/320"
+      }
+    },
+    {
+      "key": "4",
+      "type": "column",
+      "first": {
+        "title": "失眠者的摇篮曲",
+        "subtitle": "月光织布机",
+        "cover": "https://picsum.photos/id/52/320/320"
+      },
+      "second": {
+        "title": "微醺黑胶夜",
+        "subtitle": "爵士角落",
+        "cover": "https://picsum.photos/id/54/320/320"
+      },
+      "third": {
+        "title": "雨夜慢摇",
+        "subtitle": "霓虹节拍",
+        "cover": "https://picsum.photos/id/55/320/320"
+      }
+    },
+    {
+      "key": "5",
+      "type": "column",
+      "first": {
+        "title": "山谷星空下",
+        "subtitle": "露营声景",
+        "cover": "https://picsum.photos/id/56/320/320"
+      },
+      "second": {
+        "title": "海浪拍岸时",
+        "subtitle": "潮声小组",
+        "cover": "https://picsum.photos/id/57/320/320"
+      },
+      "third": {
+        "title": "熄灯后的旋律",
+        "subtitle": "晚安唱片",
+        "cover": "https://picsum.photos/id/58/320/320"
+      }
+    }
+  ],
+  "selectedTitle": "Maps for a Paper Ferry",
+  "selectedSubtitle": "Paper Jetty Studio",
+  "playing": false,
+  "activeTab": 0,
+  "selectedCover": "https://picsum.photos/id/10/320/320",
+  "featured": {
+    "title": "山谷的回声邮局",
+    "subtitle": "雾岸采音社 · 峡谷现场集",
+    "cover": "https://picsum.photos/id/15/320/320"
+  },
+  "viewportHeight": 808,
+  "discover": [
+    {
+      "key": "hero",
+      "type": "hero"
+    },
+    {
+      "key": "player",
+      "type": "player"
+    },
+    {
+      "key": "recommended",
+      "type": "playlistSection",
+      "title": "推荐歌单",
+      "source": "recommended"
+    },
+    {
+      "key": "fresh",
+      "type": "trackSection",
+      "title": "新歌速递",
+      "source": "fresh"
+    },
+    {
+      "key": "focus",
+      "type": "playlistSection",
+      "title": "氛围歌单",
+      "source": "focus"
+    },
+    {
+      "key": "evening",
+      "type": "trackSection",
+      "title": "深夜精选",
+      "source": "evening"
+    },
+    {
+      "key": "indie",
+      "type": "playlistSection",
+      "title": "独立音乐志",
+      "source": "indie"
+    },
+    {
+      "key": "acoustic",
+      "type": "trackSection",
+      "title": "原声不插电",
+      "source": "acoustic"
+    },
+    {
+      "key": "driving",
+      "type": "playlistSection",
+      "title": "公路与自驾",
+      "source": "driving"
+    },
+    {
+      "key": "jazz",
+      "type": "trackSection",
+      "title": "微醺爵士夜",
+      "source": "jazz"
+    },
+    {
+      "key": "live",
+      "type": "playlistSection",
+      "title": "采音与现场",
+      "source": "live"
+    },
+    {
+      "key": "charts",
+      "type": "trackSection",
+      "title": "热歌风向标",
+      "source": "charts"
+    },
+    {
+      "key": "sunrise",
+      "type": "playlistSection",
+      "title": "晨光与运动",
+      "source": "sunrise"
+    },
+    {
+      "key": "weekend",
+      "type": "playlistSection",
+      "title": "周末慢节奏",
+      "source": "weekend"
+    },
+    {
+      "key": "nightRadio",
+      "type": "playlistSection",
+      "title": "晚安电台",
+      "source": "nightRadio"
+    }
+  ],
+  "playlists": [
+    {
+      "key": "player",
+      "type": "player"
+    },
+    {
+      "key": "recommended",
+      "type": "playlistSection",
+      "title": "编辑精选歌单",
+      "source": "recommended"
+    },
+    {
+      "key": "focus",
+      "type": "playlistSection",
+      "title": "通勤与专注",
+      "source": "focus"
+    },
+    {
+      "key": "weekend",
+      "type": "playlistSection",
+      "title": "周末慢节奏",
+      "source": "weekend"
+    },
+    {
+      "key": "indie",
+      "type": "playlistSection",
+      "title": "独立民谣与流行",
+      "source": "indie"
+    },
+    {
+      "key": "driving",
+      "type": "playlistSection",
+      "title": "公路自驾歌单",
+      "source": "driving"
+    },
+    {
+      "key": "live",
+      "type": "playlistSection",
+      "title": "现场与采音",
+      "source": "live"
+    },
+    {
+      "key": "sunrise",
+      "type": "playlistSection",
+      "title": "晨光唤醒",
+      "source": "sunrise"
+    },
+    {
+      "key": "nightRadio",
+      "type": "playlistSection",
+      "title": "助眠精选",
+      "source": "nightRadio"
+    }
+  ],
+  "weekend": [
+    {
+      "key": "4",
+      "type": "playlist",
+      "title": "海边散步指南",
+      "subtitle": "潮汐编辑室",
+      "cover": "https://picsum.photos/id/18/320/320"
+    },
+    {
+      "key": "3",
+      "type": "playlist",
+      "title": "阳台上的午后",
+      "subtitle": "慢拍小组",
+      "cover": "https://picsum.photos/id/12/320/320"
+    },
+    {
+      "key": "2",
+      "type": "playlist",
+      "title": "空山来信",
+      "subtitle": "林间录音社",
+      "cover": "https://picsum.photos/id/29/320/320"
+    },
+    {
+      "key": "1",
+      "type": "playlist",
+      "title": "一杯手冲的时间",
+      "subtitle": "周日唱片室",
+      "cover": "https://picsum.photos/id/10/320/320"
+    }
+  ],
+  "releases": [
+    {
+      "key": "player",
+      "type": "player"
+    },
+    {
+      "key": "fresh",
+      "type": "trackSection",
+      "title": "本周新歌",
+      "source": "fresh"
+    },
+    {
+      "key": "evening",
+      "type": "trackSection",
+      "title": "独立新作",
+      "source": "evening"
+    },
+    {
+      "key": "acoustic",
+      "type": "trackSection",
+      "title": "原声新发行",
+      "source": "acoustic"
+    },
+    {
+      "key": "jazz",
+      "type": "trackSection",
+      "title": "爵士新专辑",
+      "source": "jazz"
+    },
+    {
+      "key": "charts",
+      "type": "trackSection",
+      "title": "新歌飙升榜",
+      "source": "charts"
+    }
+  ],
+  "radio": [
+    {
+      "key": "player",
+      "type": "player"
+    },
+    {
+      "key": "focus",
+      "type": "playlistSection",
+      "title": "晚安电台",
+      "source": "nightRadio"
+    },
+    {
+      "key": "evening",
+      "type": "trackSection",
+      "title": "城市漫游",
+      "source": "evening"
+    },
+    {
+      "key": "live",
+      "type": "playlistSection",
+      "title": "自然采音频道",
+      "source": "live"
+    },
+    {
+      "key": "jazz",
+      "type": "trackSection",
+      "title": "午夜黑胶室",
+      "source": "jazz"
+    },
+    {
+      "key": "sunrise",
+      "type": "playlistSection",
+      "title": "早安电台",
+      "source": "sunrise"
+    },
+    {
+      "key": "driving",
+      "type": "playlistSection",
+      "title": "环城音乐台",
+      "source": "driving"
+    }
+  ],
+  "nightRadio": [
+    {
+      "key": "1",
+      "type": "playlist",
+      "title": "山林入眠",
+      "subtitle": "松间电台",
+      "cover": "https://picsum.photos/id/11/320/320"
+    },
+    {
+      "key": "2",
+      "type": "playlist",
+      "title": "午夜慢车",
+      "subtitle": "末班车频道",
+      "cover": "https://picsum.photos/id/35/320/320"
+    },
+    {
+      "key": "3",
+      "type": "playlist",
+      "title": "夜雨留声",
+      "subtitle": "窗边录音室",
+      "cover": "https://picsum.photos/id/36/320/320"
+    },
+    {
+      "key": "4",
+      "type": "playlist",
+      "title": "海面微光",
+      "subtitle": "潮声放送",
+      "cover": "https://picsum.photos/id/37/320/320"
+    }
+  ],
+  "indie": [
+    {
+      "key": "1",
+      "type": "playlist",
+      "title": "独立民谣精选",
+      "subtitle": "拾音器编辑部",
+      "cover": "https://picsum.photos/id/14/320/320"
+    },
+    {
+      "key": "2",
+      "type": "playlist",
+      "title": "卧室流行指南",
+      "subtitle": "小房间唱片",
+      "cover": "https://picsum.photos/id/15/320/320"
+    },
+    {
+      "key": "3",
+      "type": "playlist",
+      "title": "南方夏日节拍",
+      "subtitle": "椰风电台",
+      "cover": "https://picsum.photos/id/16/320/320"
+    },
+    {
+      "key": "4",
+      "type": "playlist",
+      "title": "复古合成器浪潮",
+      "subtitle": "磁带档案馆",
+      "cover": "https://picsum.photos/id/17/320/320"
+    },
+    {
+      "key": "5",
+      "type": "playlist",
+      "title": "公路电影配乐",
+      "subtitle": "胶片放映室",
+      "cover": "https://picsum.photos/id/18/320/320"
+    },
+    {
+      "key": "6",
+      "type": "playlist",
+      "title": "北欧极简器乐",
+      "subtitle": "冰雪声景",
+      "cover": "https://picsum.photos/id/19/320/320"
+    },
+    {
+      "key": "7",
+      "type": "playlist",
+      "title": "城市民谣现场",
+      "subtitle": "木吉他公社",
+      "cover": "https://picsum.photos/id/20/320/320"
+    },
+    {
+      "key": "8",
+      "type": "playlist",
+      "title": "后摇滚长途列车",
+      "subtitle": "铁轨音乐",
+      "cover": "https://picsum.photos/id/21/320/320"
+    },
+    {
+      "key": "9",
+      "type": "playlist",
+      "title": "梦境流行精选",
+      "subtitle": "云端采样",
+      "cover": "https://picsum.photos/id/22/320/320"
+    },
+    {
+      "key": "10",
+      "type": "playlist",
+      "title": "胶片质感原声",
+      "subtitle": "暗房工作室",
+      "cover": "https://picsum.photos/id/24/320/320"
+    }
+  ],
+  "driving": [
+    {
+      "key": "1",
+      "type": "playlist",
+      "title": "环海公路自驾",
+      "subtitle": "海风车队",
+      "cover": "https://picsum.photos/id/26/320/320"
+    },
+    {
+      "key": "2",
+      "type": "playlist",
+      "title": "深夜高架电子",
+      "subtitle": "霓虹节奏",
+      "cover": "https://picsum.photos/id/27/320/320"
+    },
+    {
+      "key": "3",
+      "type": "playlist",
+      "title": "周末山路晴空",
+      "subtitle": "自由行歌单",
+      "cover": "https://picsum.photos/id/28/320/320"
+    },
+    {
+      "key": "4",
+      "type": "playlist",
+      "title": "日落西海岸律动",
+      "subtitle": "黄金时刻",
+      "cover": "https://picsum.photos/id/29/320/320"
+    },
+    {
+      "key": "5",
+      "type": "playlist",
+      "title": "隧道里的回响",
+      "subtitle": "低音实验室",
+      "cover": "https://picsum.photos/id/30/320/320"
+    },
+    {
+      "key": "6",
+      "type": "playlist",
+      "title": "跨海大桥微风",
+      "subtitle": "沿途风景",
+      "cover": "https://picsum.photos/id/33/320/320"
+    },
+    {
+      "key": "7",
+      "type": "playlist",
+      "title": "长途驾驶提神集",
+      "subtitle": "节拍引擎",
+      "cover": "https://picsum.photos/id/34/320/320"
+    },
+    {
+      "key": "8",
+      "type": "playlist",
+      "title": "晴日敞篷复古",
+      "subtitle": "八零年代",
+      "cover": "https://picsum.photos/id/35/320/320"
+    },
+    {
+      "key": "9",
+      "type": "playlist",
+      "title": "林荫大道爵士",
+      "subtitle": "慢速巡航",
+      "cover": "https://picsum.photos/id/36/320/320"
+    },
+    {
+      "key": "10",
+      "type": "playlist",
+      "title": "夜色环城公路",
+      "subtitle": "都市声波",
+      "cover": "https://picsum.photos/id/37/320/320"
+    }
+  ],
+  "acoustic": [
+    {
+      "key": "1",
+      "type": "column",
+      "first": {
+        "title": "原木吉他序曲",
+        "subtitle": "指弹诗人",
+        "cover": "https://picsum.photos/id/12/320/320"
+      },
+      "second": {
+        "title": "老街口的手风琴",
+        "subtitle": "巷尾乐队",
+        "cover": "https://picsum.photos/id/13/320/320"
+      },
+      "third": {
+        "title": "午后阳光洒满琴键",
+        "subtitle": "白昼琴房",
+        "cover": "https://picsum.photos/id/14/320/320"
+      }
+    },
+    {
+      "key": "2",
+      "type": "column",
+      "first": {
+        "title": "山间溪水与笛声",
+        "subtitle": "竹林小调",
+        "cover": "https://picsum.photos/id/15/320/320"
+      },
+      "second": {
+        "title": "阁楼上的大提琴",
+        "subtitle": "弦外之音",
+        "cover": "https://picsum.photos/id/16/320/320"
+      },
+      "third": {
+        "title": "冬日壁炉慢板",
+        "subtitle": "暖光二重奏",
+        "cover": "https://picsum.photos/id/17/320/320"
+      }
+    },
+    {
+      "key": "3",
+      "type": "column",
+      "first": {
+        "title": "海边篝火合唱",
+        "subtitle": "流浪吉他手",
+        "cover": "https://picsum.photos/id/18/320/320"
+      },
+      "second": {
+        "title": "雨天不插电现场",
+        "subtitle": "小剧场实录",
+        "cover": "https://picsum.photos/id/19/320/320"
+      },
+      "third": {
+        "title": "晨跑时的轻快鼓点",
+        "subtitle": "元气小组",
+        "cover": "https://picsum.photos/id/20/320/320"
+      }
+    },
+    {
+      "key": "4",
+      "type": "column",
+      "first": {
+        "title": "黄昏口琴独白",
+        "subtitle": "远方旅人",
+        "cover": "https://picsum.photos/id/21/320/320"
+      },
+      "second": {
+        "title": "茶室古筝新编",
+        "subtitle": "东方器乐",
+        "cover": "https://picsum.photos/id/22/320/320"
+      },
+      "third": {
+        "title": "晚秋落叶华尔兹",
+        "subtitle": "四季室内乐",
+        "cover": "https://picsum.photos/id/24/320/320"
+      }
+    },
+    {
+      "key": "5",
+      "type": "column",
+      "first": {
+        "title": "星夜尤克里里",
+        "subtitle": "岛屿民谣",
+        "cover": "https://picsum.photos/id/25/320/320"
+      },
+      "second": {
+        "title": "旧书摊留声机",
+        "subtitle": "复古沙龙",
+        "cover": "https://picsum.photos/id/26/320/320"
+      },
+      "third": {
+        "title": "告别车站的钢琴",
+        "subtitle": "站台来信",
+        "cover": "https://picsum.photos/id/27/320/320"
+      }
+    }
+  ],
+  "jazz": [
+    {
+      "key": "1",
+      "type": "column",
+      "first": {
+        "title": "蓝调午夜小号",
+        "subtitle": "地下爵士社",
+        "cover": "https://picsum.photos/id/21/320/320"
+      },
+      "second": {
+        "title": "摇摆咖啡馆",
+        "subtitle": "铜管四重奏",
+        "cover": "https://picsum.photos/id/22/320/320"
+      },
+      "third": {
+        "title": "雨夜萨克斯风",
+        "subtitle": "慢拍俱乐部",
+        "cover": "https://picsum.photos/id/24/320/320"
+      }
+    },
+    {
+      "key": "2",
+      "type": "column",
+      "first": {
+        "title": "黑胶裂纹里的温暖",
+        "subtitle": "模拟录音室",
+        "cover": "https://picsum.photos/id/25/320/320"
+      },
+      "second": {
+        "title": "微醺钢琴三重奏",
+        "subtitle": "爵士吧台",
+        "cover": "https://picsum.photos/id/26/320/320"
+      },
+      "third": {
+        "title": "巴黎左岸漫步",
+        "subtitle": "手风琴与贝斯",
+        "cover": "https://picsum.photos/id/27/320/320"
+      }
+    },
+    {
+      "key": "3",
+      "type": "column",
+      "first": {
+        "title": "东京深夜电台爵士",
+        "subtitle": "霓虹爵士",
+        "cover": "https://picsum.photos/id/28/320/320"
+      },
+      "second": {
+        "title": "壁炉旁的波萨诺瓦",
+        "subtitle": "海风吉他",
+        "cover": "https://picsum.photos/id/29/320/320"
+      },
+      "third": {
+        "title": "复古爵士鼓点",
+        "subtitle": "律动档案",
+        "cover": "https://picsum.photos/id/30/320/320"
+      }
+    },
+    {
+      "key": "4",
+      "type": "column",
+      "first": {
+        "title": "黄昏爵士女声",
+        "subtitle": "天鹅绒嗓音",
+        "cover": "https://picsum.photos/id/33/320/320"
+      },
+      "second": {
+        "title": "城市露台小酌",
+        "subtitle": "晚风五重奏",
+        "cover": "https://picsum.photos/id/34/320/320"
+      },
+      "third": {
+        "title": "周日早午餐旋律",
+        "subtitle": "轻爵士小组",
+        "cover": "https://picsum.photos/id/35/320/320"
+      }
+    }
+  ],
+  "live": [
+    {
+      "key": "1",
+      "type": "playlist",
+      "title": "峡谷自然采音现场",
+      "subtitle": "雾岸采音社",
+      "cover": "https://picsum.photos/id/41/320/320"
+    },
+    {
+      "key": "2",
+      "type": "playlist",
+      "title": "仓库音乐节实录",
+      "subtitle": "现场之声",
+      "cover": "https://picsum.photos/id/42/320/320"
+    },
+    {
+      "key": "3",
+      "type": "playlist",
+      "title": "不插电小剧场",
+      "subtitle": "原声舞台",
+      "cover": "https://picsum.photos/id/43/320/320"
+    },
+    {
+      "key": "4",
+      "type": "playlist",
+      "title": "海岛日落音乐会",
+      "subtitle": "潮汐现场",
+      "cover": "https://picsum.photos/id/44/320/320"
+    },
+    {
+      "key": "5",
+      "type": "playlist",
+      "title": "复古黑胶试听会",
+      "subtitle": "胶片音乐厅",
+      "cover": "https://picsum.photos/id/45/320/320"
+    },
+    {
+      "key": "6",
+      "type": "playlist",
+      "title": "交响乐团跨界夜",
+      "subtitle": "大剧院实录",
+      "cover": "https://picsum.photos/id/48/320/320"
+    },
+    {
+      "key": "7",
+      "type": "playlist",
+      "title": "独立乐队巡演集",
+      "subtitle": "巡演日记",
+      "cover": "https://picsum.photos/id/49/320/320"
+    },
+    {
+      "key": "8",
+      "type": "playlist",
+      "title": "雨林环境声场",
+      "subtitle": "自然博物馆",
+      "cover": "https://picsum.photos/id/50/320/320"
+    }
+  ],
+  "charts": [
+    {
+      "key": "1",
+      "type": "column",
+      "first": {
+        "title": "跃动霓虹心跳",
+        "subtitle": "电波双人组",
+        "cover": "https://picsum.photos/id/33/320/320"
+      },
+      "second": {
+        "title": "海岸线日出",
+        "subtitle": "蓝鲸乐队",
+        "cover": "https://picsum.photos/id/34/320/320"
+      },
+      "third": {
+        "title": "穿云纸飞机",
+        "subtitle": "白日梦工厂",
+        "cover": "https://picsum.photos/id/35/320/320"
+      }
+    },
+    {
+      "key": "2",
+      "type": "column",
+      "first": {
+        "title": "微风里的小确幸",
+        "subtitle": "晴天娃娃",
+        "cover": "https://picsum.photos/id/36/320/320"
+      },
+      "second": {
+        "title": "仲夏夜萤火",
+        "subtitle": "山野来风",
+        "cover": "https://picsum.photos/id/37/320/320"
+      },
+      "third": {
+        "title": "街角旧时光",
+        "subtitle": "胶片诗人",
+        "cover": "https://picsum.photos/id/38/320/320"
+      }
+    },
+    {
+      "key": "3",
+      "type": "column",
+      "first": {
+        "title": "星河漫游计划",
+        "subtitle": "宇宙电台",
+        "cover": "https://picsum.photos/id/39/320/320"
+      },
+      "second": {
+        "title": "无重力漂浮",
+        "subtitle": "合成器玩家",
+        "cover": "https://picsum.photos/id/40/320/320"
+      },
+      "third": {
+        "title": "城市光影集",
+        "subtitle": "夜幕采样",
+        "cover": "https://picsum.photos/id/41/320/320"
+      }
+    },
+    {
+      "key": "4",
+      "type": "column",
+      "first": {
+        "title": "向海奔跑的夏天",
+        "subtitle": "海盐汽水",
+        "cover": "https://picsum.photos/id/42/320/320"
+      },
+      "second": {
+        "title": "云层之上的歌",
+        "subtitle": "航线乐团",
+        "cover": "https://picsum.photos/id/43/320/320"
+      },
+      "third": {
+        "title": "温柔晚风",
+        "subtitle": "月光小径",
+        "cover": "https://picsum.photos/id/44/320/320"
+      }
+    }
+  ],
+  "sunrise": [
+    {
+      "key": "1",
+      "type": "playlist",
+      "title": "晨光慢跑 160 BPM",
+      "subtitle": "运动节拍",
+      "cover": "https://picsum.photos/id/49/320/320"
+    },
+    {
+      "key": "2",
+      "type": "playlist",
+      "title": "清醒早安轻音乐",
+      "subtitle": "清晨露珠",
+      "cover": "https://picsum.photos/id/50/320/320"
+    },
+    {
+      "key": "3",
+      "type": "playlist",
+      "title": "活力通勤流行",
+      "subtitle": "早高峰指南",
+      "cover": "https://picsum.photos/id/51/320/320"
+    },
+    {
+      "key": "4",
+      "type": "playlist",
+      "title": "阳光厨房做饭听",
+      "subtitle": "生活家歌单",
+      "cover": "https://picsum.photos/id/52/320/320"
+    },
+    {
+      "key": "5",
+      "type": "playlist",
+      "title": "健身房燃脂电音",
+      "subtitle": "能量站",
+      "cover": "https://picsum.photos/id/54/320/320"
+    },
+    {
+      "key": "6",
+      "type": "playlist",
+      "title": "瑜伽拉伸舒缓",
+      "subtitle": "呼吸频率",
+      "cover": "https://picsum.photos/id/55/320/320"
+    },
+    {
+      "key": "7",
+      "type": "playlist",
+      "title": "骑行穿城风声",
+      "subtitle": "单车日记",
+      "cover": "https://picsum.photos/id/56/320/320"
+    },
+    {
+      "key": "8",
+      "type": "playlist",
+      "title": "周末大扫除节奏",
+      "subtitle": "轻快生活",
+      "cover": "https://picsum.photos/id/57/320/320"
+    }
+  ]
+}

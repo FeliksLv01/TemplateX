@@ -196,6 +196,23 @@ int main() {
     assert(file.good());
     return std::string(std::istreambuf_iterator<char>{file}, {});
   };
+  templatex::TemplateAssembler music;
+  assert(music.LoadBinary(load_fixture("music-home.txb"), load_fixture("music-home.data.json")) ==
+         "{}");
+  const auto* discover = music.FindElement("discover");
+  assert(discover && discover->children.empty());
+  const std::string fresh = "discover/fresh/trackSection/cell/items";
+  assert(music.SetListWindow("discover", 2, 4) == "{}");
+  assert(music.SetListWindow(fresh, 1, 3) == "{}");
+  assert(music.SetListWindow("discover", 8, 4) == "{}");
+  assert(!music.FindElement(fresh));
+  assert(music.SetListWindow("discover", 2, 4) == "{}");
+  assert(music.FindElement(fresh)->children.empty());
+  assert(music.SetListWindow(fresh, 1, 3) == "{}");
+  assert(music.FindElement(fresh)->children.size() == 3);
+  assert(music.SetListWindow("discover", 0, 0) == "{}");
+  assert(discover->children.empty() && !music.FindElement(fresh));
+
   templatex::TemplateAssembler rich;
   assert(rich.Load(load_fixture("rich-list.json")) == "{}");
   const auto rich_result = rich.SetListWindow("feed", 0, 16);

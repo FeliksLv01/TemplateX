@@ -3,11 +3,11 @@ package com.templatex.demo
 import android.graphics.drawable.Drawable
 import android.widget.FrameLayout
 import androidx.test.platform.app.InstrumentationRegistry
-import com.templatex.android.TXA2UIEngine
-import com.templatex.android.TXImageLoader
-import com.templatex.android.TXImageLoadTask
-import com.templatex.android.TXNativeRenderer
-import com.templatex.android.TXTemplateEngine
+import com.templatex.android.TemplateA2UIEngine
+import com.templatex.android.TemplateImageLoader
+import com.templatex.android.TemplateImageLoadTask
+import com.templatex.android.NativeRenderer
+import com.templatex.android.TemplateEngine
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -20,28 +20,28 @@ class A2UIEngineTest {
     private val create = """{"version":"v0.9.1","createSurface":{"surfaceId":"android","catalogId":"https://a2ui.org/specification/v0_9_1/catalogs/basic/catalog.json"}}"""
     private val components = """{"version":"v0.9.1","updateComponents":{"surfaceId":"android","components":[{"id":"root","component":"Column","children":["title","button"]},{"id":"title","component":"Text","text":{"path":"/title"}},{"id":"button","component":"Button","child":"label","action":{"event":{"name":"tap","context":{"count":{"path":"/count"}}}}},{"id":"label","component":"Text","text":"Tap"}]}}"""
     private fun data(title: String, count: Int) = """{"version":"v0.9.1","updateDataModel":{"surfaceId":"android","path":"/","value":{"title":"$title","count":$count}}}"""
-    private val loader = object : TXImageLoader {
-        override fun load(url: String, completion: (Drawable?) -> Unit): TXImageLoadTask = TXImageLoadTask {}
+    private val loader = object : TemplateImageLoader {
+        override fun load(url: String, completion: (Drawable?) -> Unit): TemplateImageLoadTask = TemplateImageLoadTask {}
     }
 
     @Test fun reuseActionsDeleteResetAndClose() {
-        lateinit var engine: TXA2UIEngine
+        lateinit var engine: TemplateA2UIEngine
         lateinit var host: FrameLayout
-        var renderer: TXNativeRenderer? = null
-        var runtime: TXTemplateEngine? = null
+        var renderer: NativeRenderer? = null
+        var runtime: TemplateEngine? = null
         var complete = CountDownLatch(1)
         val failure = AtomicReference<String>()
         var action: JSONObject? = null
         instrumentation.runOnMainSync {
             host = FrameLayout(instrumentation.targetContext)
-            engine = TXA2UIEngine(instrumentation.targetContext)
+            engine = TemplateA2UIEngine(instrumentation.targetContext)
             engine.onError = { failure.set(it); complete.countDown() }
             engine.onAction = { action = JSONObject(it).getJSONObject("action") }
             engine.onDeleted = { renderer?.close(); renderer = null; runtime = null }
             engine.onBatch = { next, batch ->
                 if (runtime !== next) {
                     renderer?.close(); runtime = next
-                    renderer = TXNativeRenderer(host, next, loader, engine::dispatch)
+                    renderer = NativeRenderer(host, next, loader, engine::dispatch)
                 }
                 renderer!!.apply(batch); complete.countDown()
             }
@@ -89,16 +89,16 @@ class A2UIEngineTest {
     }
 
     @Test fun styledCatalogKeepsNestedCardShadowsAndRestoresBackground() {
-        lateinit var engine: TXA2UIEngine
-        var renderer: TXNativeRenderer? = null
+        lateinit var engine: TemplateA2UIEngine
+        var renderer: NativeRenderer? = null
         var complete = CountDownLatch(1)
         val failure = AtomicReference<String>()
         instrumentation.runOnMainSync {
-            engine = TXA2UIEngine(instrumentation.targetContext)
+            engine = TemplateA2UIEngine(instrumentation.targetContext)
             val host = FrameLayout(instrumentation.targetContext).apply { clipChildren = false; clipToPadding = false }
             engine.onError = { failure.set(it); complete.countDown() }
             engine.onBatch = { runtime, batch ->
-                if (renderer == null) renderer = TXNativeRenderer(host, runtime, loader, engine::dispatch)
+                if (renderer == null) renderer = NativeRenderer(host, runtime, loader, engine::dispatch)
                 renderer!!.apply(batch); complete.countDown()
             }
         }
@@ -112,10 +112,10 @@ class A2UIEngineTest {
                 engine.applyMessage(create.replace("https://a2ui.org/specification/v0_9_1/catalogs/basic/catalog.json", "urn:templatex:a2ui:catalog:styled:v1"))
                 engine.applyMessage("""{"version":"v0.9.1","updateComponents":{"surfaceId":"android","components":[{"id":"root","component":"Column","children":["outer"]},{"id":"outer","component":"Card","child":"inner"},{"id":"inner","component":"Card","child":"text","backgroundColor":"#245D4C"},{"id":"text","component":"Text","text":"Color","color":"#FFFFFF"}]}}""")
             }
-            var original: com.templatex.android.TXNativeCardView? = null
+            var original: com.templatex.android.NativeCardView? = null
             instrumentation.runOnMainSync {
-                val outer = renderer!!.viewForId("outer") as com.templatex.android.TXNativeCardView
-                original = renderer!!.viewForId("inner") as com.templatex.android.TXNativeCardView
+                val outer = renderer!!.viewForId("outer") as com.templatex.android.NativeCardView
+                original = renderer!!.viewForId("inner") as com.templatex.android.NativeCardView
                 assertFalse(outer.contentView.clipsContent)
                 assertFalse(original!!.contentView.clipsContent)
                 val background = original!!.contentView.background as android.graphics.drawable.GradientDrawable
@@ -131,20 +131,20 @@ class A2UIEngineTest {
     }
 
     @Test fun listsScrollBothAxesAndRetainActionsAfterUpdate() {
-        lateinit var engine: TXA2UIEngine
+        lateinit var engine: TemplateA2UIEngine
         lateinit var host: FrameLayout
-        var renderer: TXNativeRenderer? = null
+        var renderer: NativeRenderer? = null
         var complete = CountDownLatch(1)
         val failure = AtomicReference<String>()
         var action: JSONObject? = null
         val density = instrumentation.targetContext.resources.displayMetrics.density
         instrumentation.runOnMainSync {
             host = FrameLayout(instrumentation.targetContext)
-            engine = TXA2UIEngine(instrumentation.targetContext)
+            engine = TemplateA2UIEngine(instrumentation.targetContext)
             engine.onError = { failure.set(it); complete.countDown() }
             engine.onAction = { action = JSONObject(it).getJSONObject("action") }
             engine.onBatch = { runtime, batch ->
-                if (renderer == null) renderer = TXNativeRenderer(host, runtime, loader, engine::dispatch)
+                if (renderer == null) renderer = NativeRenderer(host, runtime, loader, engine::dispatch)
                 renderer!!.apply(batch)
                 host.measure(android.view.View.MeasureSpec.makeMeasureSpec((300 * density).toInt(), android.view.View.MeasureSpec.EXACTLY),
                     android.view.View.MeasureSpec.makeMeasureSpec((900 * density).toInt(), android.view.View.MeasureSpec.EXACTLY))
@@ -188,9 +188,9 @@ class A2UIEngineTest {
 
     @Test fun consumerFailureClosesA2UIEntry() {
         val failed = CountDownLatch(1)
-        lateinit var engine: TXA2UIEngine
+        lateinit var engine: TemplateA2UIEngine
         instrumentation.runOnMainSync {
-            engine = TXA2UIEngine(instrumentation.targetContext)
+            engine = TemplateA2UIEngine(instrumentation.targetContext)
             engine.onError = { failed.countDown() }
             engine.onBatch = { _, _ -> error("host renderer failed") }
             engine.applyMessage(create); engine.applyMessage(data("initial", 1)); engine.applyMessage(components)

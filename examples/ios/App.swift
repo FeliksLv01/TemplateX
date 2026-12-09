@@ -1,13 +1,6 @@
 import TemplateX
 import UIKit
 
-private func color(_ rgb: UInt32) -> UIColor {
-    UIColor(
-        red: CGFloat((rgb >> 16) & 255) / 255,
-        green: CGFloat((rgb >> 8) & 255) / 255,
-        blue: CGFloat(rgb & 255) / 255, alpha: 1)
-}
-
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate {
     func application(
@@ -29,11 +22,12 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         options connectionOptions: UIScene.ConnectionOptions
     ) {
         guard let windowScene = scene as? UIWindowScene else { return }
-        do { try TXConfiguration.configure(themeTokenProvider: ExampleThemeTokenProvider.shared) } catch {
+        do { try TemplateConfiguration.configure(themeTokenProvider: ExampleThemeTokenProvider.shared) } catch {
             preconditionFailure("Example theme configuration failed: \(error)")
         }
         let window = UIWindow(windowScene: windowScene)
         let launchSamples = [
+            ("--music-home-demo", "music-home"),
             ("--check-box-demo", "check-box"),
             ("--text-field-demo", "text-field"),
             ("--overlap-demo", "nested-events"), ("--border-demo", "border-radius"),
@@ -60,8 +54,15 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 }
 
 final class CardController: UIViewController {
-    private var template: String?
+    private enum SampleInput {
+        case json(String)
+        case binary(Data, data: String)
+    }
+    private var template: SampleInput?
     private let sampleName: String
+    private var viewportHeight: CGFloat = 0
+    private var isFullPage: Bool { sampleName == "music-home" }
+    private var previewWidth: CGFloat { isFullPage ? view.bounds.width : min(520, view.bounds.width - 32) }
     private var isListSample: Bool {
         ["music-home", "scroll", "list-stress", "typed-list", "virtual-list", "rich-list", "horizontal-list"].contains(
             sampleName)
@@ -71,33 +72,34 @@ final class CardController: UIViewController {
         super.init(nibName: nil, bundle: nil)
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) is unavailable") }
-    private let customComponents = TXNativeComponentRegistry()
-    private let imageLoader = TXSDWebImageLoader()
+    private let customComponents = TemplateComponentRegistry()
+    private let imageLoader = SDWebImageLoader()
     private lazy var scroll: UIScrollView = {
         let view = UIScrollView()
         view.alwaysBounceVertical = true
         return view
     }()
-    private lazy var card: TXView = {
-        let view = TXView(imageLoader: imageLoader, components: customComponents)
+
+    private lazy var card: TemplateView = {
+        let view = TemplateView(imageLoader: imageLoader, components: customComponents)
         view.onRendered = { [weak self] _ in
             guard let self else { return }
             self.updateHostLayout()
-            self.status.text = self.statusText
         }
         view.onError = { [weak self] message in self?.status.text = message }
         view.backgroundColor = .white
-        view.layer.cornerRadius = 20
         return view
     }()
+
     private lazy var status: UILabel = {
         let label = UILabel()
         label.font = .systemFont(ofSize: 12)
-        label.textColor = color(0x657970)
+        label.textColor = .secondaryLabel
         label.textAlignment = .center
         label.numberOfLines = 2
         return label
     }()
+
     private var statusText: String {
         switch sampleName {
         case "check-box": "点击切换勾选，或尝试外部全选和禁用。"
@@ -113,7 +115,7 @@ final class CardController: UIViewController {
         case "typed-list": "按 type 复用子组件 · 按需创建与相邻预载"
         case "virtual-list": "120 行长列表 · Core 窗口创建与滚动预载"
         case "rich-list": "复杂 cell · 远端图片、点击、嵌套、边框与阴影"
-        case "music-home": "点选歌单或曲目，切换播放状态"
+        case "music-home": ""
         case "horizontal-list": "横向列表 · 图片、点击与复用"
         default: "Swift ↔ C++ · 增量 UI 操作\n刷新使用本地模拟数据"
         }
@@ -125,14 +127,14 @@ final class CardController: UIViewController {
             || sampleName == "border-radius"
             || sampleName == "shadow-layers"
         card.backgroundColor = roundedDemo ? .clear : .white
-        card.layer.cornerRadius = roundedDemo ? 0 : 20
+        card.layer.cornerRadius = roundedDemo || isFullPage ? 0 : 20
         card.clipsToBounds = false
     }
 
     override func viewDidLoad() {
         super.viewDidLoad()
         title = DemoListController.samples.first { $0.name == sampleName }?.title ?? "TemplateX"
-        view.backgroundColor = color(0xeef2ef)
+        view.backgroundColor = isFullPage ? .white : .systemGroupedBackground
         navigationItem.rightBarButtonItem = UIBarButtonItem(
             title: "重置", style: .plain, target: self, action: #selector(reset))
         if sampleName == "theme" {
@@ -141,6 +143,7 @@ final class CardController: UIViewController {
                 UIBarButtonItem(title: "字号", style: .plain, target: self, action: #selector(toggleFont)),
             ]
         }
+
         if isListSample {
             view.addSubview(card)
             view.addSubview(status)
@@ -149,13 +152,26 @@ final class CardController: UIViewController {
             scroll.addSubview(card)
             scroll.addSubview(status)
         }
+
+        updatePreviewHostAppearance()
+        loadSample()
+    }
+
+    private func loadSample() {
         do {
-            updatePreviewHostAppearance()
-            guard let url = Bundle.main.url(forResource: sampleName, withExtension: "json") else {
-                status.text = "缺少 \(sampleName).json"
-                return
+            func resource(_ ext: String) throws -> URL {
+                guard let url = Bundle.main.url(forResource: sampleName, withExtension: ext) else {
+                    throw CocoaError(.fileNoSuchFile, userInfo: [NSFilePathErrorKey: "\(sampleName).\(ext)"])
+                }
+                return url
             }
-            template = try String(contentsOf: url, encoding: .utf8)
+            if sampleName == "music-home" {
+                template = .binary(
+                    try Data(contentsOf: resource("txb")),
+                    data: try String(contentsOf: resource("data.json"), encoding: .utf8))
+            } else {
+                template = .json(try String(contentsOf: resource("json"), encoding: .utf8))
+            }
             reset()
         } catch { status.text = error.localizedDescription }
     }
@@ -164,7 +180,8 @@ final class CardController: UIViewController {
         super.viewDidLayoutSubviews()
         if !isListSample { scroll.frame = view.bounds }
         guard template != nil, view.bounds.width >= 192 else { return }
-        let width = min(520, view.bounds.width - 32)
+        if isFullPage { updateViewportHeight() }
+        let width = previewWidth
         if card.bounds.width != width {
             card.frame.size.width = width
             card.setNeedsLayout()
@@ -182,24 +199,36 @@ final class CardController: UIViewController {
 
     @objc private func toggleTheme() {
         ExampleThemeTokenProvider.shared.isDark.toggle()
-        do { try TXConfiguration.refreshTheme() } catch { status.text = error.localizedDescription }
+        do { try TemplateConfiguration.refreshTheme() } catch { status.text = error.localizedDescription }
     }
 
     @objc private func toggleFont() {
         ExampleThemeTokenProvider.shared.scale = ExampleThemeTokenProvider.shared.scale == 1 ? 1.25 : 1
-        do { try TXConfiguration.refreshTheme() } catch { status.text = error.localizedDescription }
+        do { try TemplateConfiguration.refreshTheme() } catch { status.text = error.localizedDescription }
     }
 
     @objc private func reset() {
         guard let template else { return }
-        if view.bounds.width >= 192 { card.frame.size.width = min(520, view.bounds.width - 32) }
-        card.loadTemplate(template)
+        if view.bounds.width >= 192 { card.frame.size.width = previewWidth }
+        switch template {
+        case .json(let json): card.loadTemplate(json)
+        case .binary(let bytes, let data): card.loadBinaryTemplate(bytes, data: data)
+        }
+        viewportHeight = 0
+        if isFullPage { updateViewportHeight() }
+    }
+
+    private func updateViewportHeight() {
+        let height = max(0, view.bounds.height - view.safeAreaInsets.top)
+        guard height > 0, height != viewportHeight else { return }
+        viewportHeight = height
+        card.updateData("{\"viewportHeight\":\(height)}")
     }
 
     private func updateHostLayout() {
         let width = card.renderedSize.width
         let height = card.renderedSize.height
-        let top = isListSample ? view.safeAreaInsets.top + 16 : 20
+        let top = isListSample ? view.safeAreaInsets.top + (isFullPage ? 0 : 16) : 20
         card.frame = CGRect(
             x: sampleName == "border-radius" ? 16 : (view.bounds.width - width) / 2,
             y: top, width: width, height: height)

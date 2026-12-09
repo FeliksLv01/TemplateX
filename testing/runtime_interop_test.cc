@@ -4,7 +4,7 @@
 
 #include "core/base/logging.h"
 #include "core/public/templatex_engine.h"
-#include "platform/apple/templatex_swift.h"
+#include "platform/ios/templatex_swift.h"
 
 // Keep both interfaces in one translation unit to catch name/ODR collisions.
 static_assert(!std::is_same_v<templatex::Runtime, templatex::LayoutRuntime>);

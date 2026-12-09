@@ -309,7 +309,7 @@ ancestor/descendant dependency tests, not merely replacing type names.
   as ordered JSON operations at JNI. This encoding never constructs a tree and
   does not compute a diff. Android bypasses production DiffSnapshot; Apple and
   explicit snapshotCompatibility tests still use the legacy path.
-- Moved Demo View creation/update/delete into the platform library. TXNativeCardView
+- Moved Demo View creation/update/delete into the platform library. NativeCardView
   is a real container. Custom factories get initialized props; typed null and
   removal stay distinct. Renderer-owned image requests survive temporary detach
   during moves and cancel on deletion/close. Events read the latest handle.
@@ -338,7 +338,7 @@ ancestor/descendant dependency tests, not merely replacing type names.
 - NativeRenderer owns UIKit hierarchy and resolved values on MainActor. Moved
   node creation/update/removal out of the Demo. Custom factories receive resolved
   props before attachment; explicit null is distinct from removal. Position-only
-  frame changes do not reconstruct TXNativeTextLayout. Image requests survive
+  frame changes do not reconstruct NativeTextLayout. Image requests survive
   temporary detach and release on explicit deletion/close.
 - Old detached buttons must match the current node's UIView identity before
   reading its event handle. Fixed the equivalent Android callback and added

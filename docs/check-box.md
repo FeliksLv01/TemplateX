@@ -69,10 +69,10 @@ lynx-stack `3d73047`.
 
 ## Ownership and behavior
 
-`TXCheckBoxUI` configures the native control from generated typed props. The
+`CheckBoxComponent` configures the native control from generated typed props. The
 control owns drawing and platform activation/accessibility. Renderer callbacks
 only route to the current event handle after identity/closed checks. Release
-clears callbacks. `TXNodeInteraction` preserves CheckBox's own activation and
+clears callbacks. `NodeInteraction` preserves CheckBox's own activation and
 prevents surrounding generic press gestures from also consuming the same tap.
 
 Web uses a stable button host with role=checkbox, aria-checked=true/false/mixed,

@@ -11,13 +11,13 @@ const check = process.argv.includes('--check');
 const predefined = {
   Float64: ['CGFloat', 'Double'],
   Int32: ['Int', 'Int'],
-  RichSpans: ['[TXRichSpan]', 'List<TXRichSpan>'],
+  RichSpans: ['[RichSpan]', 'List<RichSpan>'],
   InputArray: ['Never', 'Nothing'],
-  CornerRadius: ['TXCornerRadius', 'TXCornerRadius'],
-  CornerRadii: ['[TXCornerRadius]', 'List<TXCornerRadius>'],
+  CornerRadius: ['CornerRadius', 'CornerRadius'],
+  CornerRadii: ['[CornerRadius]', 'List<CornerRadius>'],
   EdgeNumbers: ['[CGFloat]', 'List<Double>'],
   EdgeStrings: ['[String]', 'List<String>'],
-  ShadowLayers: ['[TXShadowLayer]', 'List<TXShadowLayer>'],
+  ShadowLayers: ['[ShadowLayer]', 'List<ShadowLayer>'],
 };
 const kinds = {
   Float64: 'number',
@@ -122,12 +122,12 @@ const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'templatex-types-'));
 try {
   const outputs = {};
   for (const [language, suffix, index, output] of [
-    [RenderingLanguage.Swift, 'swift', 0, 'platform/apple/swift/TXGeneratedComponentTypes.swift'],
+    [RenderingLanguage.Swift, 'swift', 0, 'platform/ios/generated/GeneratedComponentTypes.swift'],
     [
       RenderingLanguage.Kotlin,
       'kt',
       1,
-      'platform/android/library/src/main/java/com/templatex/android/TXGeneratedComponentTypes.kt',
+      'platform/android/library/src/main/java/com/templatex/android/generated/GeneratedComponentTypes.kt',
     ],
   ]) {
     const file = path.join(temp, `types.${suffix}`);

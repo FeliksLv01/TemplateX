@@ -49,7 +49,7 @@ class NativeContractGateTests(unittest.TestCase):
             projection.catalog()
 
     def test_modified_native_output_requires_regeneration(self):
-        (self.root / "platform/apple/swift/TXGeneratedComponentTypes.swift").write_text("invalid")
+        (self.root / "platform/ios/generated/GeneratedComponentTypes.swift").write_text("invalid")
         with self.assertRaisesRegex(ValueError, "stale type contract"):
             projection.catalog()
 

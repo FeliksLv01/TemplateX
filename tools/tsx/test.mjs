@@ -13,6 +13,12 @@ try {
   const checker = join(here, 'node_modules/.bin/tsc');
   assert.match(execFileSync(checker, ['--version'], { encoding: 'utf8' }), /7\.0\.2/);
   execFileSync(checker, ['--noEmit', '-p', here], { stdio: 'inherit' });
+  const music = join(here, '../../examples/shared/music-home');
+  const musicJSON = join(temp, 'music-home.template.json');
+  const musicBinary = join(temp, 'music-home.txb');
+  execFileSync(process.execPath, [cli, music + '.tsx', '-o', musicJSON, '--txb', musicBinary], { stdio: 'inherit' });
+  assert.deepEqual(readFileSync(musicJSON), readFileSync(music + '.template.json'));
+  assert.deepEqual(readFileSync(musicBinary), readFileSync(music + '.txb'));
   const templates = {};
   for (const name of ['card', 'typed-list', 'nested-events']) {
     const file = join(here, 'examples', name + '.tsx');

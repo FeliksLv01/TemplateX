@@ -1,0 +1,755 @@
+{
+  "template": {
+    "root": {
+      "type": "Tabs",
+      "id": "tabs",
+      "props": {
+        "titles": "推荐,歌单,新歌,电台",
+        "tabBarHeight": 44,
+        "selectedIndex": "${data.activeTab}"
+      },
+      "style": {
+        "height": "${data.viewportHeight}",
+        "backgroundColor": "#FFFFFF",
+        "activeTextColor": "#18191C",
+        "inactiveTextColor": "#86909C",
+        "indicatorColor": "#E03131"
+      },
+      "events": {
+        "change": {
+          "action": "set",
+          "params": {
+            "activeTab": "${event.payload.index}"
+          }
+        }
+      },
+      "children": [
+        {
+          "type": "List",
+          "id": "discover",
+          "props": {
+            "items": "${data.discover}",
+            "orientation": "vertical",
+            "scrollBarEnable": false
+          },
+          "style": {
+            "gap": 20,
+            "padding": 16,
+            "backgroundColor": "#FFFFFF"
+          },
+          "cells": {
+            "hero": {
+              "component": "Hero",
+              "props": {
+                "featured": "${data.featured}"
+              }
+            },
+            "player": {
+              "component": "Player",
+              "props": {
+                "selectedTitle": "${data.selectedTitle}",
+                "selectedSubtitle": "${data.selectedSubtitle}",
+                "selectedCover": "${data.selectedCover}",
+                "playing": "${data.playing}"
+              }
+            },
+            "playlistSection": {
+              "component": "PlaylistSection",
+              "props": {
+                "title": "${item.title}",
+                "entries": "${data[item.source]}",
+                "selectedTitle": "${data.selectedTitle}"
+              }
+            },
+            "trackSection": {
+              "component": "TrackSection",
+              "props": {
+                "title": "${item.title}",
+                "entries": "${data[item.source]}",
+                "selectedTitle": "${data.selectedTitle}",
+                "playing": "${data.playing}"
+              }
+            }
+          }
+        },
+        {
+          "type": "List",
+          "id": "playlists",
+          "props": {
+            "items": "${data.playlists}",
+            "orientation": "vertical",
+            "scrollBarEnable": false
+          },
+          "style": {
+            "gap": 20,
+            "padding": 16,
+            "backgroundColor": "#FFFFFF"
+          },
+          "cells": {
+            "player": {
+              "component": "Player",
+              "props": {
+                "selectedTitle": "${data.selectedTitle}",
+                "selectedSubtitle": "${data.selectedSubtitle}",
+                "selectedCover": "${data.selectedCover}",
+                "playing": "${data.playing}"
+              }
+            },
+            "playlistSection": {
+              "component": "PlaylistSection",
+              "props": {
+                "title": "${item.title}",
+                "entries": "${data[item.source]}",
+                "selectedTitle": "${data.selectedTitle}"
+              }
+            }
+          }
+        },
+        {
+          "type": "List",
+          "id": "releases",
+          "props": {
+            "items": "${data.releases}",
+            "orientation": "vertical",
+            "scrollBarEnable": false
+          },
+          "style": {
+            "gap": 20,
+            "padding": 16,
+            "backgroundColor": "#FFFFFF"
+          },
+          "cells": {
+            "player": {
+              "component": "Player",
+              "props": {
+                "selectedTitle": "${data.selectedTitle}",
+                "selectedSubtitle": "${data.selectedSubtitle}",
+                "selectedCover": "${data.selectedCover}",
+                "playing": "${data.playing}"
+              }
+            },
+            "trackSection": {
+              "component": "TrackSection",
+              "props": {
+                "title": "${item.title}",
+                "entries": "${data[item.source]}",
+                "selectedTitle": "${data.selectedTitle}",
+                "playing": "${data.playing}"
+              }
+            }
+          }
+        },
+        {
+          "type": "List",
+          "id": "radio",
+          "props": {
+            "items": "${data.radio}",
+            "orientation": "vertical",
+            "scrollBarEnable": false
+          },
+          "style": {
+            "gap": 20,
+            "padding": 16,
+            "backgroundColor": "#FFFFFF"
+          },
+          "cells": {
+            "player": {
+              "component": "Player",
+              "props": {
+                "selectedTitle": "${data.selectedTitle}",
+                "selectedSubtitle": "${data.selectedSubtitle}",
+                "selectedCover": "${data.selectedCover}",
+                "playing": "${data.playing}"
+              }
+            },
+            "playlistSection": {
+              "component": "PlaylistSection",
+              "props": {
+                "title": "${item.title}",
+                "entries": "${data[item.source]}",
+                "selectedTitle": "${data.selectedTitle}"
+              }
+            },
+            "trackSection": {
+              "component": "TrackSection",
+              "props": {
+                "title": "${item.title}",
+                "entries": "${data[item.source]}",
+                "selectedTitle": "${data.selectedTitle}",
+                "playing": "${data.playing}"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "components": {
+      "Playlist": {
+        "props": {
+          "entry": "object",
+          "selectedTitle": "string"
+        },
+        "root": {
+          "type": "View",
+          "id": "root",
+          "style": {
+            "width": 124,
+            "height": 166,
+            "padding": 0,
+            "gap": 7,
+            "borderRadius": 12,
+            "backgroundColor": "${((props.entry.title == props.selectedTitle) ? \"#FFF1F0\" : \"#FFFFFF\")}"
+          },
+          "events": {
+            "press": {
+              "action": "set",
+              "params": {
+                "selectedTitle": "${props.entry.title}",
+                "selectedSubtitle": "${props.entry.subtitle}",
+                "playing": true,
+                "selectedCover": "${props.entry.cover}"
+              }
+            }
+          },
+          "children": [
+            {
+              "type": "Image",
+              "id": "cover",
+              "props": {
+                "src": "${props.entry.cover}",
+                "mode": "aspectFill",
+                "description": "${props.entry.title}"
+              },
+              "style": {
+                "width": 124,
+                "height": 124,
+                "borderRadius": 10,
+                "backgroundColor": "#F2F3F5",
+                "boxShadow": [
+                  [
+                    0,
+                    2,
+                    6,
+                    0,
+                    0,
+                    "#18191C18"
+                  ]
+                ]
+              }
+            },
+            {
+              "type": "Text",
+              "id": "title",
+              "props": {
+                "text": "${props.entry.title}"
+              },
+              "style": {
+                "fontSize": 13,
+                "height": 38,
+                "maxLines": 2,
+                "fontWeight": 600,
+                "color": "#1F2329"
+              }
+            }
+          ]
+        }
+      },
+      "Track": {
+        "props": {
+          "entry": "object",
+          "selectedTitle": "string",
+          "playing": "boolean"
+        },
+        "root": {
+          "type": "Row",
+          "id": "root",
+          "style": {
+            "width": 298,
+            "height": 68,
+            "padding": 6,
+            "gap": 10,
+            "borderRadius": 12,
+            "backgroundColor": "${((props.entry.title == props.selectedTitle) ? \"#FFF1F0\" : \"#FFFFFF\")}"
+          },
+          "events": {
+            "press": {
+              "action": "set",
+              "params": {
+                "selectedTitle": "${props.entry.title}",
+                "selectedSubtitle": "${props.entry.subtitle}",
+                "playing": true,
+                "selectedCover": "${props.entry.cover}"
+              }
+            }
+          },
+          "children": [
+            {
+              "type": "Image",
+              "id": "cover",
+              "props": {
+                "src": "${props.entry.cover}",
+                "mode": "aspectFill",
+                "description": "${props.entry.title}"
+              },
+              "style": {
+                "width": 56,
+                "height": 56,
+                "borderRadius": 8,
+                "backgroundColor": "#F2F3F5"
+              }
+            },
+            {
+              "type": "Column",
+              "id": "details",
+              "style": {
+                "width": 0,
+                "flexGrow": 1,
+                "padding": 3,
+                "gap": 3
+              },
+              "children": [
+                {
+                  "type": "Text",
+                  "id": "title",
+                  "props": {
+                    "text": "${props.entry.title}"
+                  },
+                  "style": {
+                    "fontSize": 14,
+                    "height": 20,
+                    "maxLines": 1,
+                    "fontWeight": 600,
+                    "color": "#1F2329"
+                  }
+                },
+                {
+                  "type": "Text",
+                  "id": "subtitle",
+                  "props": {
+                    "text": "${props.entry.subtitle}"
+                  },
+                  "style": {
+                    "fontSize": 12,
+                    "height": 18,
+                    "maxLines": 1,
+                    "color": "#86909C"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "Text",
+              "id": "status",
+              "props": {
+                "text": "${(((props.entry.title == props.selectedTitle) && props.playing) ? \"播放中\" : \"▶\")}"
+              },
+              "style": {
+                "fontSize": 11,
+                "height": 42,
+                "maxLines": 1,
+                "fontWeight": 600,
+                "color": "${(((props.entry.title == props.selectedTitle) && props.playing) ? \"#E03131\" : \"#B0B6BE\")}",
+                "width": 42,
+                "lineHeight": 42,
+                "textAlign": "right"
+              }
+            }
+          ]
+        }
+      },
+      "TrackColumn": {
+        "props": {
+          "column": "object",
+          "selectedTitle": "string",
+          "playing": "boolean"
+        },
+        "root": {
+          "type": "Column",
+          "id": "column",
+          "style": {
+            "width": 298,
+            "height": 216,
+            "gap": 6
+          },
+          "children": [
+            {
+              "type": "Component",
+              "component": "Track",
+              "id": "first",
+              "props": {
+                "entry": "${props.column.first}",
+                "selectedTitle": "${props.selectedTitle}",
+                "playing": "${props.playing}"
+              }
+            },
+            {
+              "type": "Component",
+              "component": "Track",
+              "id": "second",
+              "props": {
+                "entry": "${props.column.second}",
+                "selectedTitle": "${props.selectedTitle}",
+                "playing": "${props.playing}"
+              }
+            },
+            {
+              "type": "Component",
+              "component": "Track",
+              "id": "third",
+              "props": {
+                "entry": "${props.column.third}",
+                "selectedTitle": "${props.selectedTitle}",
+                "playing": "${props.playing}"
+              }
+            }
+          ]
+        }
+      },
+      "Hero": {
+        "props": {
+          "featured": "object"
+        },
+        "root": {
+          "type": "View",
+          "id": "hero",
+          "style": {
+            "height": 156,
+            "backgroundColor": "#243E40",
+            "borderRadius": 14,
+            "overflow": "hidden"
+          },
+          "children": [
+            {
+              "type": "Image",
+              "id": "heroCover",
+              "props": {
+                "src": "${props.featured.cover}",
+                "description": "林间峡谷的瀑布",
+                "mode": "aspectFill"
+              },
+              "style": {
+                "height": 156
+              }
+            },
+            {
+              "type": "View",
+              "id": "heroShade",
+              "style": {
+                "position": "absolute",
+                "top": 0,
+                "left": 0,
+                "right": 0,
+                "bottom": 0,
+                "backgroundColor": "#0A161D55"
+              }
+            },
+            {
+              "type": "Text",
+              "id": "mixBadge",
+              "props": {
+                "text": "每日推荐 · DAILY MIX"
+              },
+              "style": {
+                "fontSize": 11,
+                "height": 22,
+                "maxLines": 1,
+                "fontWeight": 700,
+                "color": "#FFFFFF",
+                "position": "absolute",
+                "left": 14,
+                "top": 12,
+                "width": 132,
+                "lineHeight": 22,
+                "textAlign": "center",
+                "backgroundColor": "#182A30C0",
+                "borderRadius": 11
+              }
+            },
+            {
+              "type": "Text",
+              "id": "heroTitle",
+              "props": {
+                "text": "${props.featured.title}"
+              },
+              "style": {
+                "fontSize": 26,
+                "height": 36,
+                "maxLines": 1,
+                "fontWeight": 700,
+                "color": "#FFFFFF",
+                "position": "absolute",
+                "left": 16,
+                "bottom": 31,
+                "right": 10
+              }
+            },
+            {
+              "type": "Text",
+              "id": "heroSubtitle",
+              "props": {
+                "text": "${props.featured.subtitle}"
+              },
+              "style": {
+                "fontSize": 12,
+                "height": 19,
+                "maxLines": 1,
+                "fontWeight": 500,
+                "color": "#FFFFFF",
+                "position": "absolute",
+                "left": 17,
+                "bottom": 12,
+                "right": 96
+              }
+            },
+            {
+              "type": "Button",
+              "id": "heroPlay",
+              "props": {
+                "text": "立即播放"
+              },
+              "style": {
+                "position": "absolute",
+                "bottom": 14,
+                "right": 12,
+                "width": 76,
+                "height": 30,
+                "borderRadius": 15,
+                "fontSize": 12,
+                "fontWeight": 700,
+                "color": "#FFFFFF",
+                "backgroundColor": "#E03131"
+              },
+              "events": {
+                "press": {
+                  "action": "set",
+                  "params": {
+                    "selectedTitle": "${props.featured.title}",
+                    "selectedSubtitle": "${props.featured.subtitle}",
+                    "selectedCover": "${props.featured.cover}",
+                    "playing": true
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "Player": {
+        "props": {
+          "selectedTitle": "string",
+          "selectedSubtitle": "string",
+          "selectedCover": "string",
+          "playing": "boolean"
+        },
+        "root": {
+          "type": "Row",
+          "id": "player",
+          "style": {
+            "padding": 11,
+            "gap": 10,
+            "backgroundColor": "#181A20",
+            "borderRadius": 14,
+            "height": 66,
+            "boxShadow": [
+              [
+                0,
+                2,
+                6,
+                0,
+                0,
+                "#18191C18"
+              ]
+            ]
+          },
+          "children": [
+            {
+              "type": "Image",
+              "id": "selectedCover",
+              "props": {
+                "src": "${props.selectedCover}",
+                "description": "${props.selectedTitle}",
+                "mode": "aspectFill"
+              },
+              "style": {
+                "width": 44,
+                "height": 44,
+                "borderRadius": 8
+              }
+            },
+            {
+              "type": "Column",
+              "id": "metadata",
+              "style": {
+                "width": 0,
+                "flexGrow": 1,
+                "gap": 2
+              },
+              "children": [
+                {
+                  "type": "Text",
+                  "id": "selectedTitle",
+                  "props": {
+                    "text": "${props.selectedTitle}"
+                  },
+                  "style": {
+                    "fontSize": 16,
+                    "height": 22,
+                    "maxLines": 1,
+                    "color": "#ffffff",
+                    "fontWeight": 600
+                  }
+                },
+                {
+                  "type": "Text",
+                  "id": "selectedSubtitle",
+                  "props": {
+                    "text": "${props.selectedSubtitle}"
+                  },
+                  "style": {
+                    "fontSize": 12,
+                    "height": 18,
+                    "maxLines": 1,
+                    "color": "#9CA3AF"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "Button",
+              "id": "toggle",
+              "props": {
+                "text": "${(props.playing ? \"Pause\" : \"Play\")}"
+              },
+              "style": {
+                "width": 52,
+                "height": 44,
+                "borderRadius": 22,
+                "backgroundColor": "#E03131",
+                "color": "#FFFFFF",
+                "fontSize": 13,
+                "fontWeight": 700
+              },
+              "events": {
+                "press": {
+                  "action": "set",
+                  "params": {
+                    "playing": "${(!props.playing)}"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "PlaylistSection": {
+        "props": {
+          "title": "string",
+          "entries": "array",
+          "selectedTitle": "string"
+        },
+        "root": {
+          "type": "Column",
+          "id": "section",
+          "style": {
+            "gap": 8,
+            "height": 200
+          },
+          "children": [
+            {
+              "type": "Text",
+              "id": "heading",
+              "props": {
+                "text": "${props.title}"
+              },
+              "style": {
+                "fontSize": 18,
+                "height": 26,
+                "maxLines": 1,
+                "fontWeight": 700,
+                "color": "#18191C"
+              }
+            },
+            {
+              "type": "List",
+              "id": "items",
+              "props": {
+                "items": "${props.entries}",
+                "orientation": "horizontal",
+                "scrollBarEnable": false
+              },
+              "style": {
+                "height": 166,
+                "gap": 12
+              },
+              "cells": {
+                "playlist": {
+                  "component": "Playlist",
+                  "props": {
+                    "entry": "${item}",
+                    "selectedTitle": "${props.selectedTitle}"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "TrackSection": {
+        "props": {
+          "title": "string",
+          "entries": "array",
+          "selectedTitle": "string",
+          "playing": "boolean"
+        },
+        "root": {
+          "type": "Column",
+          "id": "section",
+          "style": {
+            "gap": 8,
+            "height": 252
+          },
+          "children": [
+            {
+              "type": "Text",
+              "id": "heading",
+              "props": {
+                "text": "${props.title}"
+              },
+              "style": {
+                "fontSize": 18,
+                "height": 26,
+                "maxLines": 1,
+                "fontWeight": 700,
+                "color": "#18191C"
+              }
+            },
+            {
+              "type": "List",
+              "id": "items",
+              "props": {
+                "items": "${props.entries}",
+                "orientation": "horizontal",
+                "scrollBarEnable": false
+              },
+              "style": {
+                "height": 218,
+                "gap": 8
+              },
+              "cells": {
+                "column": {
+                  "component": "TrackColumn",
+                  "props": {
+                    "column": "${item}",
+                    "selectedTitle": "${props.selectedTitle}",
+                    "playing": "${props.playing}"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  "data": {}
+}

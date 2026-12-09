@@ -1,7 +1,7 @@
 add_subdirectory(common)
 if(TEMPLATEX_ENABLE_YOGA)
   if(APPLE)
-    add_subdirectory(apple)
+    add_subdirectory(ios)
   endif()
   if(ANDROID)
     add_subdirectory(android)

@@ -106,15 +106,17 @@ const allowed = (v: Definition, names: string[]) => {
   for (const key of Object.keys(v)) if (!names.includes(key)) throw Error(`unsupported field: ${key}`);
 };
 const matches = (value: unknown, type: string) =>
-  type === 'optionalNumber'
-    ? typeof value === 'number' && Number.isFinite(value)
-    : type === 'richSpans'
-      ? parseRichSpans(value) !== null
-      : type === 'array'
-        ? Array.isArray(value)
-        : type === 'object'
-          ? object(value)
-          : typeof value === type;
+  type === 'integer'
+    ? Number.isInteger(value)
+    : type === 'optionalNumber'
+      ? typeof value === 'number' && Number.isFinite(value)
+      : type === 'richSpans'
+        ? parseRichSpans(value) !== null
+        : type === 'array'
+          ? Array.isArray(value)
+          : type === 'object'
+            ? object(value)
+            : typeof value === type;
 const validName = (s: string) => /^[A-Za-z_][A-Za-z_0-9]{0,63}$/.test(s);
 const sourceOf = (v: JSONValue) => {
   if (typeof v !== 'string' || !v.startsWith('${')) return '';
@@ -397,8 +399,8 @@ export class TemplateAssembler {
       }
       if (count > 0)
         for (const child of target.children) {
-          if (retained.size >= 32) break;
-          if (!retained.has(child.id)) {
+          if (retained.size >= Math.min(32, count + 2)) break;
+          if (!retained.has(child.id) && !flatten(child).some((node) => node.props.virtualList)) {
             retained.add(child.id);
             children.push(child);
           }
@@ -409,6 +411,7 @@ export class TemplateAssembler {
       this.bindings = this.bindings.filter((binding) => keep(binding.id));
       for (const [handle, binding] of this.events) if (!keep(binding.id)) this.events.delete(handle);
       for (const key of this.handles.keys()) if (!keep(key)) this.handles.delete(key);
+      for (const key of this.listWindows.keys()) if (!keep(key)) this.listWindows.delete(key);
       for (const key of this.listFactories.keys()) if (!keep(key)) this.listFactories.delete(key);
       const replace = (node: TreeNode): TreeNode => {
         if (node === target)
@@ -576,6 +579,8 @@ export class TemplateAssembler {
     if (path[0].type === 'Slider' && ['change', 'changeEnd'].includes(binding.name)) {
       if (path[0].props.disabled || typeof payload.value !== 'number' || !Number.isFinite(payload.value))
         throw Error('invalid slider event');
+    } else if (path[0].type === 'Tabs' && binding.name === 'change') {
+      if (typeof payload.index !== 'number' || !Number.isFinite(payload.index)) throw Error('invalid tabs index');
     } else if (binding.name === 'change') {
       if (path[0].props.disabled) throw Error('change target is disabled');
       if (typeof payload.checked !== 'boolean') throw Error('change payload.checked must be boolean');
@@ -778,6 +783,7 @@ export class TemplateAssembler {
       componentProps?: ObjectValue,
       stack: string[] = [],
       depth = 0,
+      tabPage = false,
     ): TreeNode => {
       if (depth > 32 || ids.size >= 1000) throw Error('template node budget exceeded');
       if (!object(def)) throw Error('expected object');
@@ -808,7 +814,16 @@ export class TemplateAssembler {
         }
         for (const key of Object.keys(def.props))
           if (!Object.hasOwn(parameters, key)) throw Error(`unknown component prop: ${name}.${key}`);
-        const root = build(source.root, prefix + local + '/', item, index, values, [...stack, name], depth + 1);
+        const root = build(
+          source.root,
+          prefix + local + '/',
+          item,
+          index,
+          values,
+          [...stack, name],
+          depth + 1,
+          tabPage,
+        );
         if (def.style) {
           for (const [key, raw] of Object.entries(def.style)) {
             if (!styleNames.has(key)) throw Error(`component root style.${key} is unsupported`);
@@ -921,7 +936,7 @@ export class TemplateAssembler {
         if (!object(def.style)) throw Error(`${id}.style must be object`);
         for (const [key, raw] of Object.entries(def.style)) {
           if (
-            !styleNames.has(key) ||
+            (!styleNames.has(key) && !(type === 'Tabs' && generatedNodePropertyType(type, 'style', key))) ||
             (!['Text', 'RichText', 'Button'].includes(type) &&
               textStyles.has(key) &&
               !(type === 'TextField' && generatedNodePropertyType(type, 'style', key)))
@@ -963,7 +978,7 @@ export class TemplateAssembler {
           if (!action) continue;
           if (
             (['CheckBox', 'Switch', 'Slider'].includes(type) && !['change', 'changeEnd'].includes(name)) ||
-            (name === 'change' && !['CheckBox', 'Switch', 'Slider'].includes(type)) ||
+            (name === 'change' && !['CheckBox', 'Switch', 'Slider', 'Tabs'].includes(type)) ||
             (name === 'changeEnd' && type !== 'Slider')
           )
             throw Error(`${id}.events.${name} is unsupported`);
@@ -1033,9 +1048,10 @@ export class TemplateAssembler {
         style.flexDirection = props.orientation === 'horizontal' ? 'row' : 'column';
         const hasTemplate = def.template !== undefined;
         const hasCells = def.cells !== undefined;
+        // Page lists request their first cells when the pager exposes their viewport.
+        const window = this.listWindows.get(id) ?? { first: 0, count: tabPage ? 0 : item !== undefined ? 4 : 16 };
         if (hasCells) {
           node.props.virtualList = true;
-          const window = this.listWindows.get(id) ?? { first: 0, count: 16 };
           node.props.windowFirst = window.first;
           node.props.windowCount = window.count;
           node.props.listItems = [];
@@ -1104,7 +1120,6 @@ export class TemplateAssembler {
             previous = new Map(this.handles);
             return createCell();
           });
-          const window = this.listWindows.get(id) ?? { first: 0, count: 16 };
           if (i >= window.first && i - window.first < window.count) node.children.push(createCell());
         }
       } else {
@@ -1114,7 +1129,7 @@ export class TemplateAssembler {
           if (!Array.isArray(def.children) || !(component?.children || this.customs.get(type)?.children))
             throw Error('invalid children');
           for (const child of def.children)
-            node.children.push(build(child, prefix, item, index, componentProps, stack, depth + 1));
+            node.children.push(build(child, prefix, item, index, componentProps, stack, depth + 1, type === 'Tabs'));
         }
         if (type === 'Card' && node.children.length !== 1) throw Error(`${id} Card requires exactly one child`);
       }

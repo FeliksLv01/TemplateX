@@ -17,7 +17,8 @@ import scrollTemplate from '../../shared/scroll.json';
 import typedListTemplate from '../../shared/typed-list.json';
 import virtualListTemplate from '../../shared/virtual-list.json';
 import richListTemplate from '../../shared/rich-list.json';
-import musicHomeTemplate from '../../shared/music-home.json';
+import musicHomeTemplate from '../../shared/music-home.template.json';
+import musicHomeData from '../../shared/music-home.data.json';
 import horizontalListTemplate from '../../shared/horizontal-list.json';
 import a2uiDemo from '../../shared/a2ui-demo.json';
 import { A2UIJsonlFramer } from './a2ui-jsonl';
@@ -36,6 +37,8 @@ declare global {
     };
   }
 }
+
+const musicHome = { ...musicHomeTemplate, data: musicHomeData };
 
 function App() {
   const roundedDemo = new URLSearchParams(location.search).has('rounded');
@@ -63,7 +66,7 @@ function App() {
   const actualWidth = Math.max(160, Math.min(width, viewport - 32));
   const query = new URLSearchParams(location.search);
   const initialTemplate = query.has('music-home')
-    ? musicHomeTemplate
+    ? musicHome
     : query.has('controls')
       ? controlsTemplate
       : query.has('check-box')
